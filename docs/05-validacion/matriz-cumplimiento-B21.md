@@ -52,8 +52,8 @@ B21 se cierra en alcance virtual porque:
 | RF-016 | B15/B21 temperatura | Cumplido | Clase térmica física |
 | RF-017 | B15 bloqueo/pérdida de carga | Cumplido | Carga real |
 | RF-018 | B15 aceleración/inversión | Cumplido | Mecánica real |
-| RF-019 | B8/B15 fallas de potencia observables | Parcial | Cobertura física y sensores B22 |
-| RF-020 | B15 falla interna; API degradada | Parcial | Watchdog físico/PL |
+| RF-019 | B8/B15 fallas de potencia observables | Parcial | B22 propone VNH5019/INA240/ADS8688; cobertura física B24/B25 |
+| RF-020 | B15 falla interna; API degradada | Parcial | B22 propone TPS3823/watchdog; verificación B24/B25 |
 | RF-021 | B8/B13/B15 pérdida de alimentación | Cumplido | Fuente física |
 | RF-022 | B15/B16/B21 reset condicionado | Cumplido | Autorizaciones de planta |
 | RF-023 | B17/B20/PG configuración versionada | Cumplido | NV físico B22 |
@@ -70,7 +70,7 @@ B21 se cierra en alcance virtual porque:
 | RNF-002 | B17 corrupción, recuperación y bloqueo | Cumplido | Almacenamiento físico |
 | RNF-003 | B18/B20/PG integridad y trazabilidad | Cumplido | Despliegue y respaldo productivo |
 | RNF-004 | B17/B20/B21 roles, sesiones y bloqueo | Cumplido | TLS/proxy y política de planta |
-| RNF-005 | B15 falla interna; watchdog virtual | Parcial | Watchdog físico y PL/SIL |
+| RNF-005 | B15 falla interna; watchdog virtual | Parcial | B22 propone watchdog físico y cadena independiente; PL/SIL pendiente |
 
 ## 5. Matriz de requisitos de seguridad
 
@@ -86,7 +86,7 @@ B21 se cierra en alcance virtual porque:
 | SR-008 | B15/B21 OC/OV/UV | Cumplido | SOA y protecciones físicas |
 | SR-009 | B15/B21 sobretemperatura | Cumplido | Sensores y clase térmica |
 | SR-010 | B15 bloqueo/pérdida de carga | Cumplido | Carga real |
-| SR-011 | B15 falla interna; cobertura parcial | Parcial | Cobertura y PL/SIL |
+| SR-011 | B15 falla interna; cobertura parcial | Parcial | B22 define medidas y plan; cobertura y PL/SIL pendientes |
 | SR-012 | B8/B15/B16 pérdida de alimentación | Cumplido | Fuente física |
 | SR-013 | B17/B20 configuración inválida/no autorizada | Cumplido | Almacenamiento físico |
 | SR-014 | Documentación, RES-003 y ausencia de energización | Cumplido documental | Autorización física futura |
@@ -109,6 +109,16 @@ B21 se cierra en alcance virtual porque:
 2. **Usuarios y sesiones en memoria:** se añadió la migración 3 (`api_user`, `api_session`), tokens almacenados como SHA-256, recuperación de sesión desde PostgreSQL y revocación al desactivar un usuario.
 3. **Tendencias con valores no válidos:** los puntos inválidos o desconocidos se representan como huecos y no como cifras; la validación y el estado se muestran por serie.
 4. **Selección de alarmas de comunicación duplicadas:** la prueba E2E selecciona la alarma activa por identificador y verifica su reconocimiento.
+
+### 7.1. Tratamiento B22 de los requisitos parciales
+
+B22 (`docs/04-modulos/seleccion-componentes-B22.md` §10) propone medidas de diseño para RF-019, RF-020, RNF-005 y SR-011:
+
+- **RF-019:** VNH5019A-E con FAULT/CS, INA240A1 y shunt de 5 mΩ, divisor de bus, coherencia PWM–corriente–tensión, detección de circuito abierto y cortocircuito.
+- **RF-020 / RNF-005:** watchdog externo TPS3823, task watchdog, brownout, CRC de configuración, colas y pila acotadas, comprobación de plazo; watchdog y diagnóstico del PLC.
+- **SR-011:** cadena de habilitación y parada de emergencia por hardware, disparo de sobrecorriente independiente, registro y estado seguro.
+
+Estas medidas **no cambian el estado parcial** de los cuatro requisitos: no se verificaron físicamente, no hay cobertura demostrada de todas las clases de falla y no se evaluó PL/SIL. La verificación corresponde a B24/B25/B26.
 
 ## 8. Limitaciones residuales
 

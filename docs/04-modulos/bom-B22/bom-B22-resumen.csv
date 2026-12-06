@@ -1,0 +1,6 @@
+arquitectura,bienes_usd,logistica_12_usd,iva_19_usd,total_usd,total_cop,nota
+A — ESP32 autónomo,3370.00,404.40,717.14,4491.54,17966160,Mínimo de laboratorio
+B — PLC autónomo,5450.00,654.00,1159.76,7263.76,29055040,Sin HMI; perfil de encoder limitado
+C — PLC + ESP32,5284.00,634.08,1124.44,7042.52,28170080,Recomendada; sin HMI
+B — PLC + HMI KTP400,6150.00,738.00,1308.72,8196.72,32786880,HMI opcional
+C — PLC + ESP32 + HMI,5984.00,718.08,1273.40,7975.48,31901920,HMI opcional

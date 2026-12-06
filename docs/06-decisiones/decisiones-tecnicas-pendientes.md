@@ -1,8 +1,8 @@
 # Decisiones técnicas pendientes B2–B5 — ControlCore
 
-**Versión:** 1.0 · **Estado:** Aprobado — 23 decisiones, acto expreso DEC-GOB-033 · **Fecha:** 2026-12-06
+**Versión:** 1.1 · **Estado:** Aprobado — 23 decisiones, acto expreso DEC-GOB-033; resolución B22 en propuesta · **Fecha:** 2026-12-06
 **Aprobación:** Responsable del proyecto — 2026-12-06 — DEC-GOB-033
-**Cambios 1.0:** aprobación expresa de P-B35-01 a P-B35-23. Se conserva la justificación técnica de la versión 0.2 y las derivaciones de `docs/04-modulos/diseno-tecnico.md` §1.1–1.5 y §3.1–3.2.
+**Cambios 1.1:** resolución documental B22 de P-B35-01 a P-B35-23 mediante propuesta de plataformas y componentes; no modifica la aprobación DEC-GOB-033 ni autoriza compras o pruebas.
 
 ## 1. Reglas
 
@@ -64,8 +64,22 @@ B2–B5 están cerrados documentalmente (DEC-GOB-033). B6 queda **preparado**, c
 
 Las condiciones formales se cumplieron el 2026-12-06: valores y escala aprobados, 23 decisiones resueltas, requisitos y criterios aprobados y coherencia documental verificada. El cierre es documental y no autoriza implementación, energización ni pruebas físicas. Se conservan pendientes de hardware (B22), cobertura diagnóstica, PL/SIL, evaluación inicial y residual de riesgos y validación física.
 
-## 6. Historial
+## 6. Resolución documental B22 (propuesta)
+
+B22 contrastó las 23 decisiones con plataformas y componentes comerciales. La resolución detallada, con evidencia y límites, está en `docs/04-modulos/seleccion-componentes-B22.md` §9. El estado es **propuesta para aprobación del propietario**; no modifica la aprobación DEC-GOB-033.
+
+| Grupo | Decisiones | Resultado B22 |
+|---|---|---|
+| Perfil, motor y control | P-B35-01, 05, 06, 08, 09 | Motor Dunkermotoren GR63x55 24 V; disco de inercia; PI y rampas a recalcular/verificar en B24 |
+| Medición y tiempo | P-B35-02, 03, 04 | Encoder 4000 cuentas; captura M/T 80 MHz; ESP32 1 ms; PLC limitado por HSC |
+| Protecciones y seguridad | P-B35-07, 11, 12, 13 | VNH5019 + INA240 + ADS8688; comparador de 10 A; relé PNOZ s4; sin PL/SIL |
+| Comunicaciones y persistencia | P-B35-10, 14, 15, 16, 17, 18, 19 | Modbus RTU/TCP; NVS/FRAM; DB/memory card; PostgreSQL en PC/gateway |
+| Pruebas y prioridades | P-B35-20, 21, 22 | Sin cambio; verificación física en B24/B25/B26 |
+| Hardware | P-B35-23 | Atendido por la propuesta B22; **no aprobado**; B23 no iniciado |
+
+## 7. Historial
 
 - 0.1 — 2026-12-06 — B2–B5: 23 decisiones pendientes.
 - 0.2 — 2026-12-06 — Corrección técnica: perfil coherente, medición M/T, PI derivado, cuadrantes, umbrales justificados, tiempos de parada, comunicaciones y PostgreSQL; bloqueos de B6 delimitados.
 - 1.0 — 2026-12-06 — Aprobación expresa de P-B35-01 a P-B35-23 (DEC-GOB-033); cierre documental B2–B5; B6 preparado y no autorizado.
+- 1.1 — 2026-12-06 — B22: resolución documental propuesta de P-B35-01 a P-B35-23 con plataformas y componentes comerciales; sin aprobación, compras ni pruebas.

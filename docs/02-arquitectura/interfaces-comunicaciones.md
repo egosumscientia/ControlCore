@@ -1,6 +1,6 @@
 # Interfaces y comunicaciones — ControlCore
 
-**Versión:** 1.0 · **Estado:** Aprobado — línea base de arquitectura · **Fase:** B3/B4 · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033
+**Versión:** 1.1 · **Estado:** Línea base B3/B4 aprobada; compatibilidad B22 en propuesta · **Fase:** B3/B4/B22 · **Fecha:** 2026-12-06 · **Aprobación B3/B4:** DEC-GOB-033 · **Decisión B22:** DEC-B22-001 (propuesta)
 **Decisiones:** ADR-002; ADR-004; ADR-006; P-B35-10; P-B35-14 a P-B35-19
 
 ## 1. Convenciones
@@ -39,11 +39,24 @@ Holding (0x03/0x06/0x10): 0 comando; 1 referencia rpm; 2 aceleración rpm/s; 3 d
 
 PostgreSQL central 18.7 (verificado en B18): `config_version`, `config_audit`, `event_log`, `alarm_state`, `test_run`; SHA-256 canónico; migraciones 1/2; auditoría y eventos append-only. Retención: eventos operativos 90 días; fallas, alarmas y auditoría 1 año. La configuración vigente se guarda en dos ranuras del controlador con escritura atómica; PostgreSQL conserva versiones, auditoría y evidencia, y no está en el camino de control.
 
-## 6. Pendientes
+## 6. Compatibilidad B22 (propuesta)
 
-P-B35-01 a P-B35-19 en `docs/06-decisiones/decisiones-tecnicas-pendientes.md`.
+| Protocolo | ESP32-S3 | S7-1200 G2 | Uso |
+|---|---|---|---|
+| Modbus RTU | ADM2483 aislado, 115200 8E1 | CM 1241 `6ES7241-1CH32-0XB0` | Mapa B19 y respaldo |
+| Modbus TCP | W5500, servidor | CPU, cliente/servidor | Enlace PLC–ESP32 |
+| Ethernet | W5500 10/100 | 2 × PROFINET 10/100 | API/UI, telemetría |
+| PROFINET | No certificado | Integrado | HMI, E/S remotas |
+| OPC UA | open62541 opcional, no certificado | Servidor + licencia Basic | SCADA/API; no control |
 
-## 7. Historial
+El enlace primario PLC–ESP32 de la arquitectura híbrida es Modbus TCP; Modbus RTU se conserva para el mapa B19. PROFINET no se implementa en ESP32. OPC UA no se usa para el lazo de control. Ningún protocolo se considera función de seguridad. Detalle en `docs/04-modulos/seleccion-componentes-B22.md` §6.
+
+## 7. Pendientes
+
+P-B35-01 a P-B35-19 en `docs/06-decisiones/decisiones-tecnicas-pendientes.md`. La compatibilidad física y las latencias se verifican en B24/B25.
+
+## 8. Historial
 
 - 0.1 — 2026-12-06 — B3/B4.
 - 0.2 — 2026-12-06 — Timeout Modbus coherente con obsolescencia; PostgreSQL.
+- 0.3 — 2026-12-06 — B22: matriz de compatibilidad ESP32/S7-1200 G2 para Modbus RTU/TCP, Ethernet, PROFINET y OPC UA; límites de certificación y uso.

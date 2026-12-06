@@ -81,6 +81,7 @@ Las decisiones DEC-GOB-022 a DEC-GOB-030 se registran con fecha de formalizació
 | ADR-006 | Configuración versionada, permisos, auditoría e integridad | Aprobada — arquitectura |
 | ADR-007 | Estrategia de verificación y trazabilidad | Aprobada — arquitectura |
 | ADR-008 | Resolución integrada de dependencias G1–G9 | Aprobada — arquitectura |
+| DEC-B22-001 | Selección de plataformas, arquitecturas y componentes físicos | **Propuesta — pendiente de aprobación del propietario** |
 
 ## 4. Decisiones registradas
 
@@ -701,6 +702,8 @@ Las decisiones arquitectónicas de B3–B5 se registran como `ADR-001` a `ADR-00
 Las 23 decisiones P-B35-01 a P-B35-23 fueron aprobadas por DEC-GOB-033. No crean una nueva familia formal: son decisiones técnicas de B3–B5 consolidadas en `decisiones-tecnicas-pendientes.md`.
 
 Los asuntos pendientes se mantienen en `docs/06-decisiones/decisiones-tecnicas-pendientes.md`, en el conjunto único `docs/06-decisiones/decisiones-tecnicas-pendientes.md` y en `docs/07-roadmap/plan-maestro.md`.
+
+`DEC-B22-001` registra la propuesta de plataformas, arquitecturas y componentes físicos de B22. Su estado es **propuesta** y no se incorpora como decisión aprobada hasta que el responsable del proyecto la apruebe expresamente. La propuesta no autoriza compras, energización, pruebas físicas ni inicio de B23.
 
 ---
 

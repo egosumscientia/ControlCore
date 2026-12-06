@@ -4,9 +4,9 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Plan maestro de desarrollo
-**Versión:** 0.18
-**Estado:** Aprobado — B2–B5 cerrados, B6–B21 completados; Fase III completada en simulación
-**Fase:** Planificación transversal; Fase II y Fase III completadas en simulación; B22–B38 pendientes de autorización
+**Versión:** 0.22
+**Estado:** Aprobado — B2–B5 cerrados, B6–B21 completados; Fase III completada en simulación; B22 con propuesta pendiente de aprobación
+**Fase:** Planificación transversal; Fase II y Fase III completadas en simulación; B22 en propuesta; B23–B38 pendientes de autorización
 **Fecha de aprobación:** 2026-12-06
 **Fecha de actualización:** 2026-12-06
 **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic
@@ -93,7 +93,7 @@ B14–B20 pueden ejecutarse en paralelo cuando sus dependencias estén satisfech
 
 | Bloque | Objetivo | Dependencias | Entregable | Criterio de cierre | Estado |
 |---|---|---|---|---|---|
-| B22 | Selección definitiva de componentes. | B21 | Decisiones de selección. | Selecciones justificadas y aprobadas. | Pendiente |
+| B22 | Selección definitiva de componentes. | B21 | Decisiones de selección. | Selecciones justificadas y aprobadas. | **Propuesta completada — pendiente de aprobación del propietario**; sin compras, energización, pruebas físicas ni inicio de B23 |
 | B23 | Diseño electrónico y banco físico. | B22 | Diseño electrónico y banco documentado. | Diseño verificado; banco documentado. | Pendiente |
 | B24 | Firmware y adaptación de drivers físicos. | B23 | Firmware y drivers adaptados. | Pruebas no energizadas y de adaptación superadas. | Pendiente |
 | B25 | Integración hardware-software. | B23; B24 | Integración hardware-software. | Pruebas de integración superadas en condiciones autorizadas. | Pendiente |
@@ -181,6 +181,7 @@ La resolución de cada grupo se registra como decisión aprobada antes de cerrar
 - **B20 — Completado:** API FastAPI L3 sobre runtime pybind11 B13–B19; interfaz React/TypeScript L4 servida en `/`; autenticación local PBKDF2, token con expiración, bloqueo y roles Operador/Técnico/Administrador; comandos con etapas solicitada/aceptada/ejecutada/verificada; mediciones válidas, obsoletas, inválidas y desconocidas sin valores ficticios; configuración por criticidad y auditoría mediante B17; alarmas y eventos B18; pérdida de comunicación B19 y degradación PostgreSQL visibles; persistencia PostgreSQL 18.7 incremental con append-only; 12 pruebas API, 1 de integración PostgreSQL real aislado y 6 de UI; laboratorio en `http://127.0.0.1:8000/`; especificación en `docs/04-modulos/aplicacion-B20.md`. Sin B21–B38, hardware, validación física, PL/SIL ni aceptación de riesgos.
 - **B21 — Completado:** validación integral virtual B6–B20; Playwright sobre flujos de operador, técnico y administrador; persistencia PostgreSQL de usuarios y sesiones con tokens SHA-256 y revocación; inyección de fallas del banco virtual; determinismo, prioridad de protecciones, confirmación de actuaciones y ausencia de reanudación automática; autonomía del controlador e indisponibilidad/recuperación de PostgreSQL; 190 casos/1953 comprobaciones C++, 42 comprobaciones PostgreSQL B18, 15 pruebas API B20/B21, 1 prueba PostgreSQL API/auth, 6 pruebas UI y 4 Playwright; matriz de 53 requisitos y anomalías corregidas; especificación en `docs/05-validacion/validacion-integral-B21.md`. Sin B22–B38, validación física, PL/SIL ni aceptación de riesgos.
 - **Fase III — Completada en simulación:** B13–B21 completados y validados virtualmente; B22–B38 permanecen pendientes y requieren autorización expresa.
+- **B22 — Propuesta completada:** selección de plataformas ESP32-S3 y Siemens S7-1200 G2; arquitecturas A (ESP32), B (PLC) y C (PLC + ESP32, recomendada); motor Dunkermotoren GR63x55, encoder 4000 cuentas, VNH5019A-E, fuente 24 V/20 A, chopper, protecciones y cadena de seguridad; BOM A/B/C en `docs/04-modulos/bom-B22/`; resolución documental de P-B35-01 a P-B35-23; tratamiento de RF-019, RF-020, RNF-005 y SR-011; costos estimados A 17,97 M COP, B 29,06 M COP, C 28,17 M COP. **No aprobada; sin compras, energización, pruebas físicas ni inicio de B23.**
 
 El cierre de B2–B5 es documental. No autoriza implementación, energización ni pruebas físicas. Se conservan pendientes de hardware (B22), cobertura diagnóstica, PL/SIL, evaluación de riesgos y validación física.
 
@@ -234,3 +235,4 @@ Las pruebas virtuales se registran como evidencia de simulación; las pruebas f�
 - **0.19 — 2026-12-06 — B19:** comunicaciones e integración industrial; mensajes con integridad SHA-256, supervisión de enlace y respuesta segura; comandos a B16, configuración a B17 y alarmas a B18 sin duplicar su lógica; reconexión y resincronización; Modbus RTU con drivers B11 y escenarios B12; 15 pruebas y 127 comprobaciones; B20–B38, hardware, PL/SIL y validación física pendientes.
 - **0.20 — 2026-12-06 — B20:** aplicación e interfaz gráfica; FastAPI y React/TypeScript sobre runtime pybind11 B13–B19; autenticación local, sesiones y roles; comandos con etapas; configuración y auditoría por B17; eventos y alarmas B18; comunicación y degradación visibles; PostgreSQL 18.7 propiedad de la API con append-only; 12 pruebas API, 1 de integración PostgreSQL y 6 de UI; laboratorio local; B21–B38, hardware, PL/SIL y validación física pendientes.
 - **0.21 — 2026-12-06 — B21:** validación integral virtual y cierre de Fase III; Playwright, persistencia de usuarios/sesiones, autonomía e indisponibilidad de PostgreSQL, determinismo, prioridad de protecciones y ausencia de reanudación; anomalías corregidas; matriz de 53 requisitos; regresión final 190 casos/1953 comprobaciones C++, 42 PostgreSQL, 15 API, 1 API PostgreSQL, 6 UI y 4 Playwright; B22–B38, validación física, PL/SIL y aceptación de riesgos pendientes.
+- **0.22 — 2026-12-06 — B22:** propuesta de plataformas ESP32-S3 y Siemens S7-1200 G2; arquitecturas A/B/C; selección de motor, puente, fuente, encoder, sensores, almacenamiento y seguridad; BOM y costos por arquitectura; resolución documental de P-B35-01 a P-B35-23; tratamiento de RF-019, RF-020, RNF-005 y SR-011; riesgos y trazabilidad. **Pendiente de aprobación del propietario; sin compras, energización, pruebas físicas ni inicio de B23.**

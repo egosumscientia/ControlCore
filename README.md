@@ -3,7 +3,7 @@
 **Plataforma modular de control y supervisión industrial**
 
 **Empresa:** makeAutomatic  
-**Estado:** Ingeniería; B1–B5 documentados, B6–B21 implementados; Fase II y Fase III completadas en simulación<br>
+**Estado:** Ingeniería; B1–B5 documentados, B6–B21 implementados, B22 en propuesta; Fase II y Fase III completadas en simulación<br>
 **Versión de documentación:** 0.14
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 
@@ -144,7 +144,7 @@ Las decisiones no documentadas no deberán considerarse automáticamente aprobad
 
 ## 9. Estado actual
 
-**Fase:** Ingeniería de requisitos, arquitectura, diseño técnico y seguridad; Fase II completada en simulación (B6–B12) y Fase III completada en simulación (B13–B21); B22–B38 pendientes de autorización.
+**Fase:** Ingeniería de requisitos, arquitectura, diseño técnico y seguridad; Fase II completada en simulación (B6–B12) y Fase III completada en simulación (B13–B21); B22 con propuesta de selección pendiente de aprobación; B23–B38 pendientes de autorización.
 
 En esta etapa:
 
@@ -153,6 +153,7 @@ En esta etapa:
 - La arquitectura de referencia está propuesta y sus decisiones ADR-001 a ADR-008 están aprobadas.
 - El diseño técnico, la escala de riesgos y la estrategia de validación están aprobados.
 - B6, B7, B8, B9, B10, B11, B12, B13, B14, B15, B16, B17, B18, B19, B20 y B21 están implementados y validados en simulación; la Fase II y la Fase III están completadas en alcance virtual, incluyendo validación integral, Playwright, autonomía e indisponibilidad de PostgreSQL y matriz de cumplimiento; no hay validación física ni autorización de energización.
+- B22 elaboró una propuesta de plataformas, arquitecturas, componentes y BOM en `docs/04-modulos/seleccion-componentes-B22.md`; está pendiente de aprobación expresa y no autoriza compras, energización ni pruebas físicas.
 - Las especificaciones técnicas se desarrollan mediante rondas de decisiones documentadas.
 
 El estado actualizado debe consultarse en `docs/07-roadmap/plan-maestro.md`.

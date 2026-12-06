@@ -3,9 +3,9 @@
 **Proyecto:** ControlCore
 **Empresa:** makeAutomatic
 **Documento:** Índice de especificaciones de módulos
-**Versión:** 0.18
-**Estado:** Índice — diseño técnico aprobado; B6–B21 implementados y validados en simulación
-**Fase:** B4 — Diseño técnico y selección tecnológica; Fase II y Fase III completadas en simulación
+**Versión:** 0.19
+**Estado:** Índice — diseño técnico aprobado; B6–B21 implementados y validados en simulación; B22 en propuesta
+**Fase:** B4 — Diseño técnico y selección tecnológica; Fase II y Fase III completadas en simulación; B22 en propuesta
 **Fecha de revisión:** 2026-12-06
 **Aprobación:** Diseño técnico aprobado por DEC-GOB-033; B6–B21 autorizados e implementados
 
@@ -58,6 +58,8 @@ B19 implementó las comunicaciones y la integración industrial descritas en `do
 B20 implementó la aplicación y la interfaz descritas en `docs/04-modulos/aplicacion-B20.md`; sus artefactos están en `api/`, `ui/`, `bindings/` e `include/controlcore/api/runtime.hpp`. Incluye API FastAPI REST/WS, autenticación local con sesiones, token y bloqueo, roles Operador/Técnico/Administrador, interfaz React/TypeScript, comandos con etapas, configuración y auditoría B17, eventos y alarmas B18, comunicación y degradación visibles, y persistencia PostgreSQL 18.7 propiedad de la API con append-only. No incluye B21–B38, hardware, validación física, PL/SIL ni validación de producción.
 
 B21 validó integralmente B6–B20 en simulación y cerró la Fase III en alcance virtual; la evidencia, la matriz de 53 requisitos y las anomalías corregidas están en `docs/05-validacion/validacion-integral-B21.md` y `docs/05-validacion/matriz-cumplimiento-B21.md`. Incluye Playwright, persistencia de usuarios/sesiones, autonomía e indisponibilidad de PostgreSQL, determinismo y prioridad de protecciones. Sin validación física, industrial, PL/SIL ni aceptación de riesgos; B22–B38 pendientes de autorización.
+
+B22 elaboró la propuesta de selección de plataformas, arquitecturas, componentes y BOM en `docs/04-modulos/seleccion-componentes-B22.md` y `docs/04-modulos/bom-B22/`. Propone ESP32-S3 y Siemens S7-1200 G2, tres arquitecturas (A ESP32, B PLC, C híbrida recomendada), motor Dunkermotoren GR63x55, encoder de 4000 cuentas, VNH5019A-E, fuente de 24 V/20 A, chopper, protecciones y cadena de seguridad; resuelve documentalmente P-B35-01 a P-B35-23 y trata RF-019, RF-020, RNF-005 y SR-011. **No aprobada; sin compras, energización, pruebas físicas ni inicio de B23.**
 
 Los archivos que se incorporen en el futuro deberán contar con la autorización correspondiente y no deberán interpretarse como especificaciones aprobadas por el solo hecho de encontrarse en el repositorio.
 

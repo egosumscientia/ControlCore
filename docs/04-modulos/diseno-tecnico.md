@@ -1,6 +1,6 @@
 # Diseño técnico — ControlCore
 
-**Versión:** 1.0 · **Estado:** Aprobado — línea base de diseño técnico · **Fase:** B4 · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033
+**Versión:** 1.1 · **Estado:** Línea base de diseño técnico aprobada; selección B22 en propuesta · **Fase:** B4/B22 · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033 · **Decisión B22:** DEC-B22-001 (propuesta)
 **Decisiones:** ADR-003; ADR-004; ADR-005; ADR-006; P-B35-01 a P-B35-23
 **Cambios 1.0:** aprobación de los valores y mecanismos de P-B35-01 a P-B35-23; se conserva la corrección técnica de la versión 0.2.
 
@@ -44,7 +44,7 @@ Balance instantáneo del motor: `u·i = R·i² + L·i·di/dt + T_em·ω`, con `T
 
 En régimen a 3000 rpm el almacenamiento es nulo: `P_in` = 19,80 × 2,10 = 41,66 W = cobre 5,31 W + fricción 4,93 W + carga 31,42 W (cierre 41,66 W). A 5 A el cobre disipa 30 W.
 
-Frenado: con `J dω/dt = T_em − T_L·sgn(ω) − Bω`, una rampa de −1000 rpm/s exige `T_em` = +0,063 N·m (motórica, sin regeneración); −6000 rpm/s exige `T_em` = −0,198 N·m (`i` inicial −3,61 A, `u` 12,95 V) y devuelve 46,7 W al bus. Energía devuelta en la parada: 7,55 J. Con `C_bus` = 470 µF (ejemplo), elevar el bus de 24 a 27,6 V absorbe 44 mJ: ~170 veces menos. El regenerativo exige absorbedor (chopper, resistencia o fuente reversible). `C_bus` y el absorbedor son B22.
+Frenado: con `J dω/dt = T_em − T_L·sgn(ω) − Bω`, una rampa de −1000 rpm/s exige `T_em` = +0,063 N·m (motórica, sin regeneración); −6000 rpm/s exige `T_em` = −0,198 N·m (`i` inicial −3,61 A, `u` 12,95 V) y devuelve 46,7 W al bus. Energía devuelta en la parada: 7,55 J. Con `C_bus` = 470 µF (ejemplo), elevar el bus de 24 a 27,6 V absorbe 44 mJ: ~170 veces menos. El regenerativo exige absorbedor (chopper, resistencia o fuente reversible). B22 propone `C_bus` = 2200 µF/35 V y chopper de 10 Ω/100 W; el ejemplo de 470 µF se conserva como ilustración. `C_bus` y el absorbedor quedan sujetos a aprobación de B22.
 
 ### 1.3. Límites térmicos
 
@@ -163,10 +163,11 @@ Modelo/potencia: RF-005–RF-018. PI: RF-009/010; RNF-001. Medición: RF-011–0
 
 ## 9. Pendientes
 
-P-B35-01 a P-B35-23 están aprobadas. Persisten: selección y confirmación de hardware (B22), SOA del puente, C_bus, absorbedor de frenado, base temporal del encoder, cobertura diagnóstica, PL/SIL y validación física. B6 y B7 están implementados y probados (`motor-simulacion-B6.md`, `modelos-motores-B7.md`); no hay implementación de control ni pruebas físicas.
+P-B35-01 a P-B35-23 están aprobadas. B22 propone selección de plataformas y componentes, SOA, C_bus, absorbedor, base temporal y encoder; la propuesta está pendiente de aprobación. Persisten cobertura diagnóstica, PL/SIL y validación física. B6 y B7 están implementados y probados (`motor-simulacion-B6.md`, `modelos-motores-B7.md`); no hay implementación de control ni pruebas físicas.
 
 ## 10. Historial
 
 - 0.1 — 2026-12-06 — B4.
 - 0.2 — 2026-12-06 — Corrección técnica: perfil, derivación PI, cuadrantes, medición, parada, umbrales y PostgreSQL.
 - 1.0 — 2026-12-06 — Aprobación de P-B35-01 a P-B35-23 y del diseño técnico (DEC-GOB-033); pendientes físicos conservados.
+- 1.1 — 2026-12-06 — B22: referencia a la propuesta de C_bus 2200 µF/35 V y chopper 10 Ω/100 W; selección física pendiente de aprobación.

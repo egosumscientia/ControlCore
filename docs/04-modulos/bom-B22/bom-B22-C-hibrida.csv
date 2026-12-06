@@ -1,0 +1,38 @@
+id,componente,fabricante,referencia,cantidad,precio_unitario_usd,subtotal_usd,precio_unitario_cop,subtotal_cop,proveedor_canal,disponibilidad_colombia,arquitecturas,notas
+S01,"Motor DC con escobillas 24 V, 3350 rpm, 4,9 A, 0,27 N·m",Dunkermotoren,GR63x55-24V,1,450.00,450.00,1800000,1800000,Dunkermotoren / ERIKS (importación),Importación 4–8 semanas; sin stock local confirmado,A/B/C,"Confirmar código de pedido, eje, brida y sensor térmico"
+S02,"Encoder incremental 1000 ppr, A/B/Z, 24 V totem",Autonics,E40S8-1000-3-T-24,1,150.00,150.00,600000,600000,Autonics Andina / distribuidores,Importación 2–4 semanas,A/B/C,4000 cuentas/vuelta con x4
+S03,"Etapa de potencia ensamblada: VNH5019A-E, INA240A1, shunt 5 mΩ, TVS, MAX31865, NTC, PCB",ST / TI / ADI,VNH5019A-E + INA240A1 + MAX31865,1,110.00,110.00,440000,440000,Mouser/DigiKey + PCB local,Componentes 1–3 semanas; PCB 1–2 semanas,A/B/C,Diseño definitivo en B23
+S04,"Fuente 24 V 20 A, 480 W, riel DIN, PFC",Mean Well,SDR-480-24,1,156.00,156.00,624000,624000,Distribuidor Mean Well / Mouser,Stock local a cotizar,A/B/C,No regenerativa; chopper obligatorio
+S05,"Chopper de frenado: IRFP260N, LM393, 10 Ω 100 W, drivers, PCB",Vishay / TI / local,IRFP260N + LM393 + 10Ω/100W,1,45.00,45.00,180000,180000,Mouser + fabricación local,1–3 semanas,A/B/C,"Umbral 27,0 V; histéresis 26,5/27,2 V"
+S06,"Relé de seguridad 24 V, 3 NA + 1 NC",Pilz,PNOZ s4 750104,1,300.00,300.00,1200000,1200000,Pilz Colombia / importación,4–8 semanas,A/B/C,Componente certificado; no certifica el conjunto
+S07,"Pulsador de emergencia tipo hongo, 1 NC + 1 NA",Schneider Electric,XALK178G,1,60.00,60.00,240000,240000,Schneider Electric Colombia,Stock local probable,A/B/C,Instalación y categoría en B23
+S08,Contactor 12 A con bobina 24 V DC + auxiliar,Schneider Electric,LC1D12BD + LADN11,1,60.00,60.00,240000,240000,Schneider Electric Colombia,Stock local probable,A/B/C,Verificar categoría DC-1 a 24 V/10 A
+S09,"Protecciones: portafusible, fusible 15 A, TVS, borneras, riel DIN",Varios,Portafusible 15 A + SMBJ33A,1,45.00,45.00,180000,180000,Distribuidor local,Stock local,A/B/C,Fusible 15 A; TVS 33 V
+S10,"Freno de histéresis 0,5 N·m, 24 V, baja inercia",Ogura,HB-0.5,1,895.00,895.00,3580000,3580000,Electromate / importación,Cotización; 4–8 semanas,A/B/C,"Reducción 2:1: 1500 rpm en el freno y 0,25 N·m referidos al motor; 0,1 N·m = 40 %"
+S11,Sensor inductivo + rueda 60 dientes para observabilidad independiente,Pepperl+Fuchs,NJ2-12GM-N + rueda 60 dientes,1,80.00,80.00,320000,320000,Pepperl+Fuchs / importación,4–6 semanas,A/B/C,Resolución 50 rpm; no sustituye encoder
+S12,"Gabinete metálico, riel DIN, cableado, conectores, cable apantallado",Local,Gabinete + cableado,1,300.00,300.00,1200000,1200000,Fabricación local,1–2 semanas,A/B/C,Layout y EMC en B23
+S13,Aislador USB,Analog Devices,ADuM3160,1,30.00,30.00,120000,120000,Mouser,1–3 semanas,A/B/C,Programación aislada
+S14,DC-DC 24 V/5 V 3 A,Local,DC-DC 24/5 V 3 A,1,15.00,15.00,60000,60000,Distribuidor local,Stock local,A/B/C,Alimentación de control
+S15,"Disco de carga/flywheel 90 mm × 8 mm, acero",Local,Disco 90x8 mm,1,120.00,120.00,480000,480000,Mecanizado local,1–2 semanas,A/B/C,"J ≈ 4,05×10⁻⁴ kg·m²"
+S16,Transformador de aislamiento 500 VA + breaker 2P 10 A + RCD,Local,Transformador 500 VA + 2P 10 A + RCD,1,200.00,200.00,800000,800000,Distribuidor local,Stock local,A/B/C,Instalación eléctrica B23
+S17,"Cables de potencia y señal apantallados, ferritas",Local,Cable apantallado + ferritas,1,80.00,80.00,320000,320000,Distribuidor local,Stock local,A/B/C,Pantalla a tierra en ambos extremos
+S18,"Etiquetas, documentación, tornillería",Local,Varios,1,40.00,40.00,160000,160000,Distribuidor local,Stock local,A/B/C,Trazabilidad del banco
+S19,Módulo de E/S 24 V: 8 entradas optoacopladas + 4 salidas a relé,Varios,LTV-847S + G5LE-1-DC24 + ULN2803A,1,50.00,50.00,200000,200000,Mouser + distribuidor local,1–3 semanas,A/B/C,"E-stop, modo, límites, contactor y señalización"
+A01,"Placa de evaluación ESP32-S3, 16 MB flash / 8 MB PSRAM",Espressif,ESP32-S3-DevKitC-1-N16R8,1,14.00,14.00,56000,56000,Mouser/DigiKey,Importación 1–3 semanas,A/C,Portadora propia en B23
+A02,Módulo Ethernet 10/100 SPI,WIZnet,W5500,1,10.00,10.00,40000,40000,Mouser/DigiKey,Importación 1–3 semanas,A/C,Modbus TCP/API; no PROFINET
+A03,microSD industrial 8 GB,Swissbit / SanDisk,microSD industrial 8 GB,1,30.00,30.00,120000,120000,Mouser/DigiKey,Importación 1–3 semanas,A/C,Registro local
+A04,"Portadora de control ensamblada: ADS8688, ADM2483, FRAM, conectores, PCB",TI / ADI / local,ADS8688IDBTR + ADM2483BRWZ + FM24CL64B,1,120.00,120.00,480000,480000,Mouser + PCB local,2–4 semanas,A/C,"16 bits, RS-485 aislado, FRAM"
+A05,Cable USB + adaptador,Local,USB + adaptador,1,10.00,10.00,40000,40000,Distribuidor local,Stock local,A/C,Programación
+B01,"CPU S7-1200 G2 1214C DC/DC/DC, 14 DI/10 DO, 2×PROFINET",Siemens,6ES7214-1AH50-0XB0,1,680.00,680.00,2720000,2720000,Siemens Colombia / distribuidor autorizado,2–6 semanas; G2 bajo pedido,B/C,G1 en fase de salida; seleccionar G2
+B02,Módulo de comunicación RS422/485,Siemens,6ES7241-1CH32-0XB0,1,243.00,243.00,972000,972000,Siemens Colombia,2–6 semanas,B/C,Modbus RTU 115200 8E1
+B04,"Licencia STEP 7 Basic V20, floating",Siemens,6ES7822-0AA24-0YA5,1,581.00,581.00,2324000,2324000,Siemens Colombia,Licencia electrónica 1–2 semanas,B/C,Programación SCL/TIA
+B05,SIMATIC Memory Card 4 MB,Siemens,6ES7954-8LC04-0AA0,1,120.00,120.00,480000,480000,Siemens Colombia,2–6 semanas,B/C,Programa y datos; verificar compatibilidad G2
+B06,"Licencia OPC UA S7-1200 Basic, runtime único",Siemens,6ES7823-0BA00-2BA0,1,80.00,80.00,320000,320000,Siemens Colombia,Licencia electrónica 1–2 semanas,B/C,Servidor OPC UA; no control
+B07,Switch Ethernet industrial 5 puertos,Varios,Switch DIN 5 puertos,1,120.00,120.00,480000,480000,Distribuidor local,Stock local,B/C,API/PLC/ESP32
+B08,Cable PROFINET + conectores,Varios,Cable PROFINET + RJ45,1,30.00,30.00,120000,120000,Distribuidor local,Stock local,B/C,HMI/SCADA
+B09,"Borneras, riel y montaje PLC",Varios,Borneras + riel,1,60.00,60.00,240000,240000,Distribuidor local,Stock local,B/C,Gabinete B23
+
+SUBTOTAL,Bienes,,,,,5284.00,,21136000,,,,
+LOGISTICA,12 % sobre bienes,,,,,634.08,,2536320,,,,
+IVA,19 % sobre bienes + logística,,,,,1124.44,,4497760,,,,
+TOTAL,Costo estimado,,,,,7042.52,,28170080,,,,

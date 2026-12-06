@@ -264,14 +264,20 @@ Resueltos documentalmente (DEC-GOB-033):
 
 Pendientes:
 
-6. Definir el banco físico, la carga, los sensores y la alimentación (B22).
+6. Definir el banco físico, la carga, los sensores y la alimentación (B22). **Atendido documentalmente en B22 mediante propuesta de selección; pendiente de aprobación del propietario.**
 7. Definir el procedimiento de pruebas y los criterios de interrupción.
 8. Autorizar formalmente las pruebas físicas (RES-003).
 9. Asignar la evaluación inicial y residual de `HZ-001`–`HZ-023` y verificar la eficacia de las medidas.
 
 La evaluación de riesgos permanece pendiente; la aprobación documental no acepta riesgos.
 
-### 14.1. Decisiones B2.5 aplicables
+### 14.1. Riesgos de selección B22
+
+La selección de plataformas y componentes introduce riesgos que no sustituyen la evaluación de los peligros `HZ-001`–`HZ-023`. Se registran con identificadores `R-B22-01` a `R-B22-12` en `docs/04-modulos/seleccion-componentes-B22.md` §11: ciclo de vida del ESP32, límite de HSC del PLC, margen del VNH5019, diferencias del motor real, importación, brecha de seguridad funcional, licencias, protocolos no certificados, carga, EMC, madurez del G2 y componentes falsificados.
+
+Ninguno recibe probabilidad ni severidad en B22; la evaluación inicial y residual sigue pendiente. Las medidas de mitigación propuestas no se consideran eficaces hasta verificarse en B23/B24/B26.
+
+### 14.2. Decisiones B2.5 aplicables
 
 | Decisiones B2.5 | Aplicación en este análisis | Estado |
 |---|---|---|
@@ -306,3 +312,4 @@ La aplicabilidad de estas decisiones no asigna riesgo, no declara aceptación y 
 - **0.4 — 2026-12-06 — B5:** incorporación de la escala 4 × 4 propuesta, referencia a los requisitos de seguridad candidatos SR-001–SR-014 y estados seguros SS-01–SS-08. Sin evaluación asignada ni aceptación de riesgos.
 - **0.5 — 2026-12-06 — Cierre B2–B5:** escala y criterios aprobados (P-B35-11); SR-001–SR-014 y estados seguros aprobados (DEC-GOB-033). Evaluación inicial/residual, PL/SIL y pruebas físicas permanecen pendientes; no se aceptan riesgos.
 - **0.5 — 2026-12-06 — Corrección:** relación con ISO 12100/ISO 13849-1/IEC 62061/IEC 60204-1, frenado regenerativo como peligro dependiente de B22 y corrección de SS-01. Sin evaluación asignada.
+- **0.6 — 2026-12-06 — B22:** incorporación de los riesgos de selección `R-B22-01`–`R-B22-12` como referencia; el banco físico queda definido documentalmente en propuesta. Sin evaluación inicial/residual, PL/SIL ni aceptación de riesgos.
