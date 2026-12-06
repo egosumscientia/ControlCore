@@ -3,7 +3,7 @@
 **Proyecto:** ControlCore
 **Empresa:** makeAutomatic
 **Documento:** Especificación normativa de los contratos espaciales
-**Versión:** 1.0
+**Versión:** 1.1
 **Estado:** Completado técnicamente — pendiente de aceptación formal (DEC-B39-001)
 **Fase:** Fase VII — Estación espacial 2D
 **Bloque:** B39.0 — exclusivamente documental y arquitectónico
@@ -22,6 +22,8 @@ Este documento define los cuatro contratos de la estación espacial 2D:
 4. `controlcore.spatial.bundle/1` — contenedor portátil de importación/exportación.
 
 Son contratos **de datos**, no de comportamiento físico ni de control. Ninguno contiene código ejecutable, expresiones, comandos, parámetros físicos aprobados ni valores de telemetría.
+
+Los cuatro contratos son **propios de ControlCore** y se definen en este documento. B39.1 puede reutilizar y adaptar código compatible de geometría, escena, renderizado, símbolos e interacción, pero los validadores se adaptan a estos contratos. Ningún literal de contrato, esquema, identificador, espacio de nombres o formato de almacenamiento de un producto de origen forma parte de `controlcore.*`.
 
 ### 1.1. Convenciones comunes
 
@@ -608,12 +610,14 @@ Cualquier error rechaza el bundle completo. No hay importación parcial.
 - El catálogo `symbols/1` se versiona y se conserva el snapshot usado por cada revisión.
 - Los endpoints propuestos se especifican en B39.6; B39.0 no los implementa.
 - No se crea un canal de control nuevo: los comandos usan la API existente (B16/B20).
+- La adaptación de código reutilizable no modifica los contratos: el código se ajusta a `controlcore.*`, no al contrario.
 
 ## 9. Historial
 
 - **1.0 — 2026-12-06 — B39.0:** definición normativa de `controlcore.spatial/1`, `controlcore.scene/1`, `controlcore.symbols/1` y `controlcore.spatial.bundle/1`; convenciones, invariantes, canonicalización, validación, versionado y límites. Documental; sin implementación.
+- **1.1 — 2026-12-06 — Reutilización efectiva:** se aclara que los contratos son propios de ControlCore; B39.1 puede adaptar código compatible, pero ningún contrato, esquema o identificador de origen se traslada. Sin cambios de esquema.
 
 ---
 
 **ControlCore — makeAutomatic**
-**Contratos espaciales — B39.0 — v1.0**
+**Contratos espaciales — B39.0 — v1.1**

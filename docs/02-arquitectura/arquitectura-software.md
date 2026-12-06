@@ -1,6 +1,6 @@
 # Arquitectura de software — ControlCore
 
-**Versión:** 1.1 · **Estado:** Aprobado — línea base de arquitectura; B39.0 documental pendiente de aceptación formal · **Fase:** B3; Fase VII (B39.0) · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033; DEC-B39-001 pendiente
+**Versión:** 1.2 · **Estado:** Aprobado — línea base de arquitectura; B39.0 documental con reutilización efectiva, pendiente de aceptación formal · **Fase:** B3; Fase VII (B39.0) · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033; DEC-B39-001 pendiente
 **Decisiones:** ADR-001; ADR-002; ADR-006; ADR-007; P-B35-14 a P-B35-20
 
 ## 1. Procesos
@@ -44,7 +44,7 @@ Integración por defecto, autenticación (P-B35-16), política de retención de 
 
 La estación espacial 2D se formaliza en `docs/02-arquitectura/arquitectura-espacial-2d-B39.md` y `docs/02-arquitectura/contratos-espaciales-B39.md`. Se separa en cuatro capas: geometría (`controlcore.spatial/1`), topología funcional (referencias, sin duplicación), simulación (B6–B12/B33–B38) y control (B13–B21). La escena resuelta (`controlcore.scene/1`) es derivada y no fuente de verdad; el catálogo (`controlcore.symbols/1`) es declarativo; el bundle (`controlcore.spatial.bundle/1`) es portátil y validado.
 
-El componente `ControlCoreSpatial2D` se integra en React/TypeScript y consume la API existente mediante el host de la UI. La persistencia espacial es propiedad de la API en PostgreSQL, con revisiones inmutables y concurrencia optimista (B39.6). El núcleo C++20 no depende de la estación. **B39.0 es documental; B39.1–B39.7 no están autorizados.**
+El componente `ControlCoreSpatial2D` se integra en React/TypeScript y consume la API existente mediante el host de la UI. Se apoya en un núcleo gráfico propio de makeAutomatic que B39.1 incorporará y adaptará selectivamente (geometría, escena, renderizado SVG, componente, símbolos, estilos y actualización incremental); se renombra y desacopla, sin dependencia entre productos. Solo se reimplementa lo que resulte técnicamente incompatible o ausente. La persistencia espacial es propiedad de la API en PostgreSQL, con revisiones inmutables y concurrencia optimista (B39.6). El núcleo C++20 no depende de la estación. **B39.0 es documental; B39.1–B39.7 no están autorizados.**
 
 ## 8. Historial
 
@@ -55,3 +55,4 @@ El componente `ControlCoreSpatial2D` se integra en React/TypeScript y consume la
 - 0.5 — 2026-12-06 — B20: API FastAPI y UI React/TypeScript sobre runtime pybind11; autenticación local, sesiones, roles, REST/WS y persistencia PostgreSQL propiedad de la API; laboratorio local y pruebas focalizadas.
 - 0.6 — 2026-12-06 — B21: validación integral virtual, Playwright, persistencia de usuarios/sesiones, autonomía e indisponibilidad PostgreSQL y matriz de cumplimiento; Fase III cerrada en simulación.
 - 0.7 — 2026-12-06 — B39.0: estación espacial 2D documental; componente aislado, contratos espaciales, separación geometría/topología/simulación/control y persistencia propiedad de la API; sin código funcional ni autorización de B39.1.
+- 0.8 — 2026-12-06 — Corrección B39.0: reutilización efectiva y adaptación selectiva del núcleo gráfico propio; B39.1 incorpora geometría, escena, SVG, componente, símbolos, estilos y parcheo, renombrados y desacoplados; sin reimplementar módulos compatibles y con desarrollo nuevo solo de capacidades ausentes.

@@ -3,7 +3,7 @@
 **Proyecto:** ControlCore
 **Empresa:** makeAutomatic
 **Documento:** Arquitectura y especificación de la estación espacial 2D
-**Versión:** 1.0
+**Versión:** 1.1
 **Estado:** Completado técnicamente — pendiente de aceptación formal (DEC-B39-001)
 **Fase:** Fase VII — Estación espacial 2D
 **Bloque:** B39.0 — exclusivamente documental y arquitectónico
@@ -16,7 +16,7 @@
 
 Este documento formaliza la arquitectura de una estación espacial 2D interactiva de ControlCore para aplicaciones académicas e industriales. La estación representa, genera y edita instalaciones, edificios, plantas y estaciones industriales, y vincula esa representación con la topología funcional, la simulación y el control existentes.
 
-**B39.0 es exclusivamente documental y arquitectónico.** No modifica código funcional, no incorpora código de referencia, no autoriza B39.1 y no realiza actividades físicas. Las afirmaciones de este documento describen arquitectura y criterios; no constituyen implementación, medición ni validación.
+**B39.0 es exclusivamente documental y arquitectónico.** No modifica código funcional ni incorpora código todavía; define la estrategia para que B39.1 incorpore y adapte el núcleo gráfico propio compatible. No autoriza B39.1 ni realiza actividades físicas. Las afirmaciones de este documento describen arquitectura y criterios; no constituyen implementación, medición ni validación.
 
 La estación espacial:
 
@@ -44,19 +44,30 @@ La estación espacial:
 
 ### 2.2. Capacidades inexistentes en ControlCore
 
-La inspección del árbol confirma que **no existe** módulo espacial, escena 2D, catálogo de símbolos, editor gráfico ni persistencia de planos. Las únicas coincidencias de «spatial» corresponden a comentarios matemáticos en modelos de motores, no a capacidad gráfica. Por tanto, B39.1–B39.7 parten de un desarrollo nuevo y no de una extensión de código existente.
+La inspección del árbol confirma que **no existe** módulo espacial, escena 2D, catálogo de símbolos, editor gráfico ni persistencia de planos en ControlCore. Las únicas coincidencias de «spatial» corresponden a comentarios matemáticos en modelos de motores. B39.1 no parte de cero: incorpora y adapta el núcleo gráfico propio de makeAutomatic descrito en §2.3. B39.2–B39.7 construyen sobre esa base; solo desarrollan lo ausente y reimplementan lo técnicamente incompatible.
 
-### 2.3. Evidencia del estudio de referencia E-39-01
+### 2.3. Evidencia del núcleo gráfico reutilizable E-39-01
 
-Se estudió una implementación 2D previa de ingeniería como fuente **conceptual**. El estudio E-39-01 no se incorpora al repositorio, no se cita por nombre y no aporta código, nombres, contratos, espacios de nombres, estilos ni dependencias. Sus conclusiones verificables son:
+El núcleo gráfico E-39-01 es **desarrollo propio de makeAutomatic**, sin avisos de terceros en los seis módulos verificados. Su reutilización selectiva fue autorizada el 2026-12-05. En el repositorio de origen, la copia se conserva byte a byte con SHA-256; la procedencia, el commit y las rutas exactas se registran en `DEC-B39-001` §5. B39.1 incorporará una copia adaptada, renombrada y desacoplada, no una dependencia entre productos. B39.0 no incorpora todavía ese código.
 
-- Un renderizador SVG/DOM con índice espacial, recorte por viewport, agregación y virtualización sostuvo escenas de 0,8 MB y 4,69 MB con p95 de render inicial de 36,9 ms y 32 ms, pan/zoom de 3,8–9 ms y heap de 12,5–60,1 MiB en un equipo de desarrollo comparable.
-- La separación entre documento de autoría, escena resuelta, catálogo de símbolos y vínculos dinámicos es viable y reduce el acoplamiento.
-- La persistencia por revisiones inmutables con cabeza de concurrencia optimista y digest canónico es adecuada para trazabilidad.
-- El estudio **no** implementó snapping, marquesina, selección múltiple, asas de edición ni deshacer/rehacer; esas capacidades se especifican como nuevo desarrollo en B39.3.
-- El estudio no integró PostgreSQL ni una estación de control industrial; B39.6 y B39.5 son desarrollo propio.
+Capacidades implementadas y verificadas en el núcleo reutilizable:
 
-Los valores de E-39-01 son evidencia externa de viabilidad, **no mediciones de ControlCore**. Los presupuestos de §17 son objetivos a verificar en B39.1–B39.7.
+- **Geometría afín:** traslación, rotación, escala, composición, aplicación, inversión, huellas rectangulares y poligonales, cajas envolventes, intersección, contención, área, punto en polígono/contorno y distancia a segmento/polilínea.
+- **Escena:** validación de documento, resolución de matrices de marcos, construcción de escena resuelta, agregados, umbrales LOD, firmas de elemento y diferencias entre escenas.
+- **Renderizado SVG/DOM:** índice espacial, capas ordenadas, símbolos por referencia, recorte por viewport, agregación por densidad, virtualización, reutilización de nodos, parcheo incremental, lotes de canalizaciones, etiquetas anticolisión, hit testing, foco y región viva ARIA.
+- **Componente:** viewport con ajuste, zoom anclado, paneo, centrado y navegación por planta; selección única; teclado; arrastre para mover; `Mayús+arrastre` para redimensionar; eventos de inicio, cambio y fin de edición; actualización incremental.
+- **Símbolos:** catálogo declarativo con 18 símbolos, primitivas, radio de impacto, anillo de estado y precedencia de resolución con reserva.
+- **Accesibilidad y estilos:** foco visible, contraste, `forced-colors`, movimiento reducido, estado no solo por color y etiquetas ARIA.
+
+Brechas verificadas del núcleo reutilizable:
+
+- No incluye rotación con tirador, selección múltiple, marquesina, rejilla magnética ni edición de canalizaciones. La especificación de edición documenta deshacer/rehacer con pila de 50 estados, pero el componente reutilizable **no** lo implementa.
+- No incluye puertos, validación de conectividad eléctrica/mecánica/de comunicación, catálogo industrial, topología funcional ni integración con el control.
+- No incluye persistencia PostgreSQL, revisiones, bundles, API de escenas, telemetría de ControlCore, alarmas, escenarios, multieje ni plataformas ESP32/PLC.
+- Usa metros y una convención y-abajo de SVG; ControlCore usa milímetros y modelo y-arriba. La adaptación se concentra en el adaptador de viewport.
+- Su vocabulario de dominio y sus contratos son específicos del producto de origen; no se trasladan.
+
+Mediciones del núcleo de referencia: escenas de 0,8 MB y 4,69 MB con p95 de render inicial de 36,9 ms y 32 ms, pan/zoom de 3,8–9 ms y heap de 12,5–60,1 MiB en un equipo de desarrollo comparable. Son evidencia de viabilidad del código reutilizado, **no mediciones de ControlCore**. Los presupuestos de §17 son objetivos a verificar en B39.1–B39.7.
 
 ## 3. Principios de arquitectura
 
@@ -66,43 +77,59 @@ Los valores de E-39-01 son evidencia externa de viabilidad, **no mediciones de C
 4. **Una sola vía de mando.** Todo comando iniciado desde la estación pasa por la API, la autorización, el arbitraje y las protecciones existentes. La estación no crea setpoints, no habilita etapas de potencia ni anula enclavamientos.
 5. **Ausencia de datos no es cero.** Las magnitudes ausentes, obsoletas, inválidas o desconocidas se muestran como tales; nunca se sustituyen por valores ficticios.
 6. **Determinismo y trazabilidad.** Documentos canónicos, digests SHA-256, revisiones inmutables y operaciones auditables.
-7. **Autonomía tecnológica.** Sin nombres, identificadores, contratos ni código de la referencia; sin nube, servicios externos ni LLM.
+7. **Autonomía con reutilización efectiva.** Se reutiliza y adapta código propio compatible de makeAutomatic; se renombra, desacopla y valida. No se trasladan nombres, identificadores ni contratos al producto, no se crean dependencias entre productos y no se usan nube, servicios externos ni LLM.
 8. **KISS, DRY y YAGNI.** Se reutiliza lo existente; no se crean capas, clases ni contratos sin responsabilidad demostrada. No se implementan capacidades futuras fuera de alcance.
 9. **Accesibilidad y seguridad desde el diseño.** Estado nunca solo por color; contenido no ejecutable; validación y autorización en servidor.
 10. **La estación no es una función de seguridad.** No se declara PL/SIL, conformidad ni aptitud industrial por su interfaz gráfica.
 
-## 4. Estrategia de reutilización y adaptación autónoma
+## 4. Estrategia de reutilización efectiva y adaptación selectiva
 
-### 4.1. Qué se reutiliza conceptualmente
+### 4.1. Estrategia preferente
 
-| Concepto | Adaptación a ControlCore |
-|---|---|
-| Geometría afín y árbol de marcos | Marcos `site → building → level → area → station`, transformaciones locales y matriz mundial; longitudes en mm |
-| Documento de autoría y escena resuelta | `controlcore.spatial/1` y `controlcore.scene/1` como artefactos distintos |
-| Catálogo de símbolos versionado | `controlcore.symbols/1` con puertos, LOD y estados declarativos |
-| Índice espacial, recorte y agregación | Reimplementación propia para escenas industriales; sin dependencias externas |
-| Niveles de detalle y etiquetas anticolisión | Umbrales por escala en px/mm y agrupación por marco |
-| Vínculos dinámicos declarativos | Solo definiciones de vínculo; los valores viven en la API, nunca en la escena |
-| Revisiones inmutables y concurrencia optimista | Esquema PostgreSQL propio, propiedad de la API |
-| Canonicalización y digest | JSON canónico UTF-8 NFC, claves ordenadas, mm enteros, ángulos a 0,001° |
-| Accesibilidad de estado | Anillo + insignia + glifo + etiqueta ARIA; contraste y movimiento reducido |
+B39.1 **incorporará y adaptará efectivamente** el núcleo gráfico propio de makeAutomatic. La reutilización de código compatible es la estrategia preferente; la reimplementación se reserva para aquello cuya incompatibilidad técnica esté demostrada. La adaptación no crea dependencias entre productos: el código se copia al repositorio de ControlCore, se renombra y se valida con pruebas propias.
 
-### 4.2. Qué no se reutiliza
+La autonomía se preserva en el producto: no se trasladan nombres de producto, espacios de nombres, identificadores, contratos, eventos, clases CSS, literales de almacenamiento, cadenas de interfaz ni vocabularios de dominio. La procedencia se conserva únicamente como registro interno de trazabilidad y atribución.
 
-No se reutilizan nombres de producto, espacios de nombres, clases, eventos, clases CSS, literales de contrato, esquemas de base de datos, cadenas de interfaz, activos, formatos de bundle ni vocabularios de dominio de la referencia. Tampoco se copia código: la adaptación es una reimplementación limpia en el espacio `controlcore.*` y en el módulo `ui/src/spatial/`.
+### 4.2. Inventario de reutilización
 
-### 4.3. Qué se desarrolla nuevo
+| ID | Implementación reutilizable | Capacidades | Adaptación en ControlCore |
+|---|---|---|---|
+| R-GEO-01 | Módulo de geometría afín | Traslación, rotación, escala, composición, inversión, huellas, cajas, intersección, contención, área y distancias | Copia adaptada; namespace propio; metros → milímetros; pruebas de caracterización |
+| R-SCENE-01 | Validador y resolvedor de escena | Validación, matrices de marcos, agregados, LOD, firmas y diferencias | Adaptar al contrato `controlcore.scene/1` y al vocabulario industrial |
+| R-RENDER-01 | Renderizador SVG/DOM | Índice espacial, capas, símbolos, recorte, agregación, virtualización, pooling, parcheo, hit testing, ARIA | Copia adaptada; renombrar clases, eventos y CSS; inyectar catálogo propio; y-arriba |
+| R-COMP-01 | Componente de viewport e interacción | Ajuste, zoom anclado, paneo, selección única, teclado, mover, redimensionar, eventos de edición, actualización incremental | Envolver en React; renombrar API/eventos; ampliar edición en B39.3 |
+| R-SYM-01 | Catálogo y resolución de símbolos | 18 símbolos declarativos, primitivas, anillo de estado, precedencia y reserva | Reemplazar catálogo por ≥ 66 símbolos industriales; conservar el motor |
+| R-CSS-01 | Hoja de estilos del núcleo | Capas, foco, contraste, `forced-colors`, movimiento reducido | Renombrar prefijos y tokens; revisar identidad visual |
+| R-DOM-01 | Adaptador de escena de dominio | Separación entre dominio, documento y escena; generación y mapeo | Reutilizar el patrón; escribir el adaptador B7/B22 de ControlCore |
+| R-PATCH-01 | Actualización incremental | `patchItems`, actualización de geometría, reconstrucción de índice al terminar el gesto | Reutilizar para telemetría y edición; añadir coalescencia y frescura |
 
-- Contratos, validadores, canonicalización y migraciones.
-- Renderizador SVG/DOM con interfaz de renderizador sustituible.
-- Editor con snapping, marquesina, selección múltiple, asas y deshacer/rehacer.
-- Catálogo de equipos industriales y puertos de conexión.
-- Validación de conectividad eléctrica, mecánica y de comunicación.
-- Adaptador de telemetría, alarmas y protecciones.
-- Persistencia PostgreSQL, revisiones, importación/exportación.
-- Escenarios, multieje y arquitecturas virtuales ESP32/PLC/híbridas.
+No se identificó código reutilizable de persistencia PostgreSQL, bundles, API de escenas, telemetría, alarmas, escenarios, multieje ni plataformas en el núcleo gráfico. Esas capacidades se implementan en B39.5/B39.6, reutilizando los contratos y servicios existentes de ControlCore.
 
-No se copiará ningún activo de la referencia. Si en el futuro se incorporara un activo con licencia, se haría con revisión legal y atribución obligatoria; B39.0 no incorpora ninguno.
+### 4.3. Reglas de adaptación
+
+1. **Copia con procedencia.** El código adaptado se incorpora en `ui/src/spatial/vendor/` con un archivo de procedencia, commit, rutas, SHA-256 y titularidad. No se usa submódulo, paquete remoto, `import` entre repositorios ni acceso de red.
+2. **Renombrado completo.** Namespace, clases, funciones exportadas, eventos, atributos `data-*`, clases CSS, claves de almacenamiento y literales de contrato se renombran al espacio de ControlCore. El producto no conserva identificadores del origen.
+3. **Desacoplamiento de dominio.** Se elimina el vocabulario específico del producto de origen. El catálogo, la escena y los vínculos se inyectan desde ControlCore; el núcleo no conoce el dominio eléctrico.
+4. **Unidades y ejes.** La geometría se adapta a milímetros enteros y modelo y-arriba. La inversión de y se aplica una sola vez en el adaptador de viewport, con pruebas de ida y vuelta.
+5. **Contratos propios.** Los validadores se adaptan a `controlcore.spatial/1`, `controlcore.scene/1`, `controlcore.symbols/1` y `controlcore.spatial.bundle/1`. Ningún contrato del origen se conserva.
+6. **Sin regresiones.** Antes de adaptar se añaden pruebas de caracterización sobre el comportamiento reutilizado; después se comparan resultados. Los cambios de comportamiento deben ser intencionales, documentados y aprobados.
+7. **Inyección y ciclo de vida.** El componente se monta en un contenedor React, recibe escena, símbolos y fuentes de datos por propiedades, y libera listeners, observadores y temporizadores al desmontar.
+8. **Licencia y atribución.** El titular es makeAutomatic y no hay avisos de terceros en los módulos verificados. Se conserva la procedencia; cualquier activo de terceros requerirá revisión legal y atribución obligatoria.
+
+### 4.4. Desarrollo nuevo y reimplementación justificada
+
+Se reimplementa únicamente aquello cuya incompatibilidad con el núcleo reutilizable esté demostrada. Lo que no existe en el núcleo se desarrolla nuevo y se declara como tal. En ambos casos se cita la causa.
+
+- Contratos, validadores, canonicalización y migraciones propias de ControlCore.
+- Adaptador de escena industrial B7/B22 y catálogo de ≥ 66 equipos.
+- Puertos y validación de conectividad eléctrica, mecánica y de comunicación.
+- Envoltura React/TypeScript y host de la UI.
+- Rotación, selección múltiple, marquesina, snapping, alineación, edición de rutas y deshacer/rehacer.
+- Adaptador de telemetría, alarmas, protecciones y comandos de ControlCore.
+- Persistencia PostgreSQL, revisiones, bundles, importación/exportación.
+- Escenarios, multieje, plataformas ESP32/PLC y pruebas de aceptación.
+
+El inventario de §4.2 y las pruebas de B39.1 verifican que se incorporan R-GEO-01, R-SCENE-01, R-RENDER-01, R-COMP-01, R-SYM-01, R-CSS-01 y R-PATCH-01, y que solo se reimplementa lo justificado.
 
 ## 5. Separación de capas
 
@@ -144,6 +171,7 @@ La topología funcional **no se duplica** en la escena. La escena almacena refer
 | Componente | Ubicación propuesta | Responsabilidad |
 |---|---|---|
 | `ControlCoreSpatial2D` | `ui/src/spatial/ControlCoreSpatial2D.tsx` | Componente React de representación e interacción |
+| Núcleo adaptado | `ui/src/spatial/vendor/` | Copia renombrada y adaptada de geometría, escena, renderizador, componente, símbolos y estilos |
 | Renderizador | `ui/src/spatial/render/svg-renderer.ts` | Dibujo SVG, capas, LOD, recorte y parcheo |
 | Modelo de escena | `ui/src/spatial/model/` | Tipos, validación, transformaciones y canonicalización en cliente |
 | Editor | `ui/src/spatial/editor/` | Comandos, snapping, selección, asas y deshacer/rehacer |
@@ -282,6 +310,8 @@ La generación es **determinista**: mismos insumos, misma escena, mismo digest. 
 - La selección no ejecuta comandos ni cambia el modo.
 
 ### 10.3. Edición
+
+La base reutilizable R-COMP-01 ya implementa arrastre para mover, `Mayús+arrastre` para redimensionar, eventos de inicio/cambio/fin y actualización incremental del nodo. B39.3 conserva ese comportamiento y añade las capacidades ausentes:
 
 Operaciones mínimas de B39.3:
 
@@ -609,7 +639,7 @@ Estos requisitos son **derivados de B39.0** y no modifican la línea base B2. Su
 | REQ-B39-022 | Soportar concurrencia optimista y rechazo de sobrescritura. | RNF-002 | B39.6 |
 | REQ-B39-023 | Importar/exportar bundles atómicos con SHA-256. | RNF-002 | B39.6 |
 | REQ-B39-024 | Cumplir presupuestos de rendimiento y accesibilidad. | RNF-001; B39 | B39.1–B39.7 |
-| REQ-B39-025 | Garantizar autonomía tecnológica y ausencia de dependencias externas. | B39 | Todas |
+| REQ-B39-025 | Garantizar autonomía tecnológica con reutilización efectiva y sin dependencias entre productos. | B39 | Todas |
 | REQ-B39-026 | No declarar seguridad, PL/SIL ni aptitud industrial por la estación. | SR-014; B5 | Todas |
 
 ## 19. Criterios de aceptación por etapa
@@ -620,7 +650,8 @@ Verificación documental realizada el 2026-12-06:
 
 - [x] Cuatro contratos definidos con convenciones, esquemas, invariantes, canonicalización, validación y versionado.
 - [x] Separación explícita entre geometría, topología funcional, simulación y control, con reglas de frontera.
-- [x] Estrategia de reutilización autónoma y lista de elementos no reutilizables.
+- [x] Estrategia de reutilización efectiva, inventario R-GEO/R-SCENE/R-RENDER/R-COMP/R-SYM/R-CSS/R-PATCH y reglas de adaptación.
+- [x] Inventario y regla que exigen a B39.1 incorporar el núcleo compatible y justificar toda reimplementación.
 - [x] Componente `ControlCoreSpatial2D` con API, modos, estado y ciclo de vida.
 - [x] Catálogo de siete familias, 16 variantes y ≥ 66 equipos asociados.
 - [x] Conectividad eléctrica, mecánica, de comunicación y de contención con validación.
@@ -629,9 +660,9 @@ Verificación documental realizada el 2026-12-06:
 - [x] Persistencia PostgreSQL con revisiones, integridad, importación y exportación.
 - [x] Matriz de 26 requisitos derivados con trazabilidad y criterios por etapa.
 - [x] Presupuestos de rendimiento y criterios cuantificables por etapa.
-- [x] Plan maestro v0.31 con B39.0–B39.7, preservando B1–B38 y sus aceptaciones.
+- [x] Plan maestro v0.32 con B39.0–B39.7, preservando B1–B38 y sus aceptaciones.
 - [x] Sin código funcional, sin actividades físicas y sin autorización de B39.1.
-- [x] Sin nombres, identificadores, contratos, documentación ni dependencias de la referencia.
+- [x] Sin nombres, identificadores, contratos ni dependencias de origen en el producto; procedencia registrada en `DEC-B39-001` §5.
 - [ ] Aceptación formal del responsable del proyecto — **pendiente**.
 
 B39.0 se declara **completado técnicamente y pendiente de aceptación formal**. La aceptación no autoriza B39.1; se requiere autorización expresa e independiente.
@@ -640,10 +671,12 @@ B39.0 se declara **completado técnicamente y pendiente de aceptación formal**.
 
 - API pública estable y documentada; sin acceso directo a API, base de datos o núcleo.
 - Renderiza S1 y S2 con los presupuestos de §17.
-- Navegación, selección simple/múltiple/marquesina y atajos verificados.
+- Navegación, selección simple y atajos verificados; la selección múltiple y la marquesina se verifican en B39.3.
 - Renderizador sustituible; SVG/DOM como implementación primaria.
 - Pruebas unitarias de geometría, viewport, hit test y recorte; pruebas de componente.
-- Sin código, nombres ni activos de la referencia.
+- Incorpora y adapta R-GEO-01, R-SCENE-01, R-RENDER-01, R-COMP-01, R-SYM-01, R-CSS-01 y R-PATCH-01; el inventario de §4.2 y la evidencia de B39.1 demuestran qué se reutilizó, qué se renombró, qué se reimplementó por incompatibilidad y qué se desarrolló por ausencia.
+- Pruebas de caracterización antes/después de la adaptación; sin regresiones no documentadas.
+- Sin nombres, identificadores, contratos ni dependencias de origen en el producto.
 
 ### B39.2 — Modelo espacial y catálogo
 
@@ -655,6 +688,7 @@ B39.0 se declara **completado técnicamente y pendiente de aceptación formal**.
 
 ### B39.3 — Estación gráfica y editor
 
+- Conserva mover, redimensionar, eventos de edición y actualización incremental del núcleo adaptado.
 - Operaciones de edición completas y rechazo de entidades/capas bloqueadas.
 - Undo/redo de 100 pasos; agrupación de arrastre; límites de memoria.
 - Snapping, guías, alineación y distribución verificados.
@@ -722,7 +756,7 @@ B39.0 se declara **completado técnicamente y pendiente de aceptación formal**.
 | Complejidad de undo/redo | Medio | Comandos inversos, transacciones y límites |
 | Conflictos de persistencia | Medio | Concurrencia optimista y revisión nueva |
 | Bundle malicioso | Alto | Validación, lista blanca, límites, checksums y auditoría |
-| Deriva de nombres/activos de la referencia | Medio | Revisión de autonomía en B39.1/B39.7 |
+| Reutilización incompleta o copia no adaptada | Alto | Matriz de Reutilización, renombrado completo, pruebas de caracterización y revisión en B39.1/B39.7 |
 | Falsa sensación de seguridad | Alto | Avisos, límites y separación de validación física |
 
 ### 20.3. Decisiones abiertas no bloqueantes
@@ -736,7 +770,7 @@ B39.0 se declara **completado técnicamente y pendiente de aceptación formal**.
 
 ## 21. Referencias
 
-- `docs/07-roadmap/plan-maestro.md` v0.31.
+- `docs/07-roadmap/plan-maestro.md` v0.32.
 - `docs/02-arquitectura/arquitectura-software.md`.
 - `docs/02-arquitectura/contratos-espaciales-B39.md`.
 - `docs/06-decisiones/decision-B39-001-arquitectura-espacial.md`.
@@ -751,8 +785,9 @@ B39.0 se declara **completado técnicamente y pendiente de aceptación formal**.
 ## 22. Historial
 
 - **1.0 — 2026-12-06 — B39.0:** arquitectura inicial de la estación espacial 2D; separación geometría/topología/simulación/control; estrategia de reutilización autónoma; cuatro contratos; componente React/TypeScript; catálogo 7/16 y ≥ 66 equipos; conectividad; dinámica; escenarios; persistencia PostgreSQL; seguridad; presupuestos de rendimiento; 26 requisitos derivados y criterios por etapa. Documental; sin código funcional ni actividades físicas.
+- **1.1 — 2026-12-06 — Corrección de estrategia de reutilización:** se sustituye la reimplementación conceptual por reutilización efectiva y adaptación selectiva del núcleo gráfico propio de makeAutomatic; inventario R-GEO/R-SCENE/R-RENDER/R-COMP/R-SYM/R-CSS/R-PATCH; reglas de renombrado, unidades, ejes, contratos, procedencia y pruebas; brechas verificadas y reimplementación justificada. B39.1 deberá incorporar el código compatible; B39.0 permanece pendiente de aceptación formal.
 
 ---
 
 **ControlCore — makeAutomatic**
-**Arquitectura espacial 2D — B39.0 — v1.0**
+**Arquitectura espacial 2D — B39.0 — v1.1**
