@@ -145,10 +145,10 @@ La matriz anterior conserva su validez para las evidencias B6–B21. La reapertu
 | RF-009, RF-010 | PI, anti-windup y límites por familia | Cumplido virtual |
 | RF-011 | Medición y validación de velocidad/ángulo por familia | Cumplido virtual |
 | RF-012, RF-013 | Pérdida de realimentación y fallas de sensores en banco | Cumplido virtual |
-| RF-014 | Modbus TCP, Ethernet, PROFINET, OPC UA y plataformas A/B/C | Parcial: transporte/pila completa pendientes |
+| RF-014 | Modbus TCP y OPC UA sobre TCP real; PROFINET controlador-dispositivo virtual; plataformas A/B/C | Cumplido virtual; raw/IRT y pila OPC UA completa pendientes |
 | RF-015–RF-019 | Protecciones B15 + guarda de familia | Cumplido virtual |
 | RF-001–RF-004, RF-022 | Estados, comandos y parada en bancos multifamilia | Cumplido virtual |
-| RF-023–RF-027 | Configuración/diagnóstico multifamilia | Parcial: catálogo B17 y persistencia B18 pendientes |
+| RF-023–RF-027 | Configuración multifamilia persistente con autorización/auditoría/recuperación; eventos y alarmas de familia persistidos | Cumplido virtual |
 | RNF-001 | Márgenes y seguimiento por familia | Cumplido virtual con bandas documentadas |
 | RNF-005 | Fallas internas y watchdog | Cumplido virtual |
 

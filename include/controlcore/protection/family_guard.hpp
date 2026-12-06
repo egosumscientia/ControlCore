@@ -157,6 +157,12 @@ public:
         return output_;
     }
 
+    void apply_config(FamilyGuardConfig config) {
+        config.validate();
+        config_ = config;
+        phase_rms_.fill(0.0);
+    }
+
     bool reset() noexcept {
         if (!latched_) return true;
         latched_ = false;

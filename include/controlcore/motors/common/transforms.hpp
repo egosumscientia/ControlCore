@@ -3,6 +3,7 @@
 #include "constants.hpp"
 
 #include <cmath>
+#include <cstddef>
 
 namespace controlcore::motors {
 

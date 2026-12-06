@@ -1,6 +1,6 @@
 # Control multifamilia — B14-002
 
-**Versión:** 1.0 · **Estado:** Implementado y validado en simulación — 2026-12-06 · **Fase:** B14–B21 reabiertos (DEC-B21-002)  
+**Versión:** 1.1 · **Estado:** Implementado y validado en simulación; fase abierta por brechas — 2026-12-06 · **Fase:** B14–B21 reabiertos (DEC-B21-002)
 **Límites:** Parámetros reference-virtual. Sin datos de fabricante, hardware, PL/SIL, validación física ni aptitud industrial.
 
 ## 1. Alcance
@@ -23,6 +23,8 @@ Capa de control que cubre las siete familias de B7 y sus variantes, sobre la pla
 - `control::DriveOutput`: duty DC, modulación+ángulo o duties de fase según familia; referencias de velocidad, par, corriente y posición; estado válido/saturado.
 - `control::MotorController`: modos Idle/Speed/Position/Torque, límites, anti-windup, perfiles trapezoidales y transición segura a neutro ante realimentación inválida.
 - `protection::FamilyGuard`: pérdida/desequilibrio de fase (RMS), sobreevelocidad y pérdida de campo. Complementa, no sustituye, al supervisor B15.
+- `config::Configuration`: parámetros familiares (motor, variante, modo, límites, ganancias, perfil, V/f, campo, SRM) validados, versionados, autorizados, aplicados y auditados por B17; persistencia y recuperación desde PostgreSQL.
+- Diagnóstico de familia: eventos y alarmas del banco se publican por API y se persisten en `event_log`/`alarm_state` con identificadores propios.
 - `integration::FamilyBench`: compone planta B7, etapa B8, controlador, B15, guarda de familia y B16; inyección de fallas y registro de eventos/ alarmas.
 - `integration::MultiAxisGroup`: coordinación de ejes sobre bancos independientes, relación/offset, error de seguimiento, parada del grupo ante falla.
 
@@ -70,8 +72,8 @@ Además: posición DC a 2 rad con error ≤0,05 rad; pérdida de fase en inducci
 
 ## 6. Limitaciones virtuales demostradas
 
-- Paso a paso de 2 fases: el modelo B7 usa desplazamiento 2π/N (180°), por lo que el microstepping cuadratura no genera par neto; se usa paso completo. El microstepping está implementado y validado para ≥3 fases.
-- Regulación de velocidad síncrona y SRM con bandas más amplias (±25 %) que las familias DC/PMSM; requiere ajuste y validación física.
+- Paso a paso de 2 fases: el modelo B7 usa desplazamiento 2π/N (180°). La corrección a 90° y el lazo cerrado no logran seguimiento angular estable en el banco virtual; se conserva paso completo y se declara **brecha virtual** de B33.
+- Regulación de velocidad de inducción, síncrona y SRM con envolventes de ±20–25 %, no precisión de 5 %; se declaran brechas de precisión.
 - BLDC usa amplitud de modulación, no lazo de corriente de fase.
 - Inducción/síncrona en V/f; no se implementa FOC indirecto completo.
 - Sin datos de fabricante, identificación experimental, límites térmicos reales ni validación física.
@@ -81,4 +83,4 @@ Además: posición DC a 2 rad con error ≤0,05 rad; pérdida de fase en inducci
 - Reutilizado: B6 `PhysicalModel`/`SimulationEngine`, B7 modelos, B8 drives/puentes/inversores, B14 PI/perfil/envolvente, B15 supervisor, B16 estados/arbitraje, B18 EventLog/AlarmManager.
 - Nuevo: `control/` (types, modulation, position_profile, current_loop, controller), `protection/family_guard.hpp`, `integration/family_bench.hpp`, `integration/multi_axis.hpp`, `api/family_runtime.hpp`.
 - Sin duplicación de árbitro, supervisor, almacén de alarmas ni mapas de registros.
-- Riesgo pendiente: parámetros de familia aún no están integrados en el catálogo B17; el diagnóstico de familia no se persiste en PostgreSQL; ambas brechas se registran en la matriz.
+- B17 integra los parámetros familiares con autorización, aplicación verificada, auditoría y recuperación PostgreSQL. B18 persiste eventos y alarmas de familia. Riesgos pendientes: microstepping de 2 fases y precisión de inducción/síncrona/SRM.

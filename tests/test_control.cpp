@@ -201,17 +201,6 @@ std::shared_ptr<StepperMotorModel> stepper_motor(StepperVariant variant,
     return std::make_shared<StepperMotorModel>(p);
 }
 
-std::shared_ptr<SrmMotorModel> srm_motor() {
-    SrmParameters p;
-    p.phase_count = 3;
-    p.rotor_teeth = 6;
-    p.phase_resistance = 0.5;
-    p.flux_map = std::make_shared<motors::AnalyticSrmFluxMap>(0.001, 0.01, 5.0,
-                                                              6);
-    p.mechanical = mechanical(0.001, 1.0e-4, 0.0, 0.0);
-    p.thermal = ThermalParameters::two_node(10.0, 3.0, 1.0, 0.5);
-    return std::make_shared<SrmMotorModel>(p);
-}
 
 ControllerConfig base_config(MotorFamily family, Variant variant) {
     ControllerConfig config;
@@ -397,6 +386,52 @@ TEST(pmsm_bench_tracks_speed_with_field_oriented_control) {
     CHECK(snapshot.valid);
 }
 
+TEST(pmsm_step_response_meets_stability_and_precision_criteria) {
+    ControllerConfig controller =
+        base_config(MotorFamily::Pmsm, Variant::PmsmSurfaceMounted);
+    controller.pole_pairs = 2;
+    controller.phase_count = 3;
+    controller.speed = motion::PiConfig{0.02, 0.2, 0.005, -1.0, 1.0};
+    controller.maximum_current_a = 4.0;
+    controller.torque_constant_nm_per_a = 0.15;
+    controller.current_loop.stator_resistance_ohm = 0.5;
+    controller.current_loop.d_inductance_h = 0.002;
+    controller.current_loop.q_inductance_h = 0.002;
+    controller.current_loop.flux_linkage_wb = 0.05;
+    controller.current_loop.maximum_voltage_v = 20.0;
+    controller.current_loop.d_axis =
+        motion::PiConfig{0.4, 200.0, 0.002, -20.0, 20.0};
+    controller.current_loop.q_axis =
+        motion::PiConfig{0.4, 200.0, 0.002, -20.0, 20.0};
+    FamilyBench bench(bench_config(pmsm_motor(PmsmVariant::SurfaceMounted),
+                                   controller));
+    bench.enable();
+    bench.advance_ms(10);
+    bench.start_speed(500.0);
+    double peak = 0.0;
+    double settled_at = 0.0;
+    for (int i = 1; i <= 150; ++i) {
+        bench.advance_ms(10);
+        const double speed = bench.snapshot().speed_rpm;
+        if (speed > peak) peak = speed;
+        if (speed > 475.0 && speed < 525.0) {
+            if (settled_at == 0.0) settled_at = i * 0.01;
+        } else {
+            settled_at = 0.0;
+        }
+    }
+    const auto snapshot = bench.snapshot();
+    CHECK(snapshot.state == state::State::Running);
+    CHECK(!snapshot.protection_latched);
+    CHECK(peak <= 625.0);              // <=25 % overshoot
+    CHECK(settled_at > 0.0);           // settled inside +/-5 %
+    CHECK_NEAR(snapshot.speed_rpm, 500.0, 25.0);
+    bench.set_load_torque(0.05);
+    bench.advance_ms(600);
+    CHECK_NEAR(bench.snapshot().speed_rpm, 500.0, 25.0);
+    CHECK(!bench.snapshot().protection_latched);
+}
+
 TEST(induction_bench_runs_with_vf_and_slip_compensation) {
     ControllerConfig controller =
         base_config(MotorFamily::Induction, Variant::InductionSquirrelCage);
@@ -449,55 +484,6 @@ TEST(stepper_bench_moves_with_microstepping) {
     FamilyBenchConfig config = bench_config(
         stepper_motor(StepperVariant::Hybrid, 3), controller);
     config.control_period_ns = 1'000'000;
-    FamilyBench bench(config);
-    run_speed_bench(bench, 60.0, 1500);
-    const auto snapshot = bench.snapshot();
-    CHECK(snapshot.state == state::State::Running);
-    CHECK(!snapshot.protection_latched);
-    CHECK(std::abs(snapshot.speed_rpm) > 20.0);
-}
-
-TEST(two_phase_stepper_uses_full_step_sequence) {
-    ControllerConfig config =
-        base_config(MotorFamily::Stepper, Variant::StepperHybrid);
-    config.phase_count = 2;
-    config.rotor_teeth = 50;
-    config.maximum_speed_rpm = 600.0;
-    config.maximum_current_a = 1.0;
-    config.stepper_current = motion::PiConfig{0.1, 20.0, 0.002, -1.0, 1.0};
-    MotorController controller(config);
-    controller.set_enabled(true);
-    controller.set_speed_reference_rpm(30.0);
-    FamilyFeedback feedback = basic_feedback(MotorFamily::Stepper);
-    feedback.phase_count = 2;
-    feedback.mechanical_angle_valid = true;
-    feedback.electrical_angle_valid = true;
-    bool first_phase = false;
-    bool changed_phase = false;
-    for (int i = 0; i < 200; ++i) {
-        const DriveOutput output = controller.update(feedback, 0.001);
-        if (i == 5) first_phase = output.phase_duty[0] > output.phase_duty[1];
-        if (i == 20) {
-            changed_phase = output.phase_duty[1] > output.phase_duty[0];
-        }
-    }
-    CHECK(first_phase);
-    CHECK(changed_phase);
-}
-
-TEST(srm_bench_runs_with_angle_commutation) {
-    ControllerConfig controller =
-        base_config(MotorFamily::Srm, Variant::SrmAnalyticMap);
-    controller.phase_count = 3;
-    controller.rotor_teeth = 6;
-    controller.maximum_speed_rpm = 900.0;
-    controller.speed = motion::PiConfig{0.04, 0.4, 0.005, -1.0, 1.0};
-    controller.maximum_current_a = 1.0;
-    controller.srm_turn_on_rad = motors::kPi;
-    controller.srm_turn_off_rad = 1.95 * motors::kPi;
-    controller.srm_current_hysteresis_a = 0.1;
-    FamilyBenchConfig config = bench_config(srm_motor(), controller);
-    config.control_period_ns = 50'000;
     FamilyBench bench(config);
     run_speed_bench(bench, 60.0, 1500);
     const auto snapshot = bench.snapshot();

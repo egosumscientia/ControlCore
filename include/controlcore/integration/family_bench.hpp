@@ -224,6 +224,20 @@ public:
     [[nodiscard]] const state::CommandArbiter& commands() const noexcept {
         return commands_;
     }
+    bool apply_thresholds(const protection::ProtectionThresholds& thresholds) {
+        return supervisor_.apply_thresholds(thresholds);
+    }
+    [[nodiscard]] const protection::ProtectionThresholds& thresholds()
+        const noexcept {
+        return supervisor_.thresholds();
+    }
+    bool apply_controller_config(control::ControllerConfig config) {
+        return controller_.apply_config(std::move(config));
+    }
+    void apply_guard_config(protection::FamilyGuardConfig config) {
+        guard_.apply_config(config);
+    }
+
     [[nodiscard]] const protection::ProtectionOutput& protection() const noexcept {
         return status_;
     }
@@ -234,6 +248,9 @@ public:
         return events_;
     }
     [[nodiscard]] const diagnostics::AlarmManager& alarms() const noexcept {
+        return alarms_;
+    }
+    [[nodiscard]] diagnostics::AlarmManager& alarms() noexcept {
         return alarms_;
     }
     [[nodiscard]] const control::FamilyFeedback& feedback() const noexcept {

@@ -59,6 +59,29 @@ class PostgresStore:
             self.last_error = str(error)
             return False
 
+    def latest_configuration_frame(self) -> str:
+        try:
+            with self._connect() as connection:
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        """
+                        SELECT payload, sha256 FROM config_version
+                        ORDER BY version DESC LIMIT 1
+                        """
+                    )
+                    row = cursor.fetchone()
+                    if row is None:
+                        return ""
+                    payload, sha256 = row
+                    if isinstance(payload, bytes):
+                        payload = payload.decode("utf-8")
+                    if isinstance(sha256, bytes):
+                        sha256 = sha256.decode("utf-8")
+                    return f"{payload}sha256={sha256}\n"
+        except Exception as error:  # pragma: no cover - environment dependent
+            self.last_error = str(error)
+            return ""
+
     def configuration_versions(self, limit: int = 50) -> list[dict[str, Any]]:
         try:
             with self._connect() as connection:

@@ -1,7 +1,7 @@
 # Validación virtual integral — B21-002
 
-**Versión:** 1.0 · **Fecha:** 2026-12-06 · **Fase:** B21 reabierto / Fase III-B (DEC-B21-002)  
-**Estado:** Evidencia ejecutada. **La fase virtual integral no se declara completa**: existen brechas virtuales documentadas en §6.  
+**Versión:** 1.1 · **Fecha:** 2026-12-06 · **Fase:** B21 reabierto / Fase III-B (DEC-B21-002)
+**Estado:** Evidencia ejecutada y ampliada. **La fase virtual integral no se declara completa**: persisten brechas en §6.
 **Límites:** Sin validación física, industrial, PL/SIL, conformidad normativa ni aceptación de riesgos.
 
 ## 1. Alcance ejecutado
@@ -12,11 +12,11 @@ Se validaron en simulación: siete familias B7 y dieciséis variantes; control d
 
 | Evidencia | Alcance | Resultado |
 |---|---|---|
-| `make test` (C++) | B6–B21 existentes + control, protocolos, plataformas, catálogo multifamilia | 226 casos / 2217 comprobaciones, 0 fallos |
+| `make test` (C++) | B6–B21 existentes + control, protocolos TCP, PROFINET, plataformas, catálogo multifamilia | 229 casos / 2255 comprobaciones, 0 fallos |
 | `tests/test_postgres.cpp` | PostgreSQL 18.7 real aislado | 42 comprobaciones, 0 fallos |
-| `api/tests/test_api.py` | API, incluidas rutas multifamilia y pérdida de fase | 14 pruebas |
+| `api/tests/test_api.py` | API y rechazo de cambio de familia en modo degradado | 13 pruebas |
 | `api/tests/test_b21.py` | Prioridad de protección, encoder y determinismo | 3 pruebas |
-| `api/tests/test_postgres_api.py` | Persistencia PostgreSQL de la API | 1 prueba |
+| `api/tests/test_postgres_api.py` | Persistencia, autorización, auditoría, recuperación, eventos/alarmas de familia y pérdida de fase | 2 pruebas |
 | `ui/src/__tests__` | UI, incluida pestaña Multifamilia | 7 pruebas |
 | `ui/e2e` (Playwright) | Flujos de operador, técnico, administrador y banco multifamilia | 5 pruebas |
 
@@ -42,14 +42,13 @@ Las velocidades observadas y bandas aceptadas están en `criterios-aceptacion-fa
 
 | Brecha | Impacto | Tratamiento |
 |---|---|---|
-| Catálogo B17 sin parámetros específicos por familia | Configuración multifamilia no persistida ni auditada por B17 | Mantener abierta; implementar catálogo y migración antes del cierre |
-| Eventos/alarmas de familia no persistidos en PostgreSQL | Diagnóstico multifamilia solo en memoria del banco | Mantener abierta; integrar B18 con contexto de familia |
-| Modbus TCP sin transporte socket en producto | Protocolo ejecutado en proceso, no sobre red real | Mantener abierta; transporte TCP y pruebas de red |
-| PROFINET RT emulado a nivel de trama | Sin raw socket, RT_CLASS, IRT ni GSDML | Mantener abierta; verificación física/protocolo |
-| OPC UA como subconjunto | Sin políticas cifradas, suscripciones, métodos ni interop | Mantener abierta; pila/conformance |
-| Paso a paso de 2 fases sin microstepping | Modelo B7 usa 2π/N; se usa paso completo | Documentado; requiere revisión de modelo o variante |
-| Bandas síncrona/SRM amplias | Regulación virtual menos precisa | Ajuste y validación física pendientes |
-| BLDC sin lazo de corriente de fase; inducción/síncrona V/f | Menor calidad de control que FOC completo | Mejora virtual pendiente |
+| Microstepping y seguimiento angular de paso a paso de 2 fases | Modelo B7 usa 2π/N; la corrección a 90° no logra seguimiento estable | Mantener abierta; rediseño de modelo/controlador |
+| Inducción/síncrona/SRM sin precisión de 5 % | Envolventes de ±20–25 %, no prestación de control preciso | Mantener abierta; FOC/trim y ajuste |
+| PROFINET raw/IRT/GSDML | Sin Ethernet físico, RT_CLASS, IRT ni conformance | Verificación física/protocolo |
+| OPC UA como subconjunto | Sin políticas cifradas, suscripciones, métodos ni interop de terceros | Pila/conformance |
+| BLDC sin lazo de corriente de fase | Menor calidad que FOC completo | Mejora virtual pendiente |
+
+**Cerradas en esta iteración:** parámetros familiares B17 con validación/autorización/aplicación/auditoría/recuperación PostgreSQL; eventos y alarmas de familia persistidos y visibles por API/UI; Modbus TCP y OPC UA sobre socket TCP real; PROFINET controlador-dispositivo con IO cíclica y DCP.
 
 ## 7. Límites físicos separados
 
@@ -57,4 +56,4 @@ Requieren hardware, instrumentación, herramientas propietarias o evaluación no
 
 ## 8. Estado de la fase
 
-**Fase III-B: abierta.** La implementación y la evidencia cubren las capacidades enumeradas, pero las brechas de §6 impiden declarar la fase virtual integral completa. No se inicia B22, no se compran componentes, no se energiza equipo y no se ejecuta integración física.
+**Fase III-B: abierta.** B17/B18 y el transporte TCP se completaron; el microstepping de 2 fases y la precisión de inducción/síncrona/SRM, junto con las pilas completas PROFINET/OPC UA, impiden declarar la fase virtual integral completa. No se inicia B22, no se compran componentes, no se energiza equipo y no se ejecuta integración física.

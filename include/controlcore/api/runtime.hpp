@@ -1,5 +1,6 @@
 #pragma once
 
+#include "controlcore/api/family_runtime.hpp"
 #include "controlcore/communication/task.hpp"
 #include "controlcore/config/audit.hpp"
 #include "controlcore/config/central.hpp"
@@ -39,9 +40,107 @@ public:
         if (!load.valid) {
             throw std::runtime_error("unable to load configuration");
         }
+        if (!family_.configure(manager_.configuration())) {
+            throw std::runtime_error("unable to apply family configuration");
+        }
         control_.boot(0, manager_.configuration_valid(), true);
         advance_ms(20);
         set_communication_available(true);
+    }
+
+    [[nodiscard]] std::vector<std::map<std::string, std::string>> families()
+        const {
+        return family_.families();
+    }
+
+    [[nodiscard]] std::map<std::string, std::string> family_snapshot() const {
+        return family_.snapshot();
+    }
+
+    // Family/variant selection is a B17 change: it is validated, authorized,
+    // audited, persisted and applied through the composite target.
+    std::map<std::string, std::string> family_select(
+        const std::string& family, const std::string& variant,
+        const std::string& identity, int role, const std::string& reason,
+        const std::string& authorization_id) {
+        const int family_value = family_code(family);
+        const int variant_value = variant_code_of(variant);
+        if (family_value < 0 || variant_value < 0) {
+            throw std::invalid_argument("unknown family/variant");
+        }
+        config::ChangeRequest request;
+        request.actor = make_actor(identity, role);
+        request.reason = reason;
+        request.authorization_id = authorization_id;
+        request.authorized = !authorization_id.empty();
+        request.current_state = control_.state_machine().state();
+        request.now_ns = now_ns_;
+        request.updates.push_back(
+            {config::ParameterId::FamilyMotor, static_cast<double>(family_value)});
+        request.updates.push_back(
+            {config::ParameterId::FamilyVariant,
+             static_cast<double>(variant_value)});
+        const config::ChangeOutcome outcome = configuration_task_.submit(request);
+        std::map<std::string, std::string> result;
+        result["accepted"] = outcome.accepted() ? "true" : "false";
+        result["rejection"] = config::rejection_name(outcome.rejection);
+        if (outcome.accepted()) {
+            advance_ms(1);
+            result = family_.snapshot();
+            result["accepted"] = "true";
+            result["version"] = std::to_string(outcome.version);
+            result["hash"] = outcome.configuration_hash;
+        }
+        return result;
+    }
+
+    [[nodiscard]] std::map<std::string, std::string> family_command(
+        const std::string& type, double reference_rpm) {
+        return family_.command(type, reference_rpm);
+    }
+
+    void family_advance_ms(int milliseconds) {
+        family_.advance_ms(milliseconds);
+    }
+
+    void family_set_speed(double rpm) { family_.set_speed_reference(rpm); }
+    void family_set_position(double position_rad) {
+        family_.set_position_reference(position_rad);
+    }
+    void family_set_torque(double torque_nm) {
+        family_.set_torque_reference(torque_nm);
+    }
+    void family_inject_fault(const std::string& fault, bool active) {
+        family_.inject_fault(fault, active);
+    }
+    void family_clear_faults() { family_.clear_faults(); }
+    [[nodiscard]] std::vector<std::map<std::string, std::string>>
+    family_events() const {
+        return family_.events();
+    }
+    [[nodiscard]] std::vector<std::map<std::string, std::string>>
+    family_alarms() const {
+        return family_.alarms();
+    }
+    bool family_acknowledge_alarm(const std::string& id,
+                                  const std::string& identity, int role) {
+        return family_.acknowledge_alarm(id, identity, role);
+    }
+
+    // Restores a previously persisted B17 frame (for example from PostgreSQL)
+    // into the local dual-slot store and applies it with verification.
+    bool import_configuration(const std::string& frame) {
+        config::Configuration parsed;
+        std::string error;
+        if (!config::Configuration::parse_frame(frame, parsed, error)) {
+            throw std::invalid_argument(error);
+        }
+        const config::DualSlotStore::CommitResult commit = store_.commit(parsed);
+        if (!commit.success) return false;
+        const config::LoadOutcome load = configuration_task_.initialize(now_ns_);
+        if (!load.valid) return false;
+        control_.set_configuration_valid(true);
+        return true;
     }
 
     void advance_ms(int milliseconds) {
@@ -383,7 +482,13 @@ public:
         result["configurations"] = configuration_frames();
         result["audit"] = audit();
         result["events"] = events();
+        for (auto& item : family_.events()) {
+            result["events"].push_back(std::move(item));
+        }
         auto alarms_data = alarms();
+        for (auto& item : family_.alarms()) {
+            alarms_data.push_back(std::move(item));
+        }
         result["alarms"] = std::move(alarms_data);
         return result;
     }
@@ -483,6 +588,32 @@ private:
         std::int32_t last_count_ = 0;
     };
 
+    class CompositeTarget final : public config::RuntimeConfigurationTarget {
+    public:
+        CompositeTarget(integration::ControlTaskRuntimeTarget& control,
+                        FamilyRuntime& family)
+            : control_target_(control), family_(family) {}
+
+        [[nodiscard]] state::State state() const override {
+            return control_target_.state();
+        }
+        bool apply(const config::Configuration& configuration) override {
+            return control_target_.apply(configuration) &&
+                   family_.configure(configuration);
+        }
+        bool verify(const config::Configuration& configuration) override {
+            return control_target_.verify(configuration) &&
+                   family_.verify(configuration);
+        }
+        void set_configuration_valid(bool valid) override {
+            control_target_.set_configuration_valid(valid);
+        }
+
+    private:
+        integration::ControlTaskRuntimeTarget& control_target_;
+        FamilyRuntime& family_;
+    };
+
     class AvailabilityCentral final : public config::CentralPersistence {
     public:
         [[nodiscard]] bool available() override {
@@ -513,6 +644,29 @@ private:
         if (type == "disable") return state::CommandType::Disable;
         if (type == "reset") return state::CommandType::Reset;
         throw std::invalid_argument("unknown command type: " + type);
+    }
+
+    [[nodiscard]] static int family_code(const std::string& family) {
+        if (family == "dc") return 0;
+        if (family == "bldc") return 1;
+        if (family == "pmsm") return 2;
+        if (family == "induction") return 3;
+        if (family == "synchronous") return 4;
+        if (family == "stepper") return 5;
+        if (family == "srm") return 6;
+        return -1;
+    }
+
+    [[nodiscard]] static int variant_code_of(const std::string& variant) {
+        static const char* names[] = {
+            "pmdc", "separately_excited", "shunt", "series",
+            "trapezoidal", "spm", "ipm", "squirrel_cage", "wound_rotor",
+            "salient", "cylindrical", "hybrid", "permanent_magnet",
+            "variable_reluctance", "analytic_map", "tabulated_map"};
+        for (int i = 0; i < 16; ++i) {
+            if (variant == names[i]) return i;
+        }
+        return -1;
     }
 
     [[nodiscard]] static config::Actor make_actor(const std::string& identity,
@@ -678,13 +832,15 @@ private:
         encoder_, actuation_, analog_, motion::SpeedLoopConfig{},
         motion::MtConfig{}, protection::ProtectionThresholds{},
         supervision_sensors(), sensor_health()};
-    integration::ControlTaskRuntimeTarget target_{control_};
+    integration::ControlTaskRuntimeTarget control_target_{control_};
+    FamilyRuntime family_;
+    CompositeTarget target_{control_target_, family_};
     config::MemoryNvStorage storage_;
     config::DualSlotStore store_{storage_};
     config::AuditLog audit_;
     AvailabilityCentral central_;
     config::ConfigurationManager manager_{store_, audit_, central_, &target_};
-    integration::ConfigurationTask configuration_task_{manager_, target_};
+    integration::ConfigurationTask configuration_task_{manager_, control_target_};
     diagnostics::DiagnosticsTask diagnostics_{control_, &manager_};
     communication::CommunicationTask communication_{control_, &diagnostics_,
                                                      &manager_};

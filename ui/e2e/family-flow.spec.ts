@@ -9,6 +9,8 @@ test("admin runs the multifamily virtual bench and observes family protection", 
   await expect(
     page.getByRole("heading", { name: "Banco multifamilia B7/B8/B14–B16" }),
   ).toBeVisible();
+  await page.getByLabel("Motivo").fill("B17 Playwright family selection");
+  await page.getByLabel("Autorización", { exact: true }).fill("AUTH-FAMILY-PW");
   await page.getByLabel("Variante").selectOption("induction:squirrel_cage");
   await page.getByLabel("Referencia (rpm)").fill("500");
   await page.getByRole("button", { name: "Habilitar" }).click();

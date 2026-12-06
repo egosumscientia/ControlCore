@@ -164,6 +164,35 @@ public:
         }
     }
 
+    // B17 application point. Family and variant changes require rebuilding the
+    // bench; this method only accepts an in-place update of the same machine.
+    bool apply_config(ControllerConfig config) {
+        try {
+            config.validate();
+        } catch (const std::invalid_argument&) {
+            return false;
+        }
+        if (config.family != config_.family || config.variant != config_.variant ||
+            config.pole_pairs != config_.pole_pairs ||
+            config.phase_count != config_.phase_count ||
+            config.rotor_teeth != config_.rotor_teeth) {
+            return false;
+        }
+        const ControlMode mode = config.mode;
+        config_ = std::move(config);
+        config_.mode = mode;
+        speed_pi_ = motion::PiController(config_.speed);
+        position_.set_config(config_.position_profile);
+        current_loop_ = CurrentLoop(config_.current_loop);
+        stepper_loops_.clear();
+        stepper_loops_.reserve(config_.phase_count);
+        for (std::uint8_t k = 0; k < config_.phase_count; ++k) {
+            stepper_loops_.emplace_back(config_.stepper_current);
+        }
+        reset_integrators();
+        return true;
+    }
+
     void set_speed_reference_rpm(double rpm) {
         if (!std::isfinite(rpm)) {
             throw std::invalid_argument("invalid speed reference");

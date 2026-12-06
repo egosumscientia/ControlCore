@@ -74,6 +74,8 @@ class LabCommunicationRequest(BaseModel):
 class FamilySelectRequest(BaseModel):
     family: str
     variant: str
+    reason: str = ""
+    authorization_id: str = ""
 
 
 class FamilyCommandRequest(BaseModel):
@@ -472,14 +474,28 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         session: dict[str, Any] = Depends(require_role("technician")),
     ) -> dict[str, Any]:
         try:
-            return current_service(request).family_select(
-                payload.family, payload.variant
+            result = current_service(request).family_select(
+                payload.family,
+                payload.variant,
+                session["username"],
+                session["role_level"],
+                payload.reason,
+                payload.authorization_id,
             )
         except ValueError as error:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail={"code": "UNKNOWN_FAMILY", "message": str(error)},
             ) from error
+        if not result.get("accepted"):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "code": "FAMILY_CHANGE_REJECTED",
+                    "message": result.get("rejection", "rejected"),
+                },
+            )
+        return result
 
     @app.post("/api/v1/lab/family/command")
     def family_command(

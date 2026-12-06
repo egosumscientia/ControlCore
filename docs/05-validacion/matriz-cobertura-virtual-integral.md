@@ -1,7 +1,7 @@
 # Matriz de cobertura virtual integral — Fase III-B
 
-**Versión:** 1.0 · **Fecha:** 2026-12-06 · **Decisión:** DEC-B21-002  
-**Estado:** Cobertura virtual ejecutada; brechas virtuales abiertas; fase no cerrada.  
+**Versión:** 1.1 · **Fecha:** 2026-12-06 · **Decisión:** DEC-B21-002
+**Estado:** Cobertura virtual ejecutada; brechas virtuales abiertas; fase no cerrada.
 **Límites:** No declara conformidad, PL/SIL, aptitud industrial ni validación física.
 
 ## 1. Criterio de lectura
@@ -28,8 +28,8 @@
 | Protecciones B15 | supervisor reutilizado | `test_protection`, `test_family_runtime` | Verificado virtual |
 | Guarda de familia | `protection/family_guard.hpp` | `test_control`, `test_family_runtime` | Pérdida de fase/sobreevelocidad/latido |
 | Estados/comandos B16 | `state/` reutilizado | `test_state`, `test_control` | Verificado virtual |
-| Configuración B17 multifamilia | no extendida | — | **Brecha** |
-| Diagnóstico B18 multifamilia persistido | no extendido | — | **Brecha** |
+| Configuración B17 multifamilia | `config/parameter.hpp`, `api/family_runtime.hpp`, `api/runtime.hpp` | `test_config`, API/PostgreSQL | Verificado: validación, autorización, aplicación, auditoría y recuperación |
+| Diagnóstico B18 multifamilia persistido | `alarm.hpp`, `family_runtime.hpp`, `persistence.py` | API/PostgreSQL, UI | Verificado: eventos/alarmas de familia en `event_log`/`alarm_state` |
 | Multieje | `integration/multi_axis.hpp` | `test_control` | Verificado virtual |
 
 ## 3. Protocolos y plataformas
@@ -38,9 +38,9 @@
 |---|---|---|---|
 | Ethernet II/FCS | `communication/ethernet.hpp` | `test_protocols` | Verificado virtual |
 | IPv4/UDP/TCP codec | `ethernet.hpp` | `test_protocols` | Verificado virtual |
-| Modbus TCP servidor/cliente | `modbus_tcp.hpp` | `test_protocols`, `test_platform` | Verificado en proceso; socket pendiente |
-| PROFINET RT/DCP | `profinet.hpp` | `test_protocols`, `test_platform` | Emulado a nivel de trama; físico pendiente |
-| OPC UA sesión/Read/Write/Browse | `opcua.hpp` | `test_protocols`, `test_platform` | Subconjunto verificado; pila completa pendiente |
+| Modbus TCP servidor/cliente | `modbus_tcp.hpp`, `tcp_socket.hpp` | `test_protocols`, `test_platform` | Verificado sobre socket TCP real |
+| PROFINET RT/DCP | `profinet.hpp` | `test_protocols`, `test_platform` | Controlador-dispositivo virtual con IO/DCP/watchdog; raw/IRT pendiente |
+| OPC UA sesión/Read/Write/Browse | `opcua.hpp`, `tcp_socket.hpp` | `test_protocols`, `test_platform` | Subconjunto verificado sobre TCP real; pila completa pendiente |
 | ESP32-S3 arquitectura A | `platform/virtual_controller.hpp` | `test_platform` | Verificado virtual |
 | S7-1200 G2 arquitectura B | `platform/virtual_controller.hpp` | `test_platform` | Verificado virtual |
 | Híbrida C + heartbeat | `HybridArchitecture` | `test_platform` | Verificado virtual; parada segura |
@@ -57,7 +57,7 @@
 | Accionamiento → planta B7/B8 | `family_bench.hpp` | Verificado |
 | Realimentación → control | lazos cerrados por familia | Verificado |
 | Protección → estado → parada | `test_control`, `test_family_runtime`, API/Playwright | Verificado |
-| Diagnóstico/eventos | EventLog/AlarmManager del banco | En memoria; persistencia **brecha** |
+| Diagnóstico/eventos | EventLog/AlarmManager + PG | Verificado hasta UI/API/PostgreSQL |
 
 ## 5. Requisitos
 
@@ -65,15 +65,15 @@ La matriz de los 53 requisitos de B21 se conserva en `matriz-cumplimiento-B21.md
 
 ## 6. Brechas virtuales
 
-1. Catálogo de configuración B17 específico por familia y su persistencia.
-2. Persistencia PostgreSQL de eventos/alarmas de familia.
-3. Transporte TCP real para Modbus TCP.
-4. PROFINET RT sobre raw socket/IRT y GSDML.
-5. OPC UA con seguridad, suscripciones, métodos e interoperabilidad.
-6. Microstepping de paso a paso de 2 fases (convención B7 2π/N).
-7. Ajuste fino de síncrona/SRM y lazo de corriente de fase BLDC.
-8. Validación física, instrumentación, herramientas propietarias y evaluación normativa.
+1. Microstepping y seguimiento angular de paso a paso de 2 fases (convención B7 2π/N).
+2. Precisión de inducción/síncrona/SRM (envolventes de ±20–25 %, no 5 %).
+3. PROFINET RT sobre raw socket/IRT y GSDML.
+4. OPC UA con seguridad, suscripciones, métodos e interoperabilidad de terceros.
+5. Lazo de corriente de fase BLDC.
+6. Validación física, instrumentación, herramientas propietarias y evaluación normativa.
+
+**Cerradas:** configuración B17 multifamilia persistente; diagnóstico B18 persistido; transporte TCP real para Modbus TCP y OPC UA; interoperabilidad virtual controlador-dispositivo PROFINET.
 
 ## 7. Conclusión
 
-La cobertura virtual ejecutable es sustancial y trazable, pero **la fase virtual integral no se declara completa** mientras las brechas 1–7 permanezcan abiertas. La fase física B22–B32 está suspendida y no se ha iniciado ninguna adquisición, energización o prueba física.
+La cobertura virtual ejecutable es sustancial y trazable, pero **la fase virtual integral no se declara completa** mientras las brechas 1–5 permanezcan abiertas. Las brechas 3–4 requieren pila/protocolo completo o entorno físico; 1–2 son virtuales y 5 es una mejora de control. La fase física B22–B32 está suspendida y no se ha iniciado ninguna adquisición, energización o prueba física.

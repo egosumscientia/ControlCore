@@ -164,3 +164,124 @@ def test_postgres_health_config_audit_events_alarms_and_append_only():
             )
             with pytest.raises(Exception):
                 cursor.execute("UPDATE event_log SET code='tampered'")
+
+
+def test_postgres_family_configuration_audit_recovery_and_phase_loss():
+    user_directory.reset()
+    session_store.clear()
+    access_log.clear()
+    service = RuntimeService(autostep=False)
+    assert service.db_available
+    app = create_app(service)
+    with TestClient(app) as client:
+        technician = login(client, "technician")
+        admin = login(client, "admin")
+        selected = client.post(
+            "/api/v1/lab/family/select",
+            headers=headers(technician),
+            json={
+                "family": "pmsm",
+                "variant": "spm",
+                "reason": "PG family selection",
+                "authorization_id": "AUTH-PG-FAMILY",
+            },
+        )
+        assert selected.status_code == 200, selected.text
+        assert selected.json()["family"] == "pmsm"
+        assert selected.json()["accepted"] is True
+        client.post(
+            "/api/v1/lab/family/command",
+            headers=headers(technician),
+            json={"type": "enable", "reference_rpm": 0},
+        )
+        client.post(
+            "/api/v1/lab/family/command",
+            headers=headers(technician),
+            json={"type": "start", "reference_rpm": 500},
+        )
+        family = client.post(
+            "/api/v1/lab/family/advance",
+            headers=headers(technician),
+            json={"milliseconds": 1200},
+        ).json()
+        assert family["state"] == "RUNNING"
+        assert abs(family["speed_rpm"] - 500.0) < 25.0
+
+        induction = client.post(
+            "/api/v1/lab/family/select",
+            headers=headers(technician),
+            json={
+                "family": "induction",
+                "variant": "squirrel_cage",
+                "reason": "PG family selection",
+                "authorization_id": "AUTH-PG-FAMILY",
+            },
+        )
+        assert induction.status_code == 200, induction.text
+        client.post(
+            "/api/v1/lab/family/command",
+            headers=headers(technician),
+            json={"type": "enable", "reference_rpm": 0},
+        )
+        client.post(
+            "/api/v1/lab/family/command",
+            headers=headers(technician),
+            json={"type": "start", "reference_rpm": 500},
+        )
+        client.post(
+            "/api/v1/lab/family/advance",
+            headers=headers(technician),
+            json={"milliseconds": 1000},
+        )
+        client.post(
+            "/api/v1/lab/family/fault",
+            headers=headers(admin),
+            json={"fault": "phase_loss", "active": True},
+        )
+        final = client.post(
+            "/api/v1/lab/family/advance",
+            headers=headers(technician),
+            json={"milliseconds": 400},
+        ).json()
+        assert final["state"] == "FAULT"
+        assert final["family_fault"] == "PhaseLoss"
+        assert final["family_latched"] is True
+
+        audit = client.get("/api/v1/audit", headers=headers(technician)).json()
+        assert any(item["parameter"] == "family_motor" for item in audit)
+        events = client.get("/api/v1/events", headers=headers(technician)).json()
+        assert any(str(item["correlation"]).startswith("family:") for item in events)
+        alarms = client.get("/api/v1/alarms", headers=headers(technician)).json()
+        family_alarms = [item for item in alarms if item["id"].startswith("family-")]
+        assert family_alarms
+        acknowledged = client.post(
+            f"/api/v1/alarms/{family_alarms[0]['id']}/ack",
+            headers=headers(admin),
+        )
+        assert acknowledged.status_code == 200, acknowledged.text
+
+    # A new API process must recover the persisted family configuration.
+    user_directory.reset()
+    session_store.clear()
+    access_log.clear()
+    recovered_service = RuntimeService(autostep=False)
+    recovered = recovered_service.family_state()
+    assert recovered["family"] == "induction"
+    assert recovered["variant"] == "squirrel_cage"
+
+    with psycopg.connect(PG_URI, autocommit=True) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT parameter FROM config_audit WHERE parameter IN "
+                "('family_motor','family_variant')"
+            )
+            rows = cursor.fetchall()
+            assert len(rows) >= 2
+            cursor.execute(
+                "SELECT count(*) FROM event_log WHERE correlation LIKE 'family:%'"
+            )
+            assert cursor.fetchone()[0] > 0
+            cursor.execute(
+                "SELECT count(*) FROM alarm_state WHERE id LIKE 'family-%'"
+            )
+            assert cursor.fetchone()[0] > 0

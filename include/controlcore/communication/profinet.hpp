@@ -269,6 +269,19 @@ public:
         return lost_cycles_;
     }
 
+    [[nodiscard]] ProfinetDcpMessage dcp_identify(
+        const std::string& station_name, const Ipv4Address& ip,
+        const Ipv4Address& netmask, const Ipv4Address& gateway) const {
+        ProfinetDcpMessage message;
+        message.service_id = 0x05;
+        message.service_type = 0x01;  // response
+        message.station_name = station_name;
+        message.ip = ip;
+        message.netmask = netmask;
+        message.gateway = gateway;
+        return message;
+    }
+
 private:
     void apply_safe_output() {
         if (output_image_ != safe_output_) ++lost_cycles_;
@@ -285,6 +298,105 @@ private:
     std::int64_t last_consume_ns_ = 0;
     bool data_valid_ = false;
     std::uint64_t lost_cycles_ = 0;
+};
+
+// PROFINET IO controller (RT_CLASS_1 virtual subset). It produces cyclic
+// output frames and consumes device input frames. The virtual network below
+// connects it to one device; no raw Ethernet or IRT is implied.
+struct ProfinetControllerConfig {
+    std::uint16_t frame_id = kProfinetRtFrameIdBase;
+    std::size_t output_size = 8;
+    std::size_t input_size = 8;
+    std::int64_t watchdog_ns = 100'000'000;
+};
+
+class ProfinetIoController {
+public:
+    explicit ProfinetIoController(ProfinetControllerConfig config)
+        : config_(config),
+          output_image_(config.output_size, 0),
+          input_image_(config.input_size, 0) {
+        if (config_.output_size == 0 || config_.input_size == 0 ||
+            config_.watchdog_ns <= 0) {
+            throw std::invalid_argument("invalid PROFINET controller config");
+        }
+    }
+
+    [[nodiscard]] ProfinetRtFrame produce(std::int64_t now_ns) {
+        ProfinetRtFrame frame;
+        frame.frame_id = config_.frame_id;
+        frame.cycle_counter = cycle_++;
+        frame.data_status = 0x35;
+        frame.io_data = output_image_;
+        last_produce_ns_ = now_ns;
+        return frame;
+    }
+
+    bool consume(const ProfinetRtFrame& frame, std::int64_t now_ns) {
+        if (frame.frame_id != config_.frame_id) return false;
+        if (frame.io_data.size() != config_.input_size) return false;
+        last_consume_ns_ = now_ns;
+        input_image_ = frame.io_data;
+        data_valid_ = frame.data_valid();
+        return true;
+    }
+
+    void tick(std::int64_t now_ns) {
+        if (last_consume_ns_ != 0 &&
+            now_ns - last_consume_ns_ > config_.watchdog_ns) {
+            data_valid_ = false;
+        }
+    }
+
+    [[nodiscard]] std::vector<std::uint8_t>& output_image() noexcept {
+        return output_image_;
+    }
+    [[nodiscard]] const std::vector<std::uint8_t>& input_image() const noexcept {
+        return input_image_;
+    }
+    [[nodiscard]] bool data_valid() const noexcept { return data_valid_; }
+    [[nodiscard]] const ProfinetControllerConfig& config() const noexcept {
+        return config_;
+    }
+
+private:
+    ProfinetControllerConfig config_;
+    std::vector<std::uint8_t> output_image_;
+    std::vector<std::uint8_t> input_image_;
+    std::uint16_t cycle_ = 0;
+    bool data_valid_ = false;
+    std::int64_t last_produce_ns_ = 0;
+    std::int64_t last_consume_ns_ = 0;
+};
+
+// Virtual PROFINET link. It performs the cyclic exchange and DCP identify
+// in-process so both endpoints are real protocol implementations, not a
+// predefined result. Raw-socket transmission remains a physical-phase gap.
+class ProfinetVirtualNetwork {
+public:
+    ProfinetVirtualNetwork(ProfinetIoController& controller,
+                           ProfinetIoDevice& device)
+        : controller_(controller), device_(device) {}
+
+    bool exchange(std::int64_t now_ns) {
+        const ProfinetRtFrame output = controller_.produce(now_ns);
+        const bool consumed = device_.consume(output, now_ns);
+        const ProfinetRtFrame input = device_.produce(now_ns);
+        const bool received = controller_.consume(input, now_ns);
+        controller_.tick(now_ns);
+        device_.tick(now_ns);
+        return consumed && received;
+    }
+
+    [[nodiscard]] ProfinetDcpMessage commission(
+        const std::string& station_name, const Ipv4Address& ip,
+        const Ipv4Address& netmask, const Ipv4Address& gateway) const {
+        return device_.dcp_identify(station_name, ip, netmask, gateway);
+    }
+
+private:
+    ProfinetIoController& controller_;
+    ProfinetIoDevice& device_;
 };
 
 }  // namespace controlcore::communication

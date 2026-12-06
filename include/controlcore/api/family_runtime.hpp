@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../config/configuration.hpp"
 #include "../diagnostics/task.hpp"
 #include "../integration/family_bench.hpp"
 #include "../motors/bldc/bldc_motor.hpp"
@@ -51,6 +52,162 @@ public:
         variant_ = variant;
         label_ = entry->label;
         return true;
+    }
+
+    // B17 application point. The configuration is already validated and
+    // authorized by ConfigurationManager; this method maps the family
+    // parameters onto the bench and verifies the applied values.
+    bool configure(const config::Configuration& configuration) {
+        const int family_code = static_cast<int>(
+            configuration.value(config::ParameterId::FamilyMotor));
+        const int variant_code = static_cast<int>(
+            configuration.value(config::ParameterId::FamilyVariant));
+        if (variant_code < 0 ||
+            static_cast<std::size_t>(variant_code) >= catalog().size()) {
+            return false;
+        }
+        const CatalogEntry& entry = catalog()[static_cast<std::size_t>(variant_code)];
+        if (family_code != family_code_of(entry.family)) return false;
+        if (entry.family != family_ || entry.variant != variant_) {
+            (void)select(entry.family, entry.variant);
+        }
+        control::ControllerConfig controller = bench_->controller().config();
+        controller.speed.kp = configuration.value(config::ParameterId::FamilySpeedKp);
+        controller.speed.ki = configuration.value(config::ParameterId::FamilySpeedKi);
+        controller.speed.tracking_time_s =
+            configuration.value(config::ParameterId::AntiwindupS);
+        controller.maximum_current_a =
+            configuration.value(config::ParameterId::FamilyMaxCurrentA);
+        controller.maximum_speed_rpm =
+            configuration.value(config::ParameterId::FamilyMaxSpeedRpm);
+        controller.position_gain_rad_s_per_rad =
+            configuration.value(config::ParameterId::FamilyPositionGain);
+        controller.position_profile.maximum_speed_rad_s =
+            configuration.value(config::ParameterId::FamilyPositionMaxSpeed);
+        controller.position_profile.acceleration_rad_s2 =
+            configuration.value(config::ParameterId::FamilyPositionAccel);
+        controller.position_profile.deceleration_rad_s2 =
+            configuration.value(config::ParameterId::FamilyPositionAccel);
+        controller.current_loop.d_axis.kp =
+            configuration.value(config::ParameterId::FamilyCurrentKp);
+        controller.current_loop.d_axis.ki =
+            configuration.value(config::ParameterId::FamilyCurrentKi);
+        controller.current_loop.q_axis.kp =
+            configuration.value(config::ParameterId::FamilyCurrentKp);
+        controller.current_loop.q_axis.ki =
+            configuration.value(config::ParameterId::FamilyCurrentKi);
+        controller.field_current_reference_a =
+            configuration.value(config::ParameterId::FamilyFieldCurrentA);
+        controller.vf_boost =
+            configuration.value(config::ParameterId::FamilyVfBoost);
+        controller.vf_nominal_frequency_hz =
+            configuration.value(config::ParameterId::FamilyVfNominalHz);
+        controller.slip_gain_rad_s_per_a =
+            configuration.value(config::ParameterId::FamilySlipGain);
+        controller.stepper_amplitude =
+            configuration.value(config::ParameterId::FamilyStepperAmplitude);
+        controller.srm_turn_on_rad =
+            configuration.value(config::ParameterId::FamilySrmTurnOnDeg) *
+            motors::kPi / 180.0;
+        controller.srm_turn_off_rad =
+            configuration.value(config::ParameterId::FamilySrmTurnOffDeg) *
+            motors::kPi / 180.0;
+        controller.srm_current_hysteresis_a =
+            configuration.value(config::ParameterId::FamilySrmHysteresisA);
+        const int mode_code = static_cast<int>(
+            configuration.value(config::ParameterId::FamilyMode));
+        switch (mode_code) {
+            case 0: controller.mode = control::ControlMode::Idle; break;
+            case 1: controller.mode = control::ControlMode::Speed; break;
+            case 2: controller.mode = control::ControlMode::Position; break;
+            case 3: controller.mode = control::ControlMode::Torque; break;
+            default: return false;
+        }
+        if (!bench_->apply_controller_config(controller)) return false;
+
+        protection::ProtectionThresholds thresholds = bench_->thresholds();
+        thresholds.oc_preventive_a =
+            configuration.value(config::ParameterId::OcPreventiveA);
+        thresholds.oc_timed_a =
+            configuration.value(config::ParameterId::OcTimedA);
+        thresholds.oc_instantaneous_a =
+            configuration.value(config::ParameterId::OcInstantaneousA);
+        thresholds.overvoltage_v =
+            configuration.value(config::ParameterId::OvervoltageV);
+        thresholds.undervoltage_v =
+            configuration.value(config::ParameterId::UndervoltageV);
+        thresholds.motor_warning_c =
+            configuration.value(config::ParameterId::MotorWarningC);
+        thresholds.motor_stop_c =
+            configuration.value(config::ParameterId::MotorStopC);
+        thresholds.power_warning_c =
+            configuration.value(config::ParameterId::PowerWarningC);
+        thresholds.power_stop_c =
+            configuration.value(config::ParameterId::PowerStopC);
+        if (!bench_->apply_thresholds(thresholds)) return false;
+        protection::FamilyGuardConfig guard = bench_->family_guard().config();
+        guard.maximum_speed_rpm = controller.maximum_speed_rpm * 1.1;
+        bench_->apply_guard_config(guard);
+        return verify(configuration);
+    }
+
+    [[nodiscard]] bool verify(const config::Configuration& configuration) const {
+        if (bench_ == nullptr) return false;
+        const control::ControllerConfig& controller =
+            bench_->controller().config();
+        const protection::ProtectionThresholds& thresholds =
+            bench_->thresholds();
+        const auto equal = [](double a, double b) {
+            return std::abs(a - b) <= 1e-9 * std::max(1.0, std::abs(a));
+        };
+        const int family_code = static_cast<int>(
+            configuration.value(config::ParameterId::FamilyMotor));
+        const int mode_code = static_cast<int>(
+            configuration.value(config::ParameterId::FamilyMode));
+        const bool family_ok =
+            static_cast<int>(controller.family) == family_code &&
+            static_cast<int>(controller.mode) == mode_code;
+        return family_ok &&
+               equal(controller.speed.kp,
+                     configuration.value(config::ParameterId::FamilySpeedKp)) &&
+               equal(controller.speed.ki,
+                     configuration.value(config::ParameterId::FamilySpeedKi)) &&
+               equal(controller.maximum_current_a,
+                     configuration.value(config::ParameterId::FamilyMaxCurrentA)) &&
+               equal(controller.maximum_speed_rpm,
+                     configuration.value(config::ParameterId::FamilyMaxSpeedRpm)) &&
+               equal(controller.position_gain_rad_s_per_rad,
+                     configuration.value(config::ParameterId::FamilyPositionGain)) &&
+               equal(controller.position_profile.maximum_speed_rad_s,
+                     configuration.value(config::ParameterId::FamilyPositionMaxSpeed)) &&
+               equal(controller.current_loop.d_axis.kp,
+                     configuration.value(config::ParameterId::FamilyCurrentKp)) &&
+               equal(controller.current_loop.d_axis.ki,
+                     configuration.value(config::ParameterId::FamilyCurrentKi)) &&
+               equal(controller.field_current_reference_a,
+                     configuration.value(config::ParameterId::FamilyFieldCurrentA)) &&
+               equal(controller.vf_boost,
+                     configuration.value(config::ParameterId::FamilyVfBoost)) &&
+               equal(controller.vf_nominal_frequency_hz,
+                     configuration.value(config::ParameterId::FamilyVfNominalHz)) &&
+               equal(controller.slip_gain_rad_s_per_a,
+                     configuration.value(config::ParameterId::FamilySlipGain)) &&
+               equal(controller.stepper_amplitude,
+                     configuration.value(config::ParameterId::FamilyStepperAmplitude)) &&
+               equal(controller.srm_current_hysteresis_a,
+                     configuration.value(config::ParameterId::FamilySrmHysteresisA)) &&
+               equal(thresholds.oc_timed_a,
+                     configuration.value(config::ParameterId::OcTimedA)) &&
+               equal(thresholds.overvoltage_v,
+                     configuration.value(config::ParameterId::OvervoltageV)) &&
+               equal(controller.srm_turn_on_rad,
+                     configuration.value(config::ParameterId::FamilySrmTurnOnDeg) *
+                         motors::kPi / 180.0) &&
+               equal(controller.srm_turn_off_rad,
+                     configuration.value(config::ParameterId::FamilySrmTurnOffDeg) *
+                         motors::kPi / 180.0) &&
+               equal(bench_->family_guard().config().maximum_speed_rpm,
+                     controller.maximum_speed_rpm * 1.1);
     }
 
     void advance_ms(int milliseconds) {
@@ -159,6 +316,59 @@ public:
         return result;
     }
 
+    bool acknowledge_alarm(const std::string& id,
+                           const std::string& identity, int role) {
+        ensure();
+        constexpr const char* prefix = "family-";
+        if (id.rfind(prefix, 0) != 0) return false;
+        config::Actor actor;
+        actor.identity = identity;
+        actor.role = static_cast<config::Role>(std::clamp(role, 0, 3));
+        return bench_->alarms().acknowledge(id.substr(7), actor,
+                                             bench_->time_ns());
+    }
+
+    [[nodiscard]] std::vector<std::map<std::string, std::string>> events()
+        const {
+        ensure();
+        std::vector<std::map<std::string, std::string>> result;
+        for (const diagnostics::Event& event : bench_->events().events()) {
+            result.push_back({
+                {"id", std::to_string(event.id + 1'000'000'000ULL)},
+                {"timestamp_ns", std::to_string(event.timestamp_ns)},
+                {"type", std::to_string(static_cast<int>(event.type))},
+                {"severity", std::to_string(static_cast<int>(event.severity))},
+                {"source", std::to_string(static_cast<int>(event.source))},
+                {"state", std::to_string(static_cast<int>(event.state))},
+                {"code", event.code},
+                {"cause", event.cause},
+                {"context", event.context},
+                {"correlation", "family:" + event.correlation},
+                {"previous_hash", event.previous_hash},
+                {"entry_hash", event.entry_hash}});
+        }
+        return result;
+    }
+
+    [[nodiscard]] std::vector<std::map<std::string, std::string>> alarms()
+        const {
+        ensure();
+        std::vector<std::map<std::string, std::string>> result;
+        for (const diagnostics::Alarm& alarm : bench_->alarms().alarms()) {
+            result.push_back({
+                {"id", "family-" + alarm.id},
+                {"code", alarm.code},
+                {"severity", std::to_string(static_cast<int>(alarm.severity))},
+                {"source", std::to_string(static_cast<int>(alarm.source))},
+                {"state", std::to_string(static_cast<int>(alarm.state))},
+                {"activated_ns", std::to_string(alarm.activated_ns)},
+                {"acknowledged_ns", std::to_string(alarm.acknowledged_ns)},
+                {"resolved_ns", std::to_string(alarm.resolved_ns)},
+                {"correlation", "family:" + alarm.correlation}});
+        }
+        return result;
+    }
+
     [[nodiscard]] const std::string& family() const noexcept { return family_; }
     [[nodiscard]] const std::string& variant() const noexcept { return variant_; }
 
@@ -188,6 +398,17 @@ private:
             {"srm", "analytic_map", "SRM analytic flux map"},
             {"srm", "tabulated_map", "SRM tabulated flux map"}};
         return entries;
+    }
+
+    [[nodiscard]] static int family_code_of(const std::string& family) {
+        if (family == "dc") return 0;
+        if (family == "bldc") return 1;
+        if (family == "pmsm") return 2;
+        if (family == "induction") return 3;
+        if (family == "synchronous") return 4;
+        if (family == "stepper") return 5;
+        if (family == "srm") return 6;
+        return -1;
     }
 
     [[nodiscard]] static const CatalogEntry* find(

@@ -1,4 +1,5 @@
 #include "controlcore/api/family_runtime.hpp"
+#include "controlcore/config/configuration.hpp"
 
 #include <cmath>
 #include <cstdlib>
@@ -117,6 +118,40 @@ TEST(all_sixteen_variants_run_within_family_acceptance_bands) {
             ++g_failures;
         }
     }
+}
+
+TEST(family_configuration_validates_applies_and_recovers) {
+    controlcore::config::Configuration configuration =
+        controlcore::config::Configuration::defaults(1, 0);
+    configuration.set(controlcore::config::ParameterId::FamilyMotor, 2.0);
+    configuration.set(controlcore::config::ParameterId::FamilyVariant, 5.0);
+    configuration.set(controlcore::config::ParameterId::FamilyMaxCurrentA, 2.0);
+    configuration.set(controlcore::config::ParameterId::FamilyMaxSpeedRpm, 800.0);
+    CHECK(configuration.validate().valid());
+
+    controlcore::config::Configuration parsed;
+    std::string error;
+    CHECK(controlcore::config::Configuration::parse_frame(
+        configuration.frame(), parsed, error));
+    CHECK(parsed.value(controlcore::config::ParameterId::FamilyVariant) == 5.0);
+
+    controlcore::api::FamilyRuntime runtime;
+    CHECK(runtime.configure(configuration));
+    const auto snapshot = runtime.snapshot();
+    CHECK(snapshot.at("family") == "pmsm");
+    CHECK(snapshot.at("variant") == "spm");
+    CHECK_NEAR(std::stod(snapshot.at("maximum_current_a")), 2.0, 1e-12);
+    CHECK(runtime.verify(configuration));
+
+    controlcore::config::Configuration invalid = configuration;
+    invalid.set(controlcore::config::ParameterId::FamilyVariant, 0.0);
+    invalid.set(controlcore::config::ParameterId::FamilyMotor, 2.0);
+    CHECK(!runtime.configure(invalid));
+
+    controlcore::config::Configuration bad_srm = configuration;
+    bad_srm.set(controlcore::config::ParameterId::FamilySrmTurnOnDeg, 180.0);
+    bad_srm.set(controlcore::config::ParameterId::FamilySrmTurnOffDeg, 180.0);
+    CHECK(!bad_srm.validate().valid());
 }
 
 TEST(family_phase_loss_trips_and_latches) {

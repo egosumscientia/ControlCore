@@ -40,3 +40,9 @@ El cierre de B21 declaró la Fase III completada en simulación y difirió B33�
 ## 5. Límites
 
 La decisión no declara aptitud industrial, conformidad normativa, PL/SIL ni aceptación de riesgos. No autoriza energización ni pruebas físicas. Los parámetros del banco virtual no son límites industriales aprobados.
+
+## 6. Ampliación 2026-12-06 — brechas B17/B18/B19/B33
+
+Se completaron y verificaron: configuración multifamilia persistente (B17) con validación, autorización, aplicación, auditoría y recuperación PostgreSQL; diagnóstico de familia persistido y visible por API/UI (B18); Modbus TCP y OPC UA sobre socket TCP real; PROFINET controlador-dispositivo virtual con IO cíclica, DCP y watchdog; corrección de la dependencia circular B21/B33–B38.
+
+La fase III-B **no se cierra**: persisten el microstepping y seguimiento angular de paso a paso de dos fases, la precisión de inducción/síncrona/SRM y las pilas completas PROFINET/OPC UA. Estas brechas se documentan en `docs/05-validacion/matriz-cobertura-virtual-integral.md`. B22–B32 permanecen suspendidos; no hay compras, energización ni integración física.

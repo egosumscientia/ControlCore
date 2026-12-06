@@ -2,12 +2,14 @@
 #include "controlcore/communication/modbus_tcp.hpp"
 #include "controlcore/communication/opcua.hpp"
 #include "controlcore/communication/profinet.hpp"
+#include "controlcore/communication/tcp_socket.hpp"
 
 #include <cmath>
 #include <cstdlib>
 #include <functional>
 #include <iostream>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace controlcore::communication;
@@ -238,6 +240,109 @@ TEST(opcua_session_read_write_browse) {
     CHECK(!targets.empty());
     CHECK(client.close_session());
     CHECK(server.request_count() >= 8);
+}
+
+TEST(modbus_tcp_runs_over_real_loopback_tcp) {
+    ModbusRegisterBank bank(8, 4);
+    bank.set_input(0, 111);
+    bank.set_input(1, 222);
+    ModbusTcpServer server(bank);
+    TcpListener listener("127.0.0.1", 0);
+    std::thread server_thread([&listener, &server] {
+        auto connection = listener.accept_one();
+        if (!connection.has_value()) return;
+        while (true) {
+            const auto request = connection->receive();
+            if (!request.has_value()) break;
+            if (!connection->send_all(server.handle(*request))) break;
+        }
+    });
+    auto connection = tcp_connect("127.0.0.1", listener.port());
+    CHECK(connection.has_value());
+    ModbusTcpClient client([&connection](const std::vector<std::uint8_t>& request) {
+        if (!connection->send_all(request)) return std::vector<std::uint8_t>{};
+        const auto response = connection->receive();
+        return response.value_or(std::vector<std::uint8_t>{});
+    });
+    std::vector<std::uint16_t> values;
+    CHECK(client.read_input(0, 2, values));
+    CHECK(values.size() == 2);
+    CHECK(values[0] == 111);
+    CHECK(values[1] == 222);
+    CHECK(client.write_single(0, 77));
+    CHECK(bank.holding(0) == 77);
+    connection->close();
+    server_thread.join();
+}
+
+TEST(opcua_runs_over_real_loopback_tcp) {
+    using namespace controlcore::communication::opcua;
+    AddressSpace space;
+    const NodeId node = NodeId::numeric_id(2, 1);
+    space.add_variable(node, "Speed", Variant::make_double(12.5), true);
+    Server server(space);
+    TcpListener listener("127.0.0.1", 0);
+    std::thread server_thread([&listener, &server] {
+        auto connection = listener.accept_one();
+        if (!connection.has_value()) return;
+        while (true) {
+            const auto request = connection->receive();
+            if (!request.has_value()) break;
+            if (!connection->send_all(server.handle(*request))) break;
+        }
+    });
+    auto connection = tcp_connect("127.0.0.1", listener.port());
+    CHECK(connection.has_value());
+    Client client([&connection](const std::vector<std::uint8_t>& request) {
+        if (!connection->send_all(request)) return std::vector<std::uint8_t>{};
+        const auto response = connection->receive();
+        return response.value_or(std::vector<std::uint8_t>{});
+    });
+    CHECK(client.connect());
+    CHECK(client.open_channel());
+    CHECK(client.create_session());
+    CHECK(client.activate_session());
+    Variant value;
+    CHECK(client.read(node, value));
+    CHECK_NEAR(value.double_value, 12.5, 1e-12);
+    CHECK(client.write(node, Variant::make_double(20.0)));
+    CHECK(client.read(node, value));
+    CHECK_NEAR(value.double_value, 20.0, 1e-12);
+    CHECK(client.close_session());
+    connection->close();
+    server_thread.join();
+}
+
+TEST(profinet_controller_device_cyclic_interoperability) {
+    ProfinetDeviceConfig device_config;
+    device_config.frame_id = 0x8001;
+    device_config.input_size = 4;
+    device_config.output_size = 4;
+    device_config.watchdog_ns = 20'000'000;
+    device_config.safe_output = {0, 0, 0, 0};
+    ProfinetIoDevice device(device_config);
+    ProfinetControllerConfig controller_config;
+    controller_config.frame_id = 0x8001;
+    controller_config.output_size = 4;
+    controller_config.input_size = 4;
+    controller_config.watchdog_ns = 20'000'000;
+    ProfinetIoController controller(controller_config);
+    ProfinetVirtualNetwork network(controller, device);
+    controller.output_image() = {1, 2, 3, 4};
+    device.input_image() = {9, 8, 7, 6};
+    CHECK(network.exchange(1'000'000));
+    CHECK(device.output_image() == controller.output_image());
+    CHECK(controller.input_image() == device.input_image());
+    CHECK(controller.data_valid());
+    CHECK(device.data_valid());
+    const ProfinetDcpMessage dcp = network.commission(
+        "plc-controlcore", Ipv4Address::parse("192.168.1.20"),
+        Ipv4Address::parse("255.255.255.0"),
+        Ipv4Address::parse("192.168.1.1"));
+    CHECK(dcp.station_name == "plc-controlcore");
+    CHECK(dcp.ip.to_string() == "192.168.1.20");
+    controller.tick(40'000'000);
+    CHECK(!controller.data_valid());
 }
 
 TEST(opcua_rejects_unsupported_service) {

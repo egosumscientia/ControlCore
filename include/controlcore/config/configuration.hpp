@@ -19,7 +19,7 @@ namespace controlcore::config {
 
 using TimeNs = std::int64_t;
 
-inline constexpr std::uint32_t kConfigurationSchema = 1;
+inline constexpr std::uint32_t kConfigurationSchema = 2;
 inline constexpr const char* kConfigurationMagic = "CCCFG1";
 
 struct ValidationIssue {
@@ -245,6 +245,43 @@ public:
                     "motor warning must be below motor stop");
         cross_check(result, ParameterId::PowerWarningC, ParameterId::PowerStopC,
                     "power warning must be below power stop");
+        const double family = value(ParameterId::FamilyMotor);
+        const double variant = value(ParameterId::FamilyVariant);
+        const double mode = value(ParameterId::FamilyMode);
+        if (family != std::floor(family)) {
+            result.issues.push_back(
+                {ParameterId::FamilyMotor, "family code must be an integer"});
+        }
+        if (variant != std::floor(variant)) {
+            result.issues.push_back(
+                {ParameterId::FamilyVariant, "variant code must be an integer"});
+        }
+        if (mode != std::floor(mode)) {
+            result.issues.push_back(
+                {ParameterId::FamilyMode, "control mode code must be an integer"});
+        }
+        if (!(value(ParameterId::FamilyPositionMaxSpeed) > 0.0) ||
+            !(value(ParameterId::FamilyPositionAccel) > 0.0)) {
+            result.issues.push_back(
+                {ParameterId::FamilyPositionMaxSpeed,
+                 "position profile must be positive"});
+        }
+        if (!(value(ParameterId::FamilyCurrentKp) > 0.0) ||
+            !(value(ParameterId::FamilyCurrentKi) > 0.0)) {
+            result.issues.push_back(
+                {ParameterId::FamilyCurrentKp, "current loop gains must be positive"});
+        }
+        if (!(value(ParameterId::FamilyVfNominalHz) > 0.0)) {
+            result.issues.push_back(
+                {ParameterId::FamilyVfNominalHz,
+                 "nominal V/f frequency must be positive"});
+        }
+        if (value(ParameterId::FamilySrmTurnOnDeg) ==
+            value(ParameterId::FamilySrmTurnOffDeg)) {
+            result.issues.push_back(
+                {ParameterId::FamilySrmTurnOffDeg,
+                 "SRM turn-on and turn-off must differ"});
+        }
         return result;
     }
 

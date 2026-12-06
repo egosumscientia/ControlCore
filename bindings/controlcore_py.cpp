@@ -42,7 +42,30 @@ PYBIND11_MODULE(controlcore_core, module) {
              &Runtime::set_communication_available, py::arg("available"))
         .def("inject_fault", &Runtime::inject_fault, py::arg("fault"),
              py::arg("active"))
-        .def("clear_bench_faults", &Runtime::clear_bench_faults);
+        .def("clear_bench_faults", &Runtime::clear_bench_faults)
+        .def("families", &Runtime::families)
+        .def("family_snapshot", &Runtime::family_snapshot)
+        .def("family_select", &Runtime::family_select, py::arg("family"),
+             py::arg("variant"), py::arg("identity"), py::arg("role"),
+             py::arg("reason"), py::arg("authorization_id"))
+        .def("family_command", &Runtime::family_command, py::arg("type"),
+             py::arg("reference_rpm") = 0.0)
+        .def("family_advance_ms", &Runtime::family_advance_ms,
+             py::arg("milliseconds"))
+        .def("family_set_speed", &Runtime::family_set_speed, py::arg("rpm"))
+        .def("family_set_position", &Runtime::family_set_position,
+             py::arg("position_rad"))
+        .def("family_set_torque", &Runtime::family_set_torque,
+             py::arg("torque_nm"))
+        .def("family_inject_fault", &Runtime::family_inject_fault,
+             py::arg("fault"), py::arg("active"))
+        .def("family_clear_faults", &Runtime::family_clear_faults)
+        .def("family_events", &Runtime::family_events)
+        .def("family_alarms", &Runtime::family_alarms)
+        .def("family_acknowledge_alarm", &Runtime::family_acknowledge_alarm,
+             py::arg("id"), py::arg("identity"), py::arg("role"))
+        .def("import_configuration", &Runtime::import_configuration,
+             py::arg("frame"));
 
     py::class_<controlcore::api::FamilyRuntime>(module, "FamilyRuntime")
         .def(py::init<>())

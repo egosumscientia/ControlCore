@@ -4,7 +4,7 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Plan maestro de desarrollo
-**Versión:** 0.23
+**Versión:** 0.24
 **Estado:** Aprobado — B2–B5 cerrados; B6–B21 reabiertos en alcance multifamilia; B33–B38 reordenados a la fase virtual integral; B22–B32 suspendidos
 **Fase:** Fase III-B — cierre virtual integral en curso (DEC-B21-002); integración física B22–B32 suspendida; B33–B38 con alcance virtual reordenado
 **Fecha de aprobación:** 2026-12-06
@@ -103,12 +103,12 @@ La fase virtual se amplía hasta cubrir todas las capacidades previstas del prod
 | B19 | Comunicaciones: Modbus RTU/TCP, Ethernet, PROFINET y OPC UA; ESP32 y PLC Siemens en arquitecturas A, B y C. | B13; B10; B11 | Protocolos, plataformas y contratos. | Protocolos ejecutados o emulados diferenciados; respuesta segura ante pérdida. |
 | B20 | API, interfaz gráfica y banco multifamilia observable y comandable. | B13; B19 | Aplicación multifamilia. | Cadena UI/API → controlador → accionamiento → planta → diagnóstico verificada. |
 | B21 | Validación virtual integral de las siete familias, variantes, multieje, protocolos y plataformas. | B14–B20; B33–B38 | Matriz de cobertura y evidencia ejecutable. | Todas las capacidades virtuales implementadas, integradas y verificadas; brechas físicas separadas. |
-| B33 | Integración y validación virtual de paso a paso. | B14–B21 | Familia integrada en banco virtual. | Criterios de la familia superados; hardware pendiente. |
-| B34 | Integración y validación virtual de BLDC. | B14–B21 | Familia integrada en banco virtual. | Criterios de la familia superados; hardware pendiente. |
-| B35 | Servomotores virtuales a partir de PMSM/BLDC, sensores y controladores. | B14–B21 | Conjunto de accionamiento virtual. | Criterios de posición/velocidad/par superados; hardware pendiente. |
-| B36 | Integración virtual de inducción y síncronos. | B14–B21 | Familias integradas en banco virtual. | Criterios de las familias superados; hardware pendiente. |
+| B33 | Integración y validación virtual de paso a paso. | B14–B20 | Familia integrada en banco virtual. | Criterios de la familia superados; hardware pendiente. |
+| B34 | Integración y validación virtual de BLDC. | B14–B20 | Familia integrada en banco virtual. | Criterios de la familia superados; hardware pendiente. |
+| B35 | Servomotores virtuales a partir de PMSM/BLDC, sensores y controladores. | B14–B20 | Conjunto de accionamiento virtual. | Criterios de posición/velocidad/par superados; hardware pendiente. |
+| B36 | Integración virtual de inducción y síncronos. | B14–B20 | Familias integradas en banco virtual. | Criterios de las familias superados; hardware pendiente. |
 | B37 | Control coordinado multieje virtual. | B33–B36 | Grupo multieje con sincronización y parada ante falla. | Errores de seguimiento y parada del grupo verificados. |
-| B38 | Interfaces e integración industrial adicionales: Ethernet, Modbus TCP, PROFINET, OPC UA, ESP32/PLC híbrido. | B19–B21 | Protocolos y arquitecturas integradas. | Protocolos ejecutados/emulados diferenciados; límites físicos identificados. |
+| B38 | Interfaces e integración industrial adicionales: Ethernet, Modbus TCP, PROFINET, OPC UA, ESP32/PLC híbrido. | B19–B20 | Protocolos y arquitecturas integradas. | Protocolos ejecutados/emulados diferenciados; límites físicos identificados. |
 
 La fase virtual solo se declarará completa cuando todas las capacidades previstas estén implementadas e integradas, con criterios virtuales superados y sin brechas virtuales pendientes. Las verificaciones que requieran hardware real, instrumentación, herramientas propietarias o evaluación normativa se mantendrán separadas y no se atribuirán a la simulación.
 
@@ -141,14 +141,14 @@ B29 puede iniciarse en paralelo con B28 cuando B2 y B5 estén suficientemente de
 
 | Bloque | Objetivo | Dependencias | Entregable | Criterio de cierre | Estado |
 |---|---|---|---|---|---|
-| B33 | Integración de paso a paso. | B14–B21; B32 | Control, integración y validación de paso a paso sobre modelos B7. | Familia integrada y validada con los criterios del producto. | **Alcance virtual reordenado a Fase III-B (DEC-B21-002)**; integración física pendiente |
-| B34 | Integración de BLDC. | B14–B21; B32 | Control, integración y validación de BLDC sobre modelos B7. | Familia integrada y validada con los criterios del producto. | **Alcance virtual reordenado a Fase III-B (DEC-B21-002)**; integración física pendiente |
-| B35 | Servomotores. | B14–B21; B32 | Integración de servomotores a partir de PMSM/BLDC de B7, sensores y controladores. | Conjunto de accionamiento integrado y validado. | **Alcance virtual reordenado a Fase III-B (DEC-B21-002)**; integración física pendiente |
-| B36 | Integración de motores AC. | B14–B21; B32 | Control, integración y validación de inducción y síncronos sobre modelos B7. | Familias integradas y validadas con los criterios del producto. | **Alcance virtual reordenado a Fase III-B (DEC-B21-002)**; integración física pendiente |
+| B33 | Integración de paso a paso. | B14–B20; B32 | Control, integración y validación de paso a paso sobre modelos B7. | Familia integrada y validada con los criterios del producto. | **Alcance virtual reordenado a Fase III-B (DEC-B21-002)**; integración física pendiente |
+| B34 | Integración de BLDC. | B14–B20; B32 | Control, integración y validación de BLDC sobre modelos B7. | Familia integrada y validada con los criterios del producto. | **Alcance virtual reordenado a Fase III-B (DEC-B21-002)**; integración física pendiente |
+| B35 | Servomotores. | B14–B20; B32 | Integración de servomotores a partir de PMSM/BLDC de B7, sensores y controladores. | Conjunto de accionamiento integrado y validado. | **Alcance virtual reordenado a Fase III-B (DEC-B21-002)**; integración física pendiente |
+| B36 | Integración de motores AC. | B14–B20; B32 | Control, integración y validación de inducción y síncronos sobre modelos B7. | Familias integradas y validadas con los criterios del producto. | **Alcance virtual reordenado a Fase III-B (DEC-B21-002)**; integración física pendiente |
 | B37 | Control multieje. | B33–B36; B32 | Control coordinado multieje. | Control multieje validado. | **Alcance virtual reordenado a Fase III-B (DEC-B21-002)**; integración física pendiente |
-| B38 | Ampliación de interfaces e integración industrial. | B19–B21; B32 | Interfaces e integraciones adicionales. | Interfaces integradas y validadas. | Suspendido por DEC-B21-002 |
+| B38 | Ampliación de interfaces e integración industrial. | B19–B20; B32 | Interfaces e integraciones adicionales. | Interfaces integradas y validadas. | Suspendido por DEC-B21-002 |
 
-B33–B36 pueden ejecutarse en paralelo. B37 requiere las familias que coordine. El **alcance virtual** de B33–B38 depende de B14–B21 reabiertos y se ejecuta antes de B22; la **integración física** de esos bloques continúa dependiendo de B32 y permanece pendiente.
+B33–B36 pueden ejecutarse en paralelo. B37 requiere las familias que coordine. El **alcance virtual** de B33–B38 depende de B14–B20 y se ejecuta antes de B22; B21 es la validación final de todas las capacidades virtuales y no es un prerrequisito de B33–B38. La **integración física** de esos bloques continúa dependiendo de B32 y permanece pendiente.
 
 ## 5. Ejecución y concurrencia
 
@@ -262,3 +262,4 @@ Las pruebas virtuales se registran como evidencia de simulación; las pruebas f�
 - **0.21 — 2026-12-06 — B21:** validación integral virtual y cierre de Fase III; Playwright, persistencia de usuarios/sesiones, autonomía e indisponibilidad de PostgreSQL, determinismo, prioridad de protecciones y ausencia de reanudación; anomalías corregidas; matriz de 53 requisitos; regresión final 190 casos/1953 comprobaciones C++, 42 PostgreSQL, 15 API, 1 API PostgreSQL, 6 UI y 4 Playwright; B22–B38, validación física, PL/SIL y aceptación de riesgos pendientes.
 - **0.22 — 2026-12-06 — B22:** propuesta de plataformas ESP32-S3 y Siemens S7-1200 G2; arquitecturas A/B/C; selección de motor, puente, fuente, encoder, sensores, almacenamiento y seguridad; BOM y costos por arquitectura; resolución documental de P-B35-01 a P-B35-23; tratamiento de RF-019, RF-020, RNF-005 y SR-011; riesgos y trazabilidad. **Pendiente de aprobación del propietario; sin compras, energización, pruebas físicas ni inicio de B23.**
 - **0.23 — 2026-12-06 — Fase virtual integral (DEC-B21-002):** reapertura de B14–B21 sin invalidar evidencias; reordenamiento del alcance virtual de B33–B38 antes de B22; suspensión de B22–B32; control multifamilia, multieje, Modbus TCP, Ethernet, PROFINET, OPC UA, ESP32/PLC A/B/C; validación virtual y matriz de cobertura; sin compras, energización, pruebas físicas ni integración física.
+- **0.24 — 2026-12-06 — Brechas B17/B18/B19/B33:** configuración multifamilia persistente con autorización, auditoría y recuperación PostgreSQL; diagnóstico de familia persistido y visible hasta UI/API; Modbus TCP y OPC UA sobre socket TCP real; PROFINET controlador-dispositivo virtual con IO/DCP/watchdog; corregida la dependencia circular B21/B33–B38. Persisten microstepping de 2 fases, precisión de inducción/síncrona/SRM y pilas completas PROFINET/OPC UA; fase III-B abierta. Sin compras, energización ni integración física.

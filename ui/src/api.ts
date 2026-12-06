@@ -84,11 +84,21 @@ export class ApiClient {
     });
   }
 
-  selectFamily(family: string, variant: string) {
+  selectFamily(
+    family: string,
+    variant: string,
+    reason: string,
+    authorizationId: string,
+  ) {
     return this.request<FamilySnapshot>("/api/v1/lab/family/select", {
       method: "POST",
       token: this.token,
-      body: { family, variant },
+      body: {
+        family,
+        variant,
+        reason,
+        authorization_id: authorizationId,
+      },
     });
   }
 

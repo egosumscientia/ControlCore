@@ -724,6 +724,8 @@ export function FamilyPanel() {
   const [family, setFamily] = useState<import("./types").FamilySnapshot | null>(null);
   const [selection, setSelection] = useState("dc:pmdc");
   const [reference, setReference] = useState("500");
+  const [reason, setReason] = useState("Selección de variante");
+  const [authorization, setAuthorization] = useState("AUTH-FAMILY");
   const [error, setError] = useState("");
 
   const refresh = useCallback(async () => {
@@ -790,7 +792,9 @@ export function FamilyPanel() {
               const value = event.target.value;
               setSelection(value);
               const [familyName, variant] = value.split(":");
-              await run(() => api.selectFamily(familyName, variant));
+              await run(() =>
+                api.selectFamily(familyName, variant, reason, authorization),
+              );
             }}
           >
             {catalog.map((entry) => (
@@ -806,6 +810,17 @@ export function FamilyPanel() {
             value={reference}
             onChange={(event) => setReference(event.target.value)}
             inputMode="decimal"
+          />
+        </label>
+        <label>
+          Motivo
+          <input value={reason} onChange={(event) => setReason(event.target.value)} />
+        </label>
+        <label>
+          Autorización
+          <input
+            value={authorization}
+            onChange={(event) => setAuthorization(event.target.value)}
           />
         </label>
       </div>

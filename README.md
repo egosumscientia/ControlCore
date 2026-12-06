@@ -3,8 +3,8 @@
 **Plataforma modular de control y supervisión industrial**
 
 **Empresa:** makeAutomatic  
-**Estado:** Ingeniería; B1–B5 documentados, B6–B21 implementados y reabiertos en alcance multifamilia; B33–B38 con alcance virtual; B22–B32 suspendidos; fase virtual integral abierta (DEC-B21-002)<br>
-**Versión de documentación:** 0.15
+**Estado:** Ingeniería; B1–B21 implementados; B14–B21/B33–B38 con alcance virtual; B17/B18 y transporte TCP completados; fase III-B abierta por brechas de microstepping de 2 fases, precisión y pilas completas; B22–B32 suspendidos (DEC-B21-002)<br>
+**Versión de documentación:** 0.16
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 
 ---

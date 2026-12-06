@@ -40,6 +40,7 @@ FAMILY_BOOL_KEYS = {
     "protection_trip",
     "protection_latched",
     "family_latched",
+    "accepted",
 }
 FAMILY_INT_KEYS = {"state_code", "phase_count"}
 
@@ -151,7 +152,6 @@ def _parse_family(raw: dict[str, str]) -> dict[str, Any]:
 class RuntimeService:
     def __init__(self, autostep: bool | None = None) -> None:
         self.runtime = controlcore_core.Runtime()
-        self.family = controlcore_core.FamilyRuntime()
         self.lock = threading.RLock()
         self.store = PostgresStore()
         self.schema_sql = controlcore_core.schema_sql()
@@ -162,8 +162,16 @@ class RuntimeService:
         )
         self.last_pump = time.monotonic()
         self.db_available = self.store.initialize(self.schema_sql)
+        self.restore_error = ""
         with self.lock:
             self.runtime.set_central_available(self.db_available)
+            if self.db_available:
+                frame = self.store.latest_configuration_frame()
+                if frame:
+                    try:
+                        self.runtime.import_configuration(frame)
+                    except Exception as error:  # pragma: no cover - migration
+                        self.restore_error = str(error)
         self.last_sync_error = ""
         self._synced_events = 0
         self._synced_audit = 0
@@ -234,21 +242,40 @@ class RuntimeService:
 
     def family_catalog(self) -> list[dict[str, Any]]:
         with self.lock:
-            return self.family.families()
+            return self.runtime.families()
 
     def family_state(self) -> dict[str, Any]:
         with self.lock:
-            raw = self.family.snapshot()
+            raw = self.runtime.family_snapshot()
             return _parse_family(raw)
 
-    def family_select(self, family: str, variant: str) -> dict[str, Any]:
+    def family_select(
+        self,
+        family: str,
+        variant: str,
+        identity: str,
+        role: int,
+        reason: str,
+        authorization_id: str,
+    ) -> dict[str, Any]:
         with self.lock:
-            self.family.select(family, variant)
-            return _parse_family(self.family.snapshot())
+            result = self.runtime.family_select(
+                family, variant, identity, role, reason, authorization_id
+            )
+            if result.get("accepted") != "true":
+                return {
+                    "accepted": False,
+                    "rejection": result.get("rejection", "rejected"),
+                }
+            self.sync_persistence()
+            parsed = _parse_family(result)
+            parsed["accepted"] = True
+            return parsed
 
     def family_command(self, command_type: str, reference_rpm: float) -> dict[str, Any]:
         with self.lock:
-            result = self.family.command(command_type, reference_rpm)
+            result = self.runtime.family_command(command_type, reference_rpm)
+            self.sync_persistence()
             return {
                 "type": result["type"],
                 "received": result["received"] == "true",
@@ -262,33 +289,36 @@ class RuntimeService:
 
     def family_advance(self, milliseconds: int) -> dict[str, Any]:
         with self.lock:
-            self.family.advance_ms(milliseconds)
-            return _parse_family(self.family.snapshot())
+            self.runtime.family_advance_ms(milliseconds)
+            self.sync_persistence()
+            return _parse_family(self.runtime.family_snapshot())
 
     def family_set_speed(self, rpm: float) -> dict[str, Any]:
         with self.lock:
-            self.family.set_speed_reference(rpm)
-            return _parse_family(self.family.snapshot())
+            self.runtime.family_set_speed(rpm)
+            return _parse_family(self.runtime.family_snapshot())
 
     def family_set_position(self, position_rad: float) -> dict[str, Any]:
         with self.lock:
-            self.family.set_position_reference(position_rad)
-            return _parse_family(self.family.snapshot())
+            self.runtime.family_set_position(position_rad)
+            return _parse_family(self.runtime.family_snapshot())
 
     def family_set_torque(self, torque_nm: float) -> dict[str, Any]:
         with self.lock:
-            self.family.set_torque_reference(torque_nm)
-            return _parse_family(self.family.snapshot())
+            self.runtime.family_set_torque(torque_nm)
+            return _parse_family(self.runtime.family_snapshot())
 
     def family_inject_fault(self, fault: str, active: bool) -> dict[str, Any]:
         with self.lock:
-            self.family.inject_fault(fault, active)
-            return _parse_family(self.family.snapshot())
+            self.runtime.family_inject_fault(fault, active)
+            self.sync_persistence()
+            return _parse_family(self.runtime.family_snapshot())
 
     def family_clear_faults(self) -> dict[str, Any]:
         with self.lock:
-            self.family.clear_faults()
-            return _parse_family(self.family.snapshot())
+            self.runtime.family_clear_faults()
+            self.sync_persistence()
+            return _parse_family(self.runtime.family_snapshot())
 
     def command(self, command_type: str, reference_rpm: float) -> dict[str, Any]:
         with self.lock:
@@ -370,7 +400,7 @@ class RuntimeService:
     def alarms(self) -> list[dict[str, Any]]:
         with self.lock:
             result = []
-            for alarm in self.runtime.alarms():
+            for alarm in self.runtime.alarms() + self.runtime.family_alarms():
                 item = dict(alarm)
                 item["id"] = alarm["id"]
                 item["severity"] = SEVERITIES[int(alarm["severity"])]
@@ -385,14 +415,21 @@ class RuntimeService:
     def acknowledge_alarm(self, alarm_id: str, identity: str, role: int) -> bool:
         with self.lock:
             self.pump()
-            ok = self.runtime.acknowledge_alarm(alarm_id, identity, role)
+            if alarm_id.startswith("family-"):
+                ok = self.runtime.family_acknowledge_alarm(
+                    alarm_id, identity, role
+                )
+            else:
+                ok = self.runtime.acknowledge_alarm(alarm_id, identity, role)
             self.sync_persistence()
             return ok
 
     def events(self, limit: int = 200) -> list[dict[str, Any]]:
         with self.lock:
             result = []
-            for event in self.runtime.events()[-limit:]:
+            combined = self.runtime.events() + self.runtime.family_events()
+            combined.sort(key=lambda event: int(event["id"]))
+            for event in combined[-limit:]:
                 item = dict(event)
                 item["id"] = int(event["id"])
                 item["timestamp_ns"] = int(event["timestamp_ns"])
