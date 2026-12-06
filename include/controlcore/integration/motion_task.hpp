@@ -50,6 +50,14 @@ public:
         return loop_.set_deceleration_rpm_s(rpm_s);
     }
 
+    bool apply_loop_config(motion::SpeedLoopConfig config) {
+        return loop_.apply_config(std::move(config));
+    }
+
+    [[nodiscard]] const motion::SpeedLoopConfig& loop_config() const noexcept {
+        return loop_.config();
+    }
+
     void set_absorber_available(bool available) noexcept {
         options_.absorber_available = available;
     }

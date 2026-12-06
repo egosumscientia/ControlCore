@@ -1,10 +1,10 @@
 # Registro de validaciones — ControlCore
 
-**Versión:** 0.8 · **Estado:** Evidencia de simulación B8–B10, B15 y B16; sin validación física · **Fase:** B16 · **Fecha:** 2026-12-06
+**Versión:** 0.9 · **Estado:** Evidencia de simulación B8–B10, B15–B17; sin validación física · **Fase:** B17 · **Fecha:** 2026-12-06
 
 ## 1. Estado
 
-No se ha ejecutado ninguna validación física. B6–B8 disponen de pruebas de simulación reproducibles; B8 se registra aquí. No existe banco físico autorizado ni declaración de aptitud industrial.
+No se ha ejecutado ninguna validación física. B6–B17 disponen de pruebas de simulación reproducibles. No existe banco físico autorizado ni declaración de aptitud industrial.
 
 ## 2. Formato
 
@@ -19,6 +19,7 @@ No se ha ejecutado ninguna validación física. B6–B8 disponen de pruebas de s
 | T-B10-001 | 2026-12-06 | Unitaria e integración virtual | B10; B6/B8/B9 | Superado: 13 casos, 108 comprobaciones, 0 fallos | `tests/test_peripherals.cpp`; `make test`; `docs/04-modulos/perifericos-B10.md` |
 | T-B15-001 | 2026-12-06 | Unitaria, integración de lazo cerrado y reutilización B12 | RF-002, RF-011–RF-022; SR-001, SR-003, SR-005, SR-006, SR-008–SR-012; RNF-005 | Superado: 19 casos, 330 comprobaciones, 0 fallos; incluye observabilidad térmica, frescura/coherencia/plausibilidad, inhibición de habilitación y restablecimiento condicionado | `tests/test_protection.cpp`; `make test`; `docs/04-modulos/proteccion-B15.md` |
 | T-B16-001 | 2026-12-06 | Unitaria e integración con HAL simulado | RF-001–RF-004, RF-022; SR-001–SR-004 | Superado: 12 casos, 133 comprobaciones, 0 fallos; estados, comandos, habilitación efectiva, atascada baja/alta, prioridad B15 y reset condicionado; suite B6–B16 154 casos, 1563 comprobaciones | `tests/test_state.cpp`; `make test`; `docs/04-modulos/estados-comandos-B16.md` |
+| T-B17-001 | 2026-12-06 | Unitaria, integración B13–B16 y persistencia simulada | RF-023–RF-026; RNF-002–RNF-004 | Superado: 17 casos, 178 comprobaciones, 0 fallos; SHA-256, doble ranura, recuperación y escritura parcial, matriz C1/C2/C3, roles, auditoría anual, reversión, degradación central y adaptador PostgreSQL simulado; suite completa sin regresiones | `tests/test_config.cpp`; `make test`; `docs/04-modulos/configuracion-B17.md` |
 
 ## 4. Reglas
 
@@ -34,3 +35,4 @@ Toda falla se registra y gestiona. Sin evidencia no hay prueba superada. La simu
 - 0.6 — 2026-12-06 — B15: evidencia de supervisión, protecciones, enclavamiento, parada y restablecimiento en simulación; sin validación física ni aceptación de riesgos.
 - 0.7 — 2026-12-06 — B15: observabilidad térmica de motor y potencia, inhibición inmediata de habilitación y restablecimiento condicionado; 17 casos y 212 comprobaciones; sin validación física ni aceptación de riesgos.
 - 0.8 — 2026-12-06 — B15 diagnóstico y B16: frescura, coherencia y plausibilidad; estados y comandos; habilitación efectiva y atascada baja/alta; B15 19 casos y 330 comprobaciones; B16 12 casos y 133 comprobaciones; sin validación física ni aceptación de riesgos.
+- 0.9 — 2026-12-06 — B17: configuración, persistencia, recuperación, criticidad, acceso y auditoría en simulación; 17 casos y 178 comprobaciones; sin PostgreSQL real ni validación física.

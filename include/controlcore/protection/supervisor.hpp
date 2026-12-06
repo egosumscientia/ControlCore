@@ -353,6 +353,18 @@ public:
         last_output_ = ProtectionOutput{};
     }
 
+    // B17 application point. Callers must enforce the state matrix before
+    // changing protection thresholds; timers and latches are not reset here.
+    bool apply_thresholds(const ProtectionThresholds& thresholds) {
+        try {
+            thresholds.validate();
+        } catch (const std::invalid_argument&) {
+            return false;
+        }
+        thresholds_ = thresholds;
+        return true;
+    }
+
     [[nodiscard]] const ProtectionThresholds& thresholds() const noexcept {
         return thresholds_;
     }

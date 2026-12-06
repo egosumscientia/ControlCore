@@ -49,6 +49,8 @@ B15 implementó la supervisión y las protecciones descritas en `docs/04-modulos
 
 B16 implementó los estados y comandos descritos en `docs/04-modulos/estados-comandos-B16.md`; sus cabeceras están en `include/controlcore/state/` e `integration/control_task.hpp`. Incluye la máquina BOOT/SELF_TEST/DISABLED/READY/ENABLED/RUNNING/STOPPING/FAULT/RECOVERY, validación y arbitraje de comandos, habilitación efectiva, atascada baja/alta, prioridad de B15, reset condicionado y ausencia de reanudación automática; no incluye configuración B17, diagnóstico B18, comunicaciones B19, hardware, PL/SIL ni validación física.
 
+B17 implementó la configuración, persistencia y acceso descritos en `docs/04-modulos/configuracion-B17.md`; sus cabeceras están en `include/controlcore/config/`, `include/controlcore/api/` e `integration/configuration_task.hpp`. Incluye configuración versionada con SHA-256, validación, doble ranura no volátil, escritura atómica, recuperación y reprovisión controlada, matriz C1/C2/C3, aplicación verificada y reversión, roles con sesión, auditoría append-only con retención anual, frontera PostgreSQL propiedad de la API y bloqueo de cambios ante indisponibilidad central; no incluye B18–B38, PostgreSQL real, hardware, PL/SIL ni validación física.
+
 Los archivos que se incorporen en el futuro deberán contar con la autorización correspondiente y no deberán interpretarse como especificaciones aprobadas por el solo hecho de encontrarse en el repositorio.
 
 ## 3. Contenido esperado de cada especificación

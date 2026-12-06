@@ -112,6 +112,21 @@ public:
         external_stop_request_ = requested;
     }
 
+    // B17 application points. The caller enforces the criticality/state matrix.
+    bool apply_thresholds(const protection::ProtectionThresholds& thresholds) {
+        return supervisor_.apply_thresholds(thresholds);
+    }
+    bool apply_loop_config(motion::SpeedLoopConfig config) {
+        return motion_.apply_loop_config(std::move(config));
+    }
+    [[nodiscard]] const protection::ProtectionThresholds& thresholds()
+        const noexcept {
+        return supervisor_.thresholds();
+    }
+    [[nodiscard]] const motion::SpeedLoopConfig& loop_config() const noexcept {
+        return motion_.loop_config();
+    }
+
     void reset_measurement(double seeded_rpm = 0.0,
                            bool seeded_valid = false) {
         motion_.reset_measurement(seeded_rpm, seeded_valid);

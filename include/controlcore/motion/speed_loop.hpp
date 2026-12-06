@@ -70,6 +70,33 @@ public:
         return ramp_.set_deceleration_rpm_s(rpm_s);
     }
 
+    // B17 configuration application. The caller has already enforced the
+    // criticality/state matrix. Filter and PI state are reset because their
+    // coefficients change; the reference is retained and re-limited.
+    bool apply_config(SpeedLoopConfig config) {
+        try {
+            config.validate();
+        } catch (const std::invalid_argument&) {
+            return false;
+        }
+        if (!(config.filter_cutoff_hz < 0.5 / config.control_period_s)) {
+            return false;
+        }
+        const double reference = ramp_.reference_rpm();
+        double target = ramp_.target_rpm();
+        if (std::abs(target) > config.reference.maximum_speed_rpm) {
+            target = 0.0;
+        }
+        config_ = config;
+        filter_ = Butterworth2(config.filter_cutoff_hz, config.control_period_s);
+        filter_.reset(reference / kRadToRpm);
+        pi_ = PiController(config.pi);
+        ramp_ = ReferenceRamp(config.reference, config.envelope, reference);
+        (void)ramp_.set_target_rpm(target);
+        envelope_ = MotionEnvelope(config.envelope);
+        return true;
+    }
+
     SpeedLoopOutput update(double measured_rpm, bool measurement_valid,
                            double dt_s) {
         SpeedLoopOutput output;

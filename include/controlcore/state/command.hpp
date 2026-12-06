@@ -190,6 +190,17 @@ public:
         return history_[(history_count_ == 0 ? 0 : history_count_ - 1) %
                         kHistory];
     }
+    bool apply_config(CommandArbiterConfig config) {
+        try {
+            config.validate();
+        } catch (const std::invalid_argument&) {
+            return false;
+        }
+        if (config.queue_capacity > kQueueCapacity) return false;
+        config_ = config;
+        return true;
+    }
+
     [[nodiscard]] const CommandArbiterConfig& config() const noexcept {
         return config_;
     }

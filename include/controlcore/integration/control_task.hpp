@@ -106,6 +106,29 @@ public:
         configuration_valid_ = valid;
     }
 
+    // B17 application points. Criticality and state restrictions are enforced
+    // by the configuration manager before these methods are called.
+    bool apply_thresholds(const protection::ProtectionThresholds& thresholds) {
+        return supervised_.apply_thresholds(thresholds);
+    }
+    bool apply_loop_config(motion::SpeedLoopConfig config) {
+        return supervised_.apply_loop_config(std::move(config));
+    }
+    bool apply_command_config(state::CommandArbiterConfig config) {
+        return commands_.apply_config(config);
+    }
+    [[nodiscard]] const protection::ProtectionThresholds& thresholds()
+        const noexcept {
+        return supervised_.thresholds();
+    }
+    [[nodiscard]] const motion::SpeedLoopConfig& loop_config() const noexcept {
+        return supervised_.loop_config();
+    }
+    [[nodiscard]] const state::CommandArbiterConfig& command_config()
+        const noexcept {
+        return commands_.config();
+    }
+
     [[nodiscard]] const SupervisedMotionTask& supervised() const noexcept {
         return supervised_;
     }
