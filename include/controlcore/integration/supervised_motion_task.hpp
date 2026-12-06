@@ -3,6 +3,7 @@
 #include "controlcore/core/kernel.hpp"
 #include "controlcore/hal/hardware.hpp"
 #include "controlcore/integration/motion_task.hpp"
+#include "controlcore/protection/sensor_health.hpp"
 #include "controlcore/protection/supervisor.hpp"
 
 #include <algorithm>
@@ -61,13 +62,15 @@ public:
                          protection::ProtectionThresholds thresholds = {},
                          SupervisionSensorConfig sensors = {},
                          hal::TimeNs period_ns = 1'000'000,
-                         double open_loop_duty = 0.15)
+                         double open_loop_duty = 0.15,
+                         protection::SensorHealthConfig health_config = {})
         : motion_(encoder, actuation, std::move(loop_config),
                   std::move(measurement_config), period_ns, open_loop_duty),
           analog_(analog),
           actuation_(actuation),
           sensors_(std::move(sensors)),
           supervisor_(std::move(thresholds)),
+          health_(std::move(health_config)),
           period_ns_(period_ns) {
         sensors_.validate();
         if (period_ns_ <= 0) {
@@ -171,6 +174,10 @@ public:
         const noexcept {
         return supervisor_;
     }
+    [[nodiscard]] const protection::SensorHealthMonitor& health()
+        const noexcept {
+        return health_;
+    }
     [[nodiscard]] const motion::SpeedMeasurement& measurement() const noexcept {
         return motion_.measurement();
     }
@@ -181,17 +188,28 @@ public:
     [[nodiscard]] hal::TimeNs period_ns() const noexcept { return period_ns_; }
 
 private:
-    [[nodiscard]] bool read_channel(int channel, double scale, double offset,
-                                    double& value) {
-        if (channel < 0) return false;
-        hal::AnalogSample sample;
-        const drivers::DriverError error = analog_.read(channel, sample);
-        if (error != drivers::DriverError::None || !sample.valid ||
-            sample.out_of_range || !std::isfinite(sample.voltage)) {
-            return false;
-        }
-        value = sample.voltage * scale + offset;
-        return std::isfinite(value);
+    struct ChannelRead {
+        bool read_ok = false;
+        hal::AnalogSample sample{};
+    };
+
+    [[nodiscard]] ChannelRead read_sample(int channel) {
+        ChannelRead result;
+        if (channel < 0) return result;
+        result.read_ok =
+            analog_.read(channel, result.sample) == drivers::DriverError::None;
+        return result;
+    }
+
+    static protection::SampleView sample_view(const hal::AnalogSample& sample,
+                                              double scale, double offset) {
+        protection::SampleView view;
+        view.raw = sample.raw;
+        view.value = sample.voltage * scale + offset;
+        view.valid = sample.valid;
+        view.out_of_range = sample.out_of_range;
+        view.saturated = sample.saturated;
+        return view;
     }
 
     // The B10 ADC adapter starts a channel sequence; a new start is issued once
@@ -216,23 +234,56 @@ private:
         protection::SupervisionInputs inputs;
         inputs.now_ns = now_ns;
 
+        const motion::SpeedMeasurement& measurement = motion_.measurement();
+        inputs.speed_valid = measurement.valid;
+        inputs.speed_rpm = measurement.speed_rpm;
+        const double duty = motion_.output().signed_duty;
+        const bool command_saturated =
+            motion_.output().saturated || motion_.output().envelope_limited ||
+            status_.current_limited;
+
         if (sampling_started_) {
-            inputs.current_valid = read_channel(
-                sensors_.current_channel, sensors_.current_scale, 0.0,
-                inputs.current_a);
-            inputs.bus_valid = read_channel(
-                sensors_.bus_voltage_channel, sensors_.bus_voltage_scale,
-                0.0, inputs.bus_voltage_v);
-            inputs.motor_temperature_valid = read_channel(
-                sensors_.motor_temperature_channel,
-                sensors_.motor_temperature_scale,
-                sensors_.motor_temperature_offset_c,
-                inputs.motor_temperature_c);
-            inputs.power_temperature_valid = read_channel(
-                sensors_.power_temperature_channel,
-                sensors_.power_temperature_scale,
-                sensors_.power_temperature_offset_c,
-                inputs.power_temperature_c);
+            const ChannelRead bus = read_sample(sensors_.bus_voltage_channel);
+            const protection::SampleView bus_view = sample_view(
+                bus.sample, sensors_.bus_voltage_scale, 0.0);
+            inputs.bus_valid =
+                health_.update_bus(now_ns, bus.read_ok, bus_view) ==
+                protection::SampleStatus::Fresh;
+            inputs.bus_voltage_v = bus_view.value;
+
+            const ChannelRead current =
+                read_sample(sensors_.current_channel);
+            const protection::SampleView current_view = sample_view(
+                current.sample, sensors_.current_scale, 0.0);
+            inputs.current_valid =
+                health_.update_current(
+                    now_ns, current.read_ok, current_view, inputs.bus_valid,
+                    inputs.bus_voltage_v, inputs.speed_valid,
+                    inputs.speed_rpm, duty, command_saturated) ==
+                protection::SampleStatus::Fresh;
+            inputs.current_a = current_view.value;
+
+            const ChannelRead motor =
+                read_sample(sensors_.motor_temperature_channel);
+            const protection::SampleView motor_view = sample_view(
+                motor.sample, sensors_.motor_temperature_scale,
+                sensors_.motor_temperature_offset_c);
+            inputs.motor_temperature_valid =
+                health_.update_motor_temperature(now_ns, motor.read_ok,
+                                                motor_view) ==
+                protection::SampleStatus::Fresh;
+            inputs.motor_temperature_c = motor_view.value;
+
+            const ChannelRead power =
+                read_sample(sensors_.power_temperature_channel);
+            const protection::SampleView power_view = sample_view(
+                power.sample, sensors_.power_temperature_scale,
+                sensors_.power_temperature_offset_c);
+            inputs.power_temperature_valid =
+                health_.update_power_temperature(now_ns, power.read_ok,
+                                                power_view) ==
+                protection::SampleStatus::Fresh;
+            inputs.power_temperature_c = power_view.value;
         }
 
         if (inputs.bus_valid && last_bus_valid_ && dt_s > 0.0) {
@@ -247,9 +298,6 @@ private:
             last_bus_valid_ = false;
         }
 
-        const motion::SpeedMeasurement& measurement = motion_.measurement();
-        inputs.speed_valid = measurement.valid;
-        inputs.speed_rpm = measurement.speed_rpm;
         // A stale measurement is not, by itself, an encoder I/O error: it is
         // expected at standstill. Feedback loss is decided from motion being
         // expected and the measurement being invalid.
@@ -324,6 +372,7 @@ private:
     hal::Actuation& actuation_;
     SupervisionSensorConfig sensors_;
     protection::ProtectionSupervisor supervisor_;
+    protection::SensorHealthMonitor health_;
     hal::TimeNs period_ns_;
     protection::ProtectionOutput status_{};
 

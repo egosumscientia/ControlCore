@@ -10,6 +10,7 @@ Biblioteca C++20 header-only:
 
 - `include/controlcore/protection/limits.hpp`: umbrales, tiempos, histéresis, identificadores, severidades, respuestas y códigos de falla.
 - `include/controlcore/protection/supervisor.hpp`: evaluación determinista, temporización, histéresis, enclavamiento, parada, confirmación y restablecimiento.
+- `include/controlcore/protection/sensor_health.hpp`: frescura, coherencia y plausibilidad de las muestras analógicas, sin dependencia del simulador.
 - `include/controlcore/integration/supervised_motion_task.hpp`: composición con `MotionTask` B14, lectura HAL, limitación de duty, deshabilitación efectiva y verificación de readback.
 - `tests/test_protection.cpp`: pruebas unitarias, integración de lazo cerrado y reutilización de escenarios B12.
 
@@ -54,6 +55,18 @@ Histéresis de 2 % al desactivar una condición y en los márgenes de restableci
 - **Limitación preventiva:** el duty se acota al intervalo `(Ke·ω ± R·5,5 A)/V_bus`, preservando el signo. Es una limitación de mando, no una protección de sobrecorriente.
 - **Fin de parada:** en parada controlada se dispone de 500 ms para alcanzar <30 rpm; después se exige potencia deshabilitada y 200 ms de confirmación. En deshabilitación inmediata no se aplica el plazo de 500 ms porque la caída libre desde 3000 rpm tarda 1,44 s; la parada solo se confirma con velocidad válida y potencia deshabilitada.
 
+### 3.1. Frescura, coherencia y plausibilidad
+
+`sensor_health.hpp` clasifica cada canal como `Fresh`, `Invalid`, `Stale`, `Implausible` o `Disabled`:
+
+- **Frescura:** una conversión nueva mantiene el canal `Fresh`; la ausencia de conversión durante 20 ms lo declara `Stale`. Un valor constante con conversiones nuevas no se declara congelado: es un valor físicamente legítimo.
+- **Invalidación:** `valid=false`, `out_of_range` o error de lectura se clasifican `Invalid`. No se sustituyen por valores nominales.
+- **Coherencia de corriente:** se compara con la envolvente `(V_bus + Ke·|ω|)/R` y con el límite de cambio derivado de `L`; una violación es `Implausible`. La histéresis aprobada del 2 % se usa como banda.
+- **Congelamiento de corriente:** si el modelo eléctrico predice un cambio superior al 2 % de 10 A y el `raw` no cambia, la muestra es `Implausible`. Se inhibe con comando saturado, corriente ≥9,8 A o coherencia deshabilitada. Los parámetros son los del perfil virtual y requieren identificación en B22.
+- **Temperatura:** solo se clasifica por frescura y validez. Un valor constante es legítimo; un sensor congelado requiere redundancia o referencia térmica independiente y no se detecta sin ella.
+
+El monitor no lanza ni enclava: la respuesta es la del supervisor (SensorInvalid, observabilidad térmica o inhabilitación de habilitación). La integración aporta `read_ok`, `raw` y valor; no modifica el contrato HAL ni lee banderas internas del simulador.
+
 ## 4. Arquitectura y prioridad
 
 `SupervisedMotionTask` ejecuta en una tarea de 1 ms: (1) B14 actualiza medición y duty; (2) B15 lee bus, corriente y temperaturas del HAL; (3) el supervisor evalúa las protecciones; (4) B15 puede limitar el duty, ordenar parada o retirar potencia en el mismo ciclo. Las órdenes de regulación nunca prevalecen sobre una falla enclavada o una parada de protección; `set_target_rpm` devuelve `ProtectionActive` mientras el movimiento no está permitido.
@@ -62,7 +75,7 @@ La habilitación y la aceptación de nuevas órdenes requieren `supervision_vali
 
 La deshabilitación efectiva escribe duty neutro (500 ‰), `set_enabled(false)`, línea de habilitación a nivel bajo y línea de falla activa. Tras escribir la deshabilitación se lee la línea: si permanece alta o la lectura falla, se enclava `EnableReadback`. B15 no habilita potencia ni reinicia movimiento.
 
-La adquisición analógica usa una secuencia iniciada una vez por ciclo y leída en el ciclo siguiente, compatible con el ADC B10 y con un pipeline determinista de 1 ms. Los umbrales y tiempos de la tabla se verifican directamente sobre el supervisor con resolución de 1 ms; la prueba de lazo cerrado verifica la actuación considerando ese ciclo de adquisición.
+La adquisición analógica usa una secuencia iniciada una vez por ciclo y leída en el ciclo siguiente, compatible con el ADC B10 y con un pipeline determinista de 1 ms. Solo una muestra `Fresh` del monitor de salud habilita la protección correspondiente; `Invalid`, `Stale` e `Implausible` se tratan como supervisión inválida. Los umbrales y tiempos de la tabla se verifican directamente sobre el supervisor con resolución de 1 ms; la prueba de lazo cerrado verifica la actuación considerando ese ciclo de adquisición.
 
 Para evitar una reanudación con referencia o integrador obsoletos, B15 añade a B14 el método aditivo `force_reference()`, que fija referencia y objetivo a cero y reinicia el integrador del PI al retirar potencia o restablecer. No cambia el comportamiento previo de B14.
 
@@ -101,17 +114,19 @@ Los 35 escenarios B12 se conservan sin modificación. B15 reutiliza los 22 de pl
 
 ## 6. Verificación ejecutada
 
-`make test` ejecuta B6–B15: **140 casos y 1312 comprobaciones, 0 fallos**. B15 aporta **17 casos y 212 comprobaciones**.
+`make test` ejecuta B6–B16: **154 casos y 1563 comprobaciones, 0 fallos**. B15 aporta **19 casos y 330 comprobaciones**; B16 aporta 12 casos y 133 comprobaciones.
 
-B15 cubre: umbrales y ordenación; histéresis al activar/desactivar; OC preventiva, temporizada e instantánea con tiempos de 100/100/5 ms; OV 10 ms; UV 50 ms; pérdida de alimentación 10 ms y bus estable 500 ms; avisos y paradas térmicas 100 ms; pérdida de observabilidad térmica de motor y potencia (inválida y no lista/obsoleta) con inhibición inmediata de habilitación, respuesta durante operación y restablecimiento condicionado; bloqueo 500 ms; pérdida de carga 200 ms; aceleración e inversión 100 ms; pérdida de realimentación 20 ms con velocidad desconocida; sensores de corriente/tensión inválidos; falla interna y readback; límites de duty preventivos; prioridad y enclavamiento; parada controlada 500/200 ms; parada no confirmada; restablecimiento con falla presente y ausente; ausencia de reanudación automática; deshabilitación efectiva y detección de habilitación atascada; lazo cerrado nominal con escalón +100 rpm sin disparos indebidos y sobrecorriente inducida; reutilización de los 22 escenarios de planta B12 con 13 aplicables.
+B15 cubre: umbrales y ordenación; histéresis al activar/desactivar; OC preventiva, temporizada e instantánea con tiempos de 100/100/5 ms; OV 10 ms; UV 50 ms; pérdida de alimentación 10 ms y bus estable 500 ms; avisos y paradas térmicas 100 ms; pérdida de observabilidad térmica de motor y potencia (inválida y no lista/obsoleta) con inhibición inmediata de habilitación, respuesta durante operación y restablecimiento condicionado; bloqueo 500 ms; pérdida de carga 200 ms; aceleración e inversión 100 ms; pérdida de realimentación 20 ms con velocidad desconocida; sensores de corriente/tensión inválidos; falla interna y readback; límites de duty preventivos; prioridad y enclavamiento; parada controlada 500/200 ms; parada no confirmada; restablecimiento con falla presente y ausente; ausencia de reanudación automática; deshabilitación efectiva y detección de habilitación atascada; lazo cerrado nominal con escalón +100 rpm sin disparos indebidos y sobrecorriente inducida; frescura, obsolescencia de conversión, invalidez, coherencia de corriente, congelamiento de corriente con excitación, valores constantes legítimos y ausencia de falsos positivos; escenarios B12 de salud de sensores sin usar banderas de inyección; reutilización de los 22 escenarios de planta B12 con 13 aplicables.
 
 Las pruebas verifican tiempos con resolución de 1 ms en el entorno virtual. No demuestran plazos, jitter, captura física, niveles eléctricos ni eficacia de protecciones independientes.
 
 ## 7. Límites y brechas residuales
 
 - Sin hardware ni B22: escalado de sensores, SOA del puente, absorbedor, base temporal del encoder, aislamiento y niveles eléctricos no verificados. El arranque de la secuencia usa el primer canal configurado y lee todos los canales del ADC B10; el muestreo por canal de un HAL físico se define en B22/B24.
-- Un valor térmico o de corriente congelado que el sensor siga declarando válido no se detecta sin marca de tiempo o modelo de plausibilidad; se conserva como brecha residual para B22/B24. La obsolescencia detectable por el HAL (`NotReady`, error de lectura, `valid=false`, `out_of_range`) sí dispara.
-- La habilitación atascada baja no se detecta como discrepancia; B15 verifica la deshabilitación (línea atascada alta o lectura fallida). La comprobación de habilitación efectiva pertenece a B16/B24.
+- La obsolescencia de adquisición (`NotReady`, error de lectura), la invalidez y el fuera de rango disparan. El congelamiento de corriente se detecta con el modelo eléctrico aprobado y excitación; un valor congelado en régimen permanente o con la coherencia deshabilitada no es distinguible de un valor legítimo.
+- El congelamiento de temperatura y de tensión de bus no se detecta sin redundancia sensorial o referencia independiente; se documenta como limitación para B22/B24, sin inventar umbrales.
+- La coherencia de corriente usa los parámetros del perfil virtual (R, L, Ke, 10 A, 2 %). Si B22 identifica otros parámetros, deben actualizarse o deshabilitar la coherencia; no se declara cobertura con parámetros no identificados.
+- La habilitación atascada baja no se detecta en B15; B16 la implementa en `control_task.hpp` (100 ms) junto con la atascada alta (20 ms). B15 conserva su verificación de deshabilitación.
 - La supervisión de comunicaciones (SR-007, SS-06) pertenece a B19; la habilitación y el árbitro de comandos (SR-001/SR-002) a B16; configuración y auditoría a B17; diagnóstico y registro a B18.
 - No se implementan protecciones de máquina, resguardos, parada de emergencia por hardware ni protecciones eléctricas independientes; P-B35-13 las sitúa fuera de la barrera software única.
 - La pérdida de realimentación en reposo es ambigua por diseño: sin flancos la velocidad es desconocida; no se declara cero ni parada confirmada.
@@ -123,20 +138,21 @@ Las pruebas verifican tiempos con resolución de 1 ms en el entorno virtual. No 
 | Requisito | Aporte B15 | Límite |
 |---|---|---|
 | RF-015, SR-008 | Protecciones de corriente y tensión con umbrales y tiempos aprobados | SOA y protecciones independientes en B22 |
-| RF-016, SR-009 | Aviso y parada térmica de motor y potencia | Punto de medida y clase térmica en B22 |
+| RF-016, SR-009 | Aviso, parada y pérdida de observabilidad térmica de motor y potencia | Punto de medida y clase térmica en B22; congelamiento térmico requiere redundancia |
 | RF-017, SR-010 | Bloqueo y pérdida de carga discriminados | Validación con carga física en B26 |
 | RF-018, SR-005 | Aceleración e inversión detectadas en 100 ms | Sin validación física |
-| RF-019, SR-011 | Sensor inválido, falla interna y readback | Cobertura diagnóstica ampliada en B18 |
+| RF-019, SR-011 | Sensor inválido, frescura, coherencia, falla interna y readback | Congelamiento térmico/bus requiere redundancia; registro B18 |
 | RF-020, RNF-005 | Respuesta segura a falla interna | Watchdog y plataforma en B22/B24 |
 | RF-021, SR-012 | Pérdida de alimentación y recuperación con bus estable | Comportamiento físico de fuente en B22 |
 | RF-022, SR-003 | Enclavamiento y restablecimiento condicionado | Estados/comandos en B16 |
-| RF-011–RF-013, SR-006 | Pérdida de realimentación y velocidad desconocida | Captura física en B22/B24 |
+| RF-011–RF-013, SR-006 | Pérdida de realimentación, frescura y velocidad desconocida | Captura física en B22/B24 |
 | SR-001, SR-002 | Rechazo de órdenes con protección activa | Habilitación y árbitro en B16 |
 | SR-004 | Confirmación de parada solo con evidencia | Validación física en B26 |
 
 ## 9. Referencias
 
 - `include/controlcore/protection/`
+- `include/controlcore/protection/sensor_health.hpp`
 - `include/controlcore/integration/supervised_motion_task.hpp`
 - `include/controlcore/integration/motion_task.hpp`
 - `tests/test_protection.cpp`
@@ -146,4 +162,5 @@ Las pruebas verifican tiempos con resolución de 1 ms en el entorno virtual. No 
 - `docs/04-modulos/control-movimiento-B14.md`
 - `docs/04-modulos/escenarios-B12.md`
 - `docs/06-decisiones/decision-B15-001-supervision-protecciones.md`
+- `docs/06-decisiones/decision-B15-002-diagnostico-sensores.md`
 - `docs/07-roadmap/plan-maestro.md`

@@ -3,11 +3,11 @@
 **Proyecto:** ControlCore
 **Empresa:** makeAutomatic
 **Documento:** Índice de especificaciones de módulos
-**Versión:** 0.14
-**Estado:** Índice — diseño técnico aprobado; B6–B15 implementados
-**Fase:** B4 — Diseño técnico y selección tecnológica; Fase II completada; Fase III en curso con B15
+**Versión:** 0.15
+**Estado:** Índice — diseño técnico aprobado; B6–B16 implementados
+**Fase:** B4 — Diseño técnico y selección tecnológica; Fase II completada; Fase III en curso con B16
 **Fecha de revisión:** 2026-12-06
-**Aprobación:** Diseño técnico aprobado por DEC-GOB-033; B6–B15 autorizados e implementados
+**Aprobación:** Diseño técnico aprobado por DEC-GOB-033; B6–B16 autorizados e implementados
 
 ---
 
@@ -45,7 +45,9 @@ B13 implementó el núcleo y la HAL descritos en `docs/04-modulos/nucleo-B13.md`
 
 B14 implementó la regulación descrita en `docs/04-modulos/control-movimiento-B14.md`; sus cabeceras están en `include/controlcore/motion/` e `integration/motion_task.hpp`. Incluye PI, filtro, rampas, inversión, envolvente, medición M/T, frenado y tarea de 1 ms; no incluye protecciones B15, estados/comandos B16, configuración B17, diagnóstico B18, comunicaciones B19, hardware ni validación física.
 
-B15 implementó la supervisión y las protecciones descritas en `docs/04-modulos/proteccion-B15.md`; sus cabeceras están en `include/controlcore/protection/` e `integration/supervised_motion_task.hpp`. Incluye protecciones eléctricas, térmicas, de observabilidad térmica, mecánicas, de realimentación, sensores, alimentación y falla interna; enclavamiento, parada, confirmación y restablecimiento; no incluye estados/comandos B16, configuración B17, diagnóstico B18, comunicaciones B19, hardware, PL/SIL ni validación física.
+B15 implementó la supervisión y las protecciones descritas en `docs/04-modulos/proteccion-B15.md`; sus cabeceras están en `include/controlcore/protection/` e `integration/supervised_motion_task.hpp`. Incluye protecciones eléctricas, térmicas, de observabilidad térmica, mecánicas, de realimentación, sensores, alimentación y falla interna; frescura, coherencia y plausibilidad; enclavamiento, parada, confirmación y restablecimiento; no incluye configuración B17, diagnóstico B18, comunicaciones B19, hardware, PL/SIL ni validación física.
+
+B16 implementó los estados y comandos descritos en `docs/04-modulos/estados-comandos-B16.md`; sus cabeceras están en `include/controlcore/state/` e `integration/control_task.hpp`. Incluye la máquina BOOT/SELF_TEST/DISABLED/READY/ENABLED/RUNNING/STOPPING/FAULT/RECOVERY, validación y arbitraje de comandos, habilitación efectiva, atascada baja/alta, prioridad de B15, reset condicionado y ausencia de reanudación automática; no incluye configuración B17, diagnóstico B18, comunicaciones B19, hardware, PL/SIL ni validación física.
 
 Los archivos que se incorporen en el futuro deberán contar con la autorización correspondiente y no deberán interpretarse como especificaciones aprobadas por el solo hecho de encontrarse en el repositorio.
 

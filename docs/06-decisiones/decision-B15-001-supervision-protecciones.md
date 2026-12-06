@@ -23,9 +23,9 @@ El diseño técnico aprobado (`docs/04-modulos/diseno-tecnico.md`) fija las prot
 
 ## 3. Consecuencias
 
-- `make test` ejecuta B6–B15: 140 casos, 1312 comprobaciones, 0 fallos; B15 aporta 17 casos y 212 comprobaciones.
+- `make test` ejecuta B6–B16: 154 casos, 1563 comprobaciones, 0 fallos; B15 aporta 19 casos y 330 comprobaciones y B16 12 casos y 133 comprobaciones. La cobertura diagnóstica posterior se registra en DEC-B15-002.
 - La respuesta se verifica con resolución de 1 ms en simulación; no se demuestran plazos, jitter ni niveles físicos.
-- La pérdida de observabilidad térmica ya no es una brecha: dispara con parada controlada y bloqueo térmico. Permanecen como brechas la detección de valores congelados declarados válidos, la habilitación atascada baja y la supervisión de comunicaciones (B19); B16–B19 conservan sus responsabilidades.
+- La pérdida de observabilidad térmica ya no es una brecha: dispara con parada controlada y bloqueo térmico. La cobertura diagnóstica de frescura, coherencia y plausibilidad se añade en DEC-B15-002. Permanecen como brechas el congelamiento térmico/de bus sin redundancia y la supervisión de comunicaciones (B19); la habilitación atascada baja se implementa en B16. B17–B19 conservan sus responsabilidades.
 - Sin B22, B21, validación física, PL/SIL, evaluación o aceptación de riesgos. La implementación no declara aptitud industrial.
 
 ## 4. Referencias

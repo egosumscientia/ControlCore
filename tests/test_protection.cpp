@@ -206,6 +206,8 @@ public:
             case 3: sample.voltage = power_temperature; break;
             default: sample.valid = false; break;
         }
+        sample.raw = static_cast<std::uint32_t>(
+            static_cast<std::int32_t>(std::llround(sample.voltage * 1000.0)));
         return drivers::DriverError::None;
     }
     double bus = 24.0;
@@ -328,6 +330,8 @@ public:
             case 3: sample.voltage = 35.0; break;
             default: sample.valid = false; break;
         }
+        sample.raw = static_cast<std::uint32_t>(
+            static_cast<std::int32_t>(std::llround(sample.voltage * 1000.0)));
         return drivers::DriverError::None;
     }
     bool override_current_valid = false;
@@ -524,6 +528,130 @@ ScenarioResult run_scenario_with_protection(
     result.fault_code = observer.supervisor.output().fault_code;
     result.updates = observer.updates;
     (void)record;
+    return result;
+}
+
+struct HealthScenarioResult {
+    protection::SampleStatus current = protection::SampleStatus::Disabled;
+    protection::SampleStatus bus = protection::SampleStatus::Disabled;
+    protection::SampleStatus motor_temperature =
+        protection::SampleStatus::Disabled;
+};
+
+HealthScenarioResult run_health_scenario(const scenarios::ScenarioSpec& spec) {
+    protection::SensorHealthMonitor monitor;
+    std::size_t bus_index = static_cast<std::size_t>(-1);
+    std::size_t current_index = static_cast<std::size_t>(-1);
+    std::size_t current_valid_index = static_cast<std::size_t>(-1);
+    std::size_t speed_index = static_cast<std::size_t>(-1);
+    std::size_t temperature_index = static_cast<std::size_t>(-1);
+    std::size_t temperature_valid_index = static_cast<std::size_t>(-1);
+    bool initialized = false;
+    TimeNs next_update_ns = 0;
+
+    const scenarios::EvidenceRecord record =
+        scenarios::run_scenario(spec, [&](sim::SimulationEngine& engine) {
+            if (!initialized) {
+                initialized = true;
+                const sim::ModelSchema& schema = engine.schema();
+                bus_index = find_output(schema, "bus_voltage");
+                current_index =
+                    find_output(schema, "current_measured_value");
+                if (current_index == static_cast<std::size_t>(-1)) {
+                    current_index = find_output(schema,
+                                                "motor_armature_current");
+                }
+                if (current_index == static_cast<std::size_t>(-1)) {
+                    current_index =
+                        find_output(schema, "armature_current");
+                }
+                current_valid_index = find_output(schema, "current_valid");
+                speed_index = find_output(schema, "motor_rotor_speed");
+                if (speed_index == static_cast<std::size_t>(-1)) {
+                    speed_index = find_output(schema, "rotor_speed");
+                }
+                temperature_index =
+                    find_output(schema, "temperature_measured_value");
+                if (temperature_index == static_cast<std::size_t>(-1)) {
+                    temperature_index =
+                        find_output(schema, "motor_winding_temperature");
+                }
+                if (temperature_index == static_cast<std::size_t>(-1)) {
+                    temperature_index =
+                        find_output(schema, "winding_temperature");
+                }
+                temperature_valid_index =
+                    find_output(schema, "temperature_valid");
+            }
+            if (engine.time_ns() < next_update_ns) return;
+            next_update_ns = engine.time_ns() + 1'000'000;
+            const sim::ModelSchema& schema = engine.schema();
+            const auto& outputs = engine.outputs();
+
+            protection::SampleView bus;
+            bus.value = 24.0;
+            bus.raw = 24000;
+            bus.valid = true;
+            if (bus_index != static_cast<std::size_t>(-1)) {
+                bus.value = outputs[bus_index];
+                bus.raw = static_cast<std::uint32_t>(static_cast<std::int32_t>(
+                    std::llround(bus.value * 1000.0)));
+            }
+
+            double speed_rpm = 0.0;
+            if (speed_index != static_cast<std::size_t>(-1)) {
+                speed_rpm = outputs[speed_index] * 60.0 /
+                            (2.0 * 3.14159265358979323846);
+            }
+
+            protection::SampleView current;
+            if (current_index != static_cast<std::size_t>(-1)) {
+                current.value = outputs[current_index];
+                current.raw = static_cast<std::uint32_t>(
+                    static_cast<std::int32_t>(
+                        std::llround(current.value * 1000.0)));
+            }
+            current.valid = true;
+            if (current_valid_index != static_cast<std::size_t>(-1)) {
+                current.valid =
+                    outputs[current_valid_index] >= 0.5;
+            }
+
+            protection::SampleView temperature;
+            temperature.valid = false;
+            if (temperature_index != static_cast<std::size_t>(-1)) {
+                temperature.value = outputs[temperature_index];
+                if (schema.outputs[temperature_index].unit == "K") {
+                    temperature.value -= 273.15;
+                }
+                temperature.raw = static_cast<std::uint32_t>(
+                    static_cast<std::int32_t>(
+                        std::llround(temperature.value * 1000.0)));
+                temperature.valid = true;
+            }
+            if (temperature_valid_index != static_cast<std::size_t>(-1)) {
+                temperature.valid =
+                    outputs[temperature_valid_index] >= 0.5;
+            }
+
+            protection::SampleView power;
+            power.value = 35.0;
+            power.raw = 35000;
+            power.valid = true;
+
+            const TimeNs now =
+                static_cast<TimeNs>(engine.time_ns());
+            monitor.update_bus(now, true, bus);
+            monitor.update_current(now, true, current, true, bus.value, true,
+                                   speed_rpm, 0.0, true);
+            monitor.update_motor_temperature(now, true, temperature);
+            monitor.update_power_temperature(now, true, power);
+        });
+    (void)record;
+    HealthScenarioResult result;
+    result.current = monitor.current().status;
+    result.bus = monitor.bus().status;
+    result.motor_temperature = monitor.motor_temperature().status;
     return result;
 }
 
@@ -1033,6 +1161,91 @@ TEST(disable_readback_verification_detects_stuck_enable) {
     CHECK(actuation.fault.value);
 }
 
+TEST(sensor_health_freshness_coherence_and_constants) {
+    protection::SensorHealthMonitor monitor;
+    protection::SampleView sample;
+    sample.value = 25.0;
+    sample.raw = 25000;
+    sample.valid = true;
+
+    protection::TimeNs now = 0;
+    for (int i = 0; i < 100; ++i) {
+        now += 1'000'000;
+        CHECK(monitor.update_motor_temperature(now, true, sample) ==
+              protection::SampleStatus::Fresh);
+    }
+    CHECK(monitor.motor_temperature().status ==
+          protection::SampleStatus::Fresh);
+    CHECK(monitor.motor_temperature().samples == 100);
+
+    protection::SampleView bus = sample;
+    bus.value = 24.0;
+    bus.raw = 24000;
+    CHECK(monitor.update_bus(now, true, bus) ==
+          protection::SampleStatus::Fresh);
+    for (int i = 0; i < 19; ++i) {
+        now += 1'000'000;
+        monitor.update_bus(now, false, bus);
+    }
+    CHECK(monitor.bus().status == protection::SampleStatus::Invalid);
+    now += 1'000'000;
+    monitor.update_bus(now, false, bus);
+    CHECK(monitor.bus().status == protection::SampleStatus::Stale);
+
+    protection::SampleView invalid = sample;
+    invalid.valid = false;
+    CHECK(monitor.update_power_temperature(now, true, invalid) ==
+          protection::SampleStatus::Invalid);
+
+    protection::SampleView current;
+    current.value = 40.0;
+    current.raw = 40000;
+    current.valid = true;
+    CHECK(monitor.update_current(now, true, current, true, 24.0, true, 0.0,
+                                 0.0, false) ==
+          protection::SampleStatus::Implausible);
+
+    protection::SensorHealthMonitor frozen_monitor;
+    protection::SampleView frozen;
+    frozen.value = 2.0;
+    frozen.raw = 2000;
+    frozen.valid = true;
+    protection::TimeNs frozen_now = 0;
+    CHECK(frozen_monitor.update_current(frozen_now, true, frozen, true, 24.0,
+                                        true, 1000.0, 0.5, false) ==
+          protection::SampleStatus::Fresh);
+    frozen_now += 1'000'000;
+    CHECK(frozen_monitor.update_current(frozen_now, true, frozen, true, 24.0,
+                                        true, 1000.0, 0.5, false) ==
+          protection::SampleStatus::Implausible);
+
+    protection::SensorHealthMonitor steady_monitor;
+    protection::SampleView steady;
+    steady.value = 2.0;
+    steady.raw = 2000;
+    steady.valid = true;
+    protection::TimeNs steady_now = 0;
+    CHECK(steady_monitor.update_current(steady_now, true, steady, true, 24.0,
+                                        true, 1000.0, 0.34, false) ==
+          protection::SampleStatus::Fresh);
+    steady_now += 1'000'000;
+    CHECK(steady_monitor.update_current(steady_now, true, steady, true, 24.0,
+                                        true, 1000.0, 0.34, false) ==
+          protection::SampleStatus::Fresh);
+
+    protection::SensorHealthConfig no_coherence;
+    no_coherence.enable_current_coherence = false;
+    protection::SensorHealthMonitor no_coherence_monitor(no_coherence);
+    protection::TimeNs no_coherence_now = 0;
+    CHECK(no_coherence_monitor.update_current(
+              no_coherence_now, true, frozen, true, 24.0, true, 1000.0, 0.5,
+              false) == protection::SampleStatus::Fresh);
+    no_coherence_now += 1'000'000;
+    CHECK(no_coherence_monitor.update_current(
+              no_coherence_now, true, frozen, true, 24.0, true, 1000.0, 0.5,
+              false) == protection::SampleStatus::Fresh);
+}
+
 TEST(supervised_motion_task_stale_temperature_inhibits) {
     FakeEncoder encoder;
     FakeActuation actuation;
@@ -1171,6 +1384,19 @@ TEST(supervised_closed_loop_nominal_then_overcurrent) {
     CHECK(!pwm.enabled);
     CHECK(!enable.value);
     CHECK(task.set_target_rpm(1000.0) == drivers::DriverError::None);
+}
+
+TEST(b12_scenarios_feed_sensor_health_without_injection_flags) {
+    const HealthScenarioResult nominal =
+        run_health_scenario(scenarios::nominal_dc_motor());
+    CHECK(nominal.current == protection::SampleStatus::Fresh);
+    CHECK(nominal.bus == protection::SampleStatus::Fresh);
+    CHECK(nominal.motor_temperature == protection::SampleStatus::Fresh);
+
+    const HealthScenarioResult disconnected =
+        run_health_scenario(scenarios::sensory_sensor_disconnected());
+    CHECK(disconnected.current == protection::SampleStatus::Invalid);
+    CHECK(disconnected.current != protection::SampleStatus::Implausible);
 }
 
 TEST(b12_plant_scenarios_reused_for_no_spurious_and_expected_trips) {
