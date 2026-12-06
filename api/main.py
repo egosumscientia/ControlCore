@@ -179,6 +179,10 @@ class EngineeringStatusRequest(BaseModel):
     status: Literal["en_revision", "borrador", "aprobado", "obsoleto", "archivado"]
 
 
+class EngineeringRollbackRequest(BaseModel):
+    target_revision: int = Field(ge=1)
+
+
 class EngineeringCloneRequest(BaseModel):
     project_id: str
     code: str
@@ -872,6 +876,17 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
     ) -> dict[str, Any]:
         return current_service(request).engineering.branch_project(
             project_id, actor=session["username"], role=session["role"]
+        )
+
+    @app.post("/api/v1/engineering/projects/{project_id}/rollback")
+    def engineering_project_rollback(
+        project_id: str,
+        payload: EngineeringRollbackRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("technician")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.rollback(
+            project_id, payload.target_revision, actor=session["username"], role=session["role"]
         )
 
     @app.post("/api/v1/engineering/projects/{project_id}/clone", status_code=201)

@@ -339,6 +339,12 @@ def validate_project(
         _validate_ref(item, f"/configurations/{index}")
     for index, item in enumerate(scenarios):
         _validate_ref(item, f"/scenarios/{index}")
+        if item.get("data_mode") == "simulado":
+            seed = item.get("seed")
+            if not isinstance(seed, int) or isinstance(seed, bool) or seed < 0:
+                _fail("PROJECT_SCHEMA_INVALID", "Escenario simulado sin semilla", f"/scenarios/{index}/seed")
+        if item.get("clock_domain") not in {None, "simulated", "real", "accelerated", "paused"}:
+            _fail("PROJECT_SCHEMA_INVALID", "Dominio de reloj inválido", f"/scenarios/{index}/clock_domain")
     for index, item in enumerate(documents):
         require_identifier(item.get("document_id"), f"/documents/{index}/document_id")
         require_hash(item.get("sha256"), f"/documents/{index}/sha256")

@@ -22,3 +22,13 @@
 **Presupuesto:** creación de proyecto de 1.000 equipos por debajo de 0,5 s en la prueba local; el valor no es un p95 estadístico y no se extrapola a PostgreSQL de producción.
 
 **Límites:** sin PostgreSQL real en esta etapa; sin UI; sin actividades físicas; sin declaración de aptitud industrial.
+
+## B41.2 — Configuraciones, revisiones y escenarios
+
+**Implementación:** revisión inmutable, congelación en `en_revision`, aprobación con actor y fecha, concurrencia optimista, rama desde aprobado, reversión a revisión anterior, comparación estructural y vínculo de escenarios con semilla obligatoria cuando `data_mode=simulado`.
+
+**Pruebas:** 3 pruebas nuevas (6 acumuladas) — conflicto 409, inmutabilidad en revisión/aprobado, aprobación solo admin, rama, comparación, reversión y rechazo de escenario simulado sin semilla.
+
+**Presupuesto:** guardado de revisión por debajo de 1 s en la prueba local; no se declara un p95 estadístico.
+
+**Límites:** sin PostgreSQL real en esta etapa; sin UI; sin actividades físicas.

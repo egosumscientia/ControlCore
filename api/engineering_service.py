@@ -143,8 +143,8 @@ class EngineeringService:
     ) -> dict[str, Any]:
         head = self._require(project_id)
         self._authorize(role, "project.write", head["payload"], actor)
-        if head["status"] in {"aprobado", "archivado"}:
-            raise EngineeringConflict("PROJECT_IMMUTABLE", "La revisión aprobada o archivada es inmutable")
+        if head["status"] in {"aprobado", "archivado", "en_revision"}:
+            raise EngineeringConflict("PROJECT_IMMUTABLE", "La revisión aprobada, archivada o en revisión es inmutable")
         if document.get("record_id") not in {None, project_id} or document.get("project", {}).get("project_id") not in {None, project_id}:
             raise EngineeringError("PROJECT_SCHEMA_INVALID", "La identidad del proyecto no puede cambiar", path="/record_id")
         prepared = json.loads(json.dumps(document, ensure_ascii=False))
@@ -177,8 +177,29 @@ class EngineeringService:
         draft["provenance"] = {"origin": "humano", "tool": None, "source_refs": [{"kind": "project_revision", "id": project_id, "revision": str(head["revision"])}]}
         draft["integrity"] = {"algorithm": "SHA-256", "digest": ""}
         draft = seal_document(draft)
-        validate_project(draft, reference_index=self._reference_index(None))
+        validate_project(draft)
         record = self.store.branch("project", project_id, draft, actor)
+        return self._view(record)
+
+    def rollback(self, project_id: str, target_revision: int, *, actor: str, role: str) -> dict[str, Any]:
+        head = self._require(project_id)
+        self._authorize(role, "project.write", head["payload"], actor)
+        if head["status"] in {"en_revision", "archivado"}:
+            raise EngineeringConflict("PROJECT_IMMUTABLE", "No se revierte una revisión congelada o archivada")
+        target = self.store.get_revision("project", project_id, target_revision)
+        if target is None:
+            raise EngineeringError("PROJECT_REFERENCE_MISSING", "Revisión destino inexistente", status_code=404)
+        payload = json.loads(json.dumps(target["payload"], ensure_ascii=False))
+        payload["status"] = "borrador"
+        payload["approved_by"] = None
+        payload["approved_at"] = None
+        payload["created_by"] = actor
+        payload["created_at"] = now_iso()
+        payload["provenance"] = {"origin": "humano", "tool": None, "source_refs": [{"kind": "project_rollback", "id": project_id, "revision": str(target_revision)}]}
+        payload["integrity"] = {"algorithm": "SHA-256", "digest": ""}
+        payload = seal_document(payload)
+        validate_project(payload)
+        record = self.store.branch("project", project_id, payload, actor)
         return self._view(record)
 
     def change_status(self, project_id: str, target: str, *, actor: str, role: str) -> dict[str, Any]:
@@ -195,7 +216,7 @@ class EngineeringService:
         head = self._require(project_id)
         self._authorize(role, "project.write", head["payload"], actor)
         clone = clone_project(head["payload"], project_id=project_id_new, code=code, name=name, actor=actor)
-        validate_project(clone, reference_index=self._reference_index(None))
+        validate_project(clone)
         record = self.store.create("project", clone, actor)
         self._persist_project_children(clone, actor)
         return self._view(record)
@@ -254,7 +275,7 @@ class EngineeringService:
         project["revision"] = 1
         project["previous_revision"] = None
         project = seal_document(project)
-        validate_project(project, reference_index=self._reference_index(None))
+        validate_project(project)
         record = self.store.create("project", project, actor)
         for artifact in artifacts:
             record_type = artifact.get("record_type", "")

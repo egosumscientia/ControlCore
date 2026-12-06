@@ -165,3 +165,109 @@ def test_project_list_get_and_thousand_asset_budget(client):
     fetched = client.get("/api/v1/engineering/projects/prj-line-1", headers=headers(technician))
     assert fetched.status_code == 200
     assert len(fetched.json()["document"]["assets"]) == 1000
+
+
+def _create(client, technician, document=None):
+    response = client.post(
+        "/api/v1/engineering/projects",
+        json={"document": document or project_document(), "references": references()},
+        headers=headers(technician),
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def test_revisions_are_optimistic_and_frozen_in_review(client):
+    technician = login(client, "technician")
+    admin = login(client, "admin")
+    created = _create(client, technician)
+    updated = project_document()
+    updated["project"]["name"] = "Línea revisada"
+    saved = client.put(
+        "/api/v1/engineering/projects/prj-line-1",
+        json={"document": updated, "expected_revision": 1, "references": references()},
+        headers=headers(technician),
+    )
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["revision"] == 2
+    conflict = client.put(
+        "/api/v1/engineering/projects/prj-line-1",
+        json={"document": updated, "expected_revision": 1, "references": references()},
+        headers=headers(technician),
+    )
+    assert conflict.status_code == 409
+    assert conflict.json()["error"]["code"] == "PROJECT_REVISION_CONFLICT"
+
+    submitted = client.post(
+        "/api/v1/engineering/projects/prj-line-1/status",
+        json={"status": "en_revision"}, headers=headers(technician),
+    )
+    assert submitted.status_code == 200, submitted.text
+    frozen = client.put(
+        "/api/v1/engineering/projects/prj-line-1",
+        json={"document": updated, "expected_revision": 3, "references": references()},
+        headers=headers(technician),
+    )
+    assert frozen.status_code == 409
+    assert frozen.json()["error"]["code"] == "PROJECT_IMMUTABLE"
+
+    approved = client.post(
+        "/api/v1/engineering/projects/prj-line-1/status",
+        json={"status": "aprobado"}, headers=headers(admin),
+    )
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["status"] == "aprobado"
+    assert approved.json()["document"]["approved_by"] == "admin"
+
+
+def test_branch_compare_and_rollback_preserve_lineage(client):
+    technician = login(client, "technician")
+    admin = login(client, "admin")
+    _create(client, technician)
+    first = project_document()
+    first["project"]["name"] = "Revisión A"
+    client.put(
+        "/api/v1/engineering/projects/prj-line-1",
+        json={"document": first, "expected_revision": 1, "references": references()},
+        headers=headers(technician),
+    )
+    second = project_document()
+    second["project"]["name"] = "Revisión B"
+    client.put(
+        "/api/v1/engineering/projects/prj-line-1",
+        json={"document": second, "expected_revision": 2, "references": references()},
+        headers=headers(technician),
+    )
+    comparison = client.get(
+        "/api/v1/engineering/projects/prj-line-1/compare?from_revision=2&to_revision=3",
+        headers=headers(technician),
+    )
+    assert comparison.status_code == 200
+    assert any(change["field"] == "project" for change in comparison.json()["changes"])
+    rolled = client.post(
+        "/api/v1/engineering/projects/prj-line-1/rollback",
+        json={"target_revision": 2}, headers=headers(technician),
+    )
+    assert rolled.status_code == 200, rolled.text
+    assert rolled.json()["revision"] == 4
+    assert rolled.json()["document"]["previous_revision"] == 3
+
+    client.post("/api/v1/engineering/projects/prj-line-1/status", json={"status": "en_revision"}, headers=headers(technician))
+    client.post("/api/v1/engineering/projects/prj-line-1/status", json={"status": "aprobado"}, headers=headers(admin))
+    branch = client.post("/api/v1/engineering/projects/prj-line-1/branch", headers=headers(technician))
+    assert branch.status_code == 200, branch.text
+    assert branch.json()["status"] == "borrador"
+    assert branch.json()["document"]["previous_revision"] == 6
+
+
+def test_simulated_scenario_requires_seed(client):
+    technician = login(client, "technician")
+    document = project_document()
+    document["scenarios"][0]["data_mode"] = "simulado"
+    rejected = client.post(
+        "/api/v1/engineering/projects",
+        json={"document": document, "references": references()},
+        headers=headers(technician),
+    )
+    assert rejected.status_code == 422
+    assert rejected.json()["error"]["code"] == "PROJECT_SCHEMA_INVALID"
