@@ -1,0 +1,25 @@
+.cc-ws { display:flex; flex-direction:column; gap:10px; border:1px solid #d7dce3; border-radius:10px; background:#fff; padding:10px; }
+.cc-ws:focus-visible { outline:3px solid #2f7bd6; outline-offset:2px; }
+.cc-ws-toolbar { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.cc-ws-toolbar button, .cc-ws-toolbar select, .cc-ws-toolbar input { font:inherit; }
+.cc-ws-toolbar button { border:1px solid #c8d0da; background:#f7f9fc; border-radius:6px; padding:4px 8px; cursor:pointer; }
+.cc-ws-toolbar button:disabled { opacity:.45; cursor:not-allowed; }
+.cc-ws-field { display:inline-flex; align-items:center; gap:4px; font-size:12px; color:#3d4753; }
+.cc-ws-sep { width:1px; height:24px; background:#d7dce3; margin:0 4px; }
+.cc-ws-body { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:10px; }
+.cc-ws-canvas { min-width:0; border:1px solid #e0e5eb; border-radius:8px; overflow:hidden; background:#fbfcfe; }
+.cc-ws-sidebar { border:1px solid #e0e5eb; border-radius:8px; padding:10px; background:#fbfcfe; font-size:13px; overflow:auto; }
+.cc-ws-sidebar h3 { margin:8px 0 6px; font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:#44505d; }
+.cc-ws-sidebar h4 { margin:10px 0 4px; font-size:12px; color:#44505d; }
+.cc-ws-props { display:flex; flex-direction:column; gap:6px; }
+.cc-ws-props label { display:grid; grid-template-columns:90px minmax(0,1fr); gap:6px; align-items:center; }
+.cc-ws-props input, .cc-ws-props select { width:100%; font:inherit; padding:3px 6px; border:1px solid #c8d0da; border-radius:5px; }
+.cc-ws-point { display:grid; grid-template-columns:20px 1fr 1fr 24px; gap:4px; align-items:center; margin:3px 0; }
+.cc-ws-point input { width:100%; font:inherit; padding:2px 4px; border:1px solid #c8d0da; border-radius:4px; }
+.cc-ws-point button { border:1px solid #c8d0da; background:#fff; border-radius:4px; cursor:pointer; }
+.cc-ws-layers { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px; }
+.cc-ws-layers li { display:flex; justify-content:space-between; gap:8px; }
+.cc-ws-layers label { display:inline-flex; align-items:center; gap:4px; }
+.cc-ws-muted { color:#66717e; font-size:12px; }
+.cc-ws-message { margin-top:8px; padding:6px 8px; border-radius:6px; background:#fff4e5; border:1px solid #e0b46a; color:#6b4a08; font-size:12px; }
+@media (max-width: 900px) { .cc-ws-body { grid-template-columns:1fr; } }

@@ -168,7 +168,7 @@ function routeItem(route: SpatialRoute, layer: SpatialLayer): SceneItem {
     area_id: null,
     lod_min: 0,
     lod_max: 3,
-    selectable: false,
+    selectable: true,
     provenance: route.provenance || null,
     metadata: { domain: route.domain, connection_type: route.connection_type, bus_ref: route.bus_ref },
   };

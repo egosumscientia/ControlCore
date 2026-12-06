@@ -33,6 +33,7 @@
       this.entityMetadata = options.entityMetadata || null;
       this.options = options;
       this.onSelect = options.onSelect || null;
+      this.onSelectionChange = options.onSelectionChange || null;
       this.onViewportChange = options.onViewportChange || null;
       this.onLodChange = options.onLodChange || null;
       this.onLayersChange = options.onLayersChange || null;
@@ -47,6 +48,9 @@
       this._editStartClient = null;
       this.scene = null;
       this.selection = null;
+      this.selectionList = [];
+      this._spacePressed = false;
+      this._marquee = null;
       this.tabItems = [];
       this._moved = 0;
       this._dragging = false;
@@ -62,6 +66,7 @@
       this._onPointerMove = this._onPointerMove.bind(this);
       this._onPointerUp = this._onPointerUp.bind(this);
       this._onDoubleClick = this._onDoubleClick.bind(this);
+      this._onKeyUp = this._onKeyUp.bind(this);
       if (options.scene) this.setScene(options.scene, { fit: false });
       else if (options.document) this.setDocument(options.document, { fit: false });
     }
@@ -91,6 +96,7 @@
       this.svg.addEventListener("pointerup", this._onPointerUp);
       this.svg.addEventListener("pointercancel", this._onPointerUp);
       this.svg.addEventListener("dblclick", this._onDoubleClick);
+      this.svg.addEventListener("keyup", this._onKeyUp);
       this._resize();
       if (this.scene && !this._fitted) this.fit();
       if (global.ResizeObserver) {
@@ -127,10 +133,12 @@
       this.renderer.setScene(scene);
       this._fitted = false;
       this._rebuildTabItems();
-      if (this.selection) {
-        const still = scene.items.some((item) => item.id === this.selection.item_id);
-        if (!still) this.clearSelection({ announce: false });
-        else this.renderer.setSelection(this.selection.item_id);
+      if (this.selectionList.length) {
+        const ids = this.selectionList
+          .map((entry) => entry.item_id)
+          .filter((id) => scene.items.some((item) => item.id === id));
+        if (!ids.length) this.clearSelection({ announce: false });
+        else this.setSelection(ids, { announce: false, focus: false });
       }
       if (this.mounted && options.fit !== false) this.fit();
       else this.renderer.requestRender();
@@ -144,9 +152,12 @@
       this.scene = scene;
       this.renderer.updateScene(scene);
       this._rebuildTabItems();
-      if (this.selection) {
-        const still = scene.items.some((item) => item.id === this.selection.item_id);
-        if (!still) this.clearSelection({ announce: false });
+      if (this.selectionList.length) {
+        const ids = this.selectionList
+          .map((entry) => entry.item_id)
+          .filter((id) => scene.items.some((item) => item.id === id));
+        if (!ids.length) this.clearSelection({ announce: false });
+        else this.setSelection(ids, { announce: false, focus: false });
       }
       if (this.mounted && options.fit === true) this.fit();
       return this;
@@ -363,9 +374,14 @@
     }
 
     _onPointerDown(event) {
-      if (event.button !== undefined && event.button !== 0) return;
-      if (this.editing) {
+      if (event.button !== undefined && event.button !== 0 && event.button !== 1) return;
+      const panRequested = event.button === 1 || this._spacePressed;
+      if (this.editing && !panRequested) {
         const item = this.renderer.hitTest(event.clientX, event.clientY);
+        if (item && item.selectable && item.kind !== "aggregate" && (event.ctrlKey || event.metaKey)) {
+          this.toggleSelection(item.id);
+          return;
+        }
         if (item && item.selectable && item.kind !== "aggregate") {
           this._editingPointer = true;
           this._editItemId = item.id;
@@ -375,12 +391,16 @@
             transform: { ...item.transform } };
           this._editStartClient = { x: event.clientX, y: event.clientY };
           this._moved = 0;
-          this.selectItem(item.id);
+          if (!this.selectionList.some((entry) => entry.item_id === item.id)) this.selectItem(item.id);
           this.svg.setPointerCapture?.(event.pointerId);
           this.svg.classList.add("is-editing-item");
           const start = { item_id: item.id, item: { ...item }, mode: this._editMode };
           this.onEditStart?.(start);
           this._emit("controlcore:spatial:editstart", start);
+          return;
+        }
+        if (event.button === 0) {
+          this._beginMarquee(event);
           return;
         }
       }
@@ -393,6 +413,10 @@
     }
 
     _onPointerMove(event) {
+      if (this._marquee) {
+        this._updateMarquee(event);
+        return;
+      }
       if (this._editingPointer) {
         const item = this.renderer.itemIndex.get(this._editItemId);
         if (!item) return;
@@ -426,10 +450,70 @@
       }
     }
 
+    _beginMarquee(event) {
+      const rect = this.container.getBoundingClientRect();
+      this._marquee = {
+        startX: event.clientX, startY: event.clientY,
+        rectX: rect.left, rectY: rect.top,
+        additive: event.shiftKey || event.ctrlKey || event.metaKey,
+        node: global.document.createElement("div"),
+      };
+      this._marquee.node.className = "cc-spatial-marquee";
+      this.container.appendChild(this._marquee.node);
+      this._updateMarquee(event);
+      this.svg.setPointerCapture?.(event.pointerId);
+    }
+
+    _updateMarquee(event) {
+      const marquee = this._marquee;
+      if (!marquee || !marquee.node) return;
+      const left = Math.min(marquee.startX, event.clientX);
+      const top = Math.min(marquee.startY, event.clientY);
+      marquee.node.style.left = `${left - marquee.rectX}px`;
+      marquee.node.style.top = `${top - marquee.rectY}px`;
+      marquee.node.style.width = `${Math.abs(event.clientX - marquee.startX)}px`;
+      marquee.node.style.height = `${Math.abs(event.clientY - marquee.startY)}px`;
+      marquee.lastX = event.clientX;
+      marquee.lastY = event.clientY;
+    }
+
+    _finishMarquee(event) {
+      const marquee = this._marquee;
+      this._marquee = null;
+      if (!marquee) return;
+      marquee.node?.remove();
+      this.svg.releasePointerCapture?.(event.pointerId);
+      const start = this._screenToWorld(marquee.startX, marquee.startY);
+      const end = this._screenToWorld(marquee.lastX ?? event.clientX, marquee.lastY ?? event.clientY);
+      const world = {
+        x: Math.min(start.x, end.x),
+        y: Math.min(start.y, end.y),
+        width: Math.abs(end.x - start.x),
+        height: Math.abs(end.y - start.y),
+      };
+      if (world.width < 1 && world.height < 1) return;
+      const hits = [];
+      for (const item of this.renderer.itemIndex.values()) {
+        if (!item.selectable || item.kind === "aggregate") continue;
+        const bounds = item.bounds;
+        const intersects = bounds.x <= world.x + world.width && bounds.x + bounds.width >= world.x
+          && bounds.y <= world.y + world.height && bounds.y + bounds.height >= world.y;
+        if (intersects) hits.push(item.id);
+      }
+      const base = marquee.additive ? this.selectionList.map((entry) => entry.item_id) : [];
+      this.setSelection([...new Set([...base, ...hits])]);
+    }
+
     _onPointerUp(event) {
+      if (this._marquee) {
+        this._finishMarquee(event);
+        return;
+      }
       if (this._editingPointer) {
         const itemId = this._editItemId;
         const mode = this._editMode;
+        const moved = this._moved;
+        const additive = event.shiftKey;
         this._editingPointer = false;
         this._editItemId = null;
         this._editMode = null;
@@ -439,6 +523,10 @@
         this.svg.classList.remove("is-editing-item");
         this.renderer.rebuildIndex();
         this.renderer.renderNow();
+        if (moved < 4 && additive && itemId) {
+          this.toggleSelection(itemId);
+          return;
+        }
         const detail = { item_id: itemId, mode };
         this.onEditEnd?.(detail);
         this._emit("controlcore:spatial:editend", detail);
@@ -453,8 +541,17 @@
         global.setTimeout(() => { this._suppressClick = false; }, 0);
       } else {
         const item = this.renderer.hitTest(event.clientX, event.clientY);
-        if (item && item.selectable) this.selectItem(item.id);
+        if (item && item.selectable) {
+          if (event.ctrlKey || event.metaKey) this.toggleSelection(item.id);
+          else this.selectItem(item.id);
+        } else if (!event.ctrlKey && !event.metaKey) {
+          this.clearSelection();
+        }
       }
+    }
+
+    _onKeyUp(event) {
+      if (event.key === " ") this._spacePressed = false;
     }
 
     _onDoubleClick(event) {
@@ -491,6 +588,7 @@
     _onKeyDown(event) {
       const key = event.key;
       const activeId = this._activeItemId();
+      if (key === " ") this._spacePressed = true;
       const activeIndex = activeId ? this.tabItems.findIndex((item) => item.id === activeId) : -1;
       if (key === "Tab") {
         if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -576,31 +674,60 @@
     selectItem(itemId, options = {}) {
       const item = this.renderer.itemIndex.get(itemId);
       if (!item || !item.selectable) return null;
-      const selection = this._selectionFromItem(item);
-      this.selection = selection;
-      this.renderer.setSelection(itemId);
-      if (options.focus !== false) this._setTabStop(itemId);
-      this._announceSelection();
-      this.onSelect?.(selection);
-      this._emit("controlcore:spatial:select", selection);
-      return selection;
+      return this.setSelection([itemId], options)[0] || null;
+    }
+
+    setSelection(itemIds, options = {}) {
+      const ids = (Array.isArray(itemIds) ? itemIds : itemIds ? [itemIds] : []);
+      const selections = [];
+      for (const id of ids) {
+        const item = this.renderer.itemIndex.get(id);
+        if (!item || !item.selectable || item.kind === "aggregate") continue;
+        const selection = this._selectionFromItem(item);
+        if (selection) selections.push(selection);
+      }
+      this.selectionList = selections;
+      this.selection = selections[0] || null;
+      this.renderer.setSelection(selections.map((entry) => entry.item_id));
+      if (options.focus !== false && this.selection) this._setTabStop(this.selection.item_id);
+      if (options.announce !== false) this._announceSelection();
+      this.onSelect?.(this.selection);
+      this.onSelectionChange?.(selections.map((entry) => ({ ...entry })));
+      this._emit("controlcore:spatial:select", this.selection);
+      this._emit("controlcore:spatial:selection", selections.map((entry) => ({ ...entry })));
+      return selections;
+    }
+
+    toggleSelection(itemId) {
+      const exists = this.selectionList.some((entry) => entry.item_id === itemId);
+      const ids = this.selectionList.map((entry) => entry.item_id);
+      return this.setSelection(exists ? ids.filter((id) => id !== itemId) : [...ids, itemId]);
     }
 
     _announceSelection() {
       if (!this.selection) return;
-      this.renderer.announce(`Seleccionado: ${this.selection.label}. Tipo ${this.selection.kind} ${this.selection.id}.`);
+      const count = this.selectionList.length;
+      const suffix = count > 1 ? ` ${count} elementos seleccionados.` : "";
+      this.renderer.announce(`Seleccionado: ${this.selection.label}. Tipo ${this.selection.kind} ${this.selection.id}.${suffix}`);
     }
 
     clearSelection(options = {}) {
       this.selection = null;
+      this.selectionList = [];
       this.renderer.setSelection(null);
       if (options.announce !== false) this.renderer.announce("Selección vacía.");
       this.onSelect?.(null);
+      this.onSelectionChange?.([]);
       this._emit("controlcore:spatial:select", null);
+      this._emit("controlcore:spatial:selection", []);
     }
 
     getSelection() {
       return this.selection ? { ...this.selection } : null;
+    }
+
+    getSelectionList() {
+      return this.selectionList.map((entry) => ({ ...entry }));
     }
 
     setLayerVisibility(layerId, visible) {
@@ -719,6 +846,7 @@
         this.svg.removeEventListener("pointerup", this._onPointerUp);
         this.svg.removeEventListener("pointercancel", this._onPointerUp);
         this.svg.removeEventListener("dblclick", this._onDoubleClick);
+        this.svg.removeEventListener("keyup", this._onKeyUp);
       }
       this.renderer.destroy();
       this.mounted = false;

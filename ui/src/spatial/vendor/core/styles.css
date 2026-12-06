@@ -297,3 +297,16 @@
     stroke: Highlight;
   }
 }
+
+/* B39.3 — marquesina de selección múltiple */
+.cc-spatial-marquee {
+  position: absolute;
+  z-index: 20;
+  pointer-events: none;
+  border: 1px dashed var(--cc-spatial-accent, #2f7bd6);
+  background: color-mix(in srgb, var(--cc-spatial-accent, #2f7bd6) 14%, transparent);
+  border-radius: 2px;
+}
+@media (forced-colors: active) {
+  .cc-spatial-marquee { border: 2px dashed CanvasText; background: transparent; }
+}

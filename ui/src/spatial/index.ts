@@ -12,5 +12,6 @@ export {
 } from "./contracts";
 export { createIndustrialCatalog, INDUSTRIAL_CATALOG, catalogCoverage, catalogEntry, portsForSymbol, portForConnection } from "./catalog";
 export { generateSpatialDocument } from "./generation";
+export * from "./editor";
 export type { GenerationInput, GenerationResult, LayoutTemplate } from "./generation";
 export type * from "./types";

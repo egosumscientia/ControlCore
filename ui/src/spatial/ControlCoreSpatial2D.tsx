@@ -39,8 +39,11 @@ export const ControlCoreSpatial2D = forwardRef<ControlCoreSpatial2DHandle, Contr
       className,
       maxNodes,
       onSelectionChange,
+      onSelectionListChange,
       onViewportChange,
       onEdit,
+      onEditStart,
+      onEditEnd,
       onDiagnostic,
     },
     ref,
@@ -51,8 +54,8 @@ export const ControlCoreSpatial2D = forwardRef<ControlCoreSpatial2DHandle, Contr
     const catalogKey = `${catalog.id}@${catalog.version}`;
     const documentKey = `${document.spatial_id}@${document.revision}`;
     const initialDiagnostics = useMemo(() => validateSpatialDocument(document, catalog), [document, catalog]);
-    const callbacksRef = useRef({ onSelectionChange, onViewportChange, onEdit, onDiagnostic, mode });
-    callbacksRef.current = { onSelectionChange, onViewportChange, onEdit, onDiagnostic, mode };
+    const callbacksRef = useRef({ onSelectionChange, onSelectionListChange, onViewportChange, onEdit, onEditStart, onEditEnd, onDiagnostic, mode });
+    callbacksRef.current = { onSelectionChange, onSelectionListChange, onViewportChange, onEdit, onEditStart, onEditEnd, onDiagnostic, mode };
 
     useEffect(() => {
       for (const entry of initialDiagnostics) {
@@ -72,8 +75,11 @@ export const ControlCoreSpatial2D = forwardRef<ControlCoreSpatial2DHandle, Contr
           symbolLibrary: catalog,
           maxNodes,
           onSelect: (selection) => callbacksRef.current.onSelectionChange?.(mapSelection(selection)),
+          onSelectionChange: (selection) => callbacksRef.current.onSelectionListChange?.(
+            (selection as SpatialSelection[]).map(mapSelection).filter((entry): entry is SpatialSelection => entry !== null),
+          ),
           onViewportChange: (viewport) => callbacksRef.current.onViewportChange?.(viewport),
-          onEditStart: () => undefined,
+          onEditStart: (detail) => callbacksRef.current.onEditStart?.(detail),
           onEdit: (detail) => callbacksRef.current.onEdit?.({
             item_id: detail.item_id,
             mode: detail.mode,
@@ -81,7 +87,7 @@ export const ControlCoreSpatial2D = forwardRef<ControlCoreSpatial2DHandle, Contr
             dyMm: -detail.dy,
             factor: detail.factor,
           }),
-          onEditEnd: () => undefined,
+          onEditEnd: (detail) => callbacksRef.current.onEditEnd?.(detail),
         });
         component.mount();
         component.setEditing(callbacksRef.current.mode === "edit");
@@ -153,6 +159,12 @@ export const ControlCoreSpatial2D = forwardRef<ControlCoreSpatial2DHandle, Contr
       },
       getSelection() {
         return componentRef.current?.getSelection() || null;
+      },
+      getSelectionList() {
+        return componentRef.current?.getSelectionList() || [];
+      },
+      setSelection(itemIds) {
+        componentRef.current?.setSelection(itemIds);
       },
       renderNow() {
         componentRef.current?.renderNow();

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError, api } from "./api";
 import { Badge, Banner } from "./components";
 import type { TrendPoint } from "./components";
@@ -15,6 +15,10 @@ import {
   UsersPanel,
   type History,
 } from "./panels";
+import { SpatialWorkspace } from "./spatial/SpatialWorkspace";
+import { INDUSTRIAL_CATALOG } from "./spatial/catalog";
+import { createDemoDocument } from "./spatial/demo/scenes";
+import type { SpatialMode } from "./spatial/types";
 import type {
   AccessEntry,
   Alarm,
@@ -37,7 +41,8 @@ type Tab =
   | "audit"
   | "users"
   | "family"
-  | "lab";
+  | "lab"
+  | "spatial";
 
 const ROLE_LEVEL: Record<string, number> = {
   operator: 1,
@@ -99,6 +104,9 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [loginError, setLoginError] = useState("");
   const [wsOnline, setWsOnline] = useState(false);
+  const [spatialMode, setSpatialMode] = useState<SpatialMode>("view");
+  const [spatialDocument, setSpatialDocument] = useState(() => createDemoDocument({ equipment: 48, routes: 36, levels: 2 }));
+  const spatialCatalog = useMemo(() => INDUSTRIAL_CATALOG, []);
 
   const applyState = useCallback((next: StateSnapshot) => {
     setState(next);
@@ -259,6 +267,7 @@ export default function App() {
     { id: "audit", label: "Auditoría", minimum: 2 },
     { id: "users", label: "Usuarios", minimum: 3 },
     { id: "family", label: "Multifamilia", minimum: 2 },
+    { id: "spatial", label: "Estación 2D", minimum: 1 },
     { id: "lab", label: "Laboratorio", minimum: 3 },
   ];
   const visibleTabs = tabs.filter((item) => roleLevel >= item.minimum);
@@ -403,6 +412,17 @@ export default function App() {
               />
             ) : null}
             {tab === "family" ? <FamilyPanel /> : null}
+            {tab === "spatial" ? (
+              <SpatialWorkspace
+                document={spatialDocument}
+                catalog={spatialCatalog}
+                mode={spatialMode}
+                height={640}
+                onChange={(next) => setSpatialDocument(next)}
+                onModeChange={setSpatialMode}
+                allowedModes={roleLevel >= 2 ? ["view", "edit", "operate", "simulate"] : ["view", "operate"]}
+              />
+            ) : null}
             {tab === "lab" ? (
               <section className="panel">
                 <h2>Laboratorio B19</h2>

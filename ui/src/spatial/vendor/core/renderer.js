@@ -195,6 +195,7 @@
       this.pool = [];
       this.itemIndex = new Map();
       this.selectedItemId = null;
+      this.selectedItemIds = new Set();
       this.focusItemId = null;
       this.onItemActivate = null;
       this._raf = 0;
@@ -440,13 +441,15 @@
     }
 
     setSelection(itemId) {
-      const previous = this.selectedItemId;
-      this.selectedItemId = itemId || null;
-      if (previous && previous !== this.selectedItemId && this.nodeMap.has(previous)) {
-        this._applySelection(this.nodeMap.get(previous), previous);
+      const ids = (Array.isArray(itemId) ? itemId : itemId ? [itemId] : []).filter(Boolean);
+      const previous = this.selectedItemIds || new Set();
+      this.selectedItemIds = new Set(ids);
+      this.selectedItemId = ids[0] || null;
+      for (const id of previous) {
+        if (!this.selectedItemIds.has(id) && this.nodeMap.has(id)) this._applySelection(this.nodeMap.get(id), id);
       }
-      if (this.selectedItemId && this.nodeMap.has(this.selectedItemId)) {
-        this._applySelection(this.nodeMap.get(this.selectedItemId), this.selectedItemId);
+      for (const id of this.selectedItemIds) {
+        if (this.nodeMap.has(id)) this._applySelection(this.nodeMap.get(id), id);
       }
       this.requestRender();
     }
@@ -1186,7 +1189,7 @@
     }
 
     _applySelection(node, id) {
-      const selected = id === this.selectedItemId;
+      const selected = this.selectedItemIds ? this.selectedItemIds.has(id) : id === this.selectedItemId;
       if (node.__selected === selected) return;
       node.__selected = selected;
       node.classList.toggle("is-selected", selected);

@@ -298,6 +298,7 @@ export interface SpatialComponentOptions {
   width?: number;
   height?: number;
   onSelect?: (selection: SpatialSelection | null) => void;
+  onSelectionChange?: (selection: SpatialSelection[]) => void;
   onViewportChange?: (viewport: ViewportState) => void;
   onLodChange?: (detail: { lod: number; previous: number }) => void;
   onLayersChange?: (detail: { layer_id: string; visible: boolean; layers: SpatialLayer[] }) => void;
@@ -323,6 +324,9 @@ export interface SpatialComponentLike {
   selectItem(itemId: string): SpatialSelection | null;
   clearSelection(options?: { announce?: boolean }): void;
   getSelection(): SpatialSelection | null;
+  getSelectionList(): SpatialSelection[];
+  setSelection(itemIds: string | string[], options?: { announce?: boolean; focus?: boolean }): SpatialSelection[];
+  toggleSelection(itemId: string): SpatialSelection[];
   setLayerVisibility(layerId: string, visible: boolean): SpatialComponentLike;
   toggleLayer(layerId: string): SpatialComponentLike;
   getLayers(): SpatialLayer[];
@@ -353,8 +357,11 @@ export interface ControlCoreSpatial2DProps {
   className?: string;
   maxNodes?: number;
   onSelectionChange?: (selection: SpatialSelection | null) => void;
+  onSelectionListChange?: (selection: SpatialSelection[]) => void;
   onViewportChange?: (viewport: ViewportState) => void;
   onEdit?: (detail: { item_id: string; mode: "move" | "resize"; dxMm: number; dyMm: number; factor?: number }) => void;
+  onEditStart?: (detail: { item_id: string; mode: "move" | "resize" }) => void;
+  onEditEnd?: (detail: { item_id: string; mode: "move" | "resize" }) => void;
   onDiagnostic?: (diagnostic: SceneDiagnostic) => void;
 }
 
@@ -368,6 +375,8 @@ export interface ControlCoreSpatial2DHandle {
   getLayers(): SpatialLayer[];
   getStats(): Record<string, unknown>;
   getSelection(): SpatialSelection | null;
+  getSelectionList(): SpatialSelection[];
+  setSelection(itemIds: string | string[]): void;
   renderNow(): void;
   panBy(dx: number, dy: number): void;
   hitTestWorld(x: number, y: number): SceneItem | null;
