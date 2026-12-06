@@ -3,7 +3,7 @@
 **Plataforma modular de control y supervisión industrial**
 
 **Empresa:** makeAutomatic  
-**Estado:** Ingeniería; B1–B5 documentados, B6 y B7 implementados<br>
+**Estado:** Ingeniería; B1–B5 documentados, B6–B8 implementados<br>
 **Versión de documentación:** 0.4
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 
@@ -103,8 +103,8 @@ El repositorio separa las reglas de gobierno, las especificaciones técnicas, la
 | `docs/06-decisiones/` | Registro de decisiones y asuntos pendientes |
 | `docs/07-roadmap/` | Fases y planificación de implementación |
 | `docs/08-prompts/` | Contratos e instrucciones de trabajo para agentes |
-| `include/controlcore/` | Núcleo C++20; simulación B6 y modelos de motores B7 |
-| `tests/` | Pruebas unitarias de los componentes implementados |
+| `include/controlcore/` | Núcleo C++20; simulación B6, motores B7 y electrónica de potencia B8 |
+| `tests/` | Pruebas unitarias de los componentes implementados (B6–B8) |
 
 Los documentos inicialmente vacíos se completarán progresivamente a medida que avance la ingeniería.
 
@@ -144,15 +144,15 @@ Las decisiones no documentadas no deberán considerarse automáticamente aprobad
 
 ## 9. Estado actual
 
-**Fase:** Ingeniería de requisitos, arquitectura, diseño técnico y seguridad; B2–B5 en curso.
+**Fase:** Ingeniería de requisitos, arquitectura, diseño técnico y seguridad; B6–B8 implementados en simulación.
 
 En esta etapa:
 
 - El gobierno documental y la gestión de requisitos están aprobados.
 - Hay 13 requisitos aprobados y 26 candidatos; no existe línea base de requisitos concretos.
 - La arquitectura de referencia está propuesta y sus decisiones ADR-001 a ADR-008 están aprobadas.
-- El diseño técnico, la escala de riesgos y la estrategia de validación están propuestos y pendientes de aprobación.
-- No se ha autorizado la implementación del producto ni las pruebas físicas.
+- El diseño técnico, la escala de riesgos y la estrategia de validación están aprobados.
+- B6, B7 y B8 están implementados y probados en simulación; no hay validación física ni autorización de energización.
 - Las especificaciones técnicas se desarrollan mediante rondas de decisiones documentadas.
 
 El estado actualizado debe consultarse en `docs/07-roadmap/plan-maestro.md`.
