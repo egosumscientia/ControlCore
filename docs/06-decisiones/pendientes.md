@@ -4,8 +4,8 @@
 **Empresa:** makeAutomatic  
 **Tipo de proyecto:** Desarrollo de producto industrial comercial  
 **Documento:** Registro de asuntos de decisión  
-**Versión:** 0.5
-**Estado:** Registro de asuntos de decisión — B2.1, B2.2.1 y B2.3 resueltos conceptualmente; B2.4 con candidatos y datos técnicos pendientes; B2.5 con decisiones consolidadas y candidatos clasificados
+**Versión:** 0.6
+**Estado:** Registro de asuntos de decisión — B2.1, B2.2.1 y B2.3 resueltos conceptualmente; B2.4 con candidatos y datos técnicos pendientes; B2.5 consolidada; B2.6 con 13 requisitos aprobados y 26 candidatos
 **Fase:** Ingeniería de requisitos
 **Fecha de revisión:** 2026-12-06
 **Aprobación:** No aplica — registro de asuntos de decisión
@@ -193,19 +193,37 @@ Las 60 decisiones de B2.4 se consolidan en `docs/06-decisiones/consolidacion-dec
 | Escala y criterios de aceptación de riesgos | RES-001; RES-002; RES-004 |
 | Procedimiento, criterios de interrupción y autorización de pruebas físicas | RES-003; RES-005 |
 
-Estos datos no son decisiones aprobadas. No se declaran verificables los requisitos que dependen de ellos.
+Estos datos no son decisiones aprobadas. Los pendientes de los 13 requisitos aprobados en B2.6 se conservan en sus fichas y deberán resolverse durante el diseño y la verificación.
 
-### 6.2. Decisiones B2.5 y clasificación de candidatos
+### 6.2. Decisiones B2.5, aprobación B2.6 y clasificación
 
 B2.5 consolidó las 79 decisiones `B2.5-01` a `B2.5-79` en `docs/06-decisiones/consolidacion-decisiones-B2.5.md`. Las decisiones son criterios de ingeniería aprobados; no aprueban requisitos.
 
-| Clasificación | Requisitos | Cantidad |
+B2.6 aprobó expresamente 13 requisitos en versión 1.0 (DEC-GOB-031). Los 26 restantes permanecen candidatos.
+
+| Situación | Requisitos | Cantidad |
 |---|---|---:|
-| Listos para revisión formal | RF-001; RF-002; RF-022; RF-023; RF-024; RF-026; RES-001–RES-007 | 13 |
-| Bloqueados por datos técnicos | RF-003–RF-021; RF-025; RF-027; RNF-001–RNF-005 | 26 |
+| Aprobados en B2.6 (v1.0) | RF-001; RF-002; RF-022; RF-023; RF-024; RF-026; RES-001–RES-007 | 13 |
+| Candidatos Propuestos (v0.1) | RF-003–RF-021; RF-025; RF-027; RNF-001–RNF-005 | 26 |
 | **Total** |  | **39** |
 
-Ningún candidato está aprobado. B2.5-76 exige aprobar previamente los valores cuantitativos y B2.5-77 las escalas, criterios de aceptación y evaluación de riesgos antes de cerrar requisitos dependientes.
+B2.5-76 exige aprobar previamente los valores cuantitativos y B2.5-77 las escalas, criterios de aceptación y evaluación de riesgos antes de cerrar requisitos dependientes. La aprobación B2.6 conserva esas condiciones y la prioridad pendiente.
+
+### 6.3. Dependencias técnicas agrupadas de los 26 candidatos
+
+| Grupo | Dependencia técnica | Requisitos afectados |
+|---|---|---|
+| G1 | Límites eléctricos, térmicos y mecánicos del motor, etapa de potencia y banco. | RF-015; RF-016; RF-017; RF-019; RNF-001 |
+| G2 | Parámetros y prestaciones de control y medición: rangos de velocidad, rampas, referencias, PI, filtros, muestreo y transición. | RF-005–RF-011; RF-018; RNF-001 |
+| G3 | Umbrales, histéresis, tiempos y ventanas de detección y respuesta. | RF-003; RF-004; RF-012–RF-020; RF-027 |
+| G4 | Estados seguros, prioridades de parada, escala y criterios de aceptación de riesgos. | RF-003; RF-004; RF-015–RF-022; RF-027 |
+| G5 | Arquitectura e independencia de protecciones; cobertura de fallas internas y de potencia. | RF-019; RF-020; RNF-005 |
+| G6 | Enlaces de comunicación, timeouts, criticidad y datos obsoletos. | RF-014 |
+| G7 | Matriz de criticidad, permisos, autenticación, integridad, recuperación, retención y formatos. | RF-025; RF-027; RNF-002; RNF-003; RNF-004 |
+| G8 | Condiciones y tiempos de recuperación tras pérdida de alimentación. | RF-021 |
+| G9 | Matriz y criterios de prueba de las funciones anteriores. | RF-003–RF-021; RF-025; RF-027; RNF-001–RNF-005 |
+
+Estas agrupaciones orientan el diseño y la verificación. No asignan valores ni convierten los candidatos en requisitos aprobados.
 
 ## 7. Reglas de gestión
 
@@ -215,6 +233,7 @@ Ningún candidato está aprobado. B2.5-76 exige aprobar previamente los valores 
 - Las decisiones conceptuales de B2.3 fueron consolidadas en DEC-GOB-022 a DEC-GOB-030.
 - Las decisiones de B2.4 se consolidan con referencias `B2.4-D01` a `B2.4-D60`; no crean una nueva familia formal de decisiones.
 - Las decisiones de B2.5 se consolidan con referencias `B2.5-01` a `B2.5-79`; no crean una nueva familia formal de decisiones ni aprueban requisitos.
+- La aprobación B2.6 de 13 requisitos se registra como DEC-GOB-031 y conserva los pendientes técnicos y la prioridad pendiente.
 - La resolución conceptual no equivale a una especificación técnica completa. Las preguntas técnicas derivadas de la sección 6 permanecen abiertas.
 - La aprobación correspondió al responsable del proyecto. Las preguntas técnicas pendientes requieren su decisión.
 - Las alternativas no seleccionadas se conservan como historial.
@@ -246,6 +265,7 @@ Ningún candidato está aprobado. B2.5-76 exige aprobar previamente los valores 
 - **0.3 — 2026-10-20 — B2.3:** consolidación de las 63 decisiones conceptuales y registro DEC-GOB-022 a DEC-GOB-030; actualización de las preguntas técnicas abiertas y remisión a la matriz de consolidación.
 - **0.4 — 2026-10-20 — B2.4:** consolidación de las 60 decisiones de la ronda posterior a B2.3; incorporación de los datos técnicos pendientes y remisión a los requisitos candidatos.
 - **0.5 — 2026-12-06 — B2.5:** consolidación de las 79 decisiones aprobadas; clasificación de los 39 candidatos en 13 listos para revisión formal y 26 bloqueados por datos técnicos. Ningún requisito aprobado.
+- **0.6 — 2026-12-06 — B2.6:** aprobación de 13 requisitos (DEC-GOB-031); 26 candidatos conservados; dependencias técnicas agrupadas (sección 6.3). Sin valores asignados ni autorización de pruebas.
 
 ---
 

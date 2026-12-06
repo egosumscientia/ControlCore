@@ -3,8 +3,8 @@
 **Proyecto:** ControlCore  
 **Empresa:** makeAutomatic  
 **Documento:** Registro formal de decisiones  
-**Versión del documento:** 0.5
-**Estado:** Registro de decisiones de gobierno, gestión de requisitos, alcance conceptual y comportamiento conceptual — decisiones DEC-GOB hasta 030; decisiones B2.4 y B2.5 en consolidaciones separadas
+**Versión del documento:** 0.6
+**Estado:** Registro de decisiones de gobierno, gestión de requisitos, alcance conceptual, aprobación de requisitos y comportamiento conceptual — decisiones DEC-GOB hasta 031; decisiones B2.4 y B2.5 en consolidaciones separadas
 **Fase:** Gobierno documental e ingeniería de requisitos
 **Fecha de incorporación:** 2026-10-19  
 **Fecha de actualización:** 2026-12-06
@@ -15,7 +15,7 @@
 
 Este documento constituye el registro formal de las decisiones de gobierno, de gestión de requisitos, de alcance conceptual y de comportamiento conceptual del producto de ControlCore.
 
-Las decisiones aquí registradas provienen de reglas confirmadas o de decisiones aprobadas por el responsable del proyecto. Su incorporación no crea decisiones nuevas ni modifica su contenido. La aprobación de los documentos sustantivos de gobierno se registra en DEC-GOB-009. Las decisiones DEC-GOB-010 a DEC-GOB-015 aprueban la línea base de gestión de requisitos. DEC-GOB-016 aprueba las necesidades, actores y escenarios del producto. DEC-GOB-017 a DEC-GOB-021 formalizan las respuestas a las preguntas `PREG-P-01` a `PREG-P-15`. DEC-GOB-022 a DEC-GOB-030 consolidan las decisiones conceptuales `D01` a `D63` adoptadas en B2.3, conservando su identificador de origen y sin convertirlas en requisitos, arquitectura o autorización de implementación.
+Las decisiones aquí registradas provienen de reglas confirmadas o de decisiones aprobadas por el responsable del proyecto. Su incorporación no crea decisiones nuevas ni modifica su contenido. La aprobación de los documentos sustantivos de gobierno se registra en DEC-GOB-009. Las decisiones DEC-GOB-010 a DEC-GOB-015 aprueban la línea base de gestión de requisitos. DEC-GOB-016 aprueba las necesidades, actores y escenarios del producto. DEC-GOB-017 a DEC-GOB-021 formalizan las respuestas a las preguntas `PREG-P-01` a `PREG-P-15`. DEC-GOB-022 a DEC-GOB-030 consolidan las decisiones conceptuales `D01` a `D63` adoptadas en B2.3, conservando su identificador de origen y sin convertirlas en requisitos, arquitectura o autorización de implementación. DEC-GOB-031 registra la aprobación expresa de 13 requisitos en B2.6.
 
 ## 2. Convenciones y alcance
 
@@ -71,6 +71,7 @@ Las decisiones DEC-GOB-022 a DEC-GOB-030 se registran con fecha de formalizació
 | DEC-GOB-028 | Interfaces, modularidad y simulación | Aprobada — alcance conceptual |
 | DEC-GOB-029 | Verificación, evidencia y cierre de incrementos | Aprobada — alcance conceptual |
 | DEC-GOB-030 | Cierre de las decisiones conceptuales | Aprobada |
+| DEC-GOB-031 | Aprobación de requisitos B2.6 | Aprobada |
 
 ## 4. Decisiones registradas
 
@@ -520,6 +521,23 @@ Las decisiones DEC-GOB-016 a DEC-GOB-021 formalizan aprobaciones conceptuales. N
 - **Condiciones y límites:** El cierre es documental y conceptual. No aprueba arquitectura, requisitos concretos, tecnologías, protocolos ni implementación. No resuelve las cuestiones técnicas que permanecen abiertas. La formalización documental queda sujeta a revisión y aprobación del responsable del proyecto.
 
 Las decisiones DEC-GOB-022 a DEC-GOB-030 consolidan decisiones conceptuales. No constituyen requisitos concretos, arquitectura aprobada, selección tecnológica, certificación industrial ni autorización de implementación. Su matriz completa de correspondencia con `D01` a `D63` se encuentra en `docs/06-decisiones/consolidacion-decisiones-B2.3.md`.
+
+### DEC-GOB-031 — Aprobación de requisitos B2.6
+
+- **Asunto:** Aprobación expresa de los 13 requisitos clasificados como listos en B2.5.
+- **Contenido aprobado:**
+  - Se aprueban en versión 1.0 los requisitos `RF-001`, `RF-002`, `RF-022`, `RF-023`, `RF-024`, `RF-026` y `RES-001` a `RES-007`.
+  - La aprobación se basa en la consolidación B2.5 y en la revisión de los 39 candidatos.
+  - Se conservan los pendientes técnicos registrados en cada ficha.
+  - La prioridad permanece **Pendiente de determinar** conforme a B2.4-D03 y B2.5-77; esta aprobación no la asigna.
+  - Los 26 requisitos restantes permanecen en estado **Propuesto**.
+- **Justificación documentada:** Los 13 requisitos disponen de descripción y criterio de aceptación objetivos en el nivel cualitativo. La revisión B2.5 los clasificó como listos para revisión formal. El responsable del proyecto aprobó expresamente su uso como base de diseño y verificación.
+- **Estado:** Aprobada.
+- **Fecha de aprobación:** 2026-12-06.
+- **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic.
+- **Origen:** Aprobación expresa durante B2.6; consolidación previa en `docs/06-decisiones/consolidacion-decisiones-B2.5.md`.
+- **Referencias:** `docs/01-requisitos/requisitos-funcionales.md` (v0.4); `docs/01-requisitos/restricciones-sistema.md` (v0.4); `docs/06-decisiones/consolidacion-decisiones-B2.5.md`; `docs/06-decisiones/pendientes.md`.
+- **Condiciones y límites:** La aprobación conserva los pendientes técnicos y la prioridad pendiente. No declara conformidad industrial, no acepta riesgos y no autoriza energización, pruebas físicas ni implementación de hardware, firmware o software.
 
 ## 5. Estado de los documentos de gobierno
 

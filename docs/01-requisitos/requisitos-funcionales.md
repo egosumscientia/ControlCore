@@ -4,17 +4,17 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Requisitos funcionales
-**Versión:** 0.3
-**Estado:** Revisión de documento aprobado — trazabilidad B2.5 de requisitos candidatos
+**Versión:** 0.4
+**Estado:** Revisión de documento aprobado — 6 requisitos aprobados y 21 candidatos
 **Fase:** Ingeniería de requisitos
 **Fecha de revisión:** 2026-12-06
-**Aprobación:** Versión 0.1 aprobada el 2026-10-19 — Responsable del proyecto ControlCore, makeAutomatic; versiones 0.2 y 0.3 pendientes de aprobación
+**Aprobación:** Estructura v0.1 aprobada el 2026-10-19; requisitos aprobados v1.0 por DEC-GOB-031 (2026-12-06); documento v0.4 pendiente de aprobación
 
 ---
 
 ## 1. Propósito
 
-Este documento constituye el registro de los requisitos funcionales candidatos de ControlCore para el primer incremento.
+Este documento constituye el registro de los requisitos funcionales aprobados y candidatos de ControlCore para el primer incremento.
 
 Los requisitos funcionales describen comportamientos observables que el producto deberá realizar en condiciones definidas. Los candidatos se derivan de las decisiones B2.4 `D01`–`D60` y de las decisiones conceptuales de B2.3.
 
@@ -27,7 +27,7 @@ No comprende requisitos no funcionales ni restricciones, que se registran en:
 - `docs/01-requisitos/requisitos-no-funcionales.md`
 - `docs/01-requisitos/restricciones-sistema.md`
 
-Los requisitos de este documento son **candidatos propuestos**. No constituyen una línea base, no están aprobados y no autorizan implementación.
+RF-001, RF-002, RF-022, RF-023, RF-024 y RF-026 están **aprobados** en versión 1.0 (DEC-GOB-031). Los 21 restantes son **candidatos propuestos**. La aprobación no declara conformidad industrial ni autoriza energización, pruebas físicas o implementación.
 
 ## 3. Convenciones
 
@@ -41,56 +41,67 @@ Se aplican las convenciones comunes de `docs/01-requisitos/README.md` (sección 
 - La versión de este documento es independiente de la versión de cada requisito individual.
 - Las referencias documentales utilizan rutas relativas a la raíz del repositorio.
 
-## 4. Atributos comunes de los candidatos
+## 4. Atributos comunes
 
-Todos los candidatos de este documento tienen:
+Los seis requisitos aprobados en B2.6 —RF-001, RF-002, RF-022, RF-023, RF-024 y RF-026— tienen:
 
 - **Tipo:** `RF`.
+- **Estado:** Aprobado.
+- **Versión:** 1.0.
+- **Aprobación:** 2026-12-06 — DEC-GOB-031.
+- **Prioridad:** Pendiente de determinar.
+- **Evidencia de verificación:** Pendiente.
+- **Responsable de aprobación:** Responsable del proyecto.
+
+Los 21 requisitos restantes conservan:
+
 - **Estado:** Propuesto.
 - **Versión:** 0.1.
 - **Prioridad:** Pendiente de determinar.
 - **Evidencia de verificación:** Pendiente.
 - **Responsable de aprobación:** Responsable del proyecto.
 
-La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto no se declara verificable ni aprobable.
+La aprobación no asigna prioridad ni evidencia y conserva los pendientes técnicos de cada ficha. La verificabilidad se indica en cada ficha.
 
-## 5. Índice de requisitos candidatos
+## 5. Índice de requisitos
 
-| Identificador | Título | Categoría | Origen | Verificabilidad |
-|---|---|---|---|---|
-| RF-001 | Habilitación condicionada del motor | Habilitación | D39; D40 | Completa cualitativa |
-| RF-002 | Validación y registro de comandos | Habilitación y arranque | D41 | Completa cualitativa |
-| RF-003 | Tipos de parada | Arranque y parada | D42 | Parcial — prioridades pendientes |
-| RF-004 | Verificación de parada real | Arranque y parada | D43 | Parcial — umbral pendiente |
-| RF-005 | Perfil de desaceleración | Rampas | D44 | Parcial — valores pendientes |
-| RF-006 | Perfil de aceleración | Rampas | D45 | Parcial — valores pendientes |
-| RF-007 | Referencias de velocidad | Referencias | D46 | Parcial — límites pendientes |
-| RF-008 | Transición lazo abierto/cerrado | Modos de control | D47 | Parcial — límite pendiente |
-| RF-009 | Regulación PI configurable | Regulación PI | D48; D54 | Parcial — criterios pendientes |
-| RF-010 | Límites PI y anti-windup | Regulación PI | D49 | Completa parametrizada |
-| RF-011 | Medición y validación de velocidad | Medición | D50 | Parcial — rangos pendientes |
-| RF-012 | Pérdida de realimentación | Fallas | D20 | Parcial — respuesta pendiente |
-| RF-013 | Fallas de sensores | Fallas | D21 | Parcial — umbrales pendientes |
-| RF-014 | Fallas de comunicaciones | Fallas | D22 | Parcial — tiempos pendientes |
-| RF-015 | Protecciones de sobrecorriente y tensión | Protecciones eléctricas | D23; D24 | Parcial — umbrales pendientes |
-| RF-016 | Protección térmica | Protecciones térmicas | D25 | Parcial — límites pendientes |
-| RF-017 | Bloqueo y pérdida de carga | Protecciones mecánicas | D26; D27 | Parcial — criterios pendientes |
-| RF-018 | Aceleración e inversión inesperadas | Fallas operativas | D28; D29 | Parcial — umbrales pendientes |
-| RF-019 | Pérdida de control y fallas de potencia | Supervisión de potencia | D30; D31 | Parcial — cobertura pendiente |
-| RF-020 | Fallas internas del controlador | Supervisión del controlador | D32 | Parcial — cobertura pendiente |
-| RF-021 | Pérdida y recuperación de alimentación | Recuperación | D19 | Parcial — condiciones pendientes |
-| RF-022 | Restablecimiento y reinicio condicionados | Recuperación | D18 | Completa cualitativa |
-| RF-023 | Configuración validada y persistente | Configuración | D55 | Completa cualitativa |
-| RF-024 | Recuperación de configuración inválida | Configuración | D56 | Completa cualitativa |
-| RF-025 | Cambio de parámetros por criticidad | Configuración | D57; D59 | Parcial — matriz pendiente |
-| RF-026 | Auditoría de cambios de configuración | Auditoría | D58 | Completa cualitativa |
-| RF-027 | Registro de eventos, fallas y protecciones | Auditoría y diagnóstico | D42; D43; D56 | Parcial — retención pendiente |
+| Identificador | Título | Categoría | Origen | Verificabilidad | Estado | Versión |
+|---|---|---|---|---|---|---|
+| RF-001 | Habilitación condicionada del motor | Habilitación | D39; D40 | Completa cualitativa | Aprobado | 1.0 |
+| RF-002 | Validación y registro de comandos | Habilitación y arranque | D41 | Completa cualitativa | Aprobado | 1.0 |
+| RF-003 | Tipos de parada | Arranque y parada | D42 | Parcial — prioridades pendientes | Propuesto | 0.1 |
+| RF-004 | Verificación de parada real | Arranque y parada | D43 | Parcial — umbral pendiente | Propuesto | 0.1 |
+| RF-005 | Perfil de desaceleración | Rampas | D44 | Parcial — valores pendientes | Propuesto | 0.1 |
+| RF-006 | Perfil de aceleración | Rampas | D45 | Parcial — valores pendientes | Propuesto | 0.1 |
+| RF-007 | Referencias de velocidad | Referencias | D46 | Parcial — límites pendientes | Propuesto | 0.1 |
+| RF-008 | Transición lazo abierto/cerrado | Modos de control | D47 | Parcial — límite pendiente | Propuesto | 0.1 |
+| RF-009 | Regulación PI configurable | Regulación PI | D48; D54 | Parcial — criterios pendientes | Propuesto | 0.1 |
+| RF-010 | Límites PI y anti-windup | Regulación PI | D49 | Completa parametrizada | Propuesto | 0.1 |
+| RF-011 | Medición y validación de velocidad | Medición | D50 | Parcial — rangos pendientes | Propuesto | 0.1 |
+| RF-012 | Pérdida de realimentación | Fallas | D20 | Parcial — respuesta pendiente | Propuesto | 0.1 |
+| RF-013 | Fallas de sensores | Fallas | D21 | Parcial — umbrales pendientes | Propuesto | 0.1 |
+| RF-014 | Fallas de comunicaciones | Fallas | D22 | Parcial — tiempos pendientes | Propuesto | 0.1 |
+| RF-015 | Protecciones de sobrecorriente y tensión | Protecciones eléctricas | D23; D24 | Parcial — umbrales pendientes | Propuesto | 0.1 |
+| RF-016 | Protección térmica | Protecciones térmicas | D25 | Parcial — límites pendientes | Propuesto | 0.1 |
+| RF-017 | Bloqueo y pérdida de carga | Protecciones mecánicas | D26; D27 | Parcial — criterios pendientes | Propuesto | 0.1 |
+| RF-018 | Aceleración e inversión inesperadas | Fallas operativas | D28; D29 | Parcial — umbrales pendientes | Propuesto | 0.1 |
+| RF-019 | Pérdida de control y fallas de potencia | Supervisión de potencia | D30; D31 | Parcial — cobertura pendiente | Propuesto | 0.1 |
+| RF-020 | Fallas internas del controlador | Supervisión del controlador | D32 | Parcial — cobertura pendiente | Propuesto | 0.1 |
+| RF-021 | Pérdida y recuperación de alimentación | Recuperación | D19 | Parcial — condiciones pendientes | Propuesto | 0.1 |
+| RF-022 | Restablecimiento y reinicio condicionados | Recuperación | D18 | Completa cualitativa | Aprobado | 1.0 |
+| RF-023 | Configuración validada y persistente | Configuración | D55 | Completa cualitativa | Aprobado | 1.0 |
+| RF-024 | Recuperación de configuración inválida | Configuración | D56 | Completa cualitativa | Aprobado | 1.0 |
+| RF-025 | Cambio de parámetros por criticidad | Configuración | D57; D59 | Parcial — matriz pendiente | Propuesto | 0.1 |
+| RF-026 | Auditoría de cambios de configuración | Auditoría | D58 | Completa cualitativa | Aprobado | 1.0 |
+| RF-027 | Registro de eventos, fallas y protecciones | Auditoría y diagnóstico | D42; D43; D56 | Parcial — retención pendiente | Propuesto | 0.1 |
 
-## 6. Requisitos candidatos
+El 2026-12-06 el responsable del proyecto aprobó expresamente RF-001, RF-002, RF-022, RF-023, RF-024 y RF-026, registrados como DEC-GOB-031. La aprobación conserva los pendientes técnicos de cada ficha, no asigna prioridad, no declara conformidad industrial y no autoriza energización ni pruebas físicas.
+
+## 6. Requisitos y candidatos
 
 ### RF-001 — Habilitación condicionada del motor
 
-- **Descripción verificable:** El sistema no habilitará la etapa de potencia del motor salvo que concurran un comando de habilitación válido, una configuración verificada, condiciones operativas permitidas y comprobaciones de protección satisfactorias.
+- **Descripción verificable:** El sistema habilitará la etapa de potencia solo cuando concurran las condiciones derivadas del análisis de riesgos —estado operativo, configuración verificada, sensores, protecciones y autorizaciones—, las verificará antes de cada habilitación, supervisará continuamente las condiciones cuya pérdida genere riesgo, distinguirá habilitación solicitada, orden emitida y habilitación efectiva, y detectará discrepancias.
 - **Justificación:** Evitar el arranque inesperado y la operación con protecciones no comprobadas.
 - **Origen:** B2.4-D39; B2.4-D40.
 - **Decisiones B2.5 relacionadas:** B2.5-01 a B2.5-10; B2.5-76; B2.5-77.
@@ -98,14 +109,14 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Dependencias:** RF-002; RF-015–RF-022; RF-023; RF-024; RF-026.
 - **Riesgos relacionados:** HZ-001; HZ-002; HZ-020; HZ-021; FMEA-001.
 - **Condiciones de aplicación:** Antes del primer movimiento, después de un reinicio, después de un cambio de configuración y después de una parada de protección.
-- **Criterio de aceptación:** Con al menos una condición ausente o inválida, la etapa de potencia permanece deshabilitada y se registra el motivo. Con todas las condiciones válidas, la habilitación se permite.
+- **Criterio de aceptación:** Con al menos una condición ausente, inválida o no verificada, la etapa de potencia permanece deshabilitada y se registra el motivo. La pérdida de una condición supervisada produce la respuesta diferenciada aprobada. Una nueva habilitación solo se permite tras eliminar la falla, verificar seguridad y obtener autorización cuando corresponda. Se registran solicitud, origen, condiciones, resultado, rechazo y transición.
 - **Método de verificación:** Prueba funcional con condiciones válidas e inválidas; inspección de registros.
 - **Verificabilidad:** Completa cualitativa.
-- **Pendientes técnicos:** Definir las condiciones operativas permitidas y las comprobaciones de protección exigibles.
+- **Pendientes técnicos:** Definir condiciones, respuestas por escenario, tiempos máximos de confirmación y matriz de pruebas.
 
 ### RF-002 — Validación y registro de comandos
 
-- **Descripción verificable:** El sistema validará los comandos de arranque y parada según estado, permisos, condiciones de seguridad y origen; aceptará o rechazará cada comando y registrará el resultado.
+- **Descripción verificable:** El sistema validará cada comando de arranque, parada y control según formato, contenido, origen, autorización, estado, condiciones de seguridad y coherencia con comandos anteriores; arbitrará comandos por origen, autorización, estado y criticidad; rechazará sin ejecutar los inválidos, duplicados, obsoletos o fuera de secuencia, conservando condiciones seguras; y distinguirá recepción, validación, aceptación, ejecución y resultado verificado.
 - **Justificación:** Evitar la ejecución de comandos inválidos, contradictorios o no autorizados.
 - **Origen:** B2.4-D41.
 - **Decisiones B2.5 relacionadas:** B2.5-11 a B2.5-19; B2.5-76.
@@ -113,10 +124,10 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Dependencias:** RF-001.
 - **Riesgos relacionados:** HZ-001; HZ-021; FMEA-002.
 - **Condiciones de aplicación:** Todo comando recibido por la interfaz local o de computador utilizada por el primer incremento.
-- **Criterio de aceptación:** Todo comando inválido o no autorizado es rechazado y registrado con su causa. Todo comando válido es aceptado y registrado.
-- **Método de verificación:** Prueba con comandos válidos, inválidos, contradictorios y no autorizados; inspección de registros.
+- **Criterio de aceptación:** Todo comando recorre y registra las etapas recepción, validación, aceptación, ejecución y resultado verificado. Los comandos inválidos, no autorizados, conflictivos, duplicados, obsoletos o fuera de secuencia se rechazan sin ejecutarse, se registran con su causa y no anulan protecciones. Las pérdidas de comunicación, de confirmación y las fallas de ejecución se distinguen y reciben la respuesta aprobada. Tiempos máximos y retención son pendientes.
+- **Método de verificación:** Prueba con comandos válidos, inválidos, conflictivos, duplicados, obsoletos, fuera de secuencia y no autorizados; interrupciones y vencimientos; inspección de registros.
 - **Verificabilidad:** Completa cualitativa.
-- **Pendientes técnicos:** Definir reglas de permisos, origen y prioridad de comandos.
+- **Pendientes técnicos:** Definir tiempos máximos de ejecución y confirmación, reglas de permisos y arbitraje, notificación y retención de registros.
 
 ### RF-003 — Tipos de parada
 
@@ -413,14 +424,14 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Dependencias:** RF-001; RF-003; RF-021.
 - **Riesgos relacionados:** HZ-018; HZ-022.
 - **Condiciones de aplicación:** Después de una parada de protección, una falla o una pérdida de alimentación.
-- **Criterio de aceptación:** El restablecimiento se rechaza mientras la falla o la condición insegura persista; la autorización requerida se registra; el reinicio solo se permite cuando las condiciones son válidas.
+- **Criterio de aceptación:** El restablecimiento se rechaza mientras la falla o la condición insegura persista; se registran falla, condiciones verificadas, autorización, restablecimiento y resultado; el reinicio solo se permite cuando las condiciones son válidas.
 - **Método de verificación:** Prueba con falla presente y ausente; inspección de registros.
 - **Verificabilidad:** Completa cualitativa.
 - **Pendientes técnicos:** Definir condiciones seguras y autorizaciones por tipo de falla.
 
 ### RF-023 — Configuración validada y persistente
 
-- **Descripción verificable:** El sistema guardará configuraciones validadas, comprobará su integridad y conservará la configuración válida anterior para recuperación.
+- **Descripción verificable:** El sistema guardará configuraciones validadas, comprobará su integridad, conservará la configuración válida anterior para recuperación y aplicará cambios según criticidad y estado permitido, verificando su efectividad.
 - **Justificación:** Evitar la pérdida o corrupción de parámetros necesarios para una operación segura.
 - **Origen:** B2.4-D55.
 - **Decisiones B2.5 relacionadas:** B2.5-63; B2.5-64; B2.5-76.
@@ -428,14 +439,14 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Dependencias:** RF-024; RNF-002.
 - **Riesgos relacionados:** HZ-017; FMEA-011.
 - **Condiciones de aplicación:** Guardado, carga y actualización de configuración.
-- **Criterio de aceptación:** Una configuración inválida o corrupta es rechazada; la configuración válida anterior puede recuperarse; el resultado se registra.
+- **Criterio de aceptación:** Una configuración inválida o corrupta es rechazada; la configuración válida anterior puede recuperarse; la aplicación del cambio se verifica y el resultado se registra.
 - **Método de verificación:** Inspección y prueba con corrupción e invalidez inducidas.
 - **Verificabilidad:** Completa cualitativa.
 - **Pendientes técnicos:** Definir mecanismo de integridad, almacenamiento y versionado.
 
 ### RF-024 — Recuperación de configuración inválida
 
-- **Descripción verificable:** El sistema detectará configuraciones inválidas, recuperará una configuración válida cuando sea posible, verificará las condiciones de seguridad antes de habilitar y registrará el incidente.
+- **Descripción verificable:** El sistema detectará configuraciones inválidas, recuperará una configuración válida cuando sea posible, verificará las condiciones de seguridad antes de habilitar y registrará el incidente; sin respaldo válido impedirá la habilitación y exigirá recuperación controlada.
 - **Justificación:** Evitar que una configuración inválida habilite el motor o impida la recuperación.
 - **Origen:** B2.4-D56.
 - **Decisiones B2.5 relacionadas:** B2.5-65; B2.5-66; B2.5-77.
@@ -443,7 +454,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Dependencias:** RF-023; RF-001.
 - **Riesgos relacionados:** HZ-017; FMEA-011.
 - **Condiciones de aplicación:** Inicio, cambio de configuración y recuperación de fallas.
-- **Criterio de aceptación:** Una configuración inválida no habilita el motor; se recupera una configuración válida o se mantiene un estado seguro; el incidente se registra.
+- **Criterio de aceptación:** Una configuración inválida no habilita el motor; se recupera una configuración válida o se mantiene un estado seguro; sin respaldo válido la habilitación se impide; el incidente se registra.
 - **Método de verificación:** Prueba con configuraciones inválidas y válidas; inspección de registros.
 - **Verificabilidad:** Completa cualitativa.
 - **Pendientes técnicos:** Definir configuraciones de respaldo y condiciones de seguridad.
@@ -465,7 +476,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 
 ### RF-026 — Auditoría de cambios de configuración
 
-- **Descripción verificable:** El sistema registrará los valores anteriores y nuevos, usuario, fecha, motivo, validación y resultado de cada cambio de configuración, permitiendo reconstruir el historial.
+- **Descripción verificable:** El sistema registrará los valores anteriores y nuevos, identidad, fecha, motivo, autorización, validación, aplicación y resultado de cada cambio de configuración, con controles de integridad y acceso, permitiendo reconstruir el historial.
 - **Justificación:** Permitir la trazabilidad y el análisis de cambios que afecten el comportamiento del sistema.
 - **Origen:** B2.4-D58.
 - **Decisiones B2.5 relacionadas:** B2.5-70 a B2.5-72.
@@ -473,10 +484,10 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Dependencias:** RF-025; RNF-003.
 - **Riesgos relacionados:** HZ-017; FMEA-011.
 - **Condiciones de aplicación:** Todo cambio de configuración, aceptado o rechazado.
-- **Criterio de aceptación:** Cada cambio produce un registro con todos los campos exigidos; el historial permite reconstruir la secuencia de cambios.
+- **Criterio de aceptación:** Cada cambio produce un registro con todos los campos exigidos; el historial es íntegro, de acceso controlado y permite reconstruir la secuencia de cambios.
 - **Método de verificación:** Inspección de registros y prueba de cambios aceptados y rechazados.
 - **Verificabilidad:** Completa cualitativa.
-- **Pendientes técnicos:** Definir formato, retención, protección de integridad y mecanismo de consulta.
+- **Pendientes técnicos:** Definir formato, retención, protección de integridad, control de acceso y mecanismo de consulta.
 
 ### RF-027 — Registro de eventos, fallas y protecciones
 
@@ -527,14 +538,12 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 
 ## 8. Pendientes
 
-- Todos los requisitos son candidatos y están en estado **Propuesto**.
-- Las prioridades no están determinadas.
-- Los valores cuantitativos y tolerancias no están definidos.
-- Varios criterios de aceptación están incompletos y por ello no se declaran verificables.
-- B2.5 clasificó 6 de los 27 RF como listos para revisión formal (RF-001, RF-002, RF-022, RF-023, RF-024 y RF-026) y 21 como bloqueados por datos técnicos (RF-003–RF-021, RF-025 y RF-027).
-- Ningún requisito fue aprobado. La aprobación, incluso de los clasificados como listos, requiere acto expreso del responsable del proyecto y el cumplimiento de B2.5-76 y B2.5-77 cuando corresponda.
+- 6 requisitos aprobados en v1.0: RF-001, RF-002, RF-022, RF-023, RF-024 y RF-026 (DEC-GOB-031).
+- 21 requisitos candidatos en v0.1. Sus dependencias técnicas se agrupan en `docs/06-decisiones/pendientes.md` (sección 6.3).
+- La prioridad permanece Pendiente de determinar para los 27; la aprobación no la asigna.
+- La evidencia de verificación está pendiente para todos.
+- Los pendientes técnicos de cada ficha aprobada se conservan y deberán resolverse durante el diseño y la verificación.
 - No existe línea base de requisitos funcionales.
-- La aprobación corresponde al responsable del proyecto.
 
 ## 9. Referencias
 
@@ -560,3 +569,4 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **0.1 — 2026-10-19 — B2.1.1:** aprobación de la estructura y de la línea base de gestión de requisitos (DEC-GOB-010 a DEC-GOB-015).
 - **0.2 — 2026-10-20 — B2.4:** incorporación de 27 requisitos funcionales candidatos, trazabilidad a D01–D60 y al análisis preliminar de riesgos. Ningún requisito aprobado.
 - **0.3 — 2026-12-06 — B2.5:** incorporación de la trazabilidad B2.5-01 a B2.5-79, clasificación de los 27 candidatos y actualización de la tabla de trazabilidad. Ningún requisito aprobado.
+- **0.4 — 2026-12-06 — B2.6:** aprobación de RF-001, RF-002, RF-022, RF-023, RF-024 y RF-026 en v1.0 (DEC-GOB-031); armonización con B2.5, especialmente RF-002; los 21 restantes conservan estado Propuesto.

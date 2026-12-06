@@ -4,11 +4,11 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Requisitos no funcionales
-**Versión:** 0.3
-**Estado:** Revisión de documento aprobado — trazabilidad B2.5 de requisitos candidatos
+**Versión:** 0.4
+**Estado:** Revisión de documento aprobado — 5 requisitos candidatos
 **Fase:** Ingeniería de requisitos
 **Fecha de revisión:** 2026-12-06
-**Aprobación:** Versión 0.1 aprobada el 2026-10-19 — Responsable del proyecto ControlCore, makeAutomatic; versiones 0.2 y 0.3 pendientes de aprobación
+**Aprobación:** Versión 0.1 aprobada el 2026-10-19 — Responsable del proyecto ControlCore, makeAutomatic; versiones 0.2, 0.3 y 0.4 pendientes de aprobación
 
 ---
 
@@ -27,7 +27,7 @@ No comprende requisitos funcionales ni restricciones externas, que se registran 
 - `docs/01-requisitos/requisitos-funcionales.md`
 - `docs/01-requisitos/restricciones-sistema.md`
 
-Los requisitos de este documento son **candidatos propuestos**. No constituyen una línea base, no están aprobados y no autorizan implementación.
+Los requisitos de este documento son **candidatos propuestos**. B2.6 no aprobó ninguno; no constituyen una línea base y no autorizan implementación.
 
 ## 3. Convenciones
 
@@ -158,7 +158,8 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - Los valores cuantitativos y las métricas no están definidos.
 - Varios criterios de aceptación están incompletos y por ello no se declaran verificables.
 - B2.5 clasificó los 5 RNF como bloqueados por datos técnicos (mecanismos, métricas, cobertura y tiempos pendientes).
-- Ningún requisito fue aprobado. La aprobación requiere acto expreso del responsable del proyecto y el cumplimiento de B2.5-76 y B2.5-77 cuando corresponda.
+- B2.6 no aprobó ninguno. Los 5 permanecen en estado **Propuesto** y sus dependencias técnicas se agrupan en `docs/06-decisiones/pendientes.md` (sección 6.3).
+- La prioridad permanece Pendiente de determinar.
 - No existe línea base de requisitos no funcionales.
 - La aprobación corresponde al responsable del proyecto.
 
@@ -186,3 +187,4 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **0.1 — 2026-10-19 — B2.1.1:** aprobación de la estructura y de la línea base de gestión de requisitos (DEC-GOB-010 a DEC-GOB-015).
 - **0.2 — 2026-10-20 — B2.4:** incorporación de cinco requisitos no funcionales candidatos y trazabilidad a D01–D60. Ningún requisito aprobado.
 - **0.3 — 2026-12-06 — B2.5:** incorporación de la trazabilidad B2.5-01 a B2.5-79, clasificación de los 5 candidatos y actualización de la tabla de trazabilidad. Ningún requisito aprobado.
+- **0.4 — 2026-12-06 — B2.6:** confirmación de los 5 RNF como candidatos Propuestos; sin aprobación. Dependencias técnicas agrupadas en `pendientes.md`.

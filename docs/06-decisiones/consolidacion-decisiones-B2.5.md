@@ -4,7 +4,7 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Consolidación de decisiones B2.5
-**Versión:** 0.1
+**Versión:** 0.2
 **Estado:** Propuesta para aprobación
 **Fase:** Ingeniería de requisitos
 **Fecha de formalización:** 2026-12-06
@@ -230,6 +230,8 @@ Ningún candidato está aprobado. La aprobación de un candidato, incluso de los
 
 B2.5-78 habilita la aprobación futura de los candidatos suficientemente definidos; no la concede.
 
+**Actualización B2.6:** el 2026-12-06 el responsable del proyecto aprobó en versión 1.0 los 13 candidatos clasificados como listos (DEC-GOB-031). La clasificación de este documento se conserva como registro del estado al cierre de B2.5.
+
 ## 8. Contradicciones y precisiones
 
 No se identificaron contradicciones sustantivas entre decisiones aprobadas. Se documentan las siguientes precisiones para resolución documental:
@@ -290,3 +292,4 @@ La consolidación se refleja en:
 ## 12. Historial de cambios
 
 - **0.1 — 2026-12-06 — B2.5:** consolidación de las 79 decisiones aprobadas, matriz de cobertura, cobertura inversa, clasificación de los 39 candidatos y precisiones documentales. Ningún requisito aprobado; sin autorización de pruebas físicas ni implementación.
+- **0.2 — 2026-12-06 — B2.6:** constancia de la aprobación de los 13 candidatos clasificados como listos (DEC-GOB-031). La consolidación y la clasificación de B2.5 no se modifican.

@@ -4,8 +4,8 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Análisis preliminar de riesgos
-**Versión:** 0.2
-**Estado:** Propuesta para aprobación — revisada con trazabilidad B2.5
+**Versión:** 0.3
+**Estado:** Propuesta para aprobación — revisada con trazabilidad B2.5 y aprobación B2.6 de requisitos
 **Fase:** Ingeniería de requisitos y seguridad industrial
 **Fecha de revisión:** 2026-12-06
 **Aprobación:** Pendiente — no constituye aceptación de riesgos ni autorización de pruebas
@@ -166,6 +166,8 @@ Antes de energizar el banco o ejecutar pruebas físicas deberá existir:
 
 Ninguna de estas condiciones autoriza por sí sola una prueba física. La autorización es un acto separado y explícito.
 
+La aprobación B2.6 de RES-001 a RES-007 (DEC-GOB-031) no satisface estas condiciones, no acepta riesgos y no autoriza energización ni pruebas físicas.
+
 ## 11. Criterios de aceptación y verificación pendientes
 
 Cada protección requerirá:
@@ -258,3 +260,4 @@ La aplicabilidad de estas decisiones no asigna riesgo, no declara aceptación y 
 
 - **0.1 — 2026-10-20 — B2.4:** estructura preliminar de análisis de riesgos, peligros, FMEA, funciones de protección, compuerta de pruebas y trazabilidad. Sin valores de riesgo asignados; sin autorización de pruebas.
 - **0.2 — 2026-12-06 — B2.5:** incorporación de las decisiones B2.5 aplicables y de la condición de cierre de requisitos dependientes (B2.5-76 y B2.5-77). Sin valores de riesgo asignados; sin autorización de pruebas.
+- **0.3 — 2026-12-06 — B2.6:** constancia de que la aprobación de RES-001 a RES-007 (DEC-GOB-031) no acepta riesgos ni autoriza pruebas. Sin valores de riesgo asignados.
