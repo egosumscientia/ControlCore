@@ -305,8 +305,8 @@ Migraciones **aditivas**; no se alteran `config_version`, `config_audit`, `event
 | `history_sample` | Muestra de magnitud por equipo/eje | Append-only; valor como texto decimal |
 | `history_state_interval` | Intervalo de estado por equipo/eje | Generado desde transiciones; recortable |
 | `history_event_projection` | Proyección de eventos B18 con alcance e identidad | Referencia a `event_log`; no sustituye su fuente |
-| `history_coverage` | Cobertura y huecos por período/alcance | Derivada y verificable |
-| `history_aggregate` | Agregados materializados por período y método | Opcional; fórmula versionada |
+| `history_gap` | Huecos y descartes por período/alcance | Cobertura calculada desde intervalos y huecos; no se almacena un duplicado |
+| `history_aggregate` | Agregados materializados por período y método | Opcional; se evalúa en B40.2 si la medición lo justifica |
 | `report_document` | Documento canónico, revisión, hash y procedencia | Inmutable |
 | `report_export` | Artefacto, formato, SHA-256, tamaño y actor | Inmutable |
 | `history_retention_policy` | Política por categoría | Explícita |

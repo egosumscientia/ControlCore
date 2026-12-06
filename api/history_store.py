@@ -1,0 +1,1088 @@
+"""B40.1 historical persistence.
+
+The API owns PostgreSQL. The control core never links this module. The store is
+append-oriented: samples, state intervals, event projections and gaps are added
+in bounded batches. Reports and exports are immutable revisions.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from pathlib import Path
+from typing import Any
+
+from history_contract import (
+    coverage_record,
+    decimal_text,
+    digest,
+    union_duration,
+    validate_sample,
+    validate_session,
+    validate_state_interval,
+)
+
+try:  # pragma: no cover - dependency availability is environment specific
+    import psycopg
+    from psycopg.rows import dict_row
+    from psycopg.types.json import Jsonb
+except ImportError:  # pragma: no cover
+    psycopg = None
+    dict_row = None
+    Jsonb = None
+
+SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS history_session (
+    session_id TEXT PRIMARY KEY,
+    installation_id TEXT NOT NULL,
+    clock_domain TEXT NOT NULL,
+    time_scale TEXT NOT NULL,
+    seed TEXT,
+    origin TEXT NOT NULL,
+    family TEXT NOT NULL DEFAULT '',
+    variant TEXT NOT NULL DEFAULT '',
+    configuration_version INTEGER NOT NULL DEFAULT 0,
+    configuration_hash TEXT NOT NULL DEFAULT '',
+    scenario_ref TEXT,
+    started_ns BIGINT NOT NULL,
+    started_at TIMESTAMPTZ NOT NULL,
+    ended_ns BIGINT,
+    ended_at TIMESTAMPTZ,
+    recorded_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS history_sample (
+    id BIGSERIAL PRIMARY KEY,
+    sample_id TEXT NOT NULL UNIQUE,
+    session_id TEXT NOT NULL,
+    installation_id TEXT NOT NULL,
+    asset_id TEXT NOT NULL,
+    axis_id TEXT NOT NULL DEFAULT '',
+    magnitude TEXT NOT NULL,
+    unit TEXT NOT NULL,
+    time_ns BIGINT NOT NULL,
+    wall_time TIMESTAMPTZ NOT NULL,
+    sequence BIGINT NOT NULL,
+    value TEXT,
+    sample_status TEXT NOT NULL,
+    quality TEXT NOT NULL,
+    data_mode TEXT NOT NULL,
+    source_kind TEXT NOT NULL,
+    source_ref TEXT NOT NULL,
+    recorded_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS history_state_interval (
+    id BIGSERIAL PRIMARY KEY,
+    interval_id TEXT NOT NULL UNIQUE,
+    session_id TEXT NOT NULL,
+    installation_id TEXT NOT NULL,
+    asset_id TEXT NOT NULL,
+    axis_id TEXT NOT NULL DEFAULT '',
+    state TEXT NOT NULL,
+    state_code INTEGER NOT NULL,
+    start_ns BIGINT NOT NULL,
+    end_ns BIGINT NOT NULL,
+    start_at TIMESTAMPTZ NOT NULL,
+    end_at TIMESTAMPTZ NOT NULL,
+    quality TEXT NOT NULL,
+    data_mode TEXT NOT NULL,
+    source_kind TEXT NOT NULL,
+    source_ref TEXT NOT NULL,
+    recorded_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS history_event_projection (
+    id BIGSERIAL PRIMARY KEY,
+    source_event_id TEXT NOT NULL UNIQUE,
+    session_id TEXT NOT NULL,
+    installation_id TEXT NOT NULL,
+    asset_id TEXT NOT NULL,
+    axis_id TEXT NOT NULL DEFAULT '',
+    event_type TEXT NOT NULL,
+    severity TEXT NOT NULL,
+    state TEXT NOT NULL,
+    code TEXT NOT NULL DEFAULT '',
+    cause TEXT NOT NULL DEFAULT '',
+    context TEXT NOT NULL DEFAULT '',
+    correlation TEXT NOT NULL DEFAULT '',
+    time_ns BIGINT NOT NULL,
+    wall_time TIMESTAMPTZ NOT NULL,
+    source_kind TEXT NOT NULL DEFAULT 'event_log',
+    source_ref TEXT NOT NULL,
+    recorded_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS history_gap (
+    id BIGSERIAL PRIMARY KEY,
+    session_id TEXT NOT NULL,
+    installation_id TEXT NOT NULL,
+    asset_id TEXT NOT NULL DEFAULT '',
+    start_ns BIGINT NOT NULL,
+    end_ns BIGINT NOT NULL,
+    cause TEXT NOT NULL,
+    quality TEXT NOT NULL,
+    dropped INTEGER NOT NULL DEFAULT 0,
+    recorded_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS history_retention_policy (
+    category TEXT PRIMARY KEY,
+    enabled BOOLEAN NOT NULL DEFAULT true,
+    days INTEGER NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS history_archive (
+    id BIGSERIAL PRIMARY KEY,
+    archive_id TEXT NOT NULL UNIQUE,
+    installation_id TEXT NOT NULL,
+    category TEXT NOT NULL,
+    cutoff_ns BIGINT NOT NULL,
+    path TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    bytes BIGINT NOT NULL,
+    rows BIGINT NOT NULL,
+    actor TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS report_document (
+    id BIGSERIAL PRIMARY KEY,
+    report_id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    content_hash TEXT NOT NULL,
+    installation_id TEXT NOT NULL,
+    period_start TIMESTAMPTZ NOT NULL,
+    period_end TIMESTAMPTZ NOT NULL,
+    template_id TEXT NOT NULL DEFAULT '',
+    actor TEXT NOT NULL,
+    reason TEXT NOT NULL DEFAULT '',
+    payload JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (report_id, revision)
+);
+CREATE TABLE IF NOT EXISTS report_export (
+    id BIGSERIAL PRIMARY KEY,
+    export_id TEXT NOT NULL UNIQUE,
+    report_id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    format TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    bytes BIGINT NOT NULL,
+    actor TEXT NOT NULL,
+    manifest JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS history_sample_scope_time
+    ON history_sample (installation_id, asset_id, magnitude, time_ns);
+CREATE INDEX IF NOT EXISTS history_sample_session_time
+    ON history_sample (session_id, time_ns);
+CREATE INDEX IF NOT EXISTS history_sample_wall_time
+    ON history_sample USING BRIN (wall_time);
+CREATE INDEX IF NOT EXISTS history_state_scope_time
+    ON history_state_interval (installation_id, asset_id, start_ns);
+CREATE INDEX IF NOT EXISTS history_event_scope_time
+    ON history_event_projection (installation_id, asset_id, time_ns);
+CREATE INDEX IF NOT EXISTS history_gap_scope_time
+    ON history_gap (installation_id, start_ns);
+CREATE INDEX IF NOT EXISTS report_document_scope_period
+    ON report_document (installation_id, period_start, period_end);
+CREATE INDEX IF NOT EXISTS report_export_report
+    ON report_export (report_id, revision, format);
+"""
+
+
+def _normalize(value: Any) -> Any:
+    if isinstance(value, bytes):
+        return value.decode("utf-8", errors="replace")
+    if isinstance(value, dict):
+        return {key: _normalize(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_normalize(item) for item in value]
+    return value
+
+
+def _row(record) -> dict[str, Any]:
+    return _normalize(dict(record))
+
+
+class InMemoryHistoryStore:
+    """Degraded-mode store with the same contract as PostgreSQL."""
+
+    persistent = False
+    backend = "memory"
+
+    def __init__(self) -> None:
+        self.last_error = ""
+        self.sessions: list[dict[str, Any]] = []
+        self.samples: list[dict[str, Any]] = []
+        self.intervals: list[dict[str, Any]] = []
+        self.events: list[dict[str, Any]] = []
+        self.gaps: list[dict[str, Any]] = []
+        self.archives: list[dict[str, Any]] = []
+        self.reports: list[dict[str, Any]] = []
+        self.exports: list[dict[str, Any]] = []
+        self.policies: dict[str, dict[str, Any]] = {
+            "samples": {"enabled": True, "days": 90},
+            "aggregates": {"enabled": True, "days": 730},
+            "events": {"enabled": True, "days": 365},
+            "reports": {"enabled": True, "days": 1825},
+        }
+
+    def initialize(self) -> bool:
+        return True
+
+    def available(self) -> bool:
+        return True
+
+    def create_session(self, session: dict[str, Any]) -> None:
+        validate_session(session)
+        if not any(item["session_id"] == session["session_id"] for item in self.sessions):
+            self.sessions.append(dict(session))
+
+    def update_session(self, session_id: str, *, ended_ns: int, ended_at: str) -> None:
+        for session in self.sessions:
+            if session["session_id"] == session_id:
+                session["ended_ns"] = int(ended_ns)
+                session["ended_at"] = ended_at
+                return
+
+    def append_samples(self, samples: list[dict[str, Any]]) -> int:
+        known = {item["sample_id"] for item in self.samples}
+        added = 0
+        for sample in samples:
+            validate_sample(sample)
+            if sample["sample_id"] in known:
+                continue
+            self.samples.append(dict(sample))
+            known.add(sample["sample_id"])
+            added += 1
+        return added
+
+    def append_state_intervals(self, intervals: list[dict[str, Any]]) -> int:
+        by_id = {item["interval_id"]: item for item in self.intervals}
+        added = 0
+        for interval in intervals:
+            validate_state_interval(interval)
+            existing = by_id.get(interval["interval_id"])
+            if existing is not None:
+                existing["end_ns"] = interval["end_ns"]
+                existing["end_at"] = interval["end_at"]
+                existing["quality"] = interval["quality"]
+                continue
+            self.intervals.append(dict(interval))
+            by_id[interval["interval_id"]] = self.intervals[-1]
+            added += 1
+        return added
+
+    def append_events(self, events: list[dict[str, Any]]) -> int:
+        known = {item["source_event_id"] for item in self.events}
+        added = 0
+        for event in events:
+            if event["source_event_id"] in known:
+                continue
+            self.events.append(dict(event))
+            known.add(event["source_event_id"])
+            added += 1
+        return added
+
+    def record_gap(self, gap: dict[str, Any]) -> None:
+        self.gaps.append(dict(gap))
+
+    def list_sessions(self, limit: int = 50) -> list[dict[str, Any]]:
+        return sorted(self.sessions, key=lambda item: item["started_ns"], reverse=True)[:limit]
+
+    def get_session(self, session_id: str) -> dict[str, Any] | None:
+        return next((item for item in self.sessions if item["session_id"] == session_id), None)
+
+    def _filtered(
+        self,
+        records: list[dict[str, Any]],
+        *,
+        installation_id: str,
+        asset_ids: list[str] | None,
+        axis_ids: list[str] | None,
+        magnitudes: list[str] | None,
+        session_id: str | None,
+        start_ns: int | None,
+        end_ns: int | None,
+        statuses: list[str] | None,
+        time_key: str,
+    ) -> list[dict[str, Any]]:
+        selected = []
+        for record in records:
+            if record.get("installation_id") != installation_id:
+                continue
+            if asset_ids and record.get("asset_id") not in asset_ids:
+                continue
+            if axis_ids and record.get("axis_id") not in axis_ids:
+                continue
+            if magnitudes and record.get("magnitude") not in magnitudes:
+                continue
+            if session_id and record.get("session_id") != session_id:
+                continue
+            if start_ns is not None and int(record.get(time_key, 0)) < start_ns:
+                continue
+            if end_ns is not None and int(record.get(time_key, 0)) >= end_ns:
+                continue
+            if statuses and record.get("sample_status") not in statuses:
+                continue
+            selected.append(record)
+        selected.sort(key=lambda item: (int(item.get(time_key, 0)), int(item.get("id", 0))))
+        return selected
+
+    def query_samples(
+        self,
+        *,
+        installation_id: str,
+        asset_ids: list[str] | None = None,
+        axis_ids: list[str] | None = None,
+        magnitudes: list[str] | None = None,
+        session_id: str | None = None,
+        start_ns: int | None = None,
+        end_ns: int | None = None,
+        statuses: list[str] | None = None,
+        limit: int = 500,
+        cursor: str | None = None,
+    ) -> dict[str, Any]:
+        records = self._filtered(
+            self.samples,
+            installation_id=installation_id,
+            asset_ids=asset_ids,
+            axis_ids=axis_ids,
+            magnitudes=magnitudes,
+            session_id=session_id,
+            start_ns=start_ns,
+            end_ns=end_ns,
+            statuses=statuses,
+            time_key="time_ns",
+        )
+        offset = 0
+        if cursor:
+            try:
+                offset = int(cursor)
+            except ValueError:
+                offset = 0
+        page = records[offset : offset + limit + 1]
+        truncated = len(page) > limit
+        return {
+            "records": page[:limit],
+            "truncated": truncated,
+            "cursor": str(offset + limit) if truncated else None,
+            "total_known": len(records),
+        }
+
+    def query_states(
+        self,
+        *,
+        installation_id: str,
+        asset_ids: list[str] | None = None,
+        axis_ids: list[str] | None = None,
+        session_id: str | None = None,
+        start_ns: int | None = None,
+        end_ns: int | None = None,
+        limit: int = 500,
+    ) -> dict[str, Any]:
+        records = self._filtered(
+            self.intervals,
+            installation_id=installation_id,
+            asset_ids=asset_ids,
+            axis_ids=axis_ids,
+            magnitudes=None,
+            session_id=session_id,
+            start_ns=start_ns,
+            end_ns=end_ns,
+            statuses=None,
+            time_key="start_ns",
+        )
+        records = [item for item in records if end_ns is None or int(item["start_ns"]) < end_ns]
+        return {"records": records[:limit], "truncated": len(records) > limit, "total_known": len(records)}
+
+    def query_events(
+        self,
+        *,
+        installation_id: str,
+        asset_ids: list[str] | None = None,
+        session_id: str | None = None,
+        start_ns: int | None = None,
+        end_ns: int | None = None,
+        event_type: str | None = None,
+        severity: str | None = None,
+        limit: int = 500,
+    ) -> dict[str, Any]:
+        records = []
+        for event in self.events:
+            if event.get("installation_id") != installation_id:
+                continue
+            if asset_ids and event.get("asset_id") not in asset_ids:
+                continue
+            if session_id and event.get("session_id") != session_id:
+                continue
+            if start_ns is not None and int(event.get("time_ns", 0)) < start_ns:
+                continue
+            if end_ns is not None and int(event.get("time_ns", 0)) >= end_ns:
+                continue
+            if event_type and event.get("event_type") != event_type:
+                continue
+            if severity and event.get("severity") != severity:
+                continue
+            records.append(event)
+        records.sort(key=lambda item: (int(item.get("time_ns", 0)), int(item.get("id", 0))))
+        return {"records": records[:limit], "truncated": len(records) > limit, "total_known": len(records)}
+
+    def query_gaps(
+        self,
+        *,
+        installation_id: str,
+        start_ns: int | None = None,
+        end_ns: int | None = None,
+    ) -> list[dict[str, Any]]:
+        records = [
+            item
+            for item in self.gaps
+            if item.get("installation_id") == installation_id
+            and (start_ns is None or int(item["end_ns"]) > start_ns)
+            and (end_ns is None or int(item["start_ns"]) < end_ns)
+        ]
+        records.sort(key=lambda item: int(item["start_ns"]))
+        return records
+
+    def coverage(
+        self,
+        *,
+        installation_id: str,
+        asset_ids: list[str] | None,
+        start_ns: int,
+        end_ns: int,
+    ) -> dict[str, Any]:
+        intervals = [
+            item
+            for item in self.intervals
+            if item.get("installation_id") == installation_id
+            and (not asset_ids or item.get("asset_id") in asset_ids)
+            and int(item["end_ns"]) > start_ns
+            and int(item["start_ns"]) < end_ns
+        ]
+        gaps = self.query_gaps(installation_id=installation_id, start_ns=start_ns, end_ns=end_ns)
+        covered = union_duration(intervals, start_ns, end_ns)
+        dropped = sum(int(item.get("dropped", 0)) for item in gaps)
+        return coverage_record(
+            start_ns=start_ns,
+            end_ns=end_ns,
+            covered_ns=covered,
+            gaps=gaps,
+            dropped=dropped,
+        )
+
+    def retention_status(self) -> dict[str, Any]:
+        return {
+            "backend": self.backend,
+            "samples": len(self.samples),
+            "intervals": len(self.intervals),
+            "events": len(self.events),
+            "gaps": len(self.gaps),
+            "reports": len(self.reports),
+            "exports": len(self.exports),
+            "policies": {key: dict(value) for key, value in self.policies.items()},
+        }
+
+    def archive_and_purge(
+        self,
+        *,
+        before_ns: int,
+        actor: str,
+        reason: str,
+        archive_dir: str,
+        installation_id: str = "lab",
+    ) -> dict[str, Any]:
+        selected = [item for item in self.samples if int(item["time_ns"]) < before_ns]
+        if not selected:
+            return {"archived": 0, "path": "", "sha256": "", "bytes": 0}
+        Path(archive_dir).mkdir(parents=True, exist_ok=True)
+        stamp = hashlib.sha256(f"{before_ns}:{len(selected)}".encode()).hexdigest()[:12]
+        path = Path(archive_dir) / f"history-{stamp}.jsonl"
+        payload = "".join(
+            json.dumps(item, ensure_ascii=False, sort_keys=True) + "\n" for item in selected
+        ).encode("utf-8")
+        path.write_bytes(payload)
+        sha256 = hashlib.sha256(payload).hexdigest()
+        self.archives.append(
+            {
+                "archive_id": f"archive-{stamp}",
+                "installation_id": installation_id,
+                "category": "samples",
+                "cutoff_ns": before_ns,
+                "path": str(path),
+                "sha256": sha256,
+                "bytes": len(payload),
+                "rows": len(selected),
+                "actor": actor,
+                "reason": reason,
+            }
+        )
+        keep = [item for item in self.samples if int(item["time_ns"]) >= before_ns]
+        self.samples = keep
+        return {"archived": len(selected), "path": str(path), "sha256": sha256, "bytes": len(payload)}
+
+    def save_report(self, document: dict[str, Any], *, actor: str, reason: str = "") -> dict[str, Any]:
+        report_id = document["report_id"]
+        revision = int(document["revision"])
+        if any(item["report_id"] == report_id and item["revision"] == revision for item in self.reports):
+            existing = next(item for item in self.reports if item["report_id"] == report_id and item["revision"] == revision)
+            return {"report_id": report_id, "revision": revision, "content_hash": existing["content_hash"]}
+        self.reports.append(
+            {"report_id": report_id, "revision": revision, "content_hash": document["content_hash"], "document": dict(document), "actor": actor, "reason": reason}
+        )
+        return {"report_id": report_id, "revision": revision, "content_hash": document["content_hash"]}
+
+    def list_reports(self, installation_id: str, limit: int = 50) -> list[dict[str, Any]]:
+        selected = [item for item in self.reports if item["document"].get("scope", {}).get("installation_id") == installation_id]
+        return sorted(selected, key=lambda item: (item["report_id"], item["revision"]), reverse=True)[:limit]
+
+    def get_report(self, report_id: str, revision: int) -> dict[str, Any] | None:
+        return next(
+            (item for item in self.reports if item["report_id"] == report_id and int(item["revision"]) == revision),
+            None,
+        )
+
+    def save_export(self, manifest: dict[str, Any], *, actor: str) -> None:
+        self.exports.append({"manifest": dict(manifest), "actor": actor})
+
+    def list_exports(self, report_id: str) -> list[dict[str, Any]]:
+        return [item for item in self.exports if item["manifest"].get("report_id") == report_id]
+
+
+class PostgresHistoryStore:
+    persistent = True
+    backend = "postgresql"
+
+    def __init__(self, uri: str | None = None) -> None:
+        self.uri = uri or os.environ.get("CONTROLCORE_PG_URI", "")
+        self.last_error = ""
+
+    def _connect(self):
+        if psycopg is None:
+            raise RuntimeError("psycopg is not installed")
+        if not self.uri:
+            raise RuntimeError("CONTROLCORE_PG_URI is not configured")
+        return psycopg.connect(
+            self.uri,
+            autocommit=True,
+            connect_timeout=2,
+            row_factory=dict_row if dict_row is not None else None,
+        )
+
+    def initialize(self) -> bool:
+        try:
+            with self._connect() as connection:
+                with connection.cursor() as cursor:
+                    cursor.execute(SCHEMA_SQL)
+                    cursor.execute(
+                        """
+                        INSERT INTO history_retention_policy (category, enabled, days)
+                        VALUES ('samples', true, 90),
+                               ('aggregates', true, 730),
+                               ('events', true, 365),
+                               ('reports', true, 1825)
+                        ON CONFLICT (category) DO NOTHING
+                        """
+                    )
+            self.last_error = ""
+            return True
+        except Exception as error:  # pragma: no cover - environment dependent
+            self.last_error = str(error)
+            return False
+
+    def available(self) -> bool:
+        try:
+            with self._connect() as connection:
+                with connection.cursor() as cursor:
+                    cursor.execute("SELECT 1")
+                    cursor.fetchone()
+            self.last_error = ""
+            return True
+        except Exception as error:  # pragma: no cover - environment dependent
+            self.last_error = str(error)
+            return False
+
+    def create_session(self, session: dict[str, Any]) -> None:
+        validate_session(session)
+        with self._connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO history_session
+                        (session_id, installation_id, clock_domain, time_scale, seed,
+                         origin, family, variant, configuration_version,
+                         configuration_hash, scenario_ref, started_ns, started_at)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                    ON CONFLICT (session_id) DO NOTHING
+                    """,
+                    (
+                        session["session_id"],
+                        session["installation_id"],
+                        session["clock_domain"],
+                        str(session["time_scale"]),
+                        None if session.get("seed") is None else str(session["seed"]),
+                        session["origin"],
+                        session.get("family", ""),
+                        session.get("variant", ""),
+                        int(session.get("configuration_version", 0)),
+                        session.get("configuration_hash", ""),
+                        session.get("scenario_ref"),
+                        int(session["started_ns"]),
+                        session["started_at"],
+                    ),
+                )
+
+    def update_session(self, session_id: str, *, ended_ns: int, ended_at: str) -> None:
+        with self._connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "UPDATE history_session SET ended_ns=%s, ended_at=%s WHERE session_id=%s",
+                    (int(ended_ns), ended_at, session_id),
+                )
+
+    def append_samples(self, samples: list[dict[str, Any]]) -> int:
+        if not samples:
+            return 0
+        for sample in samples:
+            validate_sample(sample)
+        with self._connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.executemany(
+                    """
+                    INSERT INTO history_sample
+                        (sample_id, session_id, installation_id, asset_id, axis_id,
+                         magnitude, unit, time_ns, wall_time, sequence, value,
+                         sample_status, quality, data_mode, source_kind, source_ref)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                    ON CONFLICT (sample_id) DO NOTHING
+                    """,
+                    [
+                        (
+                            item["sample_id"], item["session_id"], item["installation_id"],
+                            item["asset_id"], item.get("axis_id", ""), item["magnitude"],
+                            item["unit"], int(item["time_ns"]), item["wall_time"],
+                            int(item["sequence"]), item.get("value"), item["sample_status"],
+                            item["quality"], item["data_mode"], item["source_kind"],
+                            item["source_ref"],
+                        )
+                        for item in samples
+                    ],
+                )
+        return len(samples)
+
+    def append_state_intervals(self, intervals: list[dict[str, Any]]) -> int:
+        if not intervals:
+            return 0
+        for interval in intervals:
+            validate_state_interval(interval)
+        with self._connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.executemany(
+                    """
+                    INSERT INTO history_state_interval
+                        (interval_id, session_id, installation_id, asset_id, axis_id,
+                         state, state_code, start_ns, end_ns, start_at, end_at,
+                         quality, data_mode, source_kind, source_ref)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                    ON CONFLICT (interval_id) DO UPDATE SET
+                        end_ns = EXCLUDED.end_ns,
+                        end_at = EXCLUDED.end_at,
+                        quality = EXCLUDED.quality,
+                        data_mode = EXCLUDED.data_mode
+                    """,
+                    [
+                        (
+                            item["interval_id"], item["session_id"], item["installation_id"],
+                            item["asset_id"], item.get("axis_id", ""), item["state"],
+                            int(item["state_code"]), int(item["start_ns"]), int(item["end_ns"]),
+                            item["start_at"], item["end_at"], item["quality"],
+                            item["data_mode"], item["source_kind"], item["source_ref"],
+                        )
+                        for item in intervals
+                    ],
+                )
+        return len(intervals)
+
+    def append_events(self, events: list[dict[str, Any]]) -> int:
+        if not events:
+            return 0
+        with self._connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.executemany(
+                    """
+                    INSERT INTO history_event_projection
+                        (source_event_id, session_id, installation_id, asset_id,
+                         axis_id, event_type, severity, state, code, cause, context,
+                         correlation, time_ns, wall_time, source_kind, source_ref)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                    ON CONFLICT (source_event_id) DO NOTHING
+                    """,
+                    [
+                        (
+                            item["source_event_id"], item["session_id"], item["installation_id"],
+                            item["asset_id"], item.get("axis_id", ""), item["event_type"],
+                            item["severity"], item["state"], item.get("code", ""),
+                            item.get("cause", ""), item.get("context", ""),
+                            item.get("correlation", ""), int(item["time_ns"]),
+                            item["wall_time"], item.get("source_kind", "event_log"),
+                            item["source_ref"],
+                        )
+                        for item in events
+                    ],
+                )
+        return len(events)
+
+    def record_gap(self, gap: dict[str, Any]) -> None:
+        with self._connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO history_gap
+                        (session_id, installation_id, asset_id, start_ns, end_ns,
+                         cause, quality, dropped)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
+                    """,
+                    (
+                        gap["session_id"], gap["installation_id"], gap.get("asset_id", ""),
+                        int(gap["start_ns"]), int(gap["end_ns"]), gap["cause"],
+                        gap["quality"], int(gap.get("dropped", 0)),
+                    ),
+                )
+
+    def list_sessions(self, limit: int = 50) -> list[dict[str, Any]]:
+        with self._connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT * FROM history_session ORDER BY started_ns DESC LIMIT %s",
+                    (limit,),
+                )
+                return [_row(item) for item in cursor.fetchall()]
+
+    def get_session(self, session_id: str) -> dict[str, Any] | None:
+        with self._connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT * FROM history_session WHERE session_id=%s", (session_id,))
+                row = cursor.fetchone()
+                return None if row is None else _row(row)
+
+    def _select(
+        self,
+        table: str,
+        where: list[str],
+        params: list[Any],
+        *,
+        order: str,
+        limit: int,
+    ) -> list[dict[str, Any]]:
+        sql = f"SELECT * FROM {table}"
+        if where:
+            sql += " WHERE " + " AND ".join(where)
+        sql += f" ORDER BY {order} LIMIT %s"
+        with self._connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(sql, (*params, limit))
+                return [_row(item) for item in cursor.fetchall()]
+
+    def query_samples(
+        self,
+        *,
+        installation_id: str,
+        asset_ids: list[str] | None = None,
+        axis_ids: list[str] | None = None,
+        magnitudes: list[str] | None = None,
+        session_id: str | None = None,
+        start_ns: int | None = None,
+        end_ns: int | None = None,
+        statuses: list[str] | None = None,
+        limit: int = 500,
+        cursor: str | None = None,
+    ) -> dict[str, Any]:
+        where = ["installation_id=%s"]
+        params: list[Any] = [installation_id]
+        if asset_ids:
+            where.append("asset_id = ANY(%s)")
+            params.append(asset_ids)
+        if axis_ids:
+            where.append("axis_id = ANY(%s)")
+            params.append(axis_ids)
+        if magnitudes:
+            where.append("magnitude = ANY(%s)")
+            params.append(magnitudes)
+        if session_id:
+            where.append("session_id=%s")
+            params.append(session_id)
+        if start_ns is not None:
+            where.append("time_ns >= %s")
+            params.append(int(start_ns))
+        if end_ns is not None:
+            where.append("time_ns < %s")
+            params.append(int(end_ns))
+        if statuses:
+            where.append("sample_status = ANY(%s)")
+            params.append(statuses)
+        if cursor:
+            try:
+                cursor_time, cursor_id = cursor.split(":", 1)
+                where.append("(time_ns, id) > (%s, %s)")
+                params.extend([int(cursor_time), int(cursor_id)])
+            except ValueError:
+                pass
+        records = self._select("history_sample", where, params, order="time_ns, id", limit=limit + 1)
+        truncated = len(records) > limit
+        page = records[:limit]
+        next_cursor = None
+        if truncated and page:
+            next_cursor = f"{page[-1]['time_ns']}:{page[-1]['id']}"
+        return {"records": page, "truncated": truncated, "cursor": next_cursor, "total_known": None}
+
+    def query_states(
+        self,
+        *,
+        installation_id: str,
+        asset_ids: list[str] | None = None,
+        axis_ids: list[str] | None = None,
+        session_id: str | None = None,
+        start_ns: int | None = None,
+        end_ns: int | None = None,
+        limit: int = 500,
+    ) -> dict[str, Any]:
+        where = ["installation_id=%s", "end_ns > %s"]
+        params: list[Any] = [installation_id, int(start_ns or 0)]
+        if asset_ids:
+            where.append("asset_id = ANY(%s)")
+            params.append(asset_ids)
+        if axis_ids:
+            where.append("axis_id = ANY(%s)")
+            params.append(axis_ids)
+        if session_id:
+            where.append("session_id=%s")
+            params.append(session_id)
+        if end_ns is not None:
+            where.append("start_ns < %s")
+            params.append(int(end_ns))
+        records = self._select("history_state_interval", where, params, order="start_ns, id", limit=limit + 1)
+        truncated = len(records) > limit
+        return {"records": records[:limit], "truncated": truncated, "total_known": None}
+
+    def query_events(
+        self,
+        *,
+        installation_id: str,
+        asset_ids: list[str] | None = None,
+        session_id: str | None = None,
+        start_ns: int | None = None,
+        end_ns: int | None = None,
+        event_type: str | None = None,
+        severity: str | None = None,
+        limit: int = 500,
+    ) -> dict[str, Any]:
+        where = ["installation_id=%s"]
+        params: list[Any] = [installation_id]
+        if asset_ids:
+            where.append("asset_id = ANY(%s)")
+            params.append(asset_ids)
+        if session_id:
+            where.append("session_id=%s")
+            params.append(session_id)
+        if start_ns is not None:
+            where.append("time_ns >= %s")
+            params.append(int(start_ns))
+        if end_ns is not None:
+            where.append("time_ns < %s")
+            params.append(int(end_ns))
+        if event_type:
+            where.append("event_type=%s")
+            params.append(event_type)
+        if severity:
+            where.append("severity=%s")
+            params.append(severity)
+        records = self._select("history_event_projection", where, params, order="time_ns, id", limit=limit + 1)
+        truncated = len(records) > limit
+        return {"records": records[:limit], "truncated": truncated, "total_known": None}
+
+    def query_gaps(
+        self,
+        *,
+        installation_id: str,
+        start_ns: int | None = None,
+        end_ns: int | None = None,
+    ) -> list[dict[str, Any]]:
+        where = ["installation_id=%s"]
+        params: list[Any] = [installation_id]
+        if start_ns is not None:
+            where.append("end_ns > %s")
+            params.append(int(start_ns))
+        if end_ns is not None:
+            where.append("start_ns < %s")
+            params.append(int(end_ns))
+        return self._select("history_gap", where, params, order="start_ns", limit=5000)
+
+    def coverage(
+        self,
+        *,
+        installation_id: str,
+        asset_ids: list[str] | None,
+        start_ns: int,
+        end_ns: int,
+    ) -> dict[str, Any]:
+        intervals = self.query_states(
+            installation_id=installation_id,
+            asset_ids=asset_ids,
+            start_ns=start_ns,
+            end_ns=end_ns,
+            limit=5000,
+        )["records"]
+        gaps = self.query_gaps(installation_id=installation_id, start_ns=start_ns, end_ns=end_ns)
+        covered = union_duration(intervals, start_ns, end_ns)
+        dropped = sum(int(item.get("dropped", 0)) for item in gaps)
+        return coverage_record(
+            start_ns=start_ns,
+            end_ns=end_ns,
+            covered_ns=covered,
+            gaps=gaps,
+            dropped=dropped,
+        )
+
+    def retention_status(self) -> dict[str, Any]:
+        with self._connect() as connection:
+            with connection.cursor() as cursor:
+                counts = {}
+                for table in ("history_sample", "history_state_interval", "history_event_projection", "history_gap", "report_document", "report_export"):
+                    cursor.execute(f"SELECT count(*) AS total FROM {table}")
+                    counts[table] = int(cursor.fetchone()["total"])
+                cursor.execute("SELECT category, enabled, days FROM history_retention_policy")
+                policies = {
+                    str(row["category"]): {"enabled": bool(row["enabled"]), "days": int(row["days"])}
+                    for row in cursor.fetchall()
+                }
+        return {
+            "backend": self.backend,
+            "samples": counts["history_sample"],
+            "intervals": counts["history_state_interval"],
+            "events": counts["history_event_projection"],
+            "gaps": counts["history_gap"],
+            "reports": counts["report_document"],
+            "exports": counts["report_export"],
+            "policies": policies,
+        }
+
+    def archive_and_purge(
+        self,
+        *,
+        before_ns: int,
+        actor: str,
+        reason: str,
+        archive_dir: str,
+        installation_id: str = "lab",
+    ) -> dict[str, Any]:
+        with self._connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT * FROM history_sample WHERE installation_id=%s AND time_ns < %s ORDER BY time_ns, id LIMIT 100000",
+                    (installation_id, int(before_ns)),
+                )
+                rows = [_row(item) for item in cursor.fetchall()]
+                if not rows:
+                    return {"archived": 0, "path": "", "sha256": "", "bytes": 0}
+                Path(archive_dir).mkdir(parents=True, exist_ok=True)
+                stamp = hashlib.sha256(f"{before_ns}:{len(rows)}".encode()).hexdigest()[:12]
+                path = Path(archive_dir) / f"history-{stamp}.jsonl"
+                payload = "".join(
+                    json.dumps(item, ensure_ascii=False, sort_keys=True, default=str) + "\n"
+                    for item in rows
+                ).encode("utf-8")
+                path.write_bytes(payload)
+                sha256 = hashlib.sha256(payload).hexdigest()
+                archive_id = f"archive-{stamp}"
+                cursor.execute(
+                    """
+                    INSERT INTO history_archive
+                        (archive_id, installation_id, category, cutoff_ns, path,
+                         sha256, bytes, rows, actor, reason)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                    ON CONFLICT (archive_id) DO NOTHING
+                    """,
+                    (archive_id, installation_id, "samples", int(before_ns), str(path), sha256, len(payload), len(rows), actor, reason),
+                )
+                ids = [int(item["id"]) for item in rows]
+                cursor.execute("DELETE FROM history_sample WHERE id = ANY(%s)", (ids,))
+        return {"archived": len(rows), "path": str(path), "sha256": sha256, "bytes": len(payload)}
+
+    def save_report(self, document: dict[str, Any], *, actor: str, reason: str = "") -> dict[str, Any]:
+        period = document["period"]
+        with self._connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO report_document
+                        (report_id, revision, content_hash, installation_id,
+                         period_start, period_end, template_id, actor, reason, payload)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                    ON CONFLICT (report_id, revision) DO NOTHING
+                    RETURNING revision
+                    """,
+                    (
+                        document["report_id"], int(document["revision"]),
+                        document["content_hash"],
+                        document["scope"]["installation_id"],
+                        period["start"], period["end"],
+                        document["template"]["template_id"],
+                        actor, reason, Jsonb(document),
+                    ),
+                )
+                row = cursor.fetchone()
+                if row is not None:
+                    return {"report_id": document["report_id"], "revision": int(row["revision"]), "content_hash": document["content_hash"]}
+                cursor.execute(
+                    "SELECT revision FROM report_document WHERE report_id=%s AND revision=%s",
+                    (document["report_id"], int(document["revision"])),
+                )
+                existing = cursor.fetchone()
+                return {"report_id": document["report_id"], "revision": int(existing["revision"]) if existing else int(document["revision"]), "content_hash": document["content_hash"]}
+
+    def list_reports(self, installation_id: str, limit: int = 50) -> list[dict[str, Any]]:
+        return self._select(
+            "report_document",
+            ["installation_id=%s"],
+            [installation_id],
+            order="period_start DESC, report_id, revision DESC",
+            limit=limit,
+        )
+
+    def get_report(self, report_id: str, revision: int) -> dict[str, Any] | None:
+        with self._connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT * FROM report_document WHERE report_id=%s AND revision=%s",
+                    (report_id, revision),
+                )
+                row = cursor.fetchone()
+                return None if row is None else _row(row)
+
+    def save_export(self, manifest: dict[str, Any], *, actor: str) -> None:
+        with self._connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO report_export
+                        (export_id, report_id, revision, format, sha256, bytes,
+                         actor, manifest)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
+                    ON CONFLICT (export_id) DO NOTHING
+                    """,
+                    (
+                        manifest["export_id"], manifest["report_id"],
+                        int(manifest["revision"]), manifest["format"],
+                        manifest["files"][0]["sha256"],
+                        int(manifest["files"][0]["bytes"]),
+                        actor, Jsonb(manifest),
+                    ),
+                )
+
+    def list_exports(self, report_id: str) -> list[dict[str, Any]]:
+        return self._select(
+            "report_export",
+            ["report_id=%s"],
+            [report_id],
+            order="created_at DESC",
+            limit=200,
+        )

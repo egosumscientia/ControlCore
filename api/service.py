@@ -11,6 +11,8 @@ from typing import Any
 
 import controlcore_core
 
+from history_acquisition import HistoryAcquisition
+from history_store import InMemoryHistoryStore, PostgresHistoryStore
 from persistence import PostgresStore
 from spatial_contract import (
     SpatialValidationError,
@@ -144,6 +146,19 @@ def _parse(snapshot: dict[str, str]) -> dict[str, Any]:
     return parsed
 
 
+def _history_json(value: Any) -> Any:
+    """Convert store rows (including timestamps) into JSON-safe values."""
+    if isinstance(value, bytes):
+        return value.decode("utf-8", errors="replace")
+    if isinstance(value, dict):
+        return {key: _history_json(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_history_json(item) for item in value]
+    if hasattr(value, "isoformat"):
+        return value.isoformat()
+    return value
+
+
 def _parse_family(raw: dict[str, str]) -> dict[str, Any]:
     parsed: dict[str, Any] = {}
     for key, value in raw.items():
@@ -188,6 +203,20 @@ class RuntimeService:
         else:
             self.spatial_store = InMemorySpatialStore()
         self.spatial_available = bool(self.db_available)
+
+        # B40.1: historical acquisition and persistence. The store is owned by
+        # the API and is independent from the control core.
+        self.history_store = InMemoryHistoryStore()
+        self.history_persistent = False
+        if self.db_available:
+            history_store = PostgresHistoryStore(self.store.uri)
+            if history_store.initialize():
+                self.history_store = history_store
+                self.history_persistent = True
+            else:
+                self.history_store = InMemoryHistoryStore()
+        self.history = HistoryAcquisition(self, self.history_store)
+        self.history_autostart = os.environ.get("CONTROLCORE_HISTORY_AUTOSTART", "1") != "0"
         self.last_sync_error = ""
         self._synced_events = 0
         self._synced_audit = 0
@@ -322,6 +351,142 @@ class RuntimeService:
 
     def spatial_validate(self, document: dict[str, Any], catalog: dict[str, Any]) -> list[dict[str, Any]]:
         return validate_document(document, catalog)
+
+    # ---- B40.1: adquisición y persistencia histórica ----------------------
+    def history_start(self) -> None:
+        if getattr(self, "history_autostart", False):
+            self.history.start()
+
+    def history_stop(self) -> None:
+        self.history.stop()
+
+    def history_capture(self) -> dict[str, Any]:
+        result = self.history.capture_once()
+        self.history.flush_once()
+        return result
+
+    def history_status(self) -> dict[str, Any]:
+        status = self.history.status()
+        status["retention"] = self.history_store.retention_status()
+        status["available"] = True
+        status["persistent"] = self.history_persistent
+        return status
+
+    def history_sessions(self, limit: int = 50) -> list[dict[str, Any]]:
+        records = self.history_store.list_sessions(max(1, min(limit, 500)))
+        return [_history_json(record) for record in records]
+
+    def history_samples(
+        self,
+        *,
+        installation_id: str | None = None,
+        asset_ids: list[str] | None = None,
+        axis_ids: list[str] | None = None,
+        magnitudes: list[str] | None = None,
+        session_id: str | None = None,
+        start_ns: int | None = None,
+        end_ns: int | None = None,
+        statuses: list[str] | None = None,
+        limit: int = 500,
+        cursor: str | None = None,
+    ) -> dict[str, Any]:
+        scope = installation_id or self.history.installation_id
+        page = self.history_store.query_samples(
+            installation_id=scope,
+            asset_ids=asset_ids,
+            axis_ids=axis_ids,
+            magnitudes=magnitudes,
+            session_id=session_id,
+            start_ns=start_ns,
+            end_ns=end_ns,
+            statuses=statuses,
+            limit=max(1, min(limit, 5000)),
+            cursor=cursor,
+        )
+        page["records"] = [_history_json(record) for record in page["records"]]
+        return page
+
+    def history_states(
+        self,
+        *,
+        installation_id: str | None = None,
+        asset_ids: list[str] | None = None,
+        axis_ids: list[str] | None = None,
+        session_id: str | None = None,
+        start_ns: int | None = None,
+        end_ns: int | None = None,
+        limit: int = 500,
+    ) -> dict[str, Any]:
+        scope = installation_id or self.history.installation_id
+        page = self.history_store.query_states(
+            installation_id=scope,
+            asset_ids=asset_ids,
+            axis_ids=axis_ids,
+            session_id=session_id,
+            start_ns=start_ns,
+            end_ns=end_ns,
+            limit=max(1, min(limit, 5000)),
+        )
+        page["records"] = [_history_json(record) for record in page["records"]]
+        return page
+
+    def history_events(
+        self,
+        *,
+        installation_id: str | None = None,
+        asset_ids: list[str] | None = None,
+        session_id: str | None = None,
+        start_ns: int | None = None,
+        end_ns: int | None = None,
+        event_type: str | None = None,
+        severity: str | None = None,
+        limit: int = 500,
+    ) -> dict[str, Any]:
+        scope = installation_id or self.history.installation_id
+        page = self.history_store.query_events(
+            installation_id=scope,
+            asset_ids=asset_ids,
+            session_id=session_id,
+            start_ns=start_ns,
+            end_ns=end_ns,
+            event_type=event_type,
+            severity=severity,
+            limit=max(1, min(limit, 5000)),
+        )
+        page["records"] = [_history_json(record) for record in page["records"]]
+        return page
+
+    def history_coverage(
+        self,
+        *,
+        installation_id: str | None = None,
+        asset_ids: list[str] | None = None,
+        start_ns: int,
+        end_ns: int,
+    ) -> dict[str, Any]:
+        scope = installation_id or self.history.installation_id
+        return self.history_store.coverage(
+            installation_id=scope,
+            asset_ids=asset_ids,
+            start_ns=int(start_ns),
+            end_ns=int(end_ns),
+        )
+
+    def history_retention(self) -> dict[str, Any]:
+        return self.history_store.retention_status()
+
+    def history_archive(self, *, before_ns: int, actor: str, reason: str) -> dict[str, Any]:
+        archive_dir = os.environ.get(
+            "CONTROLCORE_HISTORY_ARCHIVE_DIR",
+            os.path.join(os.getcwd(), "validation", "history-archive"),
+        )
+        return self.history_store.archive_and_purge(
+            before_ns=int(before_ns),
+            actor=actor,
+            reason=reason,
+            archive_dir=archive_dir,
+            installation_id=self.history.installation_id,
+        )
 
     def family_catalog(self) -> list[dict[str, Any]]:
         with self.lock:

@@ -11,6 +11,7 @@ import asyncio
 import os
 import time
 import uuid
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Literal
 
@@ -18,6 +19,7 @@ from fastapi import (
     Depends,
     FastAPI,
     HTTPException,
+    Query,
     Request,
     WebSocket,
     WebSocketDisconnect,
@@ -138,8 +140,22 @@ class LabFaultRequest(BaseModel):
     active: bool
 
 
+class HistoryArchiveRequest(BaseModel):
+    before_ns: int
+    reason: str = ""
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI):
+    app.state.service.history_start()
+    try:
+        yield
+    finally:
+        app.state.service.history_stop()
+
+
 def create_app(service: RuntimeService | None = None) -> FastAPI:
-    app = FastAPI(title="ControlCore API", version="0.21.0")
+    app = FastAPI(title="ControlCore API", version="0.40.0", lifespan=_lifespan)
     app.state.service = service or RuntimeService()
     app.state.auth_store = PostgresAuthStore()
     app.state.auth_store.initialize()
@@ -696,6 +712,165 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
             return current_service(request).spatial_audit(spatial_id, limit)
         except RuntimeError as error:
             raise HTTPException(status_code=503, detail={"code": "SPATIAL_UNAVAILABLE", "message": str(error)}) from error
+
+    # ---- B40.1: históricos ------------------------------------------------
+    def _bounds(start: str | None, end: str | None, start_ns: int | None, end_ns: int | None) -> tuple[int | None, int | None]:
+        if start_ns is not None or end_ns is not None:
+            return start_ns, end_ns
+        if start is None and end is None:
+            return None, None
+        from datetime import datetime
+
+        def parse(value: str | None) -> int | None:
+            if value is None:
+                return None
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail={"code": "HISTORY_INSTANT_INVALID", "message": "offset required"},
+                )
+            return int(parsed.timestamp() * 1_000_000_000)
+
+        return parse(start), parse(end)
+
+    @app.get("/api/v1/history/status")
+    def history_status(
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("technician")),
+    ) -> dict[str, Any]:
+        return current_service(request).history_status()
+
+    @app.get("/api/v1/history/sessions")
+    def history_sessions(
+        request: Request,
+        limit: int = 50,
+        session: dict[str, Any] = Depends(require_role("technician")),
+    ) -> list[dict[str, Any]]:
+        return current_service(request).history_sessions(limit)
+
+    @app.get("/api/v1/history/samples")
+    def history_samples(
+        request: Request,
+        installation_id: str | None = None,
+        asset_id: list[str] | None = Query(None),
+        axis_id: list[str] | None = Query(None),
+        magnitude: list[str] | None = Query(None),
+        session_id: str | None = None,
+        start: str | None = None,
+        end: str | None = None,
+        start_ns: int | None = None,
+        end_ns: int | None = None,
+        status_filter: list[str] | None = Query(None, alias="status"),
+        limit: int = 500,
+        cursor: str | None = None,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        start_value, end_value = _bounds(start, end, start_ns, end_ns)
+        return current_service(request).history_samples(
+            installation_id=installation_id,
+            asset_ids=asset_id,
+            axis_ids=axis_id,
+            magnitudes=magnitude,
+            session_id=session_id,
+            start_ns=start_value,
+            end_ns=end_value,
+            statuses=status_filter,
+            limit=limit,
+            cursor=cursor,
+        )
+
+    @app.get("/api/v1/history/states")
+    def history_states(
+        request: Request,
+        installation_id: str | None = None,
+        asset_id: list[str] | None = Query(None),
+        axis_id: list[str] | None = Query(None),
+        session_id: str | None = None,
+        start: str | None = None,
+        end: str | None = None,
+        start_ns: int | None = None,
+        end_ns: int | None = None,
+        limit: int = 500,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        start_value, end_value = _bounds(start, end, start_ns, end_ns)
+        return current_service(request).history_states(
+            installation_id=installation_id,
+            asset_ids=asset_id,
+            axis_ids=axis_id,
+            session_id=session_id,
+            start_ns=start_value,
+            end_ns=end_value,
+            limit=limit,
+        )
+
+    @app.get("/api/v1/history/events")
+    def history_events(
+        request: Request,
+        installation_id: str | None = None,
+        asset_id: list[str] | None = Query(None),
+        session_id: str | None = None,
+        start: str | None = None,
+        end: str | None = None,
+        start_ns: int | None = None,
+        end_ns: int | None = None,
+        event_type: str | None = None,
+        severity: str | None = None,
+        limit: int = 500,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        start_value, end_value = _bounds(start, end, start_ns, end_ns)
+        return current_service(request).history_events(
+            installation_id=installation_id,
+            asset_ids=asset_id,
+            session_id=session_id,
+            start_ns=start_value,
+            end_ns=end_value,
+            event_type=event_type,
+            severity=severity,
+            limit=limit,
+        )
+
+    @app.get("/api/v1/history/coverage")
+    def history_coverage(
+        request: Request,
+        start_ns: int,
+        end_ns: int,
+        installation_id: str | None = None,
+        asset_id: list[str] | None = Query(None),
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).history_coverage(
+            installation_id=installation_id,
+            asset_ids=asset_id,
+            start_ns=start_ns,
+            end_ns=end_ns,
+        )
+
+    @app.get("/api/v1/history/retention")
+    def history_retention(
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("admin")),
+    ) -> dict[str, Any]:
+        return current_service(request).history_retention()
+
+    @app.post("/api/v1/history/archive")
+    def history_archive(
+        payload: HistoryArchiveRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("admin")),
+    ) -> dict[str, Any]:
+        if payload.before_ns < 0:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"code": "HISTORY_ARCHIVE_RANGE", "message": "before_ns must be non-negative"},
+            )
+        return current_service(request).history_archive(
+            before_ns=payload.before_ns,
+            actor=session["username"],
+            reason=payload.reason,
+        )
 
     @app.websocket("/ws/v1/telemetry")
     async def telemetry_socket(websocket: WebSocket, token: str = "") -> None:
