@@ -4,23 +4,24 @@
 **Empresa:** makeAutomatic
 **Bloque:** B22 — Fase IV, Integración física
 **Documento:** Selección de plataformas, arquitecturas, componentes y BOM
-**Versión:** 0.2
-**Estado:** **Propuesta multifamilia para aprobación expresa del propietario** — B22 reactivado; no aprobada, no implementada, no comprada, B23 no iniciado
+**Versión:** 0.3
+**Estado:** **Propuesta reformulada v0.3 para aprobación expresa del propietario** — catálogo operativo y validación modular; B22 reactivado; no aprobada, no comprada, B23 no iniciado
 **Fecha:** 2026-12-06
 **Decisión asociada:** DEC-B22-001 (propuesta)
-**Alcance:** Siete familias B7, dieciséis variantes, arquitecturas A/B/C, banco físico multifamilia.
+**Alcance:** Siete familias B7 y dieciséis variantes; catálogo de equipos operables; componentes propios/comunes/específicos; validación modular HIL, bancos compartidos e instalaciones externas; BOM de adquisiciones justificadas.
 **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic
 
 ---
 
 ## 1. Propósito y alcance
 
-Este documento ejecuta el bloque B22: seleccionar las plataformas de control, definir tres arquitecturas físicas, seleccionar los componentes del banco, dimensionar la etapa de potencia y la absorción regenerativa, elaborar las BOM y resolver documentalmente los pendientes físicos aplicables.
+Este documento ejecuta el bloque B22: seleccionar las plataformas de control, definir tres arquitecturas físicas y establecer el **catálogo de equipos que ControlCore puede operar**, los requisitos de compatibilidad, la separación de componentes propios/comunes/específicos y la estrategia modular de validación. B22 no construye un laboratorio de máquinas eléctricas: valida tecnología propia de control con HIL, bancos compartidos e instalaciones externas.
 
 **Lo que este documento hace:**
 
 - Propone plataformas, arquitecturas, componentes, referencias comerciales, cálculos y BOM.
-- Extiende la selección a las siete familias y dieciséis variantes, separando componentes comunes, compartidos por grupo y específicos (§16).
+- Extiende la selección a las siete familias y dieciséis variantes como catálogo operativo, separando componentes propios, comunes y específicos (§16).
+- Define módulos de validación M0–M5 y una BOM de adquisiciones justificadas, sin presuponer la compra de todas las variantes.
 - Contrasta el perfil virtual con parámetros de fabricante y con las evidencias del laboratorio virtual.
 - Establece el tratamiento documental de RF-019, RF-020, RNF-005 y SR-011.
 - Identifica riesgos, límites y adaptaciones necesarias para B23/B24.
@@ -30,6 +31,7 @@ Este documento ejecuta el bloque B22: seleccionar las plataformas de control, de
 - No aprueba las selecciones: quedan sujetas a la aprobación expresa del propietario.
 - No compra componentes, no energiza equipos, no ejecuta pruebas físicas ni inicia B23.
 - No restringe la selección al inventario disponible ni impone límites presupuestarios arbitrarios; los costos son estimaciones de planificación.
+- No construye un laboratorio de máquinas eléctricas ni presupone la compra de todas las variantes; las máquinas e instrumentación se comparten o se validan en instalaciones externas.
 - No declara aptitud industrial, conformidad normativa, PL/SIL ni aceptación de riesgos.
 - No atribuye funciones de seguridad a componentes que no las poseen.
 - No sustituye la evaluación de riesgos, el diseño electrónico de B23 ni la validación física de B26.
@@ -479,9 +481,9 @@ Las BOM completas están en `docs/04-modulos/bom-B22/`:
 
 Los valores son estimaciones de planificación; no son cotizaciones.
 
-### 8.4. Banco multifamilia
+### 8.4. Catálogo operativo y validación modular
 
-La selección del banco multifamilia, la cobertura de las dieciséis variantes, los componentes comunes/compartidos/específicos y los costos combinados se detallan en §16 y en `bom-B22-multifamilia.csv` / `bom-B22-multifamilia-resumen.csv`. La BOM multifamilia es adicional a la base A/B/C y no duplica los componentes reutilizados.
+La reformulación de §16 sustituye la propuesta de laboratorio completo por un catálogo de equipos operables, requisitos de compatibilidad, módulos de validación M0–M5 y una BOM de adquisiciones justificadas (`bom-B22-validacion.csv` / `bom-B22-validacion-resumen.csv`). La base A/B/C se conserva como plataforma de control; no se presupone la compra de máquinas, dinamómetro, instrumentación ni laboratorio EMC.
 
 ## 9. Resolución documental de P-B35-01 a P-B35-23
 
@@ -582,12 +584,12 @@ Se solicita al propietario aprobar expresamente:
 1. Las plataformas **ESP32-S3** y **Siemens S7-1200 G2 CPU 1214C DC/DC/DC**.
 2. Las arquitecturas A, B y C, con **C como recomendada** y **A como mínimo de laboratorio**.
 3. La lista de componentes y referencias de §7 y las BOM de §8.
-4. El presupuesto de referencia: A **17,97 M COP**; B **29,06 M COP**; C **28,17 M COP** (con HMI: B 32,79 M; C 31,90 M).
+4. El presupuesto de referencia de la **base de control** A/B/C: A **17,97 M COP**; B **29,06 M COP**; C **28,17 M COP** (con HMI: B 32,79 M; C 31,90 M). La BOM de validación se aprueba en el punto 8 y no presupone el laboratorio completo.
 5. La resolución documental de P-B35-01 a P-B35-23 de §9.
 6. El tratamiento de RF-019, RF-020, RNF-005 y SR-011 de §10, con verificación pendiente en B24/B25/B26.
-7. El alcance multifamilia de §16: máquinas, etapas, sensores, carga, instrumentación y base mecánica para las siete familias y dieciséis variantes.
-8. La BOM multifamilia y los escenarios de costo de §16.11, con verificación del inventario de instrumentación y cotización formal.
-9. La estrategia de compartición y la operación secuencial por familia, sin duplicar adquisiciones.
+7. La reformulación de §16: catálogo operativo, requisitos de compatibilidad y separación propios/comunes/específicos.
+8. La estrategia modular M0–M5 y la BOM de validación de §16.6, con bienes base, condicionales y servicios externos.
+9. La compra por módulos, sin presuponer todas las variantes ni imponer un límite presupuestario.
 
 La aprobación habilita B23 (diseño electrónico y banco), no la compra, la energización ni las pruebas físicas. B23 requiere autorización separada; las pruebas físicas requieren RES-003.
 
@@ -628,169 +630,133 @@ La aprobación habilita B23 (diseño electrónico y banco), no la compra, la ene
 ## 15. Historial
 
 - **0.1 — 2026-12-06 — B22:** propuesta de plataformas ESP32-S3 y S7-1200 G2; arquitecturas A/B/C; selección de motor, puente, fuente, encoder, sensores, almacenamiento y protecciones; cálculos de SOA, bus, frenado y M/T; BOM A/B/C; resolución documental de P-B35-01 a P-B35-23; tratamiento de RF-019, RF-020, RNF-005 y SR-011; riesgos y trazabilidad. **No aprobada; sin compras, energización, pruebas físicas ni inicio de B23.**
-- **0.2 — 2026-12-06 — B22 multifamilia:** reactivación por mandato del propietario; cobertura de las siete familias y dieciséis variantes; estrategia común/compartida/específica; máquinas, etapas LV/HV, campo, sensores, dinamómetro, transductor de par, instrumentación y base mecánica; dimensionamiento desde el perfil virtual; BOM multifamilia y resumen de costos; decisiones abiertas y solicitud de aprobación. **No aprobada; sin compras, energización, pruebas físicas ni inicio de B23.**
+- **0.2 — 2026-12-06 — B22 multifamilia (superada por 0.3):** propuesta de laboratorio completo con máquinas, etapas, dinamómetro, instrumentación y base mecánica; no aprobada. Se conserva como antecedente en el historial; su BOM de laboratorio completo queda sustituida por la BOM de validación de 0.3.
+- **0.3 — 2026-12-06 — Reformulación B22:** catálogo de equipos operables para las siete familias y dieciséis variantes; requisitos de compatibilidad; separación de componentes propios, comunes y específicos; estrategia modular M0–M5 con HIL, bancos compartidos e instalaciones externas; BOM de adquisiciones justificadas (bienes base, condicionales y servicios externos). **No aprobada; sin compras, energización, pruebas físicas ni inicio de B23.**
 
-## 16. Alcance multifamilia completo (actualización 2026-12-06)
+## 16. Reformulación B22 v0.3 — catálogo operativo y validación modular
 
-### 16.1. Objetivo y método
+### 16.1. Propósito y cambio de enfoque
 
-B22 se reactiva por mandato del propietario para extender la selección a las **siete familias B7 y sus dieciséis variantes**. Se reutiliza la base válida de §3–§15 (plataformas, arquitecturas, seguridad, fuente, chopper, encoder e instrumentación) y se agrega el banco multifamilia.
+B22 no debe construir un laboratorio de máquinas eléctricas. ControlCore desarrolla **tecnología propia de control industrial**: núcleo de control, etapas de potencia, sensado, protecciones, configuración, diagnóstico y comunicaciones. Las máquinas, dinamómetros, instrumentación y parte de las plataformas industriales son **equipos externos** que ControlCore debe poder operar, no productos a desarrollar.
 
-Método: partir de los parámetros y evidencias virtuales (B7/B8/B14/B21), seleccionar una máquina representativa por construcción electromagnética, una etapa de potencia compatible y un conjunto de sensores; justificar márgenes eléctricos, térmicos, mecánicos y de comunicaciones; separar lo común, lo compartido por grupo y lo específico; y presentar la propuesta para aprobación. **No se compra, no se energiza y no se inicia B23.**
+Esta reformulación entrega: (1) catálogo de equipos operables; (2) requisitos de compatibilidad; (3) componentes propios, comunes y específicos; (4) estrategia modular de validación con HIL, bancos compartidos e instalaciones externas; y (5) BOM de las adquisiciones estrictamente justificadas. Conserva la base válida de §3–§15, el desarrollo virtual y las evidencias B6–B21. **No se compra, no se energiza y no se inicia B23.**
 
-Los modelos virtuales están normalizados a 24 V y a inercias pequeñas. Las máquinas físicas de inducción y síncrona se seleccionan en 230/400 V porque no existe una oferta industrial razonable a 24 V; la compatibilidad es funcional y de control, y B24 debe reidentificar parámetros y reescalar ganancias. La evidencia virtual no se presenta como validación eléctrica de la máquina física.
+### 16.2. Catálogo de equipos que ControlCore puede operar
 
-### 16.2. Estrategia de compartición
+El catálogo define compatibilidad funcional, no propiedad ni adquisición. ControlCore aporta el controlador, el núcleo C++, las etapas de potencia, el sensado, las protecciones y los protocolos; el equipo externo aporta la máquina, su carga y, cuando corresponda, el accionamiento industrial.
 
-| Nivel | Qué se comparte | Criterio |
-|---|---|---|
-| Común | PC edge, switch, instrumentación, transductor de par, dinamómetro, base mecánica, seguridad, cableado, fuente de 24 V y chopper de la base | Una sola adquisición para todo el banco; operación secuencial por familia |
-| Compartido por grupo | Bus/inversor LV de 48 V; transformador, bus DC de 540 V, inversor HV y sensado; puentes de paso a paso; fuente de campo; encoder de 2500 ppr | Familias con el mismo nivel de tensión o el mismo tipo de etapa |
-| Específico | Máquinas y rotores, banco de resistencias de rotor, puente asimétrico del SRM, adaptadores de montaje y acoplamiento | Diferencias electromagnéticas o mecánicas que no admiten reutilización |
-
-La base B22 ya contiene motor DC PM, encoder de 1000 ppr, puente VNH5019, fuente de 24 V/20 A, chopper, relé de seguridad, contactor, e-stop, freno Ogura y módulo de E/S. El banco multifamilia **reutiliza** esos elementos y solo agrega el delta de §16.11. El freno Ogura queda como carga de respaldo de baja potencia; el dinamómetro es la carga programable compartida y no se compra una segunda carga equivalente. La operación es secuencial: una familia a la vez sobre la misma base mecánica e instrumentación.
-
-### 16.3. Cobertura de las dieciséis variantes
-
-| Variante | Máquina | Etapa de potencia | Sensor de velocidad/posición | Carga | Plataforma |
+| Familia / variantes | Envolvente eléctrica soportada | Sensores | Etapa requerida | Interfaces | Observaciones |
 |---|---|---|---|---|---|
-| dc/pmdc | Dunkermotoren GR63x55 24 V (base) | VNH5019 (base) | Encoder 1000 ppr (base) | Dinamómetro / Ogura | A/B/C |
-| dc/separately_excited | Máquina DC compound 0,3 kW, campo separado | VNH5019 + fuente de campo | Encoder 1000 ppr | Dinamómetro | A/B/C |
-| dc/shunt | Máquina DC compound, campo shunt | VNH5019 + fuente de campo | Encoder 1000 ppr | Dinamómetro | A/B/C |
-| dc/series | Máquina DC compound, campo serie | VNH5019 | Encoder 1000 ppr | Dinamómetro | A/B/C |
-| bldc/trapezoidal | BLDC 24 V 50–100 W con Hall | Inversor LV 48 V (U16) | Hall + encoder | Dinamómetro | A/B/C |
-| pmsm/spm | PMSM SPM 48 V 200 W | Inversor LV (U16) | Encoder 1000/2500 ppr | Dinamómetro | A/B/C |
-| pmsm/ipm | PMSM IPM 48 V 200 W (o IPM 400 V) | Inversor LV (U16) o HV (U14) | Encoder | Dinamómetro | A/B/C |
-| induction/squirrel_cage | Inducción jaula 0,37 kW, 4 polos, 230/400 V | HV: transformador, bus 540 V, inversor (U12–U15) | Encoder 2500 ppr (U21) | Dinamómetro | A/B/C |
-| induction/wound_rotor | Inducción rotor bobinado 0,37 kW | HV + banco de resistencias de rotor | Encoder 2500 ppr | Dinamómetro | A/B/C |
-| synchronous/salient | Síncrona de polos salientes 0,3 kW | HV + fuente de campo (U20) | Encoder 2500 ppr | Dinamómetro | A/B/C |
-| synchronous/cylindrical | Síncrona de rotor cilíndrico 0,3 kW | HV + fuente de campo (U20) | Encoder 2500 ppr | Dinamómetro | A/B/C |
-| stepper/hybrid | Híbrido 2 fases NEMA 23 (M09) y híbrido 3 fases (M10) | Puente dual (U17) / trifásico (U18) | Encoder de seguimiento | Dinamómetro | A/B/C |
-| stepper/permanent_magnet | Paso a paso PM 2 fases (M11) | Puente dual (U17) | Encoder de seguimiento | Dinamómetro | A/B/C |
-| stepper/variable_reluctance | Paso a paso VR 3 fases (M12) | Puente trifásico (U18) | Encoder de seguimiento | Dinamómetro | A/B/C |
-| srm/analytic_map | SRM 3 fases 6/4, 0,5 kW (M13) | Puente asimétrico (U19) | Encoder de seguimiento | Dinamómetro | A/B/C |
-| srm/tabulated_map | Misma SRM (M13) | Mismo puente asimétrico (U19) | Encoder de seguimiento | Dinamómetro | A/B/C |
+| DC escobillas: PM, excitada, shunt, serie | 12–48 V, 0–30 A, 1–4 cuadrantes | Encoder/tacómetro, I, V, T | Puente H | PWM, ADC, encoder, GPIO | Campo separado/shunt/serie en variantes excitadas |
+| BLDC trapezoidal | 12–48 V, 0–20 A, 3 fases | Hall + encoder, I, V, T | Inversor trifásico LV | PWM 20 kHz, captura, SPI | Seis pasos o FOC |
+| PMSM SPM/IPM | 12–48 V propio; 230/400 V con accionamiento externo | Encoder/resolver, I, V, T | Inversor trifásico LV/HV | PWM, encoder, SPI | FOC, MTPA, debilitamiento de campo |
+| Inducción jaula/bobinado | 230/400 V, 0,1–7,5 kW, 3 fases | Encoder opcional, I, V, T | Inversor trifásico HV o drive industrial externo | PWM, Modbus/OPC UA si el drive es externo | V/f, FOC; rotor bobinado con resistencias |
+| Síncrona saliente/cilíndrica | 230/400 V, campo 0–150 V | Encoder/resolver, I, V, T, campo | Inversor trifásico HV + fuente de campo | PWM, encoder, SPI | FOC; campo por anillos |
+| Paso a paso híbrido 2f/3f, PM, VR | 12–48 V, 0–10 A, 2/3 fases | Encoder de seguimiento opcional, I, V | Puente dual H o trifásico | PWM, SPI, GPIO | Microstepping, conmutación por ángulo |
+| SRM 3 fases 6/4 | 12–48 V o 230 V, 0–15 A | Encoder, I, V, T | Puente asimétrico 3 fases | PWM, captura, SPI | Corriente por histéresis, mapa analítico/tabulado |
 
-La variante tabulada del SRM comparte máquina y etapa con la analítica; solo cambia el mapa de flujo. El híbrido de 3 fases y el de 2 fases comparten banco y carga, pero requieren máquinas y puentes distintos. Las variantes DC separada, shunt y serie comparten una sola máquina compound con campos accesibles.
+Las dieciséis variantes del catálogo B7 se cubren con estas siete envolventes. La variante tabulada del SRM comparte máquina y etapa con la analítica; las variantes DC excitada/shunt/serie comparten una máquina con campos accesibles; el híbrido de 2 y 3 fases comparte banco, pero no máquina ni puente.
 
-### 16.4. Componentes comunes
+### 16.3. Requisitos técnicos de compatibilidad
 
-Se adquieren una sola vez y sirven a todas las variantes:
+- **Eléctricos:** tensión y corriente dentro de la envolvente; aislamiento y categoría de sobretensión; precharge y chopper en HV; límite de corriente y fusibles; compatibilidad de campo (DC excitada/síncrona); cuatro cuadrantes o frenado según el equipo.
+- **Sensado:** encoder incremental, absoluto o resolver según la máquina; corriente de fase y bus; tensión; temperatura de bobinado y disipador; par cuando el módulo lo requiera. Resolución y ancho de banda se declaran por familia.
+- **Interfaces:** PWM, ADC, SPI, UART, Ethernet, RS-485, Modbus RTU/TCP, PROFINET (PLC), OPC UA (PLC/edge). El control no depende de OPC UA; la parada de emergencia y la habilitación son por hardware.
+- **Mecánicos:** eje, brida, acoplamiento, alineación, carga axial/radial, guardas y velocidad crítica. Los adaptadores son específicos por máquina.
+- **Seguridad:** cadena de parada por hardware, contactor, enclavamientos, monitor de aislamiento en HV y guardas. No se declara PL/SIL.
+- **Ambientales:** temperatura, humedad, EMC y grado de protección; la verificación ambiental es externa (M4).
 
-- **PC edge industrial** (U01) para API, PostgreSQL, OPC UA seguro (asyncua) y registro; el PC de laboratorio puede reutilizarse si cumple.
-- **Switch Ethernet gestionado** (U02) para PROFINET, Modbus TCP y segmentación.
-- **Transductor de par 5 N·m** (U03) y **dinamómetro 5 N·m / 6000 rpm** (U04) para carga y medición de par en todas las familias.
-- **Instrumentación**: analizador de potencia (U05), osciloscopio (U06), sondas diferenciales (U07), sonda de corriente (U08), cámara térmica (U09) y comprobador de aislamiento (U10). Debe verificarse el inventario del laboratorio antes de comprar; los escenarios con instrumentos existentes descuentan estos cuatro últimos equipos.
-- **Base mecánica, acoplamientos, guardas, volantes y alineación** (U23).
-- **Ampliación de seguridad** (U24): relé/expansión, contactores por bus, enclavamientos y monitor de aislamiento.
-- **Cableado, gabinete, filtros EMC y conectores** (U25).
-- **Canales térmicos adicionales** (U22).
+### 16.4. Componentes propios, comunes y específicos
 
-### 16.5. Componentes compartidos por grupo
-
-| Grupo | Componentes | Familias |
+| Categoría | Elementos | Decisión |
 |---|---|---|
-| LV 48 V | Fuente 48 V/20 A (U11), inversor trifásico (U16), puentes de paso a paso (U17/U18) | BLDC, PMSM, paso a paso, SRM de baja tensión |
-| HV 400 V | Transformador, bus 540 V, precarga, chopper, inversor (U12–U15) | Inducción, síncrona |
-| Campo | Fuente programable 0–150 V/3 A (U20) | DC excitado, síncrona |
-| Sensado HV | LEM LA 25-NP y LV25-P (U15) | Inducción, síncrona |
-| Velocidad | Encoder 2500 ppr (U21) | Inducción, síncrona |
-| SRM | Puente asimétrico (U19) | SRM |
-| Carga e instrumentación | U03–U10 | Todas |
+| Propios de ControlCore | Núcleo C++, controlador ESP32-S3, etapas de potencia (H, trifásica LV/HV, asimétrica SRM), acondicionamiento de sensores, supervisor de protecciones, configuración/diagnóstico, protocolos, adaptador HIL | Desarrollar y validar; son el producto |
+| Externos comunes | Fuente 24/48 V, carga/dinamómetro, instrumentación, PLC/HMI, relé de seguridad/contactores, gabinete, transformador, cableado | Comprar solo lo mínimo; preferir banco compartido o instalación externa |
+| Externos específicos | Máquinas DC/BLDC/PMSM/inducción/síncrona/paso a paso/SRM, encoders/resolvers, fuente de campo, drives industriales | No adquirir todas las variantes; usar banco compartido, HIL o instalación externa |
+| Específicos propios | Adaptadores de montaje y cableado de potencia, firmware por familia, mapas de sensores, accesorios de puesta en marcha | Desarrollar con el módulo correspondiente |
 
-### 16.6. Componentes específicos y dimensionamiento
+La regla es: **ControlCore desarrolla lo que es tecnología propia; compra o comparte lo que es equipo de máquina o instrumentación**. Un equipo externo no se convierte en requisito de inventario: si no está disponible, el módulo se valida en banco externo o se adquiere después con aprobación específica, sin reducir el alcance.
 
-| Familia / variantes | Perfil virtual | Máquina y etapa propuestas | Justificación y margen |
-|---|---|---|---|
-| DC PM | 24 V, 5 A, 0,275 N·m, 3000 rpm, J≈5×10⁻⁴ | GR63x55 24 V, 4,9 A, 0,27 N·m, 3350 rpm; VNH5019 30 A | Corriente 3×; tensión absoluta 41 V; disco de inercia; PI reidentificado en B24 |
-| DC separada/shunt/serie | 24 V, 5 A, 0,275 N·m | Máquina compound 0,3 kW, 24 V, campos separado/shunt/serie; VNH5019 + fuente de campo | Una máquina cubre tres variantes; campo 0–150 V/3 A; térmica clase F |
-| BLDC | 24 V, 5 A, 0,25 N·m, hasta 6000 rpm | BLDC 24 V 50–100 W con Hall; inversor LV 48 V 20 A | Corriente 2×; sensores Hall + encoder; PWM 20 kHz |
-| PMSM SPM | 24 V, 4 A, 0,6 N·m, 500 rpm | PMSM SPM 48 V 200 W; inversor LV 20 A | Corriente 2×; encoder 4000; FOC |
-| PMSM IPM | Igual, con saliencia | PMSM IPM 48 V 200 W; alternativa IPM 400 V con inversor HV | Saliencia y disponibilidad a confirmar; misma etapa LV si es 48 V |
-| Inducción jaula | 24 V virtual, 5 A, 0,25 N·m, 500 rpm | 0,37 kW, 4 polos, 230/400 V, 1,1 A; inversor HV 2,2 kVA | Re escalado de tensión; corriente 2×; encoder 2500; clase F |
-| Inducción rotor bobinado | Igual | 0,37 kW con anillos; HV + banco de resistencias de rotor | Rotor accesible para variante bobinada; banco específico |
-| Síncrona saliente | 24 V virtual, 5 A, 0,25 N·m | 0,3 kW, 230/400 V, polos salientes; HV + campo | Campo por anillos; fuente U20; encoder |
-| Síncrona cilíndrica | Igual | 0,3 kW, rotor cilíndrico; HV + campo | Rotor específico; evaluar rotores intercambiables |
-| Paso a paso híbrido | 24 V, 0,5 A virtual, 60 rpm | NEMA 23 2 fases 3 N·m/4,2 A; híbrido 3 fases 1,2°; U17/U18 | Corriente 8× sobre el virtual; microstepping y seguimiento |
-| Paso a paso PM | 24 V, 0,5 A virtual | PM 2 fases 57BYG; U17 | Detent y PM; máquina específica |
-| Paso a paso VR | 24 V, 0,5 A virtual | VR 3 fases; U18 | Inductancia variable; excitación de la mitad creciente |
-| SRM | 24 V, 0,7 A virtual, 90 rpm | SRM 6/4, 0,5 kW; puente asimétrico U19 | 2 interruptores + 2 diodos por fase; encoder; mapa analítico/tabulado |
+### 16.5. Estrategia modular de validación
 
-Los valores virtuales son parámetros normalizados del banco, no límites industriales. La corriente física de las máquinas de laboratorio y la del modelo no coinciden; el dimensionamiento usa la corriente nominal/peak de la máquina seleccionada con margen ≥2× en la etapa y ≥1,5× en sensores, y B24 reidentifica los parámetros.
+| Módulo | Objeto | Método | Equipos externos | Adquisición justificada |
+|---|---|---|---|---|
+| M0 — HIL | Núcleo, protecciones, estados, configuración, protocolos, fallas, las 16 variantes | Controlador real + planta virtual B6–B12 mediante adaptador HIL | Ninguno | Adaptador HIL, controlador, seguridad mínima |
+| M1 — Potencia LV | Etapas propias DC, trifásica LV, paso a paso y SRM; sensado | Banco LV con máquinas representativas | DC PM, BLDC/PMSM, paso a paso, SRM (compartido/externo) | Etapas propias; mínimo de máquinas |
+| M2 — Potencia HV | Etapa propia HV, campo, sensado aislado | Banco externo o instalación de socio con inducción/síncrona | Inducción jaula/bobinado, síncrona, IPM 400 V, transformador | Prototipo HV, campo y adaptador; no máquinas |
+| M3 — Comunicaciones | Modbus, PROFINET, OPC UA, PLC/SCADA, seguridad OPC UA | Laboratorio de socio o PLC mínimo | PLC/HMI/SCADA, switch | PLC/switch solo si no hay banco compartido |
+| M4 — Ambiental/EMC/seguridad | EMC, térmica, aislamiento, evaluación de riesgos | Laboratorio acreditado | Cámara EMC, instrumentación | Servicio externo; no bienes |
+| M5 — Piloto | Integración en equipo del cliente | Instalación externa | Máquina y proceso del cliente | Ninguno por defecto |
 
-**Base de dimensionamiento:** etapa con corriente continua ≥2× la corriente nominal de la máquina y tensión ≥1,25× la fuerza contraelectromotriz máxima más la caída inductiva; sensores de corriente ≥1,5× el pico; frenado con energía `0,5·J·ω²` y resistencia/chopper verificados; térmica con corriente continua deratada a 40 °C y clase F/H; mecánica con dinamómetro y transductor ≥1,5× el par máximo y velocidad ≥1,2× la máxima; comunicaciones con ciclo PLC–ESP32 de 10 ms y OPC UA fuera del lazo.
+**Cobertura por variante:**
 
-### 16.7. Alimentación, potencia, térmica y frenado
+| Variante | M0 HIL | Validación física |
+|---|---|---|
+| dc/pmdc | Sí | M1, máquina DC PM propia/compartida |
+| dc/separately_excited, dc/shunt, dc/series | Sí | Banco LV compartido con máquina DC compound; no se compra por defecto |
+| bldc/trapezoidal | Sí | M1, servo BLDC/PMSM |
+| pmsm/spm | Sí | M1, servo BLDC/PMSM |
+| pmsm/ipm | Sí | M2 con IPM 400 V o banco LV compartido con IPM 48 V |
+| induction/squirrel_cage | Sí | M2, máquina externa |
+| induction/wound_rotor | Sí | M2, máquina externa con rotor bobinado |
+| synchronous/salient, cylindrical | Sí | M2, máquina externa |
+| stepper/hybrid | Sí | M1 para 2 fases; 3 fases en banco compartido |
+| stepper/permanent_magnet | Sí | Banco compartido (máquina PM) |
+| stepper/variable_reluctance | Sí | Banco compartido (máquina VR) |
+| srm/analytic_map, tabulated_map | Sí | M1 si se adquiere la SRM condicional; si no, banco externo |
 
-- **24 V:** la fuente SDR-480-24 de 20 A de la base cubre una familia a la vez (DC PM, BLDC, PMSM, paso a paso o SRM de baja tensión). No se opera más de una familia simultáneamente.
-- **48 V:** fuente RSP-1000-48 de 20 A para el inversor LV trifásico; bus independiente con capacitor y chopper.
-- **400 V:** transformador de aislamiento 3 kVA, breaker y RCD tipo B; rectificador, bus de 540 V, precarga, chopper de frenado y resistencias de 50 Ω/500 W. El inversor HV es un módulo IGBT de 1200 V/15 A con driver aislado y disipador.
-- **Campo:** fuente programable 0–150 V/3 A para DC excitada y síncrona; límite de corriente y descarga.
-- **SRM:** la máquina de 0,5 kW se alimenta del bus de 48 V o del HV según su construcción; no se conecta al bus de 24 V de la base.
-- **Frenado:** la energía cinética del conjunto LV (J≈5×10⁻⁴ a 3000 rpm) es ≈24,7 J; el chopper de la base la evacúa. En HV, el dinamómetro absorbe la mayor parte de la energía mecánica; el chopper HV cubre la inercia de la máquina y el acoplamiento. La energía y la SOA se verifican en B23/B24.
-- **Térmica:** máquinas clase F/H con derating a 40 °C; disipadores de los inversores dimensionados para corriente continua y PWM; PT1000 en bobinado y NTC en disipador; límites de software y hardware.
-- **Seguridad:** contactor principal y contactores por bus; monitor de aislamiento en HV; RCD tipo B; guardas y enclavamientos; parada de emergencia por hardware. No se declara PL/SIL.
+**Cobertura:** M0 cubre las 16 variantes en control, protecciones y protocolos. M1 cubre DC PM, BLDC, PMSM SPM, paso a paso de 2 fases y SRM con etapa propia. M2 cubre inducción, síncrona, rotor bobinado e IPM de 400 V con etapa propia y máquinas externas. Las variantes DC excitada/shunt/serie, paso a paso PM/VR y híbrido de 3 fases se validan en banco compartido. M3 cubre interoperabilidad. M4 y M5 no se sustituyen por simulación.
 
-### 16.8. Sensores, instrumentación y carga
+La validación física no exige comprar todas las variantes: exige demostrar que el controlador y las etapas propias operan cada envolvente. Las máquinas que no se adquieren se validan en banco compartido, instalación de socio o cliente, con el mismo controlador y los mismos requisitos de compatibilidad.
 
-- **Par:** transductor HBM T40B 5 N·m con salida de velocidad; acoplamiento y alineación.
-- **Carga:** dinamómetro Magtrol HD-510 5 N·m/6000 rpm con DSP6001; absorbe y programa perfiles. La curva par-velocidad y la potencia continua se confirman con el fabricante; las máquinas seleccionadas son ≤0,5 kW. Carga de 4 cuadrantes (PMSM + drive) opcional, no incluida.
-- **Corriente/tensión:** LV con INA240 y shunt; HV con LEM LA 25-NP y LV25-P; sensado de campo.
-- **Velocidad/posición:** encoder base 1000 ppr para DC/BLDC/PMSM/paso a paso; encoder 2500 ppr para inducción/síncrona; montajes y acoplamientos intercambiables.
-- **Temperatura:** PT1000 clase A + MAX31865; NTC en disipadores y ambiente.
-- **Instrumentación:** analizador de potencia, osciloscopio, sondas diferenciales y de corriente, cámara térmica y comprobador de aislamiento. Verificar inventario antes de comprar.
+### 16.6. BOM de validación — solo adquisiciones justificadas
 
-### 16.9. Comunicaciones y arquitecturas A/B/C
+La BOM está en `docs/04-modulos/bom-B22/bom-B22-validacion.csv` y el resumen en `bom-B22-validacion-resumen.csv`. Distingue:
 
-- **Común:** switch gestionado, Ethernet industrial, PROFINET para PLC/HMI, Modbus TCP PLC–ESP32, Modbus RTU para sensores, OPC UA del PLC y **OPC UA seguro** en el PC edge con asyncua (Basic256Sha256 SignAndEncrypt, certificados X.509 y trust store).
-- **Arquitectura A:** ESP32 controla todas las etapas; sin PROFINET; adecuada para laboratorio y desarrollo.
-- **Arquitectura B:** PLC supervisa y controla familias de baja velocidad; el HSC limita las máquinas rápidas y el encoder de 4000 cuentas a 3000 rpm; no se recomienda para el perfil completo.
-- **Arquitectura C (recomendada):** ESP32 ejecuta el núcleo C++ y todos los lazos; PLC supervisa, enclava y aporta PROFINET/OPC UA/HMI; el PC edge aporta API/PostgreSQL/OPC UA seguro. Enlace PLC–ESP32 por Modbus TCP con ciclo de 10 ms y heartbeat de 50 ms; OPC UA no se usa para control.
-- La seguridad de parada y habilitación es por hardware, independiente de la plataforma y de la red.
+- **Base:** componentes propios y mínimos externos cuya adquisición es necesaria para M0–M2.
+- **Condicional:** equipos que se adquieren solo si no existe banco compartido o instalación externa (PLC, SRM pequeña, transformador). No se presuponen.
+- **Servicio externo:** EMC, térmica, seguridad y evaluaciones acreditadas; no son bienes.
 
-### 16.10. Justificación mecánica
-
-La base de perfil de aluminio de 2×1 m con placas adaptadoras, acoplamientos flexibles, guardas y volantes permite montar las máquinas de distintas bridas y ejes. El transductor de par y el dinamómetro se alinean con láser o reloj comparador; se verifican carga axial/radial, velocidad crítica, rigidez y vibración en B23/B24. Las inercias se ajustan con volantes para aproximar el perfil virtual de cada familia. No se declara compatibilidad mecánica hasta la verificación física.
-
-### 16.11. BOM y costos estimados
-
-La BOM multifamilia es adicional a la base A/B/C y está en `docs/04-modulos/bom-B22/bom-B22-multifamilia.csv`; el resumen combinado está en `bom-B22-multifamilia-resumen.csv`.
-
-| Grupo | Bienes USD estimados |
-|---|---:|
-| Común y compartido por grupo (U01–U25) | 51.550 |
-| Específico (M01–M13) | 33.750 |
-| **Delta multifamilia** | **85.300** |
-
-| Escenario | Bienes USD | Total con logística e IVA USD | Total COP |
+| Módulo | Bienes base USD | Bienes condicionales USD | Servicio externo USD |
 |---|---:|---:|---:|
-| A + multifamilia, instrumentos nuevos | 88.670 | 118.179 | 472.717.504 |
-| B + multifamilia, instrumentos nuevos | 90.750 | 120.952 | 483.806.400 |
-| C + multifamilia, instrumentos nuevos | 90.580 | 120.725 | 482.900.096 |
-| A + multifamilia, instrumentos existentes | 79.070 | 105.385 | 421.537.984 |
-| B + multifamilia, instrumentos existentes | 81.150 | 108.157 | 432.626.880 |
-| C + multifamilia, instrumentos existentes | 80.980 | 107.930 | 431.720.576 |
+| M0 — HIL | 960 | 0 | 0 |
+| M1 — Potencia LV | 3.580 | 1.200 | 0 |
+| M2 — Potencia HV | 3.900 | 800 | 0 |
+| M3 — Comunicaciones | 300 | 2.200 | 0 |
+| M4 — Ambiental/EMC | 0 | 0 | 10.000 |
+| **Total** | **8.740** | **4.200** | **10.000** |
 
-Los valores son **estimaciones de planificación ±25 %**, no cotizaciones; no incluyen aranceles específicos, transporte real, mano de obra, calibración ni pruebas. No se impone un límite presupuestario: la compra puede hacerse por módulos (común, LV, HV, máquinas específicas) manteniendo la base compartida. Los escenarios con instrumentos existentes evitan duplicar analizador, osciloscopio, cámara térmica y comprobador de aislamiento. La carga de 4 cuadrantes opcional (≈USD 3.500) no está incluida.
+Los bienes base con logística (12 %) e IVA (19 %) estiman **11.649 USD** (≈46,6 M COP); si se activan todos los condicionales, **17.246 USD** (≈69,0 M COP) en bienes. Los servicios externos se cotizan aparte. Son estimaciones de planificación ±30 %, no cotizaciones; no imponen un límite presupuestario. La compra puede aprobarse por módulo y los condicionales solo si el banco compartido no está disponible.
 
-### 16.12. Decisiones pendientes y solicitud de aprobación
+**No se adquieren por defecto:** dinamómetro, transductor de par, analizador de potencia, osciloscopio, cámara térmica, juego completo de máquinas de inducción/síncrona, PLC/HMI ni laboratorio de EMC. Se usan bancos compartidos, instrumentación existente o instalaciones externas; si no existen, se incorporan como condicionales con aprobación específica.
+
+### 16.7. Justificación de compartición y no adquisición
+
+- **HIL:** valida el núcleo, las protecciones, los protocolos y las 16 variantes sin comprar máquinas; es la primera barrera y reduce el coste de la validación física.
+- **Bancos compartidos:** universidades, laboratorios de socios y clientes aportan máquinas de inducción/síncrona, dinamómetros, instrumentación y EMC. ControlCore aporta su controlador y sus etapas; el socio aporta la máquina y la carga.
+- **Equipos externos específicos:** las máquinas no son tecnología de ControlCore; comprar todas las variantes duplicaría inversión y no aportaría al producto. Se adquiere solo el mínimo representativo para M1.
+- **Condicionales:** si no hay banco compartido, el módulo puede adquirir el equipo faltante con aprobación separada; esto no reduce el alcance ni condiciona la capacidad al inventario actual.
+- **Propio:** las etapas de potencia, el controlador, el adaptador HIL y el firmware son el producto; su desarrollo y validación sí se justifican.
+
+### 16.8. Decisiones pendientes y solicitud de aprobación
 
 Se solicita al propietario aprobar:
 
-1. La reactivación de B22 y el alcance multifamilia de §16.
-2. Las plataformas ESP32-S3 y S7-1200 G2 y las arquitecturas A/B/C, con **C recomendada** y **A como mínimo de laboratorio**.
-3. El conjunto de máquinas y etapas de §16.3–§16.6 y la BOM multifamilia de §16.11.
-4. Los escenarios de costo de §16.11, con la verificación previa del inventario de instrumentación.
-5. La estrategia de compartición y la operación secuencial por familia.
+1. La reformulación de B22 como catálogo operativo y validación modular, no como laboratorio de máquinas.
+2. El catálogo de equipos operables de §16.2 y los requisitos de compatibilidad de §16.3.
+3. La separación propios/comunes/específicos de §16.4 y la estrategia modular M0–M5 de §16.5.
+4. La BOM de validación de §16.6, con bienes base, condicionales y servicios externos.
+5. Las plataformas ESP32-S3 y S7-1200 G2 y las arquitecturas A/B/C ya propuestas, con C recomendada y A como mínimo de laboratorio.
 
-Decisiones que permanecen abiertas y requieren confirmación antes de comprar: referencia y disponibilidad del PMSM IPM de 48 V (o adopción de IPM 400 V con inversor HV), proveedor/construcción de la SRM 6/4, rotores saliente/cilíndrico de la síncrona (o rotores intercambiables), disponibilidad del híbrido de 3 fases y del VR, rango del dinamómetro/transductor, e instrumentos existentes. La evaluación PL/SIL, la instalación HV, la EMC y la compatibilidad mecánica pertenecen a B23/B27/B29.
+Decisiones abiertas: socios para M2/M3/M4, arquitectura del adaptador HIL (MCU propio o DAQ comercial), PLC mínimo vs laboratorio externo, SRM pequeña vs banco externo, IPM de 48 V vs 400 V, y referencias/cotizaciones. La evaluación PL/SIL, la instalación HV, la EMC y la compatibilidad mecánica pertenecen a B23/B27/B29.
 
 La aprobación habilita únicamente B23; **no autoriza compra, energización ni pruebas físicas**. B23 requiere autorización separada y las pruebas físicas RES-003.
 
-### 16.13. Límites
+### 16.9. Límites
 
 - No se compraron componentes, no se energizó equipo y no se inició B23.
-- Los precios, referencias y disponibilidad son estimaciones; requieren cotización formal.
-- La compatibilidad eléctrica, térmica, mecánica y EMC del conjunto no está verificada.
-- Los modelos virtuales no se presentan como validación de las máquinas físicas; B24 debe reidentificar parámetros y reescalar.
+- El catálogo declara compatibilidad funcional, no validación física ni certificación.
+- Precios, referencias y disponibilidad son estimaciones; requieren cotización.
+- Las máquinas de inducción/síncrona y el IPM de 400 V se validan preferentemente en instalaciones externas; no se presupone su compra.
+- Los modelos virtuales no se presentan como validación física; B24 reidentifica parámetros.
 - No se declara PL/SIL, conformidad normativa, aptitud industrial ni aceptación de riesgos.

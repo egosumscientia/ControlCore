@@ -3,7 +3,7 @@
 **Plataforma modular de control y supervisión industrial**
 
 **Empresa:** makeAutomatic  
-**Estado:** Ingeniería; B1–B21 implementados; B14–B21/B33–B38 con alcance virtual; B17/B18 y transporte TCP completados; Fase III-B cerrada en alcance virtual con microstepping de 2 fases, precisión ≤5 % en inducción/síncrona/SRM y PROFINET/OPC UA ampliados; B22 reactivado como propuesta multifamilia pendiente de aprobación; B23–B32 suspendidos<br>
+**Estado:** Ingeniería; B1–B21 implementados; B14–B21/B33–B38 con alcance virtual; B17/B18 y transporte TCP completados; Fase III-B cerrada en alcance virtual con microstepping de 2 fases, precisión ≤5 % en inducción/síncrona/SRM y PROFINET/OPC UA ampliados; B22 reformulado como catálogo operativo y validación modular, pendiente de aprobación; B23–B32 suspendidos<br>
 **Versión de documentación:** 0.16
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 
@@ -144,7 +144,7 @@ Las decisiones no documentadas no deberán considerarse automáticamente aprobad
 
 ## 9. Estado actual
 
-**Fase:** Ingeniería de requisitos, arquitectura, diseño técnico y seguridad; Fase II completada en simulación (B6–B12) y Fase III completada en simulación (B13–B21); B22 reactivado con propuesta multifamilia pendiente de aprobación; B23–B38 pendientes de autorización.
+**Fase:** Ingeniería de requisitos, arquitectura, diseño técnico y seguridad; Fase II completada en simulación (B6–B12) y Fase III completada en simulación (B13–B21); B22 reformulado con catálogo operativo y validación modular pendiente de aprobación; B23–B38 pendientes de autorización.
 
 En esta etapa:
 
@@ -153,7 +153,7 @@ En esta etapa:
 - La arquitectura de referencia está propuesta y sus decisiones ADR-001 a ADR-008 están aprobadas.
 - El diseño técnico, la escala de riesgos y la estrategia de validación están aprobados.
 - B6, B7, B8, B9, B10, B11, B12, B13, B14, B15, B16, B17, B18, B19, B20 y B21 están implementados y validados en simulación; la Fase II y la Fase III están completadas en alcance virtual, incluyendo validación integral, Playwright, autonomía e indisponibilidad de PostgreSQL y matriz de cumplimiento; no hay validación física ni autorización de energización.
-- B22 fue reactivado para cubrir las siete familias y 16 variantes. La propuesta multifamilia (plataformas, arquitecturas, máquinas, etapas LV/HV, sensores, carga, instrumentación, BOM y costos) está en `docs/04-modulos/seleccion-componentes-B22.md` §16 y `docs/04-modulos/bom-B22/`; está pendiente de aprobación expresa y no autoriza compras, energización ni pruebas físicas.
+- B22 fue reformulado para cubrir las siete familias y 16 variantes sin construir un laboratorio de máquinas. La propuesta define el catálogo de equipos operables, requisitos de compatibilidad, componentes propios/externos y validación modular (HIL, bancos compartidos e instalaciones externas), con una BOM de adquisiciones justificadas en `docs/04-modulos/seleccion-componentes-B22.md` §16 y `docs/04-modulos/bom-B22/`. Está pendiente de aprobación expresa y no autoriza compras, energización ni pruebas físicas.
 - Las especificaciones técnicas se desarrollan mediante rondas de decisiones documentadas.
 
 El estado actualizado debe consultarse en `docs/07-roadmap/plan-maestro.md`.

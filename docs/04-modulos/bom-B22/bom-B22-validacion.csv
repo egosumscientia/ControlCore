@@ -1,0 +1,26 @@
+id,modulo,tipo,condicion,componente,fabricante,referencia,cantidad,precio_unitario_usd,subtotal_usd,justificacion,alternativa_no_adquisicion
+M0-01,M0,Propio,Base,"Adaptador HIL (DAC/ADC, I/O digital aislado)",ControlCore / local,PCB + componentes,1,350.00,350.00,Conecta el controlador real a la planta virtual B6–B12; valida las 16 variantes sin comprar máquinas,Simulación sin hardware; no valida I/O
+M0-02,M0,Propio,Base,Controlador ESP32-S3 + portadora,Espressif / local,ESP32-S3-DevKitC-1-N16R8 + portadora,1,120.00,120.00,Núcleo C++ y HIL,Reutilizar placa existente
+M0-03,M0,Compartido,Base,"Relé de seguridad, e-stop y contactor",Pilz / Schneider,PNOZ s4 + XALK178G + LC1D12BD,1,450.00,450.00,Cadena de seguridad por hardware para M0/M1,Banco compartido de seguridad
+M0-04,M0,Compartido,Base,Fuente 24 V/5 A,Mean Well,RS-75-24,1,40.00,40.00,Alimentación de control,Fuente existente
+M1-01,M1,Propio,Base,Etapa H 30 A con sensado,ST / TI,VNH5019 + INA240 + shunt,1,150.00,150.00,Valida DC PM y DC excitada,Compartir etapa base
+M1-02,M1,Propio,Base,Inversor trifásico LV 48 V/20 A,TI,DRV8353RH-EVM o diseño propio,1,450.00,450.00,BLDC y PMSM SPM,Banco externo
+M1-03,M1,Propio,Base,Puente dual H para paso a paso 2f,ST,2× VNH5019,1,150.00,150.00,Microstepping de 2 fases,—
+M1-04,M1,Propio,Base,Puente asimétrico SRM 3f,Infineon,6× IKW40N65H5 + drivers,1,650.00,650.00,Etapa propia del SRM,Validar SRM en banco externo
+M1-05,M1,Externo,Base,Motor DC PM 24 V,Dunkermotoren,GR63x55,1,450.00,450.00,Máquina mínima DC,Banco compartido
+M1-06,M1,Externo,Base,Servo BLDC/PMSM 24–48 V,Maxon / Nanotec,EC45 flat / DB59,1,350.00,350.00,Una máquina cubre BLDC y PMSM SPM,Banco compartido/externo
+M1-07,M1,Externo,Base,Paso a paso híbrido 2f NEMA 23,StepperOnline,23HS45-4204S,1,180.00,180.00,Microstepping de 2 fases,Banco compartido
+M1-08,M1,Externo,Condicional,SRM 3f 6/4 pequeña,Laboratorio / custom,"0,2–0,5 kW",1,1200.00,1200.00,SRM propia; solo si no hay banco externo,Banco externo (no comprar por defecto)
+M1-09,M1,Compartido,Base,Encoders 1000 ppr + magnético,Autonics / AMS,E40S8 + AS5048,1,350.00,350.00,Velocidad/posición de M1,Banco compartido
+M1-10,M1,Propio,Base,Kit de sensado I/V/T,TI / ADI,"INA240, divisor, PT1000/MAX31865",1,200.00,200.00,Sensado de las etapas propias,—
+M1-11,M1,Compartido,Base,Freno de histéresis + celda de carga,Ogura / HBM,HB-0.5 + celda,1,650.00,650.00,Carga y par de M1; alternativa dinamómetro compartido,Dinamómetro externo
+M2-01,M2,Propio,Base,Prototipo de etapa HV 400 V/15 A,Infineon,FS15R12YT3 + 2ED020I12-F2 + bus,1,2800.00,2800.00,Etapa propia para inducción/síncrona,Validar solo en banco externo
+M2-02,M2,Compartido,Base,Fuente de campo 0–150 V/3 A,EA,EA-PS 91500-30 (a confirmar),1,800.00,800.00,Campo de síncrona y DC excitada,Fuente del laboratorio externo
+M2-03,M2,Propio,Base,Adaptador resolver/encoder,TI / ADI,PGA411/AD2S1210 + conector,1,300.00,300.00,Sensado de máquinas AC,—
+M2-04,M2,Externo,Condicional,Transformador de aislamiento + RCD,Schneider,3 kVA + RCD tipo B,1,800.00,800.00,Seguridad HV; puede ser del laboratorio externo,Instalación externa
+M2-05,M2,Externo,No adquirir,Máquinas de inducción/síncrona,—,"0,3–0,37 kW, 230/400 V",0,0.00,0.00,Se validan en banco externo o cliente; no se compran,Banco externo/cliente
+M3-01,M3,Compartido,Condicional,PLC S7-1200 G2 + CM 1241 + TIA Basic,Siemens,6ES7214-1AH50-0XB0 + 6ES7241-1CH32-0XB0,1,2200.00,2200.00,Interoperabilidad PROFINET/OPC UA/Modbus; solo si no hay laboratorio de socio,PLC/HMI externo
+M3-02,M3,Compartido,Base,Switch Ethernet gestionado,Siemens,SCALANCE XB008,1,300.00,300.00,Red industrial de M3,Switch existente
+M3-03,M3,Propio,Base,Edge PC / OPC UA seguro,ControlCore / PC,PC existente + asyncua,0,0.00,0.00,OPC UA seguro ya implementado; no requiere compra,PC existente
+M4-01,M4,Externo,Servicio,"EMC, térmica, aislamiento y evaluación de seguridad",Laboratorio acreditado,Ensayos y evaluación,1,10000.00,10000.00,Validación externa; no es un bien de la BOM,Servicio externo
+M4-02,M4,Externo,Condicional,Herramientas de pre-cumplimiento (opcional),Varios,Osciloscopio/probes/EMI,0,0.00,0.00,Opcional; usar laboratorio acreditado,Laboratorio externo

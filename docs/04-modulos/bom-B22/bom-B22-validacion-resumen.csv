@@ -1,0 +1,7 @@
+modulo,bienes_base_usd,bienes_condicionales_usd,servicio_externo_usd,total_usd
+M0 — HIL,960.00,0.00,0.00,960.00
+M1 — Potencia LV,3580.00,1200.00,0.00,4780.00
+M2 — Potencia HV,3900.00,800.00,0.00,4700.00
+M3 — Comunicaciones,300.00,2200.00,0.00,2500.00
+M4 — Ambiental/EMC,0.00,0.00,10000.00,10000.00
+Total,8740.00,4200.00,10000.00,22940.00

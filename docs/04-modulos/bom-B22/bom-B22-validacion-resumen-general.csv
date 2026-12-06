@@ -1,0 +1,5 @@
+escenario,bienes_usd,logistica_12_usd,iva_19_usd,total_usd,total_cop,nota
+Base (M0–M3),8740.00,1048.80,1859.87,11648.67,46594688,Bienes propios y mínimos externos; instrumentación y máquinas AC compartidas
+Base + condicionales,12940.00,1552.80,2753.63,17246.43,68985728,"Incluye PLC, SRM pequeña y transformador si no hay banco externo"
+Servicios externos (M4),0.00,0.00,0.00,10000.00,40000000,EMC/térmica/seguridad acreditados; no son bienes ni incluyen IVA
+Total potencial,12940.00,1552.80,2753.63,27246.43,108985728,Bienes base+condicionales y servicio externo

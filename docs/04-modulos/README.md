@@ -4,7 +4,7 @@
 **Empresa:** makeAutomatic
 **Documento:** Índice de especificaciones de módulos
 **Versión:** 0.20
-**Estado:** Índice — B6–B21 implementados; B14–B21 reabiertos en alcance multifamilia; B33–B38 con alcance virtual; B22 reactivado como propuesta multifamilia pendiente; B23–B32 suspendidos
+**Estado:** Índice — B6–B21 implementados; B14–B21 reabiertos en alcance multifamilia; B33–B38 con alcance virtual; B22 reformulado como catálogo operativo y validación modular pendiente; B23–B32 suspendidos
 **Fase:** Fase III-B — cierre virtual integral (DEC-B21-002); fase física suspendida
 **Fecha de revisión:** 2026-12-06
 **Aprobación:** Diseño técnico aprobado por DEC-GOB-033; B6–B21 autorizados e implementados
@@ -65,7 +65,7 @@ B19-002 implementó Ethernet, Modbus TCP, PROFINET RT y el subconjunto OPC UA en
 
 B19-003 implementó las plataformas virtuales ESP32-S3 y S7-1200 G2 en arquitecturas A, B y C en `docs/04-modulos/plataformas-B19-003.md`; cabecera en `include/controlcore/platform/`.
 
-B22 fue reactivado para cubrir las siete familias y 16 variantes. La propuesta conserva la base de plataformas ESP32-S3/S7-1200 G2 y arquitecturas A/B/C, y agrega el banco multifamilia: máquinas DC compound, BLDC, PMSM SPM/IPM, inducción jaula/bobinado, síncrona saliente/cilíndrica, paso a paso híbrido 2f/3f/PM/VR y SRM; grupos LV 48 V y HV 400 V; fuente de campo; dinamómetro, transductor de par, instrumentación y base mecánica. Incluye BOM y costos estimados en `docs/04-modulos/bom-B22/`. **Pendiente de aprobación expresa; sin compras, energización, pruebas físicas ni inicio de B23.**
+B22 fue reformulado para cubrir las siete familias y 16 variantes sin construir un laboratorio de máquinas. Define el catálogo de equipos que ControlCore puede operar, los requisitos eléctricos/térmicos/mecánicos/de sensado/comunicaciones, la separación de componentes propios y externos, y la validación modular M0–M5 (HIL, potencia LV, potencia HV con máquinas externas, comunicaciones compartidas, EMC/seguridad acreditados y piloto). La BOM contiene solo adquisiciones justificadas en `docs/04-modulos/bom-B22/`. **Pendiente de aprobación expresa; sin compras, energización, pruebas físicas ni inicio de B23.**
 
 Los archivos que se incorporen en el futuro deberán contar con la autorización correspondiente y no deberán interpretarse como especificaciones aprobadas por el solo hecho de encontrarse en el repositorio.
 
