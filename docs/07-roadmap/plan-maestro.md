@@ -224,7 +224,7 @@ La Fase IX incorpora la ingeniería integral de máquinas y accionamientos: proy
 | B41.3 | Documentación, permisos y trazabilidad. | B41.1; B17; B18; B20 | Capacidades, auditoría, documentos y matriz de trazabilidad. | **Completado técnicamente — pendiente de aceptación formal** |
 | B41.4 | Ciclo de vida, importación/exportación e interfaz; validación B41. | B41.1–B41.3; B39; B40 | Bundle determinista, clonación, archivo, UI y validación B41. | **Completado técnicamente — pendiente de aceptación formal** |
 | B42.1 | Fundamentos y cálculo electromecánico. | B41.1; B7; B8; B9; B22 | Fórmulas, unidades, validez, potencia, par, inercia y aceleración. | **Completado técnicamente — pendiente de aceptación formal** |
-| B42.2 | Frenado, régimen térmico y ciclo de trabajo. | B42.1 | Energía de frenado, `T_rms`, ciclo y elevación térmica. | No iniciado |
+| B42.2 | Frenado, régimen térmico y ciclo de trabajo. | B42.1 | Energía de frenado, `T_rms`, ciclo y elevación térmica. | **Completado técnicamente — pendiente de aceptación formal** |
 | B42.3 | Selección y comparación de componentes. | B42.1; B42.2; B22 | Selección B22, márgenes, alternativas y trazabilidad. | No iniciado |
 | B42.4 | Sensibilidad, incertidumbre y validación B42. | B42.1–B42.3 | Propagación, dominio, repetibilidad y matriz. | No iniciado |
 | B43.1 | Catálogo y contratos de aplicaciones. | B41.1; B7; B9 | Esquemas por tipo, leyes de carga y validación. | No iniciado |

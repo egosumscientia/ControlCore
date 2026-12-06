@@ -17,3 +17,14 @@
 **Presupuesto:** 10.000 puntos de ciclo calculados en 0,045 s (límite ≤ 2 s); punto de operación muy por debajo de 50 ms en la misma medición local. No se declara un p95 estadístico.
 
 **Límites:** sin PostgreSQL real; sin UI; resultados calculados, no medidos; sin aptitud física.
+
+## B42.2 — Frenado, régimen térmico y ciclo de trabajo
+
+- Energía de frenado `½·J_ref·(ω₁²−ω₂²)` y tiempo `J_ref·Δω/T_freno`.
+- Par eficaz `T_rms = √(ΣTₖ²·tₖ/Σtₖ)` con conversión por relación y eficiencia.
+- Pérdida y elevación térmica de primer orden declarada (`P_pérdida·R_th·(1−e^(−t/τ))`).
+- Límites declarados de velocidad, par, potencia y temperatura ambiente; fuera de dominio se conserva el resultado marcado y la selección pasa a `no_cumple`.
+
+**Pruebas:** 1 prueba nueva (4 acumuladas) — valores de referencia de frenado 5,2 J / 0,26 s, `T_rms` 0,063169 N·m, elevación térmica positiva y rechazo de selección fuera de dominio.
+
+**Límites:** modelo térmico de primer orden declarado; no es un modelo térmico validado ni una medición.

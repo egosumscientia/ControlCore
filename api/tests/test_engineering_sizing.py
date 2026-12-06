@@ -137,3 +137,22 @@ def test_sizing_approval_and_sensitivity(client):
     assert sensitivity.status_code == 200, sensitivity.text
     assert sensitivity.json()["sensitivity"]
     assert "required_torque_nm" in sensitivity.json()["combined_uncertainty"]
+
+
+def test_braking_rms_cycle_and_thermal_reference(client):
+    technician = seed_project(client)
+    preview = client.post("/api/v1/engineering/sizing/preview", json={"study": study(), "inputs": inputs()}, headers=headers(technician))
+    assert preview.status_code == 200, preview.text
+    results = preview.json()["document"]["results"]
+    assert abs(float(results["braking_energy_j"]["value"]) - 5.2) < 1e-6
+    assert abs(float(results["braking_time_s"]["value"]) - 0.26) < 1e-6
+    assert abs(float(results["rms_torque_nm"]["value"]) - 0.063169) < 1e-4
+    assert float(results["thermal_rise_k"]["value"]) > 0
+    assert results["thermal_rise_k"]["data_class"] == "calculado"
+
+    hot = inputs()
+    hot["environment"]["ambient_temperature_c"]["value"] = "45"
+    preview = client.post("/api/v1/engineering/sizing/preview", json={"study": study(), "inputs": hot}, headers=headers(technician))
+    assert preview.status_code == 200
+    assert preview.json()["document"]["validity"]["domain"] == "fuera_de_dominio"
+    assert preview.json()["document"]["selection"]["status"] == "no_cumple"
