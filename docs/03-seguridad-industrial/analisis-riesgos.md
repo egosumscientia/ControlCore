@@ -74,7 +74,7 @@ Los identificadores `HZ-###`, `FMEA-###` y `PF-###` son locales de este document
 | HZ-007 | Operación con carga | Bloqueo mecánico y sobrecorriente | Carga atascada, falla mecánica, sobrecarga | Sobrecalentamiento, daño mecánico o eléctrico | Detección de bloqueo y sobrecorriente | PF-007; PF-009 | RF-015; RF-017 | Pendiente de evaluación |
 | HZ-008 | Operación con carga variable | Pérdida de carga y sobrevelocidad | Acoplamiento roto, carga liberada | Sobrevelocidad, daño mecánico | Detección de pérdida de carga y sobrevelocidad | PF-003; PF-009 | RF-007; RF-017 | Pendiente de evaluación |
 | HZ-009 | Alimentación y potencia | Sobrecorriente por falla eléctrica | Cortocircuito, falla de aislamiento, componente defectuoso | Daño térmico, incendio, descarga | Protección de sobrecorriente y protecciones independientes si proceden | PF-007 | RF-015 | Pendiente de evaluación |
-| HZ-010 | Frenado y desaceleración | Sobretensión regenerativa | Energía devuelta por el motor | Daño de etapa de potencia o alimentación | Detección de sobretensión y respuesta | PF-007 | RF-015 | Pendiente de evaluación |
+| HZ-010 | Frenado y desaceleración | Sobretensión regenerativa | Energía devuelta por el motor | Daño de etapa de potencia o alimentación | Detección de sobretensión, absorbedor o limitación de rampa (B22) | PF-007 | RF-015 | Pendiente de evaluación |
 | HZ-011 | Alimentación | Subtensión o pérdida de alimentación | Corte, caída de tensión, falla de fuente | Pérdida de control, reinicio inesperado | Detección y recuperación supervisada | PF-011 | RF-021 | Pendiente de evaluación |
 | HZ-012 | Operación prolongada | Sobrecalentamiento | Sobrecarga, ventilación insuficiente, falla térmica | Daño del motor o electrónica | Supervisión térmica y límites | PF-008 | RF-016 | Pendiente de evaluación |
 | HZ-013 | Medición de velocidad | Realimentación inválida o pérdida de sensor | Desconexión, ruido, rango, dato obsoleto | Lazo inestable, sobrevelocidad | Validación de medición y detección de pérdida | PF-004; PF-005 | RF-011–RF-013 | Pendiente de evaluación |
@@ -146,6 +146,8 @@ Criterio de aceptación propuesto:
 
 La escala, el método y los criterios son propuestas (P-B35-11) sujetas a B2.5-77. No se asigna todavía ningún nivel a los peligros `HZ-001`–`HZ-023`.
 
+La matriz no determina PL ni SIL ni la categoría de parada: la primera exige ISO 12100, ISO 13849-1 o IEC 62061 y el contexto de B23; la parada de emergencia debe ser eléctrica conforme a IEC 60204-1 e independiente del software. La energía de frenado (24,7 J a 3000 rpm) es un peligro de sobretensión que depende del absorbedor (B22).
+
 ## 8. Jerarquía de reducción del riesgo
 
 | Nivel | Aplicación | Estado |
@@ -181,7 +183,7 @@ Las funciones de protección son candidatas. No son funciones de seguridad certi
 
 Los requisitos `SR-001` a `SR-014` propuestos en `docs/03-seguridad-industrial/requisitos-seguridad.md` derivan de las funciones `PF-001` a `PF-014`. Son candidatos locales, no requisitos aprobados, y conservan su trazabilidad a peligros y requisitos `RF`/`RES`.
 
-Los estados seguros `SS-01` a `SS-08` se proponen en ese documento y en P-B35-12. No se asume que detener el motor sea siempre la respuesta adecuada.
+Los estados seguros `SS-01` a `SS-08` se proponen en ese documento y en P-B35-12. No se asume que detener el motor sea siempre la respuesta adecuada. `SS-01` se corrige: sin realimentación no existe parada controlada posible.
 
 ## 10. Verificación de protecciones y autorización de pruebas
 
@@ -297,3 +299,4 @@ La aplicabilidad de estas decisiones no asigna riesgo, no declara aceptación y 
 - **0.2 — 2026-12-06 — B2.5:** incorporación de las decisiones B2.5 aplicables y de la condición de cierre de requisitos dependientes (B2.5-76 y B2.5-77). Sin valores de riesgo asignados; sin autorización de pruebas.
 - **0.3 — 2026-12-06 — B2.6:** constancia de que la aprobación de RES-001 a RES-007 (DEC-GOB-031) no acepta riesgos ni autoriza pruebas. Sin valores de riesgo asignados.
 - **0.4 — 2026-12-06 — B5:** incorporación de la escala 4 × 4 propuesta, referencia a los requisitos de seguridad candidatos SR-001–SR-014 y estados seguros SS-01–SS-08. Sin evaluación asignada ni aceptación de riesgos.
+- **0.5 — 2026-12-06 — Corrección:** relación con ISO 12100/ISO 13849-1/IEC 62061/IEC 60204-1, frenado regenerativo como peligro dependiente de B22 y corrección de SS-01. Sin evaluación asignada.

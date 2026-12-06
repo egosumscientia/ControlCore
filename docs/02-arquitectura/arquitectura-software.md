@@ -11,15 +11,15 @@
 | `api` | Python/FastAPI | REST/WS, autenticación, persistencia |
 | `ui` | React/TypeScript | Operación, configuración, diagnóstico |
 | `emulator` | C++20 | Planta y periféricos emulados |
-| `db` | SQLite | Configuración, auditoría, eventos, resultados |
+| `db` | PostgreSQL | Configuración, auditoría, eventos, resultados (servidor local) |
 
 Integración en proceso (pybind11) o separada por contrato local. Modo por defecto: B13.
 
 ## 2. Dependencias
 
-`UI → API → núcleo`; `API → SQLite`; `núcleo → HAL → dispositivos/emulador`; `emulador → HAL emulada`.
+`UI → API → núcleo`; `API → PostgreSQL`; `núcleo → HAL → dispositivos/emulador`; `emulador → HAL emulada`.
 
-La UI no accede a SQLite ni al núcleo. La API no implementa control. El núcleo no accede a SQLite ni a red. El emulador no depende del núcleo. Sin nube ni IA.
+La UI no accede a la base de datos ni al núcleo. La API no implementa control. El núcleo no accede a PostgreSQL ni a red y opera sin base de datos. El emulador no depende del núcleo. Sin nube ni IA.
 
 ## 3. Servicio y seguridad
 
@@ -29,7 +29,7 @@ Roles: Operador; Técnico; Administrador técnico. Matriz: P-B35-15/16.
 
 ## 4. Persistencia y despliegue
 
-SQLite; escrituras atómicas; checksum; esquema versionado; auditoría append-only; consultas paginadas; respaldo documentado. macOS ARM64 y Debian ARM64/x86-64; configuración local; rutas relativas; versión y hash en telemetría.
+PostgreSQL local (versión a fijar en B13/B17); transacciones; esquema versionado con migraciones; auditoría append-only; consultas paginadas; respaldo documentado. La configuración vigente reside en dos ranuras del controlador, no en la base: sin PostgreSQL el núcleo opera con la configuración validada, la API informa degradación y no se aplican cambios. macOS ARM64 y Debian ARM64/x86-64; configuración local; rutas relativas; versión y hash en telemetría.
 
 ## 5. Pruebas
 
@@ -37,8 +37,9 @@ Unidad, contrato, integración, determinismo, UI y extremo a extremo; GoogleTest
 
 ## 6. Pendientes
 
-Integración por defecto, autenticación (P-B35-16), retención (P-B35-15), esquema (P-B35-19), latencias (P-B35-18).
+Integración por defecto, autenticación (P-B35-16), retención (P-B35-15), esquema PostgreSQL (P-B35-19), latencias (P-B35-18).
 
 ## 7. Historial
 
 - 0.1 — 2026-12-06 — B3.
+- 0.2 — 2026-12-06 — PostgreSQL; configuración en ranuras del controlador.

@@ -12,12 +12,14 @@ Arquitectura de referencia del primer incremento. Núcleo portable, independient
 | Capa | Responsabilidad |
 |---|---|
 | L4 | UI React/TypeScript local |
-| L3 | API FastAPI, REST/WS, autenticación, SQLite |
+| L3 | API FastAPI, REST/WS, autenticación, PostgreSQL |
 | L2 | Núcleo C++20: estados, comandos, control, PI, supervisión, protecciones, configuración |
 | L1 | HAL, drivers y Modbus RTU |
 | L0 | Periféricos emulados o físicos; planta |
 
 Dependencias: L4→L3→L2→L1→L0. El núcleo no depende de L3/L4; el emulador no depende del controlador.
+
+PostgreSQL es responsabilidad de L3. El núcleo no accede a la base de datos ni a la red y opera sin ella.
 
 ## 3. Componentes
 
@@ -81,3 +83,4 @@ Sin valores aprobados, sin hardware seleccionado, sin conformidad, sin pruebas. 
 ## 9. Historial
 
 - 0.1 — 2026-12-06 — B3.
+- 0.2 — 2026-12-06 — Persistencia central PostgreSQL; independencia del núcleo.

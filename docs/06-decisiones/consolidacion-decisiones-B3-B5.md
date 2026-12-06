@@ -7,7 +7,7 @@
 
 | ID | Decisión | Límites |
 |---|---|---|
-| ADR-001 | C++20/CMake/pybind11; Python/FastAPI/REST/WS; React/TS/SQLite; GoogleTest/pytest/Vitest/Playwright; macOS ARM64 y Debian ARM64/x86-64; operación local sin nube ni IA. | Versiones, dependencias y hardware físico pendientes. No autoriza implementación. |
+| ADR-001 | C++20/CMake/pybind11; Python/FastAPI/REST/WS; React/TS; PostgreSQL (sustituye a SQLite); GoogleTest/pytest/Vitest/Playwright; macOS ARM64 y Debian ARM64/x86-64; operación local sin nube ni IA. | Versiones, dependencias y hardware físico pendientes. No autoriza implementación. |
 | ADR-002 | Capas L0–L4; núcleo portable; HAL, drivers, transportes y dispositivos separados por contratos versionados; acceso exclusivo por interfaces; ejecución conjunta o separada. | No implementa ni selecciona componentes. |
 | ADR-003 | Reloj virtual determinista; RK4 de paso fijo con estabilidad y convergencia verificadas; planificación multirritmo; SI y semillas reproducibles; tiempo real, acelerado, pausado y paso a paso. | Periodos y tolerancias: P-B35-03/04. |
 | ADR-004 | Emulación de GPIO, PWM, ADC, encoder, UART, SPI e I²C; Modbus RTU sobre RS-485; perfiles de fabricante; motor DC con escobillas con dinámica eléctrica, mecánica y térmica. | Sin selección de periféricos, motores ni componentes. |

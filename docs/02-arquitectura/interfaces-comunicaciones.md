@@ -29,7 +29,7 @@ Roles: Operador, Técnico, Administrador técnico. Local por defecto. Error: `co
 
 ## 4. Modbus RTU
 
-RTU, RS-485, 115 200 8E1, esclavo 1, CRC-16, funciones 0x03/0x04/0x06/0x10; timeout 100 ms; 3 reintentos; obsoleto 200 ms. Modbus no es función de seguridad.
+RTU, RS-485, 115 200 8E1, esclavo 1, CRC-16, funciones 0x03/0x04/0x06/0x10; timeout 50 ms; 3 intentos (150 ms); obsoleto 200 ms; heartbeat 50 ms. Tres intentos de 100 ms superarían la obsolescencia. Registros con signo en complemento a dos. Modbus no es función de seguridad.
 
 Entradas (0x04): 0 estado; 1 falla; 2 velocidad rpm; 3 referencia rpm; 4 corriente 0,01 A; 5 tensión 0,01 V; 6 temperatura 0,1 °C; 7 duty 0,01 %; 8 secuencia.
 
@@ -37,7 +37,7 @@ Holding (0x03/0x06/0x10): 0 comando; 1 referencia rpm; 2 aceleración rpm/s; 3 d
 
 ## 5. Persistencia
 
-Tablas: `config_version`, `config_audit`, `event_log`, `test_run`. SHA-256 canónico; escritura atómica; dos ranuras; migración versionada; auditoría append-only. Retención propuesta: eventos 90 días; fallas y auditoría 1 año.
+PostgreSQL central: `config_version`, `config_audit`, `event_log`, `test_run`; SHA-256 canónico; migración versionada; auditoría append-only. Retención propuesta: eventos 90 días; fallas y auditoría 1 año. La configuración vigente se guarda en dos ranuras del controlador con escritura atómica; PostgreSQL conserva versiones, auditoría y evidencia, y no está en el camino de control.
 
 ## 6. Pendientes
 
@@ -46,3 +46,4 @@ P-B35-01 a P-B35-19 en `docs/06-decisiones/decisiones-tecnicas-pendientes.md`.
 ## 7. Historial
 
 - 0.1 — 2026-12-06 — B3/B4.
+- 0.2 — 2026-12-06 — Timeout Modbus coherente con obsolescencia; PostgreSQL.

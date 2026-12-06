@@ -9,7 +9,7 @@ Núcleo C++20 portable y futura adaptación física. Sin selección de microcont
 
 ## 2. Módulos
 
-Planificador; máquina de estados; árbitro de comandos; movimiento; PI; medición; supervisión; protecciones; configuración/auditoría; HAL. Cada uno con una responsabilidad y sin acceso a SQLite ni UI.
+Planificador; máquina de estados; árbitro de comandos; movimiento; PI; medición; supervisión; protecciones; configuración/auditoría; HAL. Cada uno con una responsabilidad y sin acceso a PostgreSQL ni UI.
 
 ## 3. Estados
 
@@ -42,11 +42,11 @@ Protecciones 1 ms (prioridad 1); control y medición 1 ms (2); supervisión 10 m
 
 ## 6. Memoria, errores y determinismo
 
-Sin asignación dinámica en el camino de control; colas acotadas; sin excepciones no controladas ni valores de reemplazo. Configuración inválida → sin habilitación. Comunicación perdida → respuesta aprobada, sin reanudación automática. Reloj virtual, orden fijo, semilla y hash de estado.
+Sin asignación dinámica en el camino de control; colas acotadas; sin excepciones no controladas ni valores de reemplazo. Configuración inválida → sin habilitación. Comunicación perdida → respuesta aprobada, sin reanudación automática. Reloj virtual, orden fijo, semilla y hash de estado. La identidad bit a bit aplica solo al entorno virtual; en físico se exige plazo de 1 ms y jitter acotado, verificable en B24.
 
 ## 7. Configuración y adaptación
 
-Cargar → validar → verificar integridad → conservar versión anterior → aplicar en estado permitido → verificar → registrar → revertir si falla. Adaptación física: implementar IF-HAL, watchdog de hardware, verificar cadena de habilitación y protecciones independientes. No autorizada.
+Cargar → validar → verificar integridad → conservar versión anterior en la ranura no activa del controlador → aplicar en estado permitido → verificar → registrar → revertir si falla. Las ranuras no dependen de PostgreSQL. Adaptación física: implementar IF-HAL, watchdog de hardware, verificar cadena de habilitación y protecciones independientes. No autorizada.
 
 ## 8. Pendientes
 
@@ -55,3 +55,4 @@ P-B35-03/04, 12, 13 y 14. Sin pruebas ejecutadas.
 ## 9. Historial
 
 - 0.1 — 2026-12-06 — B3.
+- 0.2 — 2026-12-06 — Determinismo virtual frente a garantías físicas; ranuras locales.

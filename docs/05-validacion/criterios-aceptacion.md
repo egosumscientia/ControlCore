@@ -5,7 +5,7 @@
 
 ## 1. Reglas
 
-Propuestas, no aprobadas. Un requisito solo se aprueba por acto expreso. Los valores dependen de P-B35-01–10 y P-B35-17; su justificación está en `docs/06-decisiones/decisiones-tecnicas-pendientes.md` y `docs/04-modulos/diseno-tecnico.md`.
+Propuestas, no aprobadas. Un requisito solo se aprueba por acto expreso. Los valores dependen de P-B35-01–10 y P-B35-17; su justificación está en `docs/06-decisiones/decisiones-tecnicas-pendientes.md` y `docs/04-modulos/diseno-tecnico.md`. La persistencia central es PostgreSQL (P-B35-19); el control no depende de ella.
 
 ## 2. Pendientes de los 13 aprobados
 
@@ -29,19 +29,19 @@ Propuestas, no aprobadas. Un requisito solo se aprueba por acto expreso. Los val
 
 | Requisito | Criterio propuesto | Verificación |
 |---|---|---|
-| RF-003 | Tres paradas distinguibles; protección > controlada > normal | Prueba/inspección |
-| RF-004 | <30 rpm y potencia deshabilitada; 500/200 ms | Prueba |
-| RF-005 | Desaceleración 100–6000 rpm/s; desviación ≤10 %; bus ≤27,6 V | Registro |
-| RF-006 | Aceleración 100–6000 rpm/s; desviación ≤10 %; corriente ≤7,5 A | Registro |
+| RF-003 | Tres paradas distinguibles; tiempo = ω0/α + confirmación; protección > controlada > normal | Prueba/inspección |
+| RF-004 | <30 rpm y potencia deshabilitada; 500/200 ms de confirmación, no de parada (1,44–2,97 s según estrategia) | Prueba |
+| RF-005 | Desaceleración 100–6000 rpm/s con la envolvente disponible; desviación ≤10 %; bus ≤27,6 V solo con absorbedor | Registro |
+| RF-006 | Aceleración 100–6000 rpm/s (6000 solo hasta ~2540 rpm); desviación ≤10 %; corriente ≤7,5 A | Registro |
 | RF-007 | ±3000 rpm; 1 rpm; fuera de rango rechazada; rampa | Prueba |
 | RF-008 | Transición solo con realimentación válida; salto ≤0,05 duty/ciclo | Prueba |
-| RF-009 | Ganancias en rango; MF ≥45°; MG ≥6 dB; sobreimpulso ≤10 % | Análisis/prueba |
-| RF-010 | Salida 0–1; anti-windup; saturación reportada a 200 ms | Prueba |
-| RF-011 | Resolución ≤1 rpm; filtro 20 Hz; obsoleto 20 ms; ±3300 rpm | Prueba |
-| RF-012 | Pérdida detectada en 20 ms; parada controlada | Simulación/prueba |
+| RF-009 | Kp 0,10; Ki 0,53; MF 51,8°; MG 9,2 dB; sobreimpulso ≤10 %; recálculo si cambian R, Kt, Ke o B | Análisis/prueba |
+| RF-010 | Salida ±1 con signo; anti-windup; saturación reportada a 200 ms | Prueba |
+| RF-011 | Error ≤0,01 %·n (0,3 rpm a 3000; 1 rpm exige base ≥10 MHz); filtro 20 Hz; obsoleto 20 ms; ±3300 rpm | Prueba |
+| RF-012 | Pérdida detectada en 20 ms; deshabilitación y verificación temporal (SS-01) | Simulación/prueba |
 | RF-013 | Desconexión, rango, incoherencia y obsolescencia detectados | Prueba |
-| RF-014 | Timeout 100 ms; obsoleto 200 ms; 3 reintentos; respuesta por criticidad | Prueba |
-| RF-015 | OC 7,5 A/100 ms e instantánea 10 A/5 ms; OV 27,6 V/10 ms; UV 20,4 V/50 ms; histéresis 2 % | Análisis/prueba |
+| RF-014 | Timeout 50 ms; 3 intentos (150 ms); obsoleto 200 ms; respuesta por criticidad | Prueba |
+| RF-015 | OC 7,5 A/100 ms e instantánea 10 A/5 ms; OV 27,6 V/10 ms; UV 20,4 V/50 ms; histéresis 2 %; tiempos justificados por SOA del puente (B22) | Análisis/prueba |
 | RF-016 | Aviso/disparo 100/115 °C motor y 80/95 °C potencia | Análisis/prueba |
 | RF-017 | Bloqueo y pérdida de carga discriminados (P-B35-09) | Simulación/prueba |
 | RF-018 | Aceleración e inversión detectadas en 100 ms | Simulación/prueba |
@@ -56,6 +56,8 @@ Propuestas, no aprobadas. Un requisito solo se aprueba por acto expreso. Los val
 | RNF-004 | Solo roles autorizados cambian parámetros críticos; rechazos registrados | Prueba |
 | RNF-005 | Fallas internas detectadas; watchdog 10 ms; protección disponible o estado seguro | Análisis/simulación |
 
+La cota de error ≤1 % se interpreta en régimen permanente; en rampa el error es a/ω_c (23 rpm a 1000 rpm/s). La interpretación requiere aprobación.
+
 ## 4. Estado
 
 Ningún criterio aprobado. 13 aprobados conservan pendientes; 26 candidatos siguen **Propuesto**. Sin pruebas ejecutadas. Sin autorización física.
@@ -63,3 +65,4 @@ Ningún criterio aprobado. 13 aprobados conservan pendientes; 26 candidatos sigu
 ## 5. Historial
 
 - 0.1 — 2026-12-06 — B5.
+- 0.2 — 2026-12-06 — Criterios coherentes con P-B35-01/02/06/08/09/19 y PostgreSQL.

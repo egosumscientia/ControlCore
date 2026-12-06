@@ -572,6 +572,7 @@ Las decisiones DEC-GOB-022 a DEC-GOB-030 consolidan decisiones conceptuales. No 
 - **Contenido aprobado:** C++20, CMake y pybind11; Python, FastAPI, REST y WebSocket; React, TypeScript y SQLite; GoogleTest, pytest, Vitest y Playwright; macOS ARM64 y Debian ARM64/x86-64; funcionamiento local autónomo sin dependencias operativas de nube o IA.
 - **Justificación documentada:** núcleo determinista y portable, servicios locales y interfaz desacoplada con herramientas verificables.
 - **Estado:** Aprobada — arquitectura.
+- **Sustitución posterior (2026-12-06):** SQLite sustituido por PostgreSQL como persistencia central, fuera del camino de control. El contenido original se conserva como registro histórico.
 - **Fecha de aprobación:** 2026-12-06.
 - **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic.
 - **Referencias:** `docs/06-decisiones/consolidacion-decisiones-B3-B5.md`; `docs/02-arquitectura/arquitectura-general.md`.

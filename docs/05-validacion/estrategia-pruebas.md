@@ -10,7 +10,7 @@
 | V0 | Análisis y revisión documental | Inspección |
 | V1 | Unitaria | GoogleTest/pytest/Vitest |
 | V2 | Contrato de interfaces | Arnés de contratos |
-| V3 | Integración núcleo+emulador+API+SQLite | Host |
+| V3 | Integración núcleo+emulador+API+PostgreSQL | Host |
 | V4 | Escenarios y fallas | Emulador |
 | V5 | Extremo a extremo | Playwright |
 | V6 | Física | Solo con autorización RES-003 |

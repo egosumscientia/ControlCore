@@ -9,13 +9,13 @@ Banco virtual y referencia física. Sin selección de componentes ni autorizaci�
 
 ## 2. Banco virtual
 
-Fuente; puente H; motor DC eléctrico-mecánico-térmico; carga; encoder; sensores; protección independiente. Implementación B6–B12. Los parámetros virtuales no son límites industriales.
+Fuente; puente H de cuatro cuadrantes; motor DC eléctrico-mecánico-térmico; carga; encoder; sensores; protección independiente. Implementación B6–B12. Los parámetros virtuales no son límites industriales. Q2/Q4 requieren camino de absorción (chopper, resistencia o fuente reversible); sin él el modelo solo admite caída libre durante el frenado.
 
 ## 3. Referencia física
 
 `Red → protección de rama → fuente aislada SELV → protección independiente → cadena de habilitación → puente H → motor`; sensores, encoder y temperatura al controlador.
 
-La parada de emergencia y la protección independiente no pasan por el software. La protección de software no es función de seguridad certificada. Tierra, coordinación, EMC y tendido: B23/B27.
+La parada de emergencia y la protección independiente no pasan por el software. La protección de software no es función de seguridad certificada. La etapa debe declarar cuadrantes y capacidad de absorción: 24,7 J cinéticos a 3000 rpm frente a 44 mJ absorbidos por 470 µF entre 24 y 27,6 V. Tierra, coordinación, EMC y tendido: B23/B27.
 
 ## 4. Interfaz
 
@@ -27,8 +27,9 @@ Antes de energizar: documentación, diagrama, protecciones, tierra y aislamiento
 
 ## 6. Pendientes
 
-Tensión/corriente/potencia, fuente, protecciones, puente, sensores, encoder y plataforma: B22; gabinete y EMC: B23. P-B35-01 y P-B35-23.
+Tensión/corriente/potencia, fuente, protecciones, puente, sensores, encoder, plataforma, C_bus y absorción de frenado: B22; gabinete y EMC: B23. P-B35-01 y P-B35-23.
 
 ## 7. Historial
 
 - 0.1 — 2026-12-06 — B3.
+- 0.2 — 2026-12-06 — Cuadrantes y absorción de frenado como requisito de la etapa.
