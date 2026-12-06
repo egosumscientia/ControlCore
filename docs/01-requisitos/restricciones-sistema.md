@@ -4,11 +4,11 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Restricciones del sistema
-**Versión:** 0.2
-**Estado:** Revisión de documento aprobado — propuesta de restricciones candidatas
+**Versión:** 0.3
+**Estado:** Revisión de documento aprobado — trazabilidad B2.5 de restricciones candidatas
 **Fase:** Ingeniería de requisitos
-**Fecha de revisión:** 2026-10-20
-**Aprobación:** Versión 0.1 aprobada el 2026-10-19 — Responsable del proyecto ControlCore, makeAutomatic; versión 0.2 pendiente de aprobación
+**Fecha de revisión:** 2026-12-06
+**Aprobación:** Versión 0.1 aprobada el 2026-10-19 — Responsable del proyecto ControlCore, makeAutomatic; versiones 0.2 y 0.3 pendientes de aprobación
 
 ---
 
@@ -73,6 +73,7 @@ La verificabilidad se indica en cada ficha. Una restricción con criterio incomp
 - **Descripción verificable:** No se definirán requisitos de seguridad ni se autorizarán pruebas físicas sin un análisis preliminar de peligros y riesgos que cubra el sistema completo del banco y las operaciones previstas.
 - **Justificación:** La seguridad debe derivarse del análisis de riesgos y no de suposiciones sobre el comportamiento del software.
 - **Origen:** B2.4-D04; B2.4-D05; B2.4-D06; B2.4-D09; B2.4-D10; B2.4-D11; B2.4-D12; B2.4-D13; B2.4-D14; B2.4-D15; B2.4-D16; B2.4-D17; B2.4-D18.
+- **Decisiones B2.5 relacionadas:** B2.5-01; B2.5-47; B2.5-76; B2.5-77.
 - **Decisiones relacionadas:** `DEC-GOB-017`; `DEC-GOB-019`.
 - **Dependencias:** RES-007; RF-001–RF-022.
 - **Riesgos relacionados:** HZ-001–HZ-023.
@@ -87,6 +88,7 @@ La verificabilidad se indica en cada ficha. Una restricción con criterio incomp
 - **Descripción verificable:** Cada peligro identificado deberá documentar la aplicación de la jerarquía de reducción del riesgo —diseño inherentemente seguro, medidas técnicas de protección e información sobre riesgos residuales— y el riesgo residual resultante.
 - **Justificación:** Evitar que la información o la formación se utilicen como sustituto de medidas de ingeniería.
 - **Origen:** B2.4-D07; B2.4-D08; B2.4-D10.
+- **Decisiones B2.5 relacionadas:** B2.5-77.
 - **Decisiones relacionadas:** `DEC-GOB-017`.
 - **Dependencias:** RES-001.
 - **Riesgos relacionados:** Todos los peligros identificados.
@@ -101,6 +103,7 @@ La verificabilidad se indica en cada ficha. Una restricción con criterio incomp
 - **Descripción verificable:** No se energizará el banco ni se ejecutarán pruebas físicas sin documentación del banco, protecciones, riesgos residuales, procedimiento, criterios de interrupción y autorización explícita del responsable del proyecto.
 - **Justificación:** Evitar pruebas improvisadas o con protecciones no verificadas.
 - **Origen:** B2.4-D33; B2.4-D34; B2.4-D35.
+- **Decisiones B2.5 relacionadas:** B2.5-10; B2.5-19; B2.5-76; B2.5-77.
 - **Decisiones relacionadas:** `DEC-GOB-021`.
 - **Dependencias:** RES-001; RES-002; RES-005; RF-001–RF-022.
 - **Riesgos relacionados:** HZ-002; HZ-019; HZ-020; HZ-022.
@@ -115,6 +118,7 @@ La verificabilidad se indica en cada ficha. Una restricción con criterio incomp
 - **Descripción verificable:** Ningún documento, requisito o resultado podrá declarar conformidad con normas, aceptación definitiva de riesgos o aptitud para uso industrial sin la evaluación y la evidencia correspondientes.
 - **Justificación:** Evitar declaraciones de seguridad o conformidad no sustentadas.
 - **Origen:** B2.4-D38.
+- **Decisiones B2.5 relacionadas:** B2.5-77.
 - **Decisiones relacionadas:** B2.3-D17; `DEC-GOB-017`.
 - **Dependencias:** RES-001; RES-002.
 - **Riesgos relacionados:** Todos los peligros identificados.
@@ -129,6 +133,7 @@ La verificabilidad se indica en cada ficha. Una restricción con criterio incomp
 - **Descripción verificable:** Toda prueba deberá registrar condiciones iniciales, configuración, procedimiento, mediciones, resultados, anomalías y evidencias, vinculadas a requisitos y riesgos; toda prueba fallida deberá gestionarse con no conformidad, análisis de causa raíz, impacto, corrección y regresión.
 - **Justificación:** Permitir la verificación reproducible y la reconstrucción de resultados.
 - **Origen:** B2.4-D36; B2.4-D37.
+- **Decisiones B2.5 relacionadas:** B2.5-10; B2.5-19; B2.5-70 a B2.5-75.
 - **Decisiones relacionadas:** B2.3-D58; B2.3-D59; `DEC-GOB-029`.
 - **Dependencias:** RES-003; RF-001–RF-027; RNF-001–RNF-005.
 - **Riesgos relacionados:** Todos los peligros verificables.
@@ -143,6 +148,7 @@ La verificabilidad se indica en cada ficha. Una restricción con criterio incomp
 - **Descripción verificable:** No se establecerán límites de tensión, corriente, temperatura, velocidad, tiempos de respuesta, tolerancias o umbrales de protección sin análisis, justificación y decisión documentada.
 - **Justificación:** Evitar valores inventados o no sustentados que puedan comprometer la seguridad o el desempeño.
 - **Origen:** B2.4-D51; B2.4-D52.
+- **Decisiones B2.5 relacionadas:** B2.5-76.
 - **Decisiones relacionadas:** B2.3-D21; `DEC-GOB-021`.
 - **Dependencias:** RES-001; RF-015–RF-018; RNF-001.
 - **Riesgos relacionados:** HZ-004; HZ-007; HZ-009; HZ-010; HZ-012.
@@ -157,6 +163,7 @@ La verificabilidad se indica en cada ficha. Una restricción con criterio incomp
 - **Descripción verificable:** El análisis de riesgos y la verificación deberán cubrir el sistema completo del banco: motor, electrónica, alimentación, carga mecánica, sensores, control, operador y entorno.
 - **Justificación:** Evitar que el análisis se limite al firmware y omita peligros eléctricos, mecánicos o del entorno.
 - **Origen:** B2.4-D11.
+- **Decisiones B2.5 relacionadas:** B2.5-76; B2.5-77.
 - **Decisiones relacionadas:** `DEC-GOB-017`.
 - **Dependencias:** RES-001.
 - **Riesgos relacionados:** HZ-001–HZ-023.
@@ -168,21 +175,23 @@ La verificabilidad se indica en cada ficha. Una restricción con criterio incomp
 
 ## 7. Trazabilidad
 
-| Restricción | Decisiones B2.4 | Decisiones B2.3 | Peligros | Verificación |
-|---|---|---|---|---|
-| RES-001 | D04–D18 | `DEC-GOB-017` | HZ-001–HZ-023 | Inspección documental |
-| RES-002 | D07; D08; D10 | `DEC-GOB-017` | Todos | Inspección documental |
-| RES-003 | D33–D38 | `DEC-GOB-021` | HZ-002; HZ-019; HZ-020; HZ-022 | Inspección documental |
-| RES-004 | D38 | B2.3-D17 | Todos | Inspección documental |
-| RES-005 | D36; D37 | B2.3-D58; B2.3-D59 | Todos | Inspección documental |
-| RES-006 | D51; D52 | B2.3-D21 | HZ-004; HZ-007; HZ-009; HZ-010; HZ-012 | Inspección documental |
-| RES-007 | D11 | `DEC-GOB-017` | HZ-001–HZ-023 | Inspección documental |
+| Restricción | Decisiones B2.4 | Decisiones B2.3 | Peligros | Verificación | Decisiones B2.5 |
+|---|---|---|---|---|---|
+| RES-001 | D04–D18 | `DEC-GOB-017` | HZ-001–HZ-023 | Inspección documental | B2.5-01; B2.5-47; B2.5-76; B2.5-77 |
+| RES-002 | D07; D08; D10 | `DEC-GOB-017` | Todos | Inspección documental | B2.5-77 |
+| RES-003 | D33–D38 | `DEC-GOB-021` | HZ-002; HZ-019; HZ-020; HZ-022 | Inspección documental | B2.5-10; B2.5-19; B2.5-76; B2.5-77 |
+| RES-004 | D38 | B2.3-D17 | Todos | Inspección documental | B2.5-77 |
+| RES-005 | D36; D37 | B2.3-D58; B2.3-D59 | Todos | Inspección documental | B2.5-10; B2.5-19; B2.5-70 a B2.5-75 |
+| RES-006 | D51; D52 | B2.3-D21 | HZ-004; HZ-007; HZ-009; HZ-010; HZ-012 | Inspección documental | B2.5-76 |
+| RES-007 | D11 | `DEC-GOB-017` | HZ-001–HZ-023 | Inspección documental | B2.5-76; B2.5-77 |
 
 ## 8. Pendientes
 
 - Todas las restricciones son candidatas y están en estado **Propuesto**.
 - Las prioridades no están determinadas.
 - Los valores cuantitativos no están definidos.
+- B2.5 clasificó las 7 restricciones como listas para revisión formal por tener criterio documental completo.
+- Ninguna restricción fue aprobada. La aprobación requiere acto expreso del responsable del proyecto y el cumplimiento de B2.5-76 y B2.5-77 cuando corresponda.
 - No existe línea base de restricciones.
 - La aprobación corresponde al responsable del proyecto.
 
@@ -200,6 +209,7 @@ La verificabilidad se indica en cada ficha. Una restricción con criterio incomp
 - `docs/03-seguridad-industrial/analisis-riesgos.md`
 - `docs/06-decisiones/consolidacion-decisiones-B2.3.md`
 - `docs/06-decisiones/consolidacion-decisiones-B2.4.md`
+- `docs/06-decisiones/consolidacion-decisiones-B2.5.md`
 - `docs/06-decisiones/registro-decisiones.md`
 - `docs/06-decisiones/pendientes.md`
 
@@ -208,3 +218,4 @@ La verificabilidad se indica en cada ficha. Una restricción con criterio incomp
 - **0.1 — 2026-10-19 — B2.1:** estructura inicial del registro de restricciones. Sin restricciones definidas.
 - **0.1 — 2026-10-19 — B2.1.1:** aprobación de la estructura y de la línea base de gestión de requisitos (DEC-GOB-010 a DEC-GOB-015).
 - **0.2 — 2026-10-20 — B2.4:** incorporación de siete restricciones candidatas y trazabilidad a D01–D60. Ninguna restricción aprobada.
+- **0.3 — 2026-12-06 — B2.5:** incorporación de la trazabilidad B2.5-01 a B2.5-79, clasificación de las 7 candidatas y actualización de la tabla de trazabilidad. Ninguna restricción aprobada.

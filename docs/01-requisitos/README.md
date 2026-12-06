@@ -4,11 +4,11 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Índice y convenciones de requisitos
-**Versión:** 0.3
-**Estado:** Revisión de documento aprobado — propuesta de requisitos candidatos B2.4
+**Versión:** 0.4
+**Estado:** Revisión de documento aprobado — trazabilidad B2.5 de requisitos candidatos
 **Fase:** Ingeniería de requisitos
-**Fecha de revisión:** 2026-10-20
-**Aprobación:** Versión 0.1 aprobada el 2026-10-19 — Responsable del proyecto ControlCore, makeAutomatic; versión 0.3 pendiente de aprobación
+**Fecha de revisión:** 2026-12-06
+**Aprobación:** Versión 0.1 aprobada el 2026-10-19 — Responsable del proyecto ControlCore, makeAutomatic; versiones 0.2, 0.3 y 0.4 pendientes de aprobación
 
 ---
 
@@ -35,6 +35,8 @@ Los requisitos se registrarán en:
 La línea base de gestión de requisitos fue aprobada en B2.1.1 (DEC-GOB-010 a DEC-GOB-015). No existe todavía una línea base de requisitos concretos.
 
 B2.4 incorporó 39 requisitos candidatos: 27 `RF-###`, 5 `RNF-###` y 7 `RES-###`. Los candidatos están en estado **Propuesto**, no están aprobados y no sustituyen la línea base de gestión.
+
+B2.5 consolidó las 79 decisiones aprobadas `B2.5-01` a `B2.5-79`, incorporó su trazabilidad en los 39 candidatos y los clasificó para revisión formal: 13 listos (RF-001, RF-002, RF-022, RF-023, RF-024, RF-026 y RES-001–RES-007) y 26 bloqueados por datos técnicos. Ningún candidato fue aprobado.
 
 ## 3. Convenciones
 
@@ -272,6 +274,7 @@ Reglas:
 - Los vínculos **No aplica** deberán justificarse.
 - Las decisiones se referencian mediante `DEC-GOB-###` o `ADR-###`.
 - Las decisiones de B2.4 se referencian como `B2.4-D##` por instrucción expresa de ese bloque. Esta referencia es de trazabilidad documental y no crea una nueva familia formal de decisiones ni sustituye `DEC-GOB` o `ADR`.
+- Las decisiones de B2.5 se referencian como `B2.5-##` por instrucción expresa de ese bloque. Esta referencia es de trazabilidad documental y no crea una nueva familia formal de decisiones.
 - Los demás vínculos utilizarán el esquema que se defina cuando exista el elemento correspondiente.
 
 ### 7.3. Requisitos huérfanos, duplicados, contradictorios y no verificables
@@ -291,7 +294,9 @@ B2.2 aprobó las necesidades, actores y escenarios (DEC-GOB-016) y resolvió con
 
 B2.4 consolidó las 60 decisiones de la ronda posterior a B2.3 y preparó 27 requisitos funcionales, 5 no funcionales y 7 restricciones candidatas. Todos están en estado **Propuesto**. No existe línea base de requisitos concretos.
 
-El siguiente paso es revisar y completar los criterios pendientes, aprobar o rechazar los candidatos y establecer una línea base. No se inicia automáticamente.
+B2.5 consolidó las 79 decisiones aprobadas, actualizó la trazabilidad de los 39 candidatos y los clasificó: 13 listos para revisión formal y 26 bloqueados por datos técnicos. Ningún candidato está aprobado. La aprobación de los candidatos listos requiere acto expreso del responsable del proyecto y, cuando corresponda, el cumplimiento de B2.5-76 y B2.5-77.
+
+El siguiente paso es la revisión formal de los 13 candidatos listos y la resolución de los datos que bloquean los 26 restantes. No se inicia automáticamente.
 
 ## 9. Referencias
 
@@ -307,6 +312,7 @@ El siguiente paso es revisar y completar los criterios pendientes, aprobar o rec
 - `docs/06-decisiones/pendientes.md`
 - `docs/06-decisiones/consolidacion-decisiones-B2.3.md`
 - `docs/06-decisiones/consolidacion-decisiones-B2.4.md`
+- `docs/06-decisiones/consolidacion-decisiones-B2.5.md`
 - `docs/03-seguridad-industrial/analisis-riesgos.md`
 - `docs/01-requisitos/requisitos-funcionales.md`
 - `docs/01-requisitos/requisitos-no-funcionales.md`
@@ -320,6 +326,7 @@ El siguiente paso es revisar y completar los criterios pendientes, aprobar o rec
 - **0.1 — 2026-10-19 — B2.1.1:** aprobación de la línea base de gestión de requisitos (DEC-GOB-010 a DEC-GOB-015).
 - **0.2 — 2026-10-20 — B2.3:** actualización del estado de avance y referencia a la consolidación de decisiones conceptuales. Las convenciones aprobadas no se modifican. Versión pendiente de aprobación.
 - **0.3 — 2026-10-20 — B2.4:** incorporación de 39 requisitos candidatos y referencia a la consolidación B2.4 y al análisis preliminar de riesgos. Las convenciones aprobadas no se modifican. Versión pendiente de aprobación.
+- **0.4 — 2026-12-06 — B2.5:** referencia a la consolidación B2.5, regla de trazabilidad `B2.5-##` y clasificación de los 39 candidatos. Las convenciones aprobadas no se modifican. Versión pendiente de aprobación.
 
 ---
 

@@ -3,17 +3,18 @@
 
 **Proyecto:** ControlCore  
 **Empresa:** makeAutomatic  
-**Fecha de actualización:** 2026-10-20
-**Versión del documento:** 0.12
+**Fecha de actualización:** 2026-12-06
+**Versión del documento:** 0.13
 **Fase actual:** Ingeniería de requisitos (B2)
-**Bloque:** B2.4 — Consolidación de decisiones y especificación preliminar
-**Estado del bloque:** Decisiones consolidadas; 39 requisitos candidatos propuestos; requisitos no aprobados
+**Bloque:** B2.5 — Consolidación documental de 79 decisiones aprobadas
+**Estado del bloque:** Decisiones consolidadas; 39 candidatos revisados y clasificados; requisitos no aprobados
 **Gobierno documental:** Aprobado — DEC-GOB-009 (2026-10-19)
 **Convenciones de requisitos:** Aprobadas — DEC-GOB-010 a DEC-GOB-015
 **Necesidades, actores y escenarios:** Aprobados — DEC-GOB-016 (2026-10-20)
 **Decisiones conceptuales:** Aprobadas — DEC-GOB-017 a DEC-GOB-021; consolidadas — DEC-GOB-022 a DEC-GOB-030 (B2.3)
 **Decisiones B2.4:** D01–D60 consolidadas en documento de propuesta
-**Requisitos candidatos:** 27 RF, 5 RNF y 7 RES — propuestos, no aprobados
+**Decisiones B2.5:** B2.5-01 a B2.5-79 aprobadas y consolidadas
+**Requisitos candidatos:** 27 RF, 5 RNF y 7 RES — 13 listos para revisión formal y 26 bloqueados por datos técnicos; ninguno aprobado
 **Arquitectura:** No definida
 **Implementación:** No autorizada
 
@@ -94,6 +95,8 @@ En la misma fecha se ejecutó B2.3: se consolidaron las 63 decisiones conceptual
 
 En la misma fecha se ejecutó B2.4: se consolidaron las 60 decisiones de la ronda posterior a B2.3, se preparó el análisis preliminar de riesgos y se propusieron 27 requisitos funcionales, 5 no funcionales y 7 restricciones candidatas. Los candidatos están en estado **Propuesto**, no aprobados, y no autorizan pruebas físicas ni implementación.
 
+El 6 de diciembre de 2026 se ejecutó B2.5: se consolidaron las 79 decisiones aprobadas `B2.5-01` a `B2.5-79`, se incorporó su trazabilidad en los 39 candidatos y se preparó la matriz de cobertura. La revisión clasificó 13 candidatos como listos para revisión formal (RF-001, RF-002, RF-022, RF-023, RF-024, RF-026 y RES-001–RES-007) y 26 como bloqueados por datos técnicos (los demás RF y los 5 RNF). Ningún requisito fue aprobado. B2.5 no autoriza pruebas físicas ni implementación.
+
 No se ha aprobado todavía una arquitectura definitiva.
 
 No se ha autorizado la implementación del producto.
@@ -139,6 +142,8 @@ El registro formal `docs/06-decisiones/registro-decisiones.md` contiene las regl
 La consolidación, la matriz de las 63 decisiones y el alcance funcional del primer incremento se documentan en `docs/06-decisiones/consolidacion-decisiones-B2.3.md`.
 
 Las 60 decisiones de B2.4 se documentan en `docs/06-decisiones/consolidacion-decisiones-B2.4.md` con referencias `B2.4-D01` a `B2.4-D60`. No reciben identificadores `DEC-GOB` adicionales porque son criterios técnicos y metodológicos ya aprobados; su consolidación es documental.
+
+Las 79 decisiones de B2.5 se documentan en `docs/06-decisiones/consolidacion-decisiones-B2.5.md` con referencias `B2.5-01` a `B2.5-79`. No reciben identificadores `DEC-GOB` adicionales porque son criterios de ingeniería ya aprobados; su consolidación es documental y no aprueba requisitos.
 
 Las aprobaciones futuras de documentos requerirán el mismo registro expreso.
 
@@ -240,6 +245,21 @@ En B2.4 se incorporaron o actualizaron como propuestas:
 - `docs/01-requisitos/actores-uso.md` — versión 0.3, actualización de referencias de estado.
 
 Los tres registros de requisitos conservan la aprobación de su estructura en versión 0.1; sus versiones 0.2 están en **Revisión de documento aprobado**. El índice está en versión 0.3; las necesidades y los escenarios, en 0.4; los actores, en 0.3. Todos están pendientes de aprobación. Los 39 candidatos están en estado **Propuesto**.
+
+### 4.9. Documentos de B2.5
+
+En B2.5 se incorporaron o actualizaron como propuestas:
+
+- `docs/06-decisiones/consolidacion-decisiones-B2.5.md` — consolidación de las 79 decisiones, matriz de cobertura y clasificación de candidatos.
+- `docs/01-requisitos/requisitos-funcionales.md` — versión 0.3, trazabilidad B2.5 en las 27 fichas.
+- `docs/01-requisitos/requisitos-no-funcionales.md` — versión 0.3, trazabilidad B2.5 en las 5 fichas.
+- `docs/01-requisitos/restricciones-sistema.md` — versión 0.3, trazabilidad B2.5 en las 7 fichas.
+- `docs/01-requisitos/README.md` — versión 0.4, referencia y clasificación B2.5.
+- `docs/03-seguridad-industrial/analisis-riesgos.md` — versión 0.2, decisiones B2.5 aplicables.
+- `docs/06-decisiones/pendientes.md` — versión 0.5, clasificación de candidatos.
+- `docs/06-decisiones/registro-decisiones.md` — versión 0.5, referencia a la consolidación B2.5; sin nuevos `DEC-GOB`.
+
+Los registros de requisitos y el análisis de riesgos conservan la aprobación de su estructura; sus nuevas versiones están pendientes de aprobación. Los 39 candidatos siguen en estado **Propuesto**.
 
 ## 5. Metodología de ingeniería
 
@@ -416,6 +436,14 @@ Estas decisiones orientan el análisis preliminar de riesgos y los requisitos ca
 
 Estas referencias se mantienen en la bitácora como origen y resumen. El registro formal se encuentra en `docs/06-decisiones/registro-decisiones.md`.
 
+**Decisiones B2.5 — B2.5-01 a B2.5-79**
+
+Las 79 decisiones aprobadas se consolidan en `docs/06-decisiones/consolidacion-decisiones-B2.5.md`. `B2.5-01` a `B2.5-19` fueron aprobadas individualmente; `B2.5-20` a `B2.5-79`, íntegramente en su opción C. Todas tienen estado **Aprobada — criterio de ingeniería**.
+
+Son criterios de ingeniería vinculantes. No aprueban requisitos, arquitectura, pruebas físicas ni implementación. No crean una nueva familia formal de decisiones ni reciben identificadores `DEC-GOB`.
+
+Las decisiones transversales `B2.5-76` a `B2.5-79` exigen aprobar los valores cuantitativos y la evaluación de riesgos antes de cerrar requisitos dependientes, revisar individualmente los candidatos y consolidar sin atribuir aprobaciones no concedidas.
+
 ## 9. Asuntos pendientes
 
 ### 9.1. Línea base de gobierno
@@ -449,11 +477,18 @@ B2.4 consolidó las 60 decisiones de la ronda posterior a B2.3, preparó la estr
 
 Todos los candidatos están en estado **Propuesto**. Ninguno está aprobado.
 
+B2.5 consolidó las 79 decisiones aprobadas, incorporó su trazabilidad en los 39 candidatos y preparó la matriz de cobertura. La clasificación para revisión formal es:
+
+- **Listos para revisión formal (13):** RF-001, RF-002, RF-022, RF-023, RF-024, RF-026 y RES-001–RES-007.
+- **Bloqueados por datos técnicos (26):** RF-003–RF-021, RF-025, RF-027 y RNF-001–RNF-005.
+
+La clasificación no aprueba ningún candidato. B2.5-78 habilita la aprobación futura de los candidatos suficientemente definidos, pero la aprobación requiere acto expreso del responsable del proyecto y, cuando corresponda, el cumplimiento de B2.5-76 y B2.5-77.
+
 Permanecen abiertos los datos técnicos y las decisiones necesarias para completar los criterios: límites eléctricos, térmicos y mecánicos; rangos de velocidad y rampas; umbrales y tiempos de protección; ganancias y límites PI; filtros y tiempos de comunicación; métricas de estabilidad y desempeño; matriz de criticidad de parámetros; escala y criterios de aceptación de riesgos; y autorización de pruebas físicas.
 
 No hay requisitos aprobados ni línea base de requisitos concretos.
 
-El próximo paso recomendado es revisar y completar los criterios pendientes, aprobar o rechazar los candidatos y establecer una línea base. No se inicia automáticamente.
+El próximo paso recomendado es la revisión formal de los 13 candidatos listos y la resolución de los datos que bloquean los 26 restantes, antes de aprobar o rechazar candidatos y establecer una línea base. No se inicia automáticamente.
 
 La aprobación de la línea base de gestión, de las necesidades, de los actores, de los escenarios y de las decisiones conceptuales no autoriza la implementación del producto. B2.4 no autoriza pruebas físicas ni implementación.
 
@@ -464,6 +499,8 @@ Pendiente definir la arquitectura general y las arquitecturas de hardware, firmw
 ### 9.5. Seguridad industrial
 
 La estructura preliminar de análisis de riesgos está preparada en `docs/03-seguridad-industrial/analisis-riesgos.md`, con peligros, FMEA y funciones de protección candidatas. Permanecen pendientes la escala y los criterios de aceptación de riesgos, los estados seguros por escenario, los umbrales de protección, la arquitectura de seguridad, la evaluación de normas aplicables y la autorización de pruebas físicas.
+
+B2.5-76 exige que los valores cuantitativos se determinen mediante análisis de riesgos, especificaciones de hardware y verificación. B2.5-77 exige aprobar las escalas, los criterios de aceptación y la evaluación inicial y residual antes de cerrar requisitos dependientes. Ninguna de estas condiciones está cumplida.
 
 ### 9.6. Módulos
 
@@ -572,6 +609,14 @@ Interpretar la estructura de análisis de riesgos o la compuerta documental como
 **Confusión entre D01–D60 de B2.4 y D01–D63 de B2.3**
 
 Citar un identificador de decisión sin indicar el bloque de origen.
+
+**Decisiones B2.5 tratadas como aprobación de requisitos**
+
+Interpretar que la consolidación de `B2.5-01` a `B2.5-79` aprueba los 39 candidatos, la arquitectura o la implementación.
+
+**Identificadores B2.5 confundidos con B2.3 o B2.4**
+
+Citar `B2.5-##` sin indicar el bloque de origen o asumir equivalencia con `B2.3-D##` o `B2.4-D##`.
 
 Los riesgos de terminología de estados y de hallazgos editoriales pendientes quedaron resueltos en B1.3. El riesgo de convenciones de requisitos no aprobadas quedó resuelto en B2.1.1. El riesgo de necesidades, actores y escenarios no aprobados quedó resuelto en B2.2.2. El riesgo de decisiones conceptuales dispersas quedó atendido por la consolidación de B2.3; la aprobación documental de esa consolidación permanece pendiente. B2.4 añade candidatos y estructura de riesgos, no aprobaciones.
 
@@ -964,17 +1009,47 @@ La implementación deberá planificarse a partir de requisitos y decisiones de i
 
 **Cierre:** los cambios se prepararon y verificaron; el commit y el push se realizan al final del bloque conforme a la autorización del responsable del proyecto.
 
+### 12.13. Sesión 2026-12-06 — B2.5: Consolidación documental de 79 decisiones aprobadas
+
+**Objetivo:** Consolidar las 79 decisiones B2.5 aprobadas, actualizar la trazabilidad de los 39 candidatos y preparar su revisión formal, sin aprobar requisitos ni autorizar implementación o pruebas físicas.
+
+**Actividades realizadas:**
+
+1. Se verificó la rama `main`, el árbol limpio y la sincronización con `origin/main` en el commit B2.4 `b7b2e74`.
+2. Se leyeron `README.md`, `AGENTS.md`, la bitácora, las consolidaciones B2.3 y B2.4, los tres registros de requisitos, el índice, el análisis preliminar de riesgos, el registro de decisiones y el registro de pendientes.
+3. Se creó `docs/06-decisiones/consolidacion-decisiones-B2.5.md` con las 79 decisiones individualizadas, su estado de aprobación, la matriz de cobertura, la cobertura inversa, la clasificación de candidatos y las precisiones documentales.
+4. Se incorporó la trazabilidad B2.5 en las 27 fichas `RF`, las 5 fichas `RNF`, las 7 fichas `RES` y sus tablas de trazabilidad.
+5. Se actualizaron el índice de requisitos, el análisis preliminar de riesgos, el registro de pendientes y el registro de decisiones.
+6. Se clasificaron 13 candidatos como listos para revisión formal y 26 como bloqueados por datos técnicos. Ningún requisito fue aprobado.
+7. Se actualizó esta bitácora.
+8. Se revisó el diff y se ejecutaron las verificaciones documentales.
+
+**Resultados:**
+
+- 79 decisiones consolidadas y trazadas (`B2.5-01` a `B2.5-79`).
+- Matriz de cobertura completa y cobertura inversa de los 39 candidatos.
+- 13 candidatos listos para revisión formal y 26 bloqueados por datos técnicos.
+- Ningún requisito aprobado ni línea base de requisitos.
+- Sin valores cuantitativos, arquitectura, componentes, protocolos o tecnologías seleccionadas.
+- Sin declaración de conformidad, aceptación de riesgos ni autorización de pruebas físicas o implementación.
+
+**Verificaciones ejecutadas:** revisión del diff; comprobación de 79 decisiones únicas y consecutivas; cobertura de RF-001–RF-027, RNF-001–RNF-005 y RES-001–RES-007; unicidad de identificadores; ausencia de referencias inexistentes; consistencia con B2.3, B2.4 y el análisis de riesgos; `git diff --check`; estado del árbol y sincronización con el remoto.
+
+**Limitaciones:** no se ejecutaron pruebas de software ni ensayos de hardware. La consolidación es documental y no sustituye el análisis de riesgos, la arquitectura, la verificación ni la validación industrial. La aprobación documental de la consolidación y de las versiones en revisión permanece pendiente.
+
+**Cierre:** los cambios se prepararon y verificaron; el commit y el push se realizan al final del bloque conforme a la autorización del responsable del proyecto.
+
 ## 13. Próximo paso
 
-B2.4 consolidó las 60 decisiones de la ronda posterior a B2.3, preparó la estructura del análisis preliminar de riesgos y propuso 39 requisitos candidatos.
+B2.5 consolidó las 79 decisiones aprobadas, actualizó la trazabilidad de los 39 candidatos y los clasificó: 13 listos para revisión formal y 26 bloqueados por datos técnicos.
 
-El próximo paso recomendado es **revisar y completar los criterios pendientes, aprobar o rechazar los candidatos y establecer una línea base de requisitos del primer incremento**. No se inicia automáticamente; requiere instrucciones del responsable del proyecto.
+El próximo paso recomendado es **realizar la revisión formal de los 13 candidatos listos y resolver los datos que bloquean los 26 restantes, antes de aprobar o rechazar candidatos y establecer una línea base de requisitos del primer incremento**. No se inicia automáticamente; requiere instrucciones del responsable del proyecto.
 
 Antes de aprobar requisitos deberán resolverse o registrarse los datos de la sección 9.3 y de `docs/06-decisiones/pendientes.md`: límites eléctricos, térmicos y mecánicos; rangos de velocidad y rampas; umbrales y tiempos de protección; ganancias y límites PI; filtros y tiempos de comunicación; métricas de estabilidad y desempeño; matriz de criticidad de parámetros; escala y criterios de aceptación de riesgos; y autorización de pruebas físicas.
 
-La aprobación de necesidades, actores, escenarios y decisiones no autoriza la implementación. La arquitectura continúa no definida y la implementación de hardware, firmware y software continúa no autorizada. B2.4 no autoriza pruebas físicas.
+La aprobación de necesidades, actores, escenarios y decisiones no autoriza la implementación. La arquitectura continúa no definida y la implementación de hardware, firmware y software continúa no autorizada. B2.5 no aprueba requisitos ni autoriza pruebas físicas.
 
-Al iniciar el próximo bloque deberán consultarse `docs/01-requisitos/necesidades-producto.md`, `docs/01-requisitos/actores-uso.md`, `docs/01-requisitos/escenarios-uso.md`, `docs/01-requisitos/requisitos-funcionales.md`, `docs/01-requisitos/requisitos-no-funcionales.md`, `docs/01-requisitos/restricciones-sistema.md`, `docs/03-seguridad-industrial/analisis-riesgos.md`, `docs/06-decisiones/consolidacion-decisiones-B2.4.md`, el registro de decisiones, el registro de asuntos pendientes y esta bitácora.
+Al iniciar el próximo bloque deberán consultarse `docs/01-requisitos/necesidades-producto.md`, `docs/01-requisitos/actores-uso.md`, `docs/01-requisitos/escenarios-uso.md`, `docs/01-requisitos/requisitos-funcionales.md`, `docs/01-requisitos/requisitos-no-funcionales.md`, `docs/01-requisitos/restricciones-sistema.md`, `docs/03-seguridad-industrial/analisis-riesgos.md`, `docs/06-decisiones/consolidacion-decisiones-B2.4.md`, `docs/06-decisiones/consolidacion-decisiones-B2.5.md`, el registro de decisiones, el registro de asuntos pendientes y esta bitácora.
 
 Las respuestas a los datos pendientes deberán registrarse como decisiones aprobadas; no deberán asumirse.
 

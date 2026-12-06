@@ -4,10 +4,10 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Análisis preliminar de riesgos
-**Versión:** 0.1
-**Estado:** Propuesta para aprobación
+**Versión:** 0.2
+**Estado:** Propuesta para aprobación — revisada con trazabilidad B2.5
 **Fase:** Ingeniería de requisitos y seguridad industrial
-**Fecha de revisión:** 2026-10-20
+**Fecha de revisión:** 2026-12-06
 **Aprobación:** Pendiente — no constituye aceptación de riesgos ni autorización de pruebas
 
 ---
@@ -181,6 +181,8 @@ Cada protección requerirá:
 
 Los valores y tiempos no están definidos. No se declaran verificables las protecciones que dependan de ellos.
 
+B2.5-76 exige determinar esos valores mediante análisis de riesgos, especificaciones de hardware y verificación, y someterlos a aprobación. B2.5-77 exige documentar y aprobar las escalas, los criterios de aceptación y la evaluación inicial y residual de riesgos antes de cerrar los requisitos dependientes. Ninguna de estas condiciones se considera cumplida por este documento.
+
 ## 12. Riesgos residuales
 
 No se ha determinado ningún riesgo residual. Su evaluación requiere:
@@ -225,6 +227,17 @@ La ausencia de un riesgo residual declarado no significa que el riesgo sea acept
 8. Autorizar formalmente las pruebas físicas.
 9. Verificar la eficacia de las medidas y reevaluar el riesgo residual.
 
+### 14.1. Decisiones B2.5 aplicables
+
+| Decisiones B2.5 | Aplicación en este análisis | Estado |
+|---|---|---|
+| B2.5-01; B2.5-04; B2.5-22; B2.5-47; B2.5-56 | Condiciones de habilitación, respuesta segura e independencia de protecciones derivadas del análisis de riesgos. | Pendiente de análisis |
+| B2.5-23; B2.5-24; B2.5-40; B2.5-42; B2.5-44; B2.5-48; B2.5-53 | Criterios y tiempos de detección y respuesta de las funciones de protección. | Pendiente de valores |
+| B2.5-76 | Determinación y aprobación de valores cuantitativos mediante análisis de riesgos, hardware y verificación. | Pendiente |
+| B2.5-77 | Aprobación de escalas, criterios de aceptación y evaluación inicial/residual antes de cerrar requisitos dependientes. | Pendiente |
+
+La aplicabilidad de estas decisiones no asigna riesgo, no declara aceptación y no autoriza pruebas físicas.
+
 ## 15. Referencias
 
 - `README.md`
@@ -238,8 +251,10 @@ La ausencia de un riesgo residual declarado no significa que el riesgo sea acept
 - `docs/01-requisitos/requisitos-no-funcionales.md`
 - `docs/01-requisitos/restricciones-sistema.md`
 - `docs/06-decisiones/consolidacion-decisiones-B2.4.md`
+- `docs/06-decisiones/consolidacion-decisiones-B2.5.md`
 - `docs/06-decisiones/consolidacion-decisiones-B2.3.md`
 
 ## 16. Historial de cambios
 
 - **0.1 — 2026-10-20 — B2.4:** estructura preliminar de análisis de riesgos, peligros, FMEA, funciones de protección, compuerta de pruebas y trazabilidad. Sin valores de riesgo asignados; sin autorización de pruebas.
+- **0.2 — 2026-12-06 — B2.5:** incorporación de las decisiones B2.5 aplicables y de la condición de cierre de requisitos dependientes (B2.5-76 y B2.5-77). Sin valores de riesgo asignados; sin autorización de pruebas.

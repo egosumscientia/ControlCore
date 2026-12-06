@@ -4,23 +4,23 @@
 **Empresa:** makeAutomatic  
 **Tipo de proyecto:** Desarrollo de producto industrial comercial  
 **Documento:** Registro de asuntos de decisión  
-**Versión:** 0.4
-**Estado:** Registro de asuntos de decisión — B2.1, B2.2.1 y B2.3 resueltos conceptualmente; B2.4 con candidatos y datos técnicos pendientes
+**Versión:** 0.5
+**Estado:** Registro de asuntos de decisión — B2.1, B2.2.1 y B2.3 resueltos conceptualmente; B2.4 con candidatos y datos técnicos pendientes; B2.5 con decisiones consolidadas y candidatos clasificados
 **Fase:** Ingeniería de requisitos
-**Fecha de revisión:** 2026-10-20  
+**Fecha de revisión:** 2026-12-06
 **Aprobación:** No aplica — registro de asuntos de decisión
 
 ---
 
 ## 1. Propósito
 
-Este documento registra los asuntos que requirieron una decisión del responsable del proyecto durante B2.1, B2.2.1, B2.3 y B2.4, sus resoluciones y las preguntas técnicas que permanecen abiertas.
+Este documento registra los asuntos que requirieron una decisión del responsable del proyecto durante B2.1, B2.2.1, B2.3, B2.4 y B2.5, sus resoluciones y las preguntas técnicas que permanecen abiertas.
 
 Conserva las alternativas consideradas y la trazabilidad hacia el registro formal de decisiones.
 
 ## 2. Alcance
 
-Este registro comprende los asuntos identificados durante B2.1 — Estructura, identificación y trazabilidad de requisitos, sus resoluciones en B2.1.1; las preguntas de B2.2.1 — Identificación de necesidades, actores y escenarios de uso, y sus resoluciones conceptuales en B2.2.2; las decisiones conceptuales consolidadas en B2.3; y los datos técnicos pendientes de B2.4.
+Este registro comprende los asuntos identificados durante B2.1 — Estructura, identificación y trazabilidad de requisitos, sus resoluciones en B2.1.1; las preguntas de B2.2.1 — Identificación de necesidades, actores y escenarios de uso, y sus resoluciones conceptuales en B2.2.2; las decisiones conceptuales consolidadas en B2.3; los datos técnicos pendientes de B2.4; y la consolidación y clasificación de candidatos de B2.5.
 
 No contiene requisitos del producto. Las decisiones aprobadas se registran en `docs/06-decisiones/registro-decisiones.md`.
 
@@ -195,6 +195,18 @@ Las 60 decisiones de B2.4 se consolidan en `docs/06-decisiones/consolidacion-dec
 
 Estos datos no son decisiones aprobadas. No se declaran verificables los requisitos que dependen de ellos.
 
+### 6.2. Decisiones B2.5 y clasificación de candidatos
+
+B2.5 consolidó las 79 decisiones `B2.5-01` a `B2.5-79` en `docs/06-decisiones/consolidacion-decisiones-B2.5.md`. Las decisiones son criterios de ingeniería aprobados; no aprueban requisitos.
+
+| Clasificación | Requisitos | Cantidad |
+|---|---|---:|
+| Listos para revisión formal | RF-001; RF-002; RF-022; RF-023; RF-024; RF-026; RES-001–RES-007 | 13 |
+| Bloqueados por datos técnicos | RF-003–RF-021; RF-025; RF-027; RNF-001–RNF-005 | 26 |
+| **Total** |  | **39** |
+
+Ningún candidato está aprobado. B2.5-76 exige aprobar previamente los valores cuantitativos y B2.5-77 las escalas, criterios de aceptación y evaluación de riesgos antes de cerrar requisitos dependientes.
+
 ## 7. Reglas de gestión
 
 - Los asuntos de B2.1 fueron resueltos en B2.1.1 y registrados en DEC-GOB-010 a DEC-GOB-015.
@@ -202,6 +214,7 @@ Estos datos no son decisiones aprobadas. No se declaran verificables los requisi
 - La aprobación de las necesidades, actores y escenarios se registró en DEC-GOB-016.
 - Las decisiones conceptuales de B2.3 fueron consolidadas en DEC-GOB-022 a DEC-GOB-030.
 - Las decisiones de B2.4 se consolidan con referencias `B2.4-D01` a `B2.4-D60`; no crean una nueva familia formal de decisiones.
+- Las decisiones de B2.5 se consolidan con referencias `B2.5-01` a `B2.5-79`; no crean una nueva familia formal de decisiones ni aprueban requisitos.
 - La resolución conceptual no equivale a una especificación técnica completa. Las preguntas técnicas derivadas de la sección 6 permanecen abiertas.
 - La aprobación correspondió al responsable del proyecto. Las preguntas técnicas pendientes requieren su decisión.
 - Las alternativas no seleccionadas se conservan como historial.
@@ -214,6 +227,7 @@ Estos datos no son decisiones aprobadas. No se declaran verificables los requisi
 - `docs/06-decisiones/registro-decisiones.md`
 - `docs/06-decisiones/consolidacion-decisiones-B2.3.md`
 - `docs/06-decisiones/consolidacion-decisiones-B2.4.md`
+- `docs/06-decisiones/consolidacion-decisiones-B2.5.md`
 - `docs/03-seguridad-industrial/analisis-riesgos.md`
 - `docs/01-requisitos/README.md`
 - `docs/01-requisitos/requisitos-funcionales.md`
@@ -231,6 +245,7 @@ Estos datos no son decisiones aprobadas. No se declaran verificables los requisi
 - **0.2 — 2026-10-20 — B2.2.2:** resolución conceptual de las quince preguntas y registro DEC-GOB-016 a DEC-GOB-021; incorporación de las preguntas técnicas derivadas que permanecen abiertas.
 - **0.3 — 2026-10-20 — B2.3:** consolidación de las 63 decisiones conceptuales y registro DEC-GOB-022 a DEC-GOB-030; actualización de las preguntas técnicas abiertas y remisión a la matriz de consolidación.
 - **0.4 — 2026-10-20 — B2.4:** consolidación de las 60 decisiones de la ronda posterior a B2.3; incorporación de los datos técnicos pendientes y remisión a los requisitos candidatos.
+- **0.5 — 2026-12-06 — B2.5:** consolidación de las 79 decisiones aprobadas; clasificación de los 39 candidatos en 13 listos para revisión formal y 26 bloqueados por datos técnicos. Ningún requisito aprobado.
 
 ---
 

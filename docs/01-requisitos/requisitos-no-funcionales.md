@@ -4,11 +4,11 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Requisitos no funcionales
-**Versión:** 0.2
-**Estado:** Revisión de documento aprobado — propuesta de requisitos candidatos
+**Versión:** 0.3
+**Estado:** Revisión de documento aprobado — trazabilidad B2.5 de requisitos candidatos
 **Fase:** Ingeniería de requisitos
-**Fecha de revisión:** 2026-10-20
-**Aprobación:** Versión 0.1 aprobada el 2026-10-19 — Responsable del proyecto ControlCore, makeAutomatic; versión 0.2 pendiente de aprobación
+**Fecha de revisión:** 2026-12-06
+**Aprobación:** Versión 0.1 aprobada el 2026-10-19 — Responsable del proyecto ControlCore, makeAutomatic; versiones 0.2 y 0.3 pendientes de aprobación
 
 ---
 
@@ -71,6 +71,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** El lazo de velocidad deberá cumplir criterios definidos de estabilidad, error de seguimiento, tiempo de respuesta, sobreimpulso, oscilaciones y respuesta ante cambios de carga, en condiciones de operación especificadas.
 - **Justificación:** Asegurar que el control PI no solo funcione, sino que mantenga un comportamiento estable y predecible.
 - **Origen:** B2.4-D51; B2.4-D52; B2.4-D53; B2.4-D54.
+- **Decisiones B2.5 relacionadas:** B2.5-33 a B2.5-37; B2.5-76; B2.5-77.
 - **Decisiones relacionadas:** B2.3-D26; B2.3-D35; `DEC-GOB-023`; `DEC-GOB-021`.
 - **Dependencias:** RF-009; RF-010; RF-011; RF-013.
 - **Riesgos relacionados:** HZ-004.
@@ -85,6 +86,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** La configuración deberá almacenarse con comprobaciones de integridad y permitir la recuperación de una configuración válida cuando la configuración activa sea inválida o esté corrupta.
 - **Justificación:** Evitar que una falla de almacenamiento o una configuración inválida impida una operación segura.
 - **Origen:** B2.4-D55; B2.4-D56.
+- **Decisiones B2.5 relacionadas:** B2.5-63 a B2.5-66; B2.5-76.
 - **Decisiones relacionadas:** B2.3-D36; `DEC-GOB-026`.
 - **Dependencias:** RF-023; RF-024.
 - **Riesgos relacionados:** HZ-017.
@@ -99,6 +101,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** Los registros de cambios de configuración deberán ser completos, ordenados, atribuibles y protegidos contra alteraciones no detectadas, de modo que permitan reconstruir el historial.
 - **Justificación:** Sostener la trazabilidad de cambios que afectan el comportamiento del sistema.
 - **Origen:** B2.4-D58.
+- **Decisiones B2.5 relacionadas:** B2.5-70 a B2.5-72; B2.5-75.
 - **Decisiones relacionadas:** B2.3-D42; `DEC-GOB-026`.
 - **Dependencias:** RF-026.
 - **Riesgos relacionados:** HZ-017.
@@ -113,6 +116,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** Solo los perfiles autorizados podrán modificar parámetros críticos, y todo cambio deberá quedar registrado y sujeto a las condiciones operativas aprobadas.
 - **Justificación:** Evitar cambios no autorizados que alteren el comportamiento seguro del sistema.
 - **Origen:** B2.4-D57; B2.4-D59.
+- **Decisiones B2.5 relacionadas:** B2.5-67 a B2.5-72.
 - **Decisiones relacionadas:** B2.3-D15; `DEC-GOB-020`; `DEC-GOB-026`.
 - **Dependencias:** RF-025; RNF-003.
 - **Riesgos relacionados:** HZ-017; HZ-023.
@@ -127,6 +131,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** El sistema deberá detectar fallas internas del controlador que puedan afectar funciones de control o protección y aplicar una respuesta acorde con su criticidad.
 - **Justificación:** Evitar que una falla interna elimine silenciosamente funciones necesarias para la seguridad.
 - **Origen:** B2.4-D32.
+- **Decisiones B2.5 relacionadas:** B2.5-55 a B2.5-58; B2.5-76.
 - **Decisiones relacionadas:** B2.3-D38; B2.3-D47; `DEC-GOB-024`.
 - **Dependencias:** RF-020.
 - **Riesgos relacionados:** HZ-016.
@@ -138,13 +143,13 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 
 ## 7. Trazabilidad
 
-| Requisito | Decisiones B2.4 | Decisiones B2.3 | Peligros | Verificación |
-|---|---|---|---|---|
-| RNF-001 | D51; D52; D53; D54 | B2.3-D26; B2.3-D35 | HZ-004 | Análisis y prueba |
-| RNF-002 | D55; D56 | B2.3-D36 | HZ-017 | Inspección y prueba |
-| RNF-003 | D58 | B2.3-D42 | HZ-017 | Inspección |
-| RNF-004 | D57; D59 | B2.3-D15 | HZ-017; HZ-023 | Inspección y prueba |
-| RNF-005 | D32 | B2.3-D38; B2.3-D47 | HZ-016 | Análisis y prueba |
+| Requisito | Decisiones B2.4 | Decisiones B2.3 | Peligros | Verificación | Decisiones B2.5 |
+|---|---|---|---|---|---|
+| RNF-001 | D51; D52; D53; D54 | B2.3-D26; B2.3-D35 | HZ-004 | Análisis y prueba | B2.5-33 a B2.5-37; B2.5-76; B2.5-77 |
+| RNF-002 | D55; D56 | B2.3-D36 | HZ-017 | Inspección y prueba | B2.5-63 a B2.5-66; B2.5-76 |
+| RNF-003 | D58 | B2.3-D42 | HZ-017 | Inspección | B2.5-70 a B2.5-72; B2.5-75 |
+| RNF-004 | D57; D59 | B2.3-D15 | HZ-017; HZ-023 | Inspección y prueba | B2.5-67 a B2.5-72 |
+| RNF-005 | D32 | B2.3-D38; B2.3-D47 | HZ-016 | Análisis y prueba | B2.5-55 a B2.5-58; B2.5-76 |
 
 ## 8. Pendientes
 
@@ -152,6 +157,8 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - Las prioridades no están determinadas.
 - Los valores cuantitativos y las métricas no están definidos.
 - Varios criterios de aceptación están incompletos y por ello no se declaran verificables.
+- B2.5 clasificó los 5 RNF como bloqueados por datos técnicos (mecanismos, métricas, cobertura y tiempos pendientes).
+- Ningún requisito fue aprobado. La aprobación requiere acto expreso del responsable del proyecto y el cumplimiento de B2.5-76 y B2.5-77 cuando corresponda.
 - No existe línea base de requisitos no funcionales.
 - La aprobación corresponde al responsable del proyecto.
 
@@ -169,6 +176,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - `docs/03-seguridad-industrial/analisis-riesgos.md`
 - `docs/06-decisiones/consolidacion-decisiones-B2.3.md`
 - `docs/06-decisiones/consolidacion-decisiones-B2.4.md`
+- `docs/06-decisiones/consolidacion-decisiones-B2.5.md`
 - `docs/06-decisiones/registro-decisiones.md`
 - `docs/06-decisiones/pendientes.md`
 
@@ -177,3 +185,4 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **0.1 — 2026-10-19 — B2.1:** estructura inicial del registro de requisitos no funcionales. Sin requisitos definidos.
 - **0.1 — 2026-10-19 — B2.1.1:** aprobación de la estructura y de la línea base de gestión de requisitos (DEC-GOB-010 a DEC-GOB-015).
 - **0.2 — 2026-10-20 — B2.4:** incorporación de cinco requisitos no funcionales candidatos y trazabilidad a D01–D60. Ningún requisito aprobado.
+- **0.3 — 2026-12-06 — B2.5:** incorporación de la trazabilidad B2.5-01 a B2.5-79, clasificación de los 5 candidatos y actualización de la tabla de trazabilidad. Ningún requisito aprobado.

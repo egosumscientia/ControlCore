@@ -4,11 +4,11 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Requisitos funcionales
-**Versión:** 0.2
-**Estado:** Revisión de documento aprobado — propuesta de requisitos candidatos
+**Versión:** 0.3
+**Estado:** Revisión de documento aprobado — trazabilidad B2.5 de requisitos candidatos
 **Fase:** Ingeniería de requisitos
-**Fecha de revisión:** 2026-10-20
-**Aprobación:** Versión 0.1 aprobada el 2026-10-19 — Responsable del proyecto ControlCore, makeAutomatic; versión 0.2 pendiente de aprobación
+**Fecha de revisión:** 2026-12-06
+**Aprobación:** Versión 0.1 aprobada el 2026-10-19 — Responsable del proyecto ControlCore, makeAutomatic; versiones 0.2 y 0.3 pendientes de aprobación
 
 ---
 
@@ -93,6 +93,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** El sistema no habilitará la etapa de potencia del motor salvo que concurran un comando de habilitación válido, una configuración verificada, condiciones operativas permitidas y comprobaciones de protección satisfactorias.
 - **Justificación:** Evitar el arranque inesperado y la operación con protecciones no comprobadas.
 - **Origen:** B2.4-D39; B2.4-D40.
+- **Decisiones B2.5 relacionadas:** B2.5-01 a B2.5-10; B2.5-76; B2.5-77.
 - **Decisiones relacionadas:** B2.3-D25; `DEC-GOB-025`.
 - **Dependencias:** RF-002; RF-015–RF-022; RF-023; RF-024; RF-026.
 - **Riesgos relacionados:** HZ-001; HZ-002; HZ-020; HZ-021; FMEA-001.
@@ -107,6 +108,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** El sistema validará los comandos de arranque y parada según estado, permisos, condiciones de seguridad y origen; aceptará o rechazará cada comando y registrará el resultado.
 - **Justificación:** Evitar la ejecución de comandos inválidos, contradictorios o no autorizados.
 - **Origen:** B2.4-D41.
+- **Decisiones B2.5 relacionadas:** B2.5-11 a B2.5-19; B2.5-76.
 - **Decisiones relacionadas:** `DEC-GOB-025`.
 - **Dependencias:** RF-001.
 - **Riesgos relacionados:** HZ-001; HZ-021; FMEA-002.
@@ -121,6 +123,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** El sistema distinguirá parada normal, parada controlada y parada de protección, con condiciones de activación y prioridades derivadas del análisis de riesgos.
 - **Justificación:** Evitar que una parada normal prevalezca sobre una parada requerida por protección.
 - **Origen:** B2.4-D42.
+- **Decisiones B2.5 relacionadas:** B2.5-20 a B2.5-22; B2.5-76; B2.5-77.
 - **Decisiones relacionadas:** B2.3-D07; B2.3-D25; `DEC-GOB-024`.
 - **Dependencias:** RF-004; RF-015–RF-022.
 - **Riesgos relacionados:** HZ-003; HZ-004; FMEA-003.
@@ -135,6 +138,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** El sistema considerará completada una parada solo cuando la velocidad medida y el estado de la etapa de potencia cumplan las condiciones aprobadas; la emisión del comando no será suficiente.
 - **Justificación:** Detectar paradas no efectivas y evitar reanudaciones sobre un motor aún en movimiento.
 - **Origen:** B2.4-D43.
+- **Decisiones B2.5 relacionadas:** B2.5-23; B2.5-24; B2.5-76.
 - **Decisiones relacionadas:** B2.3-D25; `DEC-GOB-024`.
 - **Dependencias:** RF-003; RF-011.
 - **Riesgos relacionados:** HZ-003; FMEA-003.
@@ -149,6 +153,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** El sistema aplicará un perfil de desaceleración configurable según el tipo de parada, el motor y la carga, respetando los límites eléctricos, mecánicos y de seguridad aprobados.
 - **Justificación:** Evitar desaceleraciones excesivas, sobretensión regenerativa y esfuerzos mecánicos.
 - **Origen:** B2.4-D44.
+- **Decisiones B2.5 relacionadas:** B2.5-25; B2.5-26; B2.5-76.
 - **Decisiones relacionadas:** B2.3-D31; `DEC-GOB-023`.
 - **Dependencias:** RF-003; RF-006.
 - **Riesgos relacionados:** HZ-003; HZ-005; HZ-010.
@@ -163,6 +168,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** El sistema aplicará un perfil de aceleración configurable, respetando los límites de corriente, velocidad, esfuerzo mecánico y carga aprobados.
 - **Justificación:** Evitar sobrecorriente, esfuerzos mecánicos y pérdida de control durante el arranque.
 - **Origen:** B2.4-D45.
+- **Decisiones B2.5 relacionadas:** B2.5-27; B2.5-28; B2.5-76.
 - **Decisiones relacionadas:** B2.3-D31; `DEC-GOB-023`.
 - **Dependencias:** RF-001; RF-007.
 - **Riesgos relacionados:** HZ-005; HZ-007.
@@ -177,6 +183,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** El sistema validará las referencias de velocidad contra límites, permisos, estado operativo y restricciones dinámicas; rechazará referencias fuera de rango y aplicará transiciones controladas.
 - **Justificación:** Evitar sobrevelocidad, inversiones no deseadas y cambios bruscos.
 - **Origen:** B2.4-D46.
+- **Decisiones B2.5 relacionadas:** B2.5-29; B2.5-30; B2.5-76.
 - **Decisiones relacionadas:** B2.3-D31; B2.3-D33; `DEC-GOB-023`.
 - **Dependencias:** RF-006; RF-008; RF-011.
 - **Riesgos relacionados:** HZ-004; HZ-008.
@@ -191,6 +198,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** El sistema supervisará la conmutación entre control en lazo abierto y lazo cerrado, verificará la realimentación y evitará cambios bruscos de salida.
 - **Justificación:** Evitar transiciones inestables o con realimentación inválida.
 - **Origen:** B2.4-D47.
+- **Decisiones B2.5 relacionadas:** B2.5-31; B2.5-32; B2.5-76.
 - **Decisiones relacionadas:** B2.3-D34; `DEC-GOB-023`.
 - **Dependencias:** RF-007; RF-009; RF-011.
 - **Riesgos relacionados:** HZ-004.
@@ -205,6 +213,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** El sistema permitirá configurar las ganancias del controlador PI, validará los valores y supervisará oscilación, saturación e inestabilidad potencial.
 - **Justificación:** Permitir el ajuste del lazo sin aceptar configuraciones inválidas o inestables.
 - **Origen:** B2.4-D48; B2.4-D54.
+- **Decisiones B2.5 relacionadas:** B2.5-33 a B2.5-35; B2.5-76.
 - **Decisiones relacionadas:** B2.3-D26; B2.3-D35; `DEC-GOB-023`.
 - **Dependencias:** RF-010; RF-011; RF-025.
 - **Riesgos relacionados:** HZ-004.
@@ -219,6 +228,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** El sistema limitará la salida del PI, aplicará anti-windup y supervisará la saturación persistente, con respuesta basada en riesgos.
 - **Justificación:** Evitar saturación, acumulación integral y pérdida de control.
 - **Origen:** B2.4-D49.
+- **Decisiones B2.5 relacionadas:** B2.5-36; B2.5-37; B2.5-76.
 - **Decisiones relacionadas:** B2.3-D27; `DEC-GOB-023`.
 - **Dependencias:** RF-009.
 - **Riesgos relacionados:** HZ-004.
@@ -233,6 +243,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** El sistema validará la vigencia, coherencia y rango de la velocidad medida, aplicará un filtrado configurable y detectará realimentación no confiable.
 - **Justificación:** Evitar que el lazo utilice datos inválidos, obsoletos o incoherentes.
 - **Origen:** B2.4-D50.
+- **Decisiones B2.5 relacionadas:** B2.5-38; B2.5-39; B2.5-76.
 - **Decisiones relacionadas:** B2.3-D28; B2.3-D29; `DEC-GOB-023`.
 - **Dependencias:** RF-012; RF-013.
 - **Riesgos relacionados:** HZ-013.
@@ -247,6 +258,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** El sistema detectará la pérdida de realimentación de velocidad y ejecutará la respuesta derivada del análisis de riesgos.
 - **Justificación:** Evitar operación en lazo cerrado sin realimentación confiable.
 - **Origen:** B2.4-D20.
+- **Decisiones B2.5 relacionadas:** B2.5-40; B2.5-41; B2.5-76.
 - **Decisiones relacionadas:** B2.3-D30; `DEC-GOB-024`.
 - **Dependencias:** RF-011; RF-003.
 - **Riesgos relacionados:** HZ-013; HZ-004.
@@ -261,6 +273,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** El sistema detectará desconexión, valores fuera de rango, incoherencias y datos obsoletos de sensores, con respuestas diferenciadas según el riesgo.
 - **Justificación:** Evitar decisiones de control basadas en señales inválidas.
 - **Origen:** B2.4-D21.
+- **Decisiones B2.5 relacionadas:** B2.5-42; B2.5-43; B2.5-76.
 - **Decisiones relacionadas:** B2.3-D05; B2.3-D30; `DEC-GOB-024`.
 - **Dependencias:** RF-011.
 - **Riesgos relacionados:** HZ-013.
@@ -275,6 +288,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** El sistema detectará desconexiones, tiempos de espera, mensajes inválidos y datos obsoletos en los enlaces de comunicación utilizados, distinguiendo funciones críticas y no críticas.
 - **Justificación:** Evitar comandos perdidos o supervisión incompleta por fallas de comunicación.
 - **Origen:** B2.4-D22.
+- **Decisiones B2.5 relacionadas:** B2.5-44; B2.5-45; B2.5-76.
 - **Decisiones relacionadas:** B2.3-D17; `DEC-GOB-024`.
 - **Dependencias:** RF-027.
 - **Riesgos relacionados:** HZ-014.
@@ -289,6 +303,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** El sistema detectará sobrecorriente, sobretensión y subtensión, considerará la sobretensión regenerativa durante el frenado y ejecutará la respuesta de protección aprobada; cuando el análisis lo exija, dispondrá de protecciones eléctricas independientes.
 - **Justificación:** Evitar daño eléctrico, térmico y condiciones peligrosas.
 - **Origen:** B2.4-D23; B2.4-D24.
+- **Decisiones B2.5 relacionadas:** B2.5-46 a B2.5-48; B2.5-76; B2.5-77.
 - **Decisiones relacionadas:** B2.3-D05; B2.3-D07; `DEC-GOB-024`.
 - **Dependencias:** RF-001; RF-003; RF-019.
 - **Riesgos relacionados:** HZ-007; HZ-009; HZ-010; HZ-019; FMEA-007.
@@ -303,6 +318,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** El sistema supervisará los riesgos térmicos del motor y de la electrónica de potencia, detectará sobretemperatura y ejecutará la respuesta de protección aprobada.
 - **Justificación:** Evitar daño térmico y degradación de componentes.
 - **Origen:** B2.4-D25.
+- **Decisiones B2.5 relacionadas:** B2.5-49; B2.5-50; B2.5-76; B2.5-77.
 - **Decisiones relacionadas:** B2.3-D05; `DEC-GOB-024`.
 - **Dependencias:** RF-001; RF-003.
 - **Riesgos relacionados:** HZ-012; FMEA-008.
@@ -317,6 +333,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** El sistema detectará bloqueo mecánico y pérdida de carga mediante indicadores eléctricos y mecánicos, los diferenciará de transitorios de arranque o carga y ejecutará la respuesta basada en riesgos.
 - **Justificación:** Evitar sobrecorriente, sobrevelocidad y daño mecánico.
 - **Origen:** B2.4-D26; B2.4-D27.
+- **Decisiones B2.5 relacionadas:** B2.5-51; B2.5-52; B2.5-76.
 - **Decisiones relacionadas:** B2.3-D05; `DEC-GOB-024`.
 - **Dependencias:** RF-011; RF-015.
 - **Riesgos relacionados:** HZ-007; HZ-008; FMEA-009.
@@ -331,6 +348,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** El sistema comparará la velocidad y aceleración medidas con los comandos y la dirección solicitada, detectará aceleración o inversión inesperadas y aplicará la respuesta correspondiente.
 - **Justificación:** Detectar pérdida de control o comandos incorrectos antes de que generen condiciones peligrosas.
 - **Origen:** B2.4-D28; B2.4-D29.
+- **Decisiones B2.5 relacionadas:** B2.5-53; B2.5-54; B2.5-76.
 - **Decisiones relacionadas:** B2.3-D05; `DEC-GOB-024`.
 - **Dependencias:** RF-007; RF-011.
 - **Riesgos relacionados:** HZ-005; HZ-006.
@@ -345,6 +363,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** El sistema supervisará la coherencia entre comandos, señales de control y comportamiento real, y detectará fallas de la etapa de potencia, incluyendo cortocircuitos, circuitos abiertos y conmutación incorrecta cuando sea observable.
 - **Justificación:** Detectar fallas que puedan producir movimiento no controlado o daño eléctrico.
 - **Origen:** B2.4-D30; B2.4-D31.
+- **Decisiones B2.5 relacionadas:** B2.5-55; B2.5-56; B2.5-76.
 - **Decisiones relacionadas:** B2.3-D05; B2.3-D07; `DEC-GOB-024`.
 - **Dependencias:** RF-011; RF-020.
 - **Riesgos relacionados:** HZ-015; FMEA-009.
@@ -359,6 +378,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** El sistema detectará fallas internas relacionadas con ejecución, memoria, temporización y recursos, y aplicará la respuesta correspondiente a su criticidad.
 - **Justificación:** Evitar que una falla del controlador elimine funciones de control o protección sin detección.
 - **Origen:** B2.4-D32.
+- **Decisiones B2.5 relacionadas:** B2.5-57; B2.5-58; B2.5-76.
 - **Decisiones relacionadas:** B2.3-D38; B2.3-D47; `DEC-GOB-024`.
 - **Dependencias:** RNF-005.
 - **Riesgos relacionados:** HZ-016; FMEA-010.
@@ -373,6 +393,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** El sistema detectará la pérdida de alimentación y, tras su recuperación, verificará las condiciones necesarias antes de permitir nuevamente el movimiento, conforme a la respuesta derivada del riesgo.
 - **Justificación:** Evitar reinicios y movimientos no deseados después de una interrupción.
 - **Origen:** B2.4-D19.
+- **Decisiones B2.5 relacionadas:** B2.5-59; B2.5-60; B2.5-76.
 - **Decisiones relacionadas:** B2.3-D11; B2.3-D51; `DEC-GOB-024`.
 - **Dependencias:** RF-001; RF-003; RF-022.
 - **Riesgos relacionados:** HZ-011; HZ-018; FMEA-012.
@@ -387,6 +408,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** El sistema permitirá el restablecimiento y reinicio solo después de verificar la eliminación de la falla, la presencia de condiciones seguras y la autorización requerida según el riesgo; registrará el evento.
 - **Justificación:** Evitar la reanudación con una falla presente o sin autorización.
 - **Origen:** B2.4-D18.
+- **Decisiones B2.5 relacionadas:** B2.5-61; B2.5-62; B2.5-77.
 - **Decisiones relacionadas:** B2.3-D11; B2.3-D51; `DEC-GOB-024`.
 - **Dependencias:** RF-001; RF-003; RF-021.
 - **Riesgos relacionados:** HZ-018; HZ-022.
@@ -401,6 +423,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** El sistema guardará configuraciones validadas, comprobará su integridad y conservará la configuración válida anterior para recuperación.
 - **Justificación:** Evitar la pérdida o corrupción de parámetros necesarios para una operación segura.
 - **Origen:** B2.4-D55.
+- **Decisiones B2.5 relacionadas:** B2.5-63; B2.5-64; B2.5-76.
 - **Decisiones relacionadas:** B2.3-D36; `DEC-GOB-026`.
 - **Dependencias:** RF-024; RNF-002.
 - **Riesgos relacionados:** HZ-017; FMEA-011.
@@ -415,6 +438,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** El sistema detectará configuraciones inválidas, recuperará una configuración válida cuando sea posible, verificará las condiciones de seguridad antes de habilitar y registrará el incidente.
 - **Justificación:** Evitar que una configuración inválida habilite el motor o impida la recuperación.
 - **Origen:** B2.4-D56.
+- **Decisiones B2.5 relacionadas:** B2.5-65; B2.5-66; B2.5-77.
 - **Decisiones relacionadas:** B2.3-D36; `DEC-GOB-026`.
 - **Dependencias:** RF-023; RF-001.
 - **Riesgos relacionados:** HZ-017; FMEA-011.
@@ -429,6 +453,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** El sistema clasificará los parámetros por criticidad, determinará cuáles pueden modificarse en operación y cuáles requieren parada y autorización adicional, verificará las condiciones operativas, confirmará la aplicación y permitirá la reversión cuando corresponda.
 - **Justificación:** Evitar cambios de parámetros que alteren el comportamiento seguro durante la operación.
 - **Origen:** B2.4-D57; B2.4-D59.
+- **Decisiones B2.5 relacionadas:** B2.5-67 a B2.5-69; B2.5-76; B2.5-77.
 - **Decisiones relacionadas:** B2.3-D14; B2.3-D15; `DEC-GOB-020`; `DEC-GOB-026`.
 - **Dependencias:** RF-026; RNF-004.
 - **Riesgos relacionados:** HZ-017; HZ-023.
@@ -443,6 +468,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** El sistema registrará los valores anteriores y nuevos, usuario, fecha, motivo, validación y resultado de cada cambio de configuración, permitiendo reconstruir el historial.
 - **Justificación:** Permitir la trazabilidad y el análisis de cambios que afecten el comportamiento del sistema.
 - **Origen:** B2.4-D58.
+- **Decisiones B2.5 relacionadas:** B2.5-70 a B2.5-72.
 - **Decisiones relacionadas:** B2.3-D39; B2.3-D42; `DEC-GOB-026`.
 - **Dependencias:** RF-025; RNF-003.
 - **Riesgos relacionados:** HZ-017; FMEA-011.
@@ -457,6 +483,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **Descripción verificable:** El sistema registrará eventos operativos, fallas, alarmas y activaciones de protección con referencia temporal, tipo, severidad, estado y causa cuando esté disponible.
 - **Justificación:** Permitir la reconstrucción de incidentes y la verificación del comportamiento de las protecciones.
 - **Origen:** B2.4-D42; B2.4-D43; B2.4-D56.
+- **Decisiones B2.5 relacionadas:** B2.5-73 a B2.5-75.
 - **Decisiones relacionadas:** B2.3-D06; B2.3-D09; B2.3-D39; `DEC-GOB-024`; `DEC-GOB-026`.
 - **Dependencias:** RF-003; RF-004; RF-026.
 - **Riesgos relacionados:** HZ-003; HZ-004; HZ-017.
@@ -468,35 +495,35 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 
 ## 7. Trazabilidad
 
-| Requisito | Decisiones B2.4 | Decisiones B2.3 | Peligros | Verificación |
-|---|---|---|---|---|
-| RF-001 | D39; D40 | B2.3-D25 | HZ-001; HZ-002; HZ-020; HZ-021 | Prueba e inspección |
-| RF-002 | D41 | B2.3-D25 | HZ-001; HZ-021 | Prueba e inspección |
-| RF-003 | D42 | B2.3-D07; B2.3-D25 | HZ-003; HZ-004 | Prueba |
-| RF-004 | D43 | B2.3-D25 | HZ-003 | Prueba |
-| RF-005 | D44 | B2.3-D31 | HZ-003; HZ-005; HZ-010 | Prueba |
-| RF-006 | D45 | B2.3-D31 | HZ-005; HZ-007 | Prueba |
-| RF-007 | D46 | B2.3-D31; B2.3-D33 | HZ-004; HZ-008 | Prueba |
-| RF-008 | D47 | B2.3-D34 | HZ-004 | Prueba |
-| RF-009 | D48; D54 | B2.3-D26; B2.3-D35 | HZ-004 | Análisis y prueba |
-| RF-010 | D49 | B2.3-D27 | HZ-004 | Prueba |
-| RF-011 | D50 | B2.3-D28; B2.3-D29 | HZ-013 | Prueba |
-| RF-012 | D20 | B2.3-D30 | HZ-013; HZ-004 | Simulación y prueba |
-| RF-013 | D21 | B2.3-D05; B2.3-D30 | HZ-013 | Prueba |
-| RF-014 | D22 | B2.3-D17 | HZ-014 | Prueba |
-| RF-015 | D23; D24 | B2.3-D05; B2.3-D07 | HZ-007; HZ-009; HZ-010; HZ-019 | Análisis y prueba |
-| RF-016 | D25 | B2.3-D05 | HZ-012 | Análisis y prueba |
-| RF-017 | D26; D27 | B2.3-D05 | HZ-007; HZ-008 | Simulación y prueba |
-| RF-018 | D28; D29 | B2.3-D05 | HZ-005; HZ-006 | Simulación y prueba |
-| RF-019 | D30; D31 | B2.3-D05; B2.3-D07 | HZ-015 | Análisis y prueba |
-| RF-020 | D32 | B2.3-D38; B2.3-D47 | HZ-016 | Análisis y prueba |
-| RF-021 | D19 | B2.3-D11; B2.3-D51 | HZ-011; HZ-018 | Simulación y prueba |
-| RF-022 | D18 | B2.3-D11; B2.3-D51 | HZ-018; HZ-022 | Prueba |
-| RF-023 | D55 | B2.3-D36 | HZ-017 | Inspección y prueba |
-| RF-024 | D56 | B2.3-D36 | HZ-017 | Inspección y prueba |
-| RF-025 | D57; D59 | B2.3-D14; B2.3-D15 | HZ-017; HZ-023 | Inspección y prueba |
-| RF-026 | D58 | B2.3-D39; B2.3-D42 | HZ-017 | Inspección |
-| RF-027 | D42; D43; D56 | B2.3-D06; B2.3-D09; B2.3-D39 | HZ-003; HZ-004; HZ-017 | Inspección y prueba |
+| Requisito | Decisiones B2.4 | Decisiones B2.3 | Peligros | Verificación | Decisiones B2.5 |
+|---|---|---|---|---|---|
+| RF-001 | D39; D40 | B2.3-D25 | HZ-001; HZ-002; HZ-020; HZ-021 | Prueba e inspección | B2.5-01 a B2.5-10; B2.5-76; B2.5-77 |
+| RF-002 | D41 | B2.3-D25 | HZ-001; HZ-021 | Prueba e inspección | B2.5-11 a B2.5-19; B2.5-76 |
+| RF-003 | D42 | B2.3-D07; B2.3-D25 | HZ-003; HZ-004 | Prueba | B2.5-20 a B2.5-22; B2.5-76; B2.5-77 |
+| RF-004 | D43 | B2.3-D25 | HZ-003 | Prueba | B2.5-23; B2.5-24; B2.5-76 |
+| RF-005 | D44 | B2.3-D31 | HZ-003; HZ-005; HZ-010 | Prueba | B2.5-25; B2.5-26; B2.5-76 |
+| RF-006 | D45 | B2.3-D31 | HZ-005; HZ-007 | Prueba | B2.5-27; B2.5-28; B2.5-76 |
+| RF-007 | D46 | B2.3-D31; B2.3-D33 | HZ-004; HZ-008 | Prueba | B2.5-29; B2.5-30; B2.5-76 |
+| RF-008 | D47 | B2.3-D34 | HZ-004 | Prueba | B2.5-31; B2.5-32; B2.5-76 |
+| RF-009 | D48; D54 | B2.3-D26; B2.3-D35 | HZ-004 | Análisis y prueba | B2.5-33 a B2.5-35; B2.5-76 |
+| RF-010 | D49 | B2.3-D27 | HZ-004 | Prueba | B2.5-36; B2.5-37; B2.5-76 |
+| RF-011 | D50 | B2.3-D28; B2.3-D29 | HZ-013 | Prueba | B2.5-38; B2.5-39; B2.5-76 |
+| RF-012 | D20 | B2.3-D30 | HZ-013; HZ-004 | Simulación y prueba | B2.5-40; B2.5-41; B2.5-76 |
+| RF-013 | D21 | B2.3-D05; B2.3-D30 | HZ-013 | Prueba | B2.5-42; B2.5-43; B2.5-76 |
+| RF-014 | D22 | B2.3-D17 | HZ-014 | Prueba | B2.5-44; B2.5-45; B2.5-76 |
+| RF-015 | D23; D24 | B2.3-D05; B2.3-D07 | HZ-007; HZ-009; HZ-010; HZ-019 | Análisis y prueba | B2.5-46 a B2.5-48; B2.5-76; B2.5-77 |
+| RF-016 | D25 | B2.3-D05 | HZ-012 | Análisis y prueba | B2.5-49; B2.5-50; B2.5-76; B2.5-77 |
+| RF-017 | D26; D27 | B2.3-D05 | HZ-007; HZ-008 | Simulación y prueba | B2.5-51; B2.5-52; B2.5-76 |
+| RF-018 | D28; D29 | B2.3-D05 | HZ-005; HZ-006 | Simulación y prueba | B2.5-53; B2.5-54; B2.5-76 |
+| RF-019 | D30; D31 | B2.3-D05; B2.3-D07 | HZ-015 | Análisis y prueba | B2.5-55; B2.5-56; B2.5-76 |
+| RF-020 | D32 | B2.3-D38; B2.3-D47 | HZ-016 | Análisis y prueba | B2.5-57; B2.5-58; B2.5-76 |
+| RF-021 | D19 | B2.3-D11; B2.3-D51 | HZ-011; HZ-018 | Simulación y prueba | B2.5-59; B2.5-60; B2.5-76 |
+| RF-022 | D18 | B2.3-D11; B2.3-D51 | HZ-018; HZ-022 | Prueba | B2.5-61; B2.5-62; B2.5-77 |
+| RF-023 | D55 | B2.3-D36 | HZ-017 | Inspección y prueba | B2.5-63; B2.5-64; B2.5-76 |
+| RF-024 | D56 | B2.3-D36 | HZ-017 | Inspección y prueba | B2.5-65; B2.5-66; B2.5-77 |
+| RF-025 | D57; D59 | B2.3-D14; B2.3-D15 | HZ-017; HZ-023 | Inspección y prueba | B2.5-67 a B2.5-69; B2.5-76; B2.5-77 |
+| RF-026 | D58 | B2.3-D39; B2.3-D42 | HZ-017 | Inspección | B2.5-70 a B2.5-72 |
+| RF-027 | D42; D43; D56 | B2.3-D06; B2.3-D09; B2.3-D39 | HZ-003; HZ-004; HZ-017 | Inspección y prueba | B2.5-73 a B2.5-75 |
 
 ## 8. Pendientes
 
@@ -504,6 +531,8 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - Las prioridades no están determinadas.
 - Los valores cuantitativos y tolerancias no están definidos.
 - Varios criterios de aceptación están incompletos y por ello no se declaran verificables.
+- B2.5 clasificó 6 de los 27 RF como listos para revisión formal (RF-001, RF-002, RF-022, RF-023, RF-024 y RF-026) y 21 como bloqueados por datos técnicos (RF-003–RF-021, RF-025 y RF-027).
+- Ningún requisito fue aprobado. La aprobación, incluso de los clasificados como listos, requiere acto expreso del responsable del proyecto y el cumplimiento de B2.5-76 y B2.5-77 cuando corresponda.
 - No existe línea base de requisitos funcionales.
 - La aprobación corresponde al responsable del proyecto.
 
@@ -521,6 +550,7 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - `docs/03-seguridad-industrial/analisis-riesgos.md`
 - `docs/06-decisiones/consolidacion-decisiones-B2.3.md`
 - `docs/06-decisiones/consolidacion-decisiones-B2.4.md`
+- `docs/06-decisiones/consolidacion-decisiones-B2.5.md`
 - `docs/06-decisiones/registro-decisiones.md`
 - `docs/06-decisiones/pendientes.md`
 
@@ -529,3 +559,4 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **0.1 — 2026-10-19 — B2.1:** estructura inicial del registro de requisitos funcionales. Sin requisitos definidos.
 - **0.1 — 2026-10-19 — B2.1.1:** aprobación de la estructura y de la línea base de gestión de requisitos (DEC-GOB-010 a DEC-GOB-015).
 - **0.2 — 2026-10-20 — B2.4:** incorporación de 27 requisitos funcionales candidatos, trazabilidad a D01–D60 y al análisis preliminar de riesgos. Ningún requisito aprobado.
+- **0.3 — 2026-12-06 — B2.5:** incorporación de la trazabilidad B2.5-01 a B2.5-79, clasificación de los 27 candidatos y actualización de la tabla de trazabilidad. Ningún requisito aprobado.
