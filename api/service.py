@@ -14,6 +14,9 @@ import controlcore_core
 from history_acquisition import HistoryAcquisition
 from history_store import InMemoryHistoryStore, PostgresHistoryStore
 from persistence import PostgresStore
+from report_contract import catalog as report_catalog_contract
+from report_contract import templates as report_templates_contract
+from report_engine import build_report
 from spatial_contract import (
     SpatialValidationError,
     export_bundle,
@@ -386,6 +389,8 @@ class RuntimeService:
         session_id: str | None = None,
         start_ns: int | None = None,
         end_ns: int | None = None,
+        start_wall: str | None = None,
+        end_wall: str | None = None,
         statuses: list[str] | None = None,
         limit: int = 500,
         cursor: str | None = None,
@@ -399,6 +404,8 @@ class RuntimeService:
             session_id=session_id,
             start_ns=start_ns,
             end_ns=end_ns,
+            start_wall=start_wall,
+            end_wall=end_wall,
             statuses=statuses,
             limit=max(1, min(limit, 5000)),
             cursor=cursor,
@@ -415,6 +422,8 @@ class RuntimeService:
         session_id: str | None = None,
         start_ns: int | None = None,
         end_ns: int | None = None,
+        start_wall: str | None = None,
+        end_wall: str | None = None,
         limit: int = 500,
     ) -> dict[str, Any]:
         scope = installation_id or self.history.installation_id
@@ -425,6 +434,8 @@ class RuntimeService:
             session_id=session_id,
             start_ns=start_ns,
             end_ns=end_ns,
+            start_wall=start_wall,
+            end_wall=end_wall,
             limit=max(1, min(limit, 5000)),
         )
         page["records"] = [_history_json(record) for record in page["records"]]
@@ -438,6 +449,8 @@ class RuntimeService:
         session_id: str | None = None,
         start_ns: int | None = None,
         end_ns: int | None = None,
+        start_wall: str | None = None,
+        end_wall: str | None = None,
         event_type: str | None = None,
         severity: str | None = None,
         limit: int = 500,
@@ -449,6 +462,8 @@ class RuntimeService:
             session_id=session_id,
             start_ns=start_ns,
             end_ns=end_ns,
+            start_wall=start_wall,
+            end_wall=end_wall,
             event_type=event_type,
             severity=severity,
             limit=max(1, min(limit, 5000)),
@@ -487,6 +502,60 @@ class RuntimeService:
             archive_dir=archive_dir,
             installation_id=self.history.installation_id,
         )
+
+    # ---- B40.2: informes y consultas -------------------------------------
+    def report_catalog(self) -> list[dict[str, Any]]:
+        return report_catalog_contract()
+
+    def report_templates(self) -> list[dict[str, Any]]:
+        return report_templates_contract()
+
+    def resolve_spatial_scope(self, spatial_id: str) -> dict[str, Any]:
+        try:
+            record = self.spatial_get(spatial_id)
+        except Exception:
+            return {}
+        if not record:
+            return {}
+        document = record.get("document", {})
+        assets: set[str] = set()
+        for binding in document.get("bindings", {}).get("equipment", []):
+            role = str(binding.get("role", ""))
+            functional_id = str(binding.get("functional_id", ""))
+            if role in ("motor", "drive"):
+                assets.add(self.history.asset_id)
+            elif functional_id:
+                assets.add(functional_id)
+        return {
+            "installation_id": self.history.installation_id,
+            "asset_ids": sorted(assets),
+        }
+
+    def report_preview(self, request: dict[str, Any], actor: str = "api") -> dict[str, Any]:
+        return build_report(
+            self.history_store,
+            request,
+            actor=actor,
+            spatial_resolver=self.resolve_spatial_scope,
+        )
+
+    def report_archive(self, document: dict[str, Any], actor: str, reason: str = "") -> dict[str, Any]:
+        return self.history_store.save_report(document, actor=actor, reason=reason)
+
+    def report_list(self, installation_id: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
+        scope = installation_id or self.history.installation_id
+        return [_history_json(item) for item in self.history_store.list_reports(scope, max(1, min(limit, 500)))]
+
+    def report_get(self, report_id: str, revision: int) -> dict[str, Any] | None:
+        record = self.history_store.get_report(report_id, revision)
+        if record is None:
+            return None
+        payload = record.get("payload", record.get("document"))
+        if isinstance(payload, (bytes, str)):
+            import json
+
+            payload = json.loads(payload)
+        return _history_json({"report_id": report_id, "revision": revision, "content_hash": record.get("content_hash", ""), "document": payload})
 
     def family_catalog(self) -> list[dict[str, Any]]:
         with self.lock:

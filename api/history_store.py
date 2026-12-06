@@ -13,7 +13,11 @@ import os
 from pathlib import Path
 from typing import Any
 
+from datetime import datetime
+from decimal import Decimal, InvalidOperation
+
 from history_contract import (
+    bucket_start,
     coverage_record,
     decimal_text,
     digest,
@@ -22,6 +26,58 @@ from history_contract import (
     validate_session,
     validate_state_interval,
 )
+
+
+def _stats(values: list[Decimal]) -> dict[str, str | int | None]:
+    if not values:
+        return {"count": 0, "minimum": None, "maximum": None, "mean": None, "p50": None, "p95": None}
+    ordered = sorted(values)
+    total = sum(ordered, Decimal("0"))
+    middle = len(ordered) // 2
+    if len(ordered) % 2:
+        p50 = ordered[middle]
+    else:
+        p50 = (ordered[middle - 1] + ordered[middle]) / Decimal("2")
+    index = min(len(ordered) - 1, max(0, int(round((len(ordered) - 1) * 0.95))))
+    return {
+        "count": len(ordered),
+        "minimum": decimal_text(ordered[0]),
+        "maximum": decimal_text(ordered[-1]),
+        "mean": decimal_text(total / Decimal(len(ordered))),
+        "p50": decimal_text(p50),
+        "p95": decimal_text(ordered[index]),
+    }
+
+
+def _interval_wall_ok(item: dict[str, Any], start_wall: str | None, end_wall: str | None) -> bool:
+    if start_wall is None and end_wall is None:
+        return True
+    try:
+        start = datetime.fromisoformat(str(item["start_at"]).replace("Z", "+00:00"))
+        end = datetime.fromisoformat(str(item["end_at"]).replace("Z", "+00:00"))
+        left = datetime.fromisoformat(start_wall.replace("Z", "+00:00")) if start_wall else None
+        right = datetime.fromisoformat(end_wall.replace("Z", "+00:00")) if end_wall else None
+    except (KeyError, ValueError):
+        return False
+    if left is not None and end <= left:
+        return False
+    if right is not None and start >= right:
+        return False
+    return True
+
+
+def _wall_ok(value: Any, start_wall: str | None, end_wall: str | None) -> bool:
+    if start_wall is None and end_wall is None:
+        return True
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if start_wall is not None and parsed < datetime.fromisoformat(start_wall.replace("Z", "+00:00")):
+        return False
+    if end_wall is not None and parsed >= datetime.fromisoformat(end_wall.replace("Z", "+00:00")):
+        return False
+    return True
 
 try:  # pragma: no cover - dependency availability is environment specific
     import psycopg
@@ -191,6 +247,8 @@ CREATE INDEX IF NOT EXISTS report_export_report
 def _normalize(value: Any) -> Any:
     if isinstance(value, bytes):
         return value.decode("utf-8", errors="replace")
+    if isinstance(value, datetime):
+        return value.isoformat()
     if isinstance(value, dict):
         return {key: _normalize(item) for key, item in value.items()}
     if isinstance(value, (list, tuple)):
@@ -337,6 +395,8 @@ class InMemoryHistoryStore:
         session_id: str | None = None,
         start_ns: int | None = None,
         end_ns: int | None = None,
+        start_wall: str | None = None,
+        end_wall: str | None = None,
         statuses: list[str] | None = None,
         limit: int = 500,
         cursor: str | None = None,
@@ -353,6 +413,7 @@ class InMemoryHistoryStore:
             statuses=statuses,
             time_key="time_ns",
         )
+        records = [item for item in records if _wall_ok(item.get("wall_time"), start_wall, end_wall)]
         offset = 0
         if cursor:
             try:
@@ -377,6 +438,8 @@ class InMemoryHistoryStore:
         session_id: str | None = None,
         start_ns: int | None = None,
         end_ns: int | None = None,
+        start_wall: str | None = None,
+        end_wall: str | None = None,
         limit: int = 500,
     ) -> dict[str, Any]:
         records = self._filtered(
@@ -392,6 +455,7 @@ class InMemoryHistoryStore:
             time_key="start_ns",
         )
         records = [item for item in records if end_ns is None or int(item["start_ns"]) < end_ns]
+        records = [item for item in records if _interval_wall_ok(item, start_wall, end_wall)]
         return {"records": records[:limit], "truncated": len(records) > limit, "total_known": len(records)}
 
     def query_events(
@@ -402,6 +466,8 @@ class InMemoryHistoryStore:
         session_id: str | None = None,
         start_ns: int | None = None,
         end_ns: int | None = None,
+        start_wall: str | None = None,
+        end_wall: str | None = None,
         event_type: str | None = None,
         severity: str | None = None,
         limit: int = 500,
@@ -422,9 +488,153 @@ class InMemoryHistoryStore:
                 continue
             if severity and event.get("severity") != severity:
                 continue
+            if not _wall_ok(event.get("wall_time"), start_wall, end_wall):
+                continue
             records.append(event)
         records.sort(key=lambda item: (int(item.get("time_ns", 0)), int(item.get("id", 0))))
         return {"records": records[:limit], "truncated": len(records) > limit, "total_known": len(records)}
+
+    def sample_statistics(
+        self,
+        *,
+        installation_id: str,
+        asset_ids: list[str] | None,
+        magnitudes: list[str],
+        start_wall: str,
+        end_wall: str,
+        session_id: str | None = None,
+    ) -> dict[str, dict[str, Any]]:
+        selected = [
+            item
+            for item in self.samples
+            if item.get("installation_id") == installation_id
+            and (not asset_ids or item.get("asset_id") in asset_ids)
+            and (not session_id or item.get("session_id") == session_id)
+            and item.get("magnitude") in magnitudes
+            and _wall_ok(item.get("wall_time"), start_wall, end_wall)
+        ]
+        result: dict[str, dict[str, Any]] = {}
+        for magnitude in magnitudes:
+            rows = [item for item in selected if item.get("magnitude") == magnitude]
+            valid = [item for item in rows if item.get("sample_status") == "valid" and item.get("value") is not None]
+            values = [Decimal(str(item["value"])) for item in valid]
+            stats = _stats(values)
+            total = len(rows)
+            count = len(valid)
+            modes = [str(item.get("data_mode", "desconocido")) for item in rows]
+            mode = max(set(modes), key=modes.count) if modes else "desconocido"
+            result[magnitude] = {
+                "total": total,
+                "valid": count,
+                "stale": sum(1 for item in rows if item.get("sample_status") == "stale"),
+                "invalid": sum(1 for item in rows if item.get("sample_status") == "invalid"),
+                "absent": sum(1 for item in rows if item.get("sample_status") == "absent"),
+                "coverage": decimal_text(Decimal(count) / Decimal(total)) if total else None,
+                "quality": "valida" if total and count == total else ("parcial" if count else "no_valida"),
+                "data_mode": mode,
+                **stats,
+            }
+        return result
+
+    def sample_series(
+        self,
+        *,
+        installation_id: str,
+        asset_ids: list[str] | None,
+        magnitudes: list[str],
+        start_wall: str,
+        end_wall: str,
+        granularity: str,
+        timezone_name: str,
+        method: str = "mean",
+    ) -> list[dict[str, Any]]:
+        grouped: dict[tuple[str, str], list[dict[str, Any]]] = {}
+        for item in self.samples:
+            if item.get("installation_id") != installation_id:
+                continue
+            if asset_ids and item.get("asset_id") not in asset_ids:
+                continue
+            if item.get("magnitude") not in magnitudes:
+                continue
+            if not _wall_ok(item.get("wall_time"), start_wall, end_wall):
+                continue
+            try:
+                parsed = datetime.fromisoformat(str(item["wall_time"]).replace("Z", "+00:00"))
+            except ValueError:
+                continue
+            bucket = bucket_start(parsed, granularity, timezone_name).isoformat()
+            grouped.setdefault((str(item["magnitude"]), bucket), []).append(item)
+        output = []
+        for (magnitude, bucket), rows in sorted(grouped.items()):
+            valid = [Decimal(str(item["value"])) for item in rows if item.get("sample_status") == "valid" and item.get("value") is not None]
+            if not valid:
+                value = None
+            elif method == "sum":
+                value = decimal_text(sum(valid, Decimal("0")))
+            elif method == "max":
+                value = decimal_text(max(valid))
+            elif method == "min":
+                value = decimal_text(min(valid))
+            elif method == "count":
+                value = str(len(valid))
+            else:
+                value = decimal_text(sum(valid, Decimal("0")) / Decimal(len(valid)))
+            output.append(
+                {
+                    "magnitude": magnitude,
+                    "bucket_start": bucket,
+                    "value": value,
+                    "count": len(valid),
+                    "coverage": decimal_text(Decimal(len(valid)) / Decimal(len(rows))) if rows else None,
+                    "quality": "valida" if rows and len(valid) == len(rows) else ("parcial" if valid else "no_valida"),
+                }
+            )
+        return output
+
+    def paired_power(
+        self,
+        *,
+        installation_id: str,
+        asset_ids: list[str] | None,
+        start_wall: str,
+        end_wall: str,
+    ) -> list[dict[str, Any]]:
+        current = {
+            (item["asset_id"], int(item["time_ns"])): item
+            for item in self.samples
+            if item.get("installation_id") == installation_id
+            and item.get("magnitude") == "current_a"
+            and item.get("sample_status") == "valid"
+            and item.get("value") is not None
+            and _wall_ok(item.get("wall_time"), start_wall, end_wall)
+            and (not asset_ids or item.get("asset_id") in asset_ids)
+        }
+        voltage = {
+            (item["asset_id"], int(item["time_ns"])): item
+            for item in self.samples
+            if item.get("installation_id") == installation_id
+            and item.get("magnitude") == "bus_voltage_v"
+            and item.get("sample_status") == "valid"
+            and item.get("value") is not None
+            and _wall_ok(item.get("wall_time"), start_wall, end_wall)
+            and (not asset_ids or item.get("asset_id") in asset_ids)
+        }
+        output = []
+        for key in sorted(set(current) & set(voltage)):
+            amp = Decimal(str(current[key]["value"]))
+            volt = Decimal(str(voltage[key]["value"]))
+            output.append(
+                {
+                    "asset_id": key[0],
+                    "time_ns": key[1],
+                    "wall_time": current[key]["wall_time"],
+                    "power_w": decimal_text(volt * amp),
+                    "voltage_v": decimal_text(volt),
+                    "current_a": decimal_text(amp),
+                    "data_mode": current[key].get("data_mode", "desconocido"),
+                }
+            )
+        return output
 
     def query_gaps(
         self,
@@ -792,6 +1002,8 @@ class PostgresHistoryStore:
         session_id: str | None = None,
         start_ns: int | None = None,
         end_ns: int | None = None,
+        start_wall: str | None = None,
+        end_wall: str | None = None,
         statuses: list[str] | None = None,
         limit: int = 500,
         cursor: str | None = None,
@@ -816,6 +1028,12 @@ class PostgresHistoryStore:
         if end_ns is not None:
             where.append("time_ns < %s")
             params.append(int(end_ns))
+        if start_wall is not None:
+            where.append("wall_time >= %s")
+            params.append(start_wall)
+        if end_wall is not None:
+            where.append("wall_time < %s")
+            params.append(end_wall)
         if statuses:
             where.append("sample_status = ANY(%s)")
             params.append(statuses)
@@ -843,6 +1061,8 @@ class PostgresHistoryStore:
         session_id: str | None = None,
         start_ns: int | None = None,
         end_ns: int | None = None,
+        start_wall: str | None = None,
+        end_wall: str | None = None,
         limit: int = 500,
     ) -> dict[str, Any]:
         where = ["installation_id=%s", "end_ns > %s"]
@@ -859,6 +1079,12 @@ class PostgresHistoryStore:
         if end_ns is not None:
             where.append("start_ns < %s")
             params.append(int(end_ns))
+        if start_wall is not None:
+            where.append("end_at > %s")
+            params.append(start_wall)
+        if end_wall is not None:
+            where.append("start_at < %s")
+            params.append(end_wall)
         records = self._select("history_state_interval", where, params, order="start_ns, id", limit=limit + 1)
         truncated = len(records) > limit
         return {"records": records[:limit], "truncated": truncated, "total_known": None}
@@ -871,6 +1097,8 @@ class PostgresHistoryStore:
         session_id: str | None = None,
         start_ns: int | None = None,
         end_ns: int | None = None,
+        start_wall: str | None = None,
+        end_wall: str | None = None,
         event_type: str | None = None,
         severity: str | None = None,
         limit: int = 500,
@@ -889,6 +1117,12 @@ class PostgresHistoryStore:
         if end_ns is not None:
             where.append("time_ns < %s")
             params.append(int(end_ns))
+        if start_wall is not None:
+            where.append("wall_time >= %s")
+            params.append(start_wall)
+        if end_wall is not None:
+            where.append("wall_time < %s")
+            params.append(end_wall)
         if event_type:
             where.append("event_type=%s")
             params.append(event_type)
@@ -898,6 +1132,171 @@ class PostgresHistoryStore:
         records = self._select("history_event_projection", where, params, order="time_ns, id", limit=limit + 1)
         truncated = len(records) > limit
         return {"records": records[:limit], "truncated": truncated, "total_known": None}
+
+    def sample_statistics(
+        self,
+        *,
+        installation_id: str,
+        asset_ids: list[str] | None,
+        magnitudes: list[str],
+        start_wall: str,
+        end_wall: str,
+        session_id: str | None = None,
+    ) -> dict[str, dict[str, Any]]:
+        where = ["installation_id=%s", "wall_time >= %s", "wall_time < %s", "magnitude = ANY(%s)"]
+        params: list[Any] = [installation_id, start_wall, end_wall, magnitudes]
+        if asset_ids:
+            where.append("asset_id = ANY(%s)")
+            params.append(asset_ids)
+        if session_id:
+            where.append("session_id=%s")
+            params.append(session_id)
+        sql = f"""
+            SELECT magnitude,
+                   count(*) AS total,
+                   count(*) FILTER (WHERE sample_status = 'valid') AS valid,
+                   count(*) FILTER (WHERE sample_status = 'stale') AS stale,
+                   count(*) FILTER (WHERE sample_status = 'invalid') AS invalid,
+                   count(*) FILTER (WHERE sample_status = 'absent') AS absent,
+                   min(value::numeric) FILTER (WHERE sample_status = 'valid') AS minimum,
+                   max(value::numeric) FILTER (WHERE sample_status = 'valid') AS maximum,
+                   avg(value::numeric) FILTER (WHERE sample_status = 'valid') AS mean,
+                   percentile_cont(0.5) WITHIN GROUP (ORDER BY value::numeric)
+                       FILTER (WHERE sample_status = 'valid') AS p50,
+                   percentile_cont(0.95) WITHIN GROUP (ORDER BY value::numeric)
+                       FILTER (WHERE sample_status = 'valid') AS p95,
+                   mode() WITHIN GROUP (ORDER BY data_mode) AS data_mode
+            FROM history_sample
+            WHERE {' AND '.join(where)}
+            GROUP BY magnitude
+        """
+        with self._connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(sql, params)
+                rows = cursor.fetchall()
+        result: dict[str, dict[str, Any]] = {}
+        for row in rows:
+            total = int(row["total"])
+            count = int(row["valid"])
+            result[str(row["magnitude"])] = {
+                "total": total,
+                "valid": count,
+                "stale": int(row["stale"]),
+                "invalid": int(row["invalid"]),
+                "absent": int(row["absent"]),
+                "coverage": decimal_text(Decimal(count) / Decimal(total)) if total else None,
+                "quality": "valida" if total and count == total else ("parcial" if count else "no_valida"),
+                "data_mode": str(row["data_mode"] or "desconocido"),
+                "count": count,
+                "minimum": decimal_text(row["minimum"]),
+                "maximum": decimal_text(row["maximum"]),
+                "mean": decimal_text(row["mean"]),
+                "p50": decimal_text(row["p50"]),
+                "p95": decimal_text(row["p95"]),
+            }
+        return result
+
+    def sample_series(
+        self,
+        *,
+        installation_id: str,
+        asset_ids: list[str] | None,
+        magnitudes: list[str],
+        start_wall: str,
+        end_wall: str,
+        granularity: str,
+        timezone_name: str,
+        method: str = "mean",
+    ) -> list[dict[str, Any]]:
+        method_sql = {
+            "sum": "sum(value::numeric)",
+            "max": "max(value::numeric)",
+            "min": "min(value::numeric)",
+            "count": "count(*)",
+            "mean": "avg(value::numeric)",
+        }.get(method, "avg(value::numeric)")
+        where = ["installation_id=%s", "wall_time >= %s", "wall_time < %s", "magnitude = ANY(%s)"]
+        params: list[Any] = [installation_id, start_wall, end_wall, magnitudes]
+        if asset_ids:
+            where.append("asset_id = ANY(%s)")
+            params.append(asset_ids)
+        sql = f"""
+            SELECT magnitude,
+                   date_trunc(%s, wall_time AT TIME ZONE %s) AT TIME ZONE %s AS bucket_start,
+                   {method_sql} FILTER (WHERE sample_status = 'valid') AS value,
+                   count(*) FILTER (WHERE sample_status = 'valid') AS valid,
+                   count(*) AS total
+            FROM history_sample
+            WHERE {' AND '.join(where)}
+            GROUP BY magnitude, bucket_start
+            ORDER BY bucket_start, magnitude
+        """
+        with self._connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(sql, [granularity, timezone_name, timezone_name, *params])
+                rows = cursor.fetchall()
+        return [
+            {
+                "magnitude": str(row["magnitude"]),
+                "bucket_start": row["bucket_start"].isoformat() if hasattr(row["bucket_start"], "isoformat") else str(row["bucket_start"]),
+                "value": decimal_text(row["value"]),
+                "count": int(row["valid"]),
+                "coverage": decimal_text(Decimal(int(row["valid"])) / Decimal(int(row["total"]))) if int(row["total"]) else None,
+                "quality": "valida" if int(row["total"]) and int(row["valid"]) == int(row["total"]) else ("parcial" if int(row["valid"]) else "no_valida"),
+            }
+            for row in rows
+        ]
+
+    def paired_power(
+        self,
+        *,
+        installation_id: str,
+        asset_ids: list[str] | None,
+        start_wall: str,
+        end_wall: str,
+    ) -> list[dict[str, Any]]:
+        where = [
+            "a.installation_id=%s",
+            "a.wall_time >= %s",
+            "a.wall_time < %s",
+            "a.magnitude='current_a'",
+            "b.magnitude='bus_voltage_v'",
+            "a.sample_status='valid'",
+            "b.sample_status='valid'",
+        ]
+        params: list[Any] = [installation_id, start_wall, end_wall]
+        if asset_ids:
+            where.append("a.asset_id = ANY(%s)")
+            params.append(asset_ids)
+        sql = f"""
+            SELECT a.asset_id, a.time_ns, a.wall_time,
+                   (b.value::numeric * a.value::numeric) AS power_w,
+                   b.value::numeric AS voltage_v,
+                   a.value::numeric AS current_a,
+                   a.data_mode AS data_mode
+            FROM history_sample a
+            JOIN history_sample b
+              ON a.asset_id = b.asset_id AND a.time_ns = b.time_ns
+            WHERE {' AND '.join(where)}
+            ORDER BY a.time_ns, a.asset_id
+            LIMIT 50000
+        """
+        with self._connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(sql, params)
+                rows = cursor.fetchall()
+        return [
+            {
+                "asset_id": str(row["asset_id"]),
+                "time_ns": int(row["time_ns"]),
+                "wall_time": row["wall_time"].isoformat() if hasattr(row["wall_time"], "isoformat") else str(row["wall_time"]),
+                "power_w": decimal_text(row["power_w"]),
+                "voltage_v": decimal_text(row["voltage_v"]),
+                "current_a": decimal_text(row["current_a"]),
+                "data_mode": str(row["data_mode"]),
+            }
+            for row in rows
+        ]
 
     def query_gaps(
         self,

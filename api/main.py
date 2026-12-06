@@ -39,6 +39,7 @@ from security import (
     require_role,
     user_directory,
 )
+from report_contract import ReportValidationError, validate_report
 from service import RuntimeService
 from spatial_contract import SpatialConflict, SpatialValidationError
 
@@ -142,6 +143,19 @@ class LabFaultRequest(BaseModel):
 
 class HistoryArchiveRequest(BaseModel):
     before_ns: int
+    reason: str = ""
+
+
+class ReportPreviewRequest(BaseModel):
+    families: list[str] = Field(default_factory=list)
+    scope: dict[str, Any]
+    period: dict[str, Any]
+    options: dict[str, Any] = Field(default_factory=dict)
+    template: str | dict[str, Any] | None = None
+
+
+class ReportArchiveRequest(BaseModel):
+    document: dict[str, Any]
     reason: str = ""
 
 
@@ -714,14 +728,19 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
             raise HTTPException(status_code=503, detail={"code": "SPATIAL_UNAVAILABLE", "message": str(error)}) from error
 
     # ---- B40.1: históricos ------------------------------------------------
-    def _bounds(start: str | None, end: str | None, start_ns: int | None, end_ns: int | None) -> tuple[int | None, int | None]:
+    def _bounds(
+        start: str | None,
+        end: str | None,
+        start_ns: int | None,
+        end_ns: int | None,
+    ) -> tuple[str | None, str | None, int | None, int | None]:
         if start_ns is not None or end_ns is not None:
-            return start_ns, end_ns
+            return None, None, start_ns, end_ns
         if start is None and end is None:
-            return None, None
+            return None, None, None, None
         from datetime import datetime
 
-        def parse(value: str | None) -> int | None:
+        def parse(value: str | None) -> str | None:
             if value is None:
                 return None
             parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
@@ -730,9 +749,9 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
                     status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                     detail={"code": "HISTORY_INSTANT_INVALID", "message": "offset required"},
                 )
-            return int(parsed.timestamp() * 1_000_000_000)
+            return parsed.isoformat()
 
-        return parse(start), parse(end)
+        return parse(start), parse(end), None, None
 
     @app.get("/api/v1/history/status")
     def history_status(
@@ -766,7 +785,7 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         cursor: str | None = None,
         session: dict[str, Any] = Depends(require_role("operator")),
     ) -> dict[str, Any]:
-        start_value, end_value = _bounds(start, end, start_ns, end_ns)
+        start_wall, end_wall, start_value, end_value = _bounds(start, end, start_ns, end_ns)
         return current_service(request).history_samples(
             installation_id=installation_id,
             asset_ids=asset_id,
@@ -775,6 +794,8 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
             session_id=session_id,
             start_ns=start_value,
             end_ns=end_value,
+            start_wall=start_wall,
+            end_wall=end_wall,
             statuses=status_filter,
             limit=limit,
             cursor=cursor,
@@ -794,7 +815,7 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         limit: int = 500,
         session: dict[str, Any] = Depends(require_role("operator")),
     ) -> dict[str, Any]:
-        start_value, end_value = _bounds(start, end, start_ns, end_ns)
+        start_wall, end_wall, start_value, end_value = _bounds(start, end, start_ns, end_ns)
         return current_service(request).history_states(
             installation_id=installation_id,
             asset_ids=asset_id,
@@ -802,6 +823,8 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
             session_id=session_id,
             start_ns=start_value,
             end_ns=end_value,
+            start_wall=start_wall,
+            end_wall=end_wall,
             limit=limit,
         )
 
@@ -820,13 +843,15 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         limit: int = 500,
         session: dict[str, Any] = Depends(require_role("operator")),
     ) -> dict[str, Any]:
-        start_value, end_value = _bounds(start, end, start_ns, end_ns)
+        start_wall, end_wall, start_value, end_value = _bounds(start, end, start_ns, end_ns)
         return current_service(request).history_events(
             installation_id=installation_id,
             asset_ids=asset_id,
             session_id=session_id,
             start_ns=start_value,
             end_ns=end_value,
+            start_wall=start_wall,
+            end_wall=end_wall,
             event_type=event_type,
             severity=severity,
             limit=limit,
@@ -871,6 +896,76 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
             actor=session["username"],
             reason=payload.reason,
         )
+
+    # ---- B40.2: informes --------------------------------------------------
+    @app.get("/api/v1/reports/catalog")
+    def reports_catalog(
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> list[dict[str, Any]]:
+        return current_service(request).report_catalog()
+
+    @app.get("/api/v1/reports/templates")
+    def reports_templates(
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> list[dict[str, Any]]:
+        return current_service(request).report_templates()
+
+    @app.post("/api/v1/reports/preview")
+    def reports_preview(
+        payload: ReportPreviewRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        try:
+            return current_service(request).report_preview(payload.model_dump(), session["username"])
+        except ReportValidationError as error:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"code": error.code, "message": str(error), "path": error.path},
+            ) from error
+
+    @app.post("/api/v1/reports/archive")
+    def reports_archive(
+        payload: ReportArchiveRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("admin")),
+    ) -> dict[str, Any]:
+        try:
+            validate_report(payload.document)
+        except ReportValidationError as error:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"code": error.code, "message": str(error), "path": error.path},
+            ) from error
+        return current_service(request).report_archive(
+            payload.document, session["username"], payload.reason
+        )
+
+    @app.get("/api/v1/reports/archive")
+    def reports_archive_list(
+        request: Request,
+        installation_id: str | None = None,
+        limit: int = 50,
+        session: dict[str, Any] = Depends(require_role("technician")),
+    ) -> list[dict[str, Any]]:
+        return current_service(request).report_list(installation_id, limit)
+
+    @app.get("/api/v1/reports/archive/{report_id}")
+    def reports_archive_get(
+        report_id: str,
+        request: Request,
+        revision: int = 1,
+        session: dict[str, Any] = Depends(require_role("technician")),
+    ) -> dict[str, Any]:
+        record = current_service(request).report_get(report_id, revision)
+        if record is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={"code": "REPORT_NOT_FOUND", "message": report_id},
+            )
+        return record
 
     @app.websocket("/ws/v1/telemetry")
     async def telemetry_socket(websocket: WebSocket, token: str = "") -> None:

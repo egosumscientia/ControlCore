@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -219,6 +219,50 @@ def validate_query(query: dict[str, Any]) -> dict[str, Any]:
     if limit < 1 or limit > 5000:
         raise HistoryValidationError("HISTORY_LIMIT_INVALID", "Límite fuera de rango", path="/limit")
     return query
+
+
+def bucket_start(value: datetime, granularity: str, timezone_name: str) -> datetime:
+    zone = parse_zone(timezone_name)
+    local = value.astimezone(zone)
+    if granularity == "none":
+        return local.replace(tzinfo=zone)
+    if granularity == "hour":
+        local = local.replace(minute=0, second=0, microsecond=0)
+    elif granularity == "day":
+        local = local.replace(hour=0, minute=0, second=0, microsecond=0)
+    elif granularity == "week":
+        local = local.replace(hour=0, minute=0, second=0, microsecond=0)
+        local -= timedelta(days=local.weekday())
+    elif granularity == "month":
+        local = local.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    elif granularity == "year":
+        local = local.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+    else:
+        return local.replace(tzinfo=zone)
+    return local
+
+
+def bucket_end(value: datetime, granularity: str, timezone_name: str) -> datetime:
+    if granularity == "none":
+        return value
+    if granularity == "hour":
+        return value + timedelta(hours=1)
+    if granularity == "day":
+        return value + timedelta(days=1)
+    if granularity == "week":
+        return value + timedelta(days=7)
+    if granularity in ("month", "year"):
+        import calendar
+
+        months = 1 if granularity == "month" else 12
+        month = value.month - 1 + months
+        year = value.year + month // 12
+        month = month % 12 + 1
+        day = min(value.day, calendar.monthrange(year, month)[1])
+        return value.replace(year=year, month=month, day=day)
+    if granularity.startswith("custom:"):
+        return value + timedelta(seconds=int(granularity.split(":", 1)[1]))
+    return value
 
 
 def union_duration(intervals: list[dict[str, Any]], start_ns: int, end_ns: int) -> int:

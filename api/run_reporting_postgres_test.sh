@@ -15,7 +15,7 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-initdb -D "$DATA" -A trust -U postgres --no-locale >"$TMP/initdb.log" 2>&1
+initdb -D "$DATA" -A trust -U postgres --no-locale --encoding=UTF8 >"$TMP/initdb.log" 2>&1
 pg_ctl -D "$DATA" -o "-p $PORT -k $SOCK" -l "$TMP/postgres.log" -w start
 createdb -h "$SOCK" -p "$PORT" -U postgres controlcore_b40
 URI="postgresql://postgres@/controlcore_b40?host=$SOCK&port=$PORT"
