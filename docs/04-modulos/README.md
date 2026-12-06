@@ -3,11 +3,11 @@
 **Proyecto:** ControlCore
 **Empresa:** makeAutomatic
 **Documento:** Índice de especificaciones de módulos
-**Versión:** 0.9
-**Estado:** Índice — diseño técnico aprobado; B6–B11 implementados
-**Fase:** B4 — Diseño técnico y selección tecnológica; B6–B11
+**Versión:** 0.10
+**Estado:** Índice — diseño técnico aprobado; B6–B12 implementados
+**Fase:** B4 — Diseño técnico y selección tecnológica; Fase II completada (B6–B12)
 **Fecha de revisión:** 2026-12-06
-**Aprobación:** Diseño técnico aprobado por DEC-GOB-033; B6–B11 autorizados e implementados
+**Aprobación:** Diseño técnico aprobado por DEC-GOB-033; B6–B12 autorizados e implementados
 
 ---
 
@@ -37,7 +37,9 @@ B9 implementó los sensores, cargas y actuadores descritos en `docs/04-modulos/e
 
 B10 implementó los periféricos, buses e interfaces descritos en `docs/04-modulos/perifericos-B10.md`; sus cabeceras están en `include/controlcore/peripherals/`. Incluye GPIO, ADC, PWM, decoder de cuadratura, watchdog, UART/RS-485, SPI e I2C con registros, temporización, transacciones y errores; no incluye drivers o protocolos B11, hardware ni validación física.
 
-B11 implementó los drivers y protocolos descritos en `docs/04-modulos/drivers-B11.md`; sus cabeceras están en `include/controlcore/drivers/`. Incluye Modbus RTU maestro/esclavo sobre UART/RS-485, mapa de registros, drivers de etapa de potencia, encoder, sensor analógico y dispositivo SPI/I2C, y adaptadores B10. Los drivers no dependen de simulación; no incluye hardware, B12, control B13/B14, protecciones B15 ni validación física.
+B11 implementó los drivers y protocolos descritos en `docs/04-modulos/drivers-B11.md`; sus cabeceras están en `include/controlcore/drivers/`. Incluye Modbus RTU maestro/esclavo sobre UART/RS-485, mapa de registros, drivers de etapa de potencia, encoder, sensor analógico y dispositivo SPI/I2C, y adaptadores B10. Los drivers no dependen de simulación; no incluye hardware, control B13/B14, protecciones B15 ni validación física.
+
+B12 implementó los escenarios descritos en `docs/04-modulos/escenarios-B12.md`; sus cabeceras están en `include/controlcore/scenarios/`. Incluye plan de fallas B8–B10, ejecutor B6 con evidencias SHA-256, ejecutor Modbus/UART B10–B11, 17 escenarios nominales y de falla, y catálogo de cobertura de 50 tipos con 13 escenarios de sistema. No incluye control B13/B14, protecciones B15, B21, hardware ni validación física.
 
 Los archivos que se incorporen en el futuro deberán contar con la autorización correspondiente y no deberán interpretarse como especificaciones aprobadas por el solo hecho de encontrarse en el repositorio.
 

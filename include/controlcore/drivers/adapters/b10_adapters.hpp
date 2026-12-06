@@ -31,8 +31,10 @@ public:
         if ((status & Endpoint::kTxOverrun) != 0u) {
             return DriverError::Busy;
         }
-        if ((status & (Endpoint::kTxBlocked |
-                       Endpoint::kDisconnected)) != 0u) {
+        // Disconnected is a latched receive-side condition. It is reported by
+        // error() but must not block local transmission, or a transient loss
+        // would permanently prevent the responder from answering a retry.
+        if ((status & Endpoint::kTxBlocked) != 0u) {
             return DriverError::IoError;
         }
         return DriverError::None;

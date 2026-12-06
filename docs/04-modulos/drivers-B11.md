@@ -66,7 +66,7 @@ No se contrastaron hojas de datos, instrumentos físicos ni normas.
 ## 6. Límites y pendientes
 
 - Sin hardware ni validación física; los adaptadores B10 no demuestran plazos, jitter ni niveles eléctricos reales.
-- Sin B12: la inyección sistemática de fallas y los escenarios reproducibles permanecen pendientes.
+- B12 aporta escenarios reproducibles e inyección de fallas; los escenarios de comunicación se apoyan en este protocolo.
 - Sin B13–B15: no hay núcleo, control, supervisión ni protección de sistema; el enclavamiento del driver no sustituye una función de seguridad.
 - Modbus implementa 0x03/0x04/0x06/0x10; coils, diagnóstico serie, multi-maestro y pasarelas no están incluidos.
 - Sin selección de fabricante ni perfiles definitivos; B22/B24 deberán fijar componentes, calibración, mapas físicos y tiempos.
@@ -80,6 +80,7 @@ No se contrastaron hojas de datos, instrumentos físicos ni normas.
 - `docs/02-arquitectura/interfaces-comunicaciones.md`
 - `docs/02-arquitectura/arquitectura-general.md`
 - `docs/04-modulos/perifericos-B10.md`
+- `docs/04-modulos/escenarios-B12.md`
 - `docs/04-modulos/emulacion-B9.md`
 - `docs/04-modulos/electronica-potencia-B8.md`
 - `docs/07-roadmap/plan-maestro.md`
