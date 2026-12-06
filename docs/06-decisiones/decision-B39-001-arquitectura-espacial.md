@@ -1,6 +1,6 @@
 # DEC-B39-001 — Arquitectura de la estación espacial 2D
 
-**Fecha:** 2026-12-06 · **Bloque:** B39.0/B39.1 · **Estado:** **B39.0 aceptado formalmente; B39.1–B39.3 completados técnicamente — pendientes de aceptación formal** · **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic
+**Fecha:** 2026-12-06 · **Bloque:** B39.0/B39.1 · **Estado:** **B39.0 aceptado formalmente; B39.1–B39.4 completados técnicamente — pendientes de aceptación formal** · **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic
 
 ## 1. Contexto
 
@@ -42,7 +42,7 @@ B39.0 es exclusivamente documental y arquitectónico. No implementa código toda
 ## 4. Consecuencias
 
 - B39.0 queda **aceptado formalmente** el 2026-12-06. Cumple los criterios documentales de §19.0 de la arquitectura: estrategia de reutilización efectiva, inventario, contratos, separación de capas, componente, catálogo, conectividad, dinámica, escenarios, persistencia, matriz de requisitos, presupuestos y ausencia de código funcional.
-- **B39.1–B39.3 quedan completados técnicamente, pendientes de aceptación formal.** B39.4–B39.7 quedan definidos y **no autorizados**. B39.2 requiere autorización expresa.
+- **B39.1–B39.4 quedan completados técnicamente, pendientes de aceptación formal.** B39.5–B39.7 quedan definidos y **no autorizados**. B39.2 requiere autorización expresa.
 - **B39.1 deberá incorporar y adaptar** R-GEO-01, R-SCENE-01, R-RENDER-01, R-COMP-01, R-SYM-01, R-CSS-01 y R-PATCH-01. Solo podrá reimplementar lo justificado en §2.13.
 - No se modifica la línea base de requisitos B2; los 26 requisitos derivados se registran en la arquitectura y requieren incorporación formal si se aprueban.
 - No se reabren B1–B38 ni se alteran sus aceptaciones. B22 v0.3, B23/B26 suspendidos y los alcances físicos de B24/B25/B27 conservan su estado.

@@ -21,6 +21,12 @@ import {
   type SceneChange,
 } from "./editor";
 import { portsForSymbol } from "./catalog";
+import {
+  connectionReport,
+  validateConnectivity,
+  validateFunctionalReferences,
+  type FunctionalTopologyPort,
+} from "./connectivity";
 import type {
   ControlCoreSpatial2DHandle,
   SpatialDocument,
@@ -43,6 +49,7 @@ export interface SpatialWorkspaceProps {
   onModeChange?: (mode: SpatialMode) => void;
   onSelectionChange?: (selection: SpatialSelection[]) => void;
   allowedModes?: SpatialMode[];
+  topology?: FunctionalTopologyPort;
 }
 
 type Gesture = { ids: string[]; before: SpatialDocument; mode: "move" | "resize" } | null;
@@ -58,6 +65,7 @@ export function SpatialWorkspace({
   onModeChange,
   onSelectionChange,
   allowedModes = ["view", "edit", "operate", "simulate"],
+  topology,
 }: SpatialWorkspaceProps) {
   const [current, setCurrent] = useState<SpatialDocument>(incoming);
   const [, setVersion] = useState(0);
@@ -65,6 +73,7 @@ export function SpatialWorkspace({
   const [snap, setSnap] = useState(snapEnabled);
   const [grid, setGrid] = useState(gridMm);
   const [message, setMessage] = useState("");
+  const [connectivityMessage, setConnectivityMessage] = useState("");
   const [rebind, setRebind] = useState<{ end: "from" | "to"; placementId: string; portId: string }>({ end: "from", placementId: "", portId: "" });
   const componentRef = useRef<ControlCoreSpatial2DHandle | null>(null);
   const historyRef = useRef<DocumentHistory | null>(null);
@@ -85,6 +94,8 @@ export function SpatialWorkspace({
   }, [incoming]);
 
   const options = useMemo(() => ({ gridMm: grid, snap }), [grid, snap]);
+  const connectivity = useMemo(() => connectionReport(current, catalog), [current, catalog]);
+  const connectivityErrors = useMemo(() => validateConnectivity(current, catalog), [current, catalog]);
 
   const announce = useCallback((error: unknown) => {
     setMessage(error instanceof EditorError ? `${error.code}: ${error.message}` : error instanceof Error ? error.message : "Operación rechazada.");
@@ -342,6 +353,22 @@ export function SpatialWorkspace({
               <button type="button" onClick={applyRebind} disabled={!rebind.placementId || !rebind.portId}>Reasignar y validar</button>
             </div>
           ) : null}
+
+          <h3>Conectividad</h3>
+          <div className="cc-ws-muted">
+            {connectivity.routes} rutas · E {connectivity.by_domain.electrical} / M {connectivity.by_domain.mechanical} / C {connectivity.by_domain.communication}
+          </div>
+          <div className="cc-ws-muted">{connectivity.ports_used} puertos · {connectivity.functional_refs} referencias · {connectivityErrors.length} diagnósticos</div>
+          {connectivityErrors.slice(0, 4).map((entry) => (
+            <div className="cc-ws-message" key={`${entry.code}:${entry.item_id || entry.path}`}>{entry.code}: {entry.message}</div>
+          ))}
+          {topology ? (
+            <button type="button" onClick={async () => {
+              const diagnostics = await validateFunctionalReferences(current, topology, { strict: false });
+              setConnectivityMessage(diagnostics.length ? `${diagnostics.length} referencias no resueltas` : "Referencias funcionales verificadas");
+            }}>Verificar topología funcional</button>
+          ) : null}
+          {connectivityMessage ? <div className="cc-ws-muted">{connectivityMessage}</div> : null}
 
           <h3>Capas</h3>
           <ul className="cc-ws-layers">

@@ -1,5 +1,5 @@
-import { isValidConnectionType, validateSceneContract, validateSymbolCatalog } from "./contracts";
-import { portsForSymbol } from "./catalog";
+import { validateSceneContract, validateSymbolCatalog } from "./contracts";
+import { validateConnectivity } from "./connectivity";
 import type {
   SceneDiagnostic,
   SpatialDocument,
@@ -12,7 +12,6 @@ import type {
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
 const FRAME_KINDS = new Set(["site", "building", "level", "area", "station"]);
 const LAYER_KINDS = new Set(["structure", "equipment", "connection", "annotation", "overlay", "diagnostic"]);
-const DOMAINS = new Set(["electrical", "mechanical", "communication", "containment"]);
 const ROLES = new Set(["motor", "drive", "supply", "sensor", "controller", "load", "protection", "connectivity"]);
 const AGGREGATIONS = new Set(["instant", "mean", "max", "min", "sum"]);
 const ROOT_FIELDS = new Set([
@@ -142,104 +141,6 @@ function validatePlacements(
   }
 }
 
-function portFor(document: SpatialDocument, catalog: SymbolCatalog, placementId: string, portId: string) {
-  const placement = document.placements.find((entry) => entry.placement_id === placementId);
-  if (!placement) return undefined;
-  const symbol = resolveSymbol(placement, catalog).definition;
-  return (symbol.ports || portsForSymbol(catalog, symbol.id)).find((entry) => entry.port_id === portId);
-}
-
-function validateRoutes(
-  document: SpatialDocument,
-  catalog: SymbolCatalog,
-  frameById: Map<string, SpatialFrame>,
-  layerIds: Set<string>,
-  placementIds: Set<string>,
-  ids: Set<string>,
-  out: SceneDiagnostic[],
-): void {
-  const portUsage = new Map<string, number>();
-  const mechanicalEdges: Array<[string, string, string]> = [];
-  for (const [index, route] of (document.routes || []).entries()) {
-    uniqueId(ids, route.route_id, `/routes/${index}`, out, "Ruta");
-    if (!DOMAINS.has(route.domain)) {
-      out.push(diag("SPATIAL_ROUTE_DOMAIN", "error", `Dominio inválido '${route.domain}'.`, `/routes/${index}`, route.route_id));
-    } else if (!isValidConnectionType(route.domain, route.connection_type)) {
-      out.push(diag("SPATIAL_PORT_DOMAIN_MISMATCH", "error", `Tipo '${route.connection_type}' incompatible con '${route.domain}'.`, `/routes/${index}`, route.route_id));
-    }
-    if (!layerIds.has(route.layer_id)) {
-      out.push(diag("SPATIAL_LAYER_MISSING", "error", `Capa inexistente '${route.layer_id}'.`, `/routes/${index}`, route.route_id));
-    }
-    if (!Array.isArray(route.waypoints_mm) || route.waypoints_mm.length < 2) {
-      out.push(diag("SPATIAL_ROUTE_DEGENERATE", "error", `Ruta '${route.route_id}' con menos de 2 puntos.`, `/routes/${index}`, route.route_id));
-    } else if (route.waypoints_mm.some((point) => !finite(point.x) || !finite(point.y))) {
-      out.push(diag("SPATIAL_ROUTE_DEGENERATE", "error", `Punto no finito en '${route.route_id}'.`, `/routes/${index}`, route.route_id));
-    }
-    if (route.bus_ref && route.domain !== "communication") {
-      out.push(diag("SPATIAL_ROUTE_BUS", "error", `bus_ref solo se admite en comunicación ('${route.route_id}').`, `/routes/${index}`, route.route_id));
-    }
-    if (route.domain === "mechanical" && route.from.kind === "port" && route.to.kind === "port") {
-      mechanicalEdges.push([route.route_id, route.from.placement_id, route.to.placement_id]);
-    }
-    for (const [endpointIndex, endpoint] of [route.from, route.to].entries()) {
-      if (endpoint.kind === "port") {
-        if (!placementIds.has(endpoint.placement_id)) {
-          out.push(diag("SPATIAL_ROUTE_ORPHAN", "error", `Extremo de ruta '${route.route_id}' sin colocación.`, `/routes/${index}/${endpointIndex}`, route.route_id));
-          continue;
-        }
-        const port = portFor(document, catalog, endpoint.placement_id, endpoint.port_id);
-        if (!port) {
-          out.push(diag("SPATIAL_PORT_MISSING", "error", `Puerto inexistente '${endpoint.placement_id}/${endpoint.port_id}'.`, `/routes/${index}/${endpointIndex}`, route.route_id));
-          continue;
-        }
-        if (port.domain !== route.domain || !port.connection_types.includes(route.connection_type)) {
-          out.push(diag("SPATIAL_PORT_DOMAIN_MISMATCH", "error", `Dominio o tipo incompatible en '${route.route_id}'.`, `/routes/${index}/${endpointIndex}`, route.route_id));
-        }
-        const key = `${endpoint.placement_id}/${endpoint.port_id}`;
-        portUsage.set(key, (portUsage.get(key) || 0) + 1);
-        if ((portUsage.get(key) || 0) > port.max_connections) {
-          out.push(diag("SPATIAL_PORT_OVERFLOW", "error", `Cardinalidad excedida en '${key}'.`, `/routes/${index}/${endpointIndex}`, route.route_id));
-        }
-      } else if (endpoint.kind === "anchor") {
-        if (!frameById.has(endpoint.frame_id) || !finite(endpoint.point_mm?.x) || !finite(endpoint.point_mm?.y)) {
-          out.push(diag("SPATIAL_ROUTE_ORPHAN", "error", `Extremo de ruta '${route.route_id}' sin marco o punto válido.`, `/routes/${index}/${endpointIndex}`, route.route_id));
-        }
-      } else if (endpoint.kind !== "unconnected") {
-        out.push(diag("SPATIAL_ROUTE_ORPHAN", "error", `Extremo no resoluble en '${route.route_id}'.`, `/routes/${index}/${endpointIndex}`, route.route_id));
-      }
-    }
-  }
-  detectMechanicalCycle(mechanicalEdges, out);
-}
-
-function detectMechanicalCycle(edges: Array<[string, string, string]>, out: SceneDiagnostic[]): void {
-  const adjacency = new Map<string, Array<{ node: string; route: string }>>();
-  for (const [routeId, from, to] of edges) {
-    if (from === to) {
-      out.push(diag("SPATIAL_MECHANICAL_CYCLE", "error", `Acoplamiento mecánico degenerado en '${routeId}'.`, "/routes", routeId));
-      continue;
-    }
-    (adjacency.get(from) || adjacency.set(from, []).get(from)!).push({ node: to, route: routeId });
-    (adjacency.get(to) || adjacency.set(to, []).get(to)!).push({ node: from, route: routeId });
-  }
-  const visited = new Set<string>();
-  const walk = (node: string, parent: string | null): boolean => {
-    visited.add(node);
-    for (const edge of adjacency.get(node) || []) {
-      if (edge.node === parent) continue;
-      if (visited.has(edge.node)) return true;
-      if (walk(edge.node, node)) return true;
-    }
-    return false;
-  };
-  for (const node of adjacency.keys()) {
-    if (!visited.has(node) && walk(node, null)) {
-      out.push(diag("SPATIAL_MECHANICAL_CYCLE", "error", "Ciclo mecánico detectado en un mismo eje.", "/routes"));
-      return;
-    }
-  }
-}
-
 function validateAuxiliary(
   document: SpatialDocument,
   frameById: Map<string, SpatialFrame>,
@@ -333,13 +234,13 @@ export function validateSpatialDocument(document: SpatialDocument, catalog: Symb
     }
   }
 
-  for (const [index, frame] of (document.frames || []).entries()) {
-    frameById.set(frame.frame_id, frame);
-    void index;
-  }
+  for (const frame of document.frames || []) frameById.set(frame.frame_id, frame);
   validateFrames(document.frames || [], frameById, ids, out);
   validatePlacements(document, catalog, frameById, layerIds, placementIds, ids, out);
-  validateRoutes(document, catalog, frameById, layerIds, placementIds, ids, out);
+  for (const [index, route] of (document.routes || []).entries()) {
+    uniqueId(ids, route.route_id, `/routes/${index}`, out, "Ruta");
+  }
+  out.push(...validateConnectivity(document, catalog));
   validateAuxiliary(document, frameById, layerIds, placementIds, ids, out);
 
   out.push(...validateSymbolCatalog(catalog).map((entry) => ({ ...entry, severity: entry.severity })));
