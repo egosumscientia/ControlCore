@@ -191,6 +191,21 @@ export class ApiClient {
     });
   }
 
+  labFault(fault: string, active: boolean) {
+    return this.request<StateSnapshot>("/api/v1/lab/fault", {
+      method: "POST",
+      token: this.token,
+      body: { fault, active },
+    });
+  }
+
+  clearLabFaults() {
+    return this.request<StateSnapshot>("/api/v1/lab/clear-faults", {
+      method: "POST",
+      token: this.token,
+    });
+  }
+
   telemetryUrl() {
     if (!this.token) return "";
     const protocol = window.location.protocol === "https:" ? "wss" : "ws";

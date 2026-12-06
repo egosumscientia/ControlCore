@@ -346,6 +346,13 @@ class RuntimeService:
             self.pump()
             self.runtime.set_communication_available(available)
 
+    def inject_fault(self, fault: str, active: bool) -> dict[str, Any]:
+        with self.lock:
+            self.pump()
+            self.runtime.inject_fault(fault, active)
+            self.sync_persistence()
+            return self.state()
+
     def sync_persistence(self) -> None:
         if not self.db_available:
             return

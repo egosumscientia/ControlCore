@@ -38,5 +38,8 @@ PYBIND11_MODULE(controlcore_core, module) {
         .def("set_central_available", &Runtime::set_central_available,
              py::arg("available"))
         .def("set_communication_available",
-             &Runtime::set_communication_available, py::arg("available"));
+             &Runtime::set_communication_available, py::arg("available"))
+        .def("inject_fault", &Runtime::inject_fault, py::arg("fault"),
+             py::arg("active"))
+        .def("clear_bench_faults", &Runtime::clear_bench_faults);
 }

@@ -22,8 +22,8 @@ La arquitectura aprobada define L4 React/TypeScript, L3 FastAPI con REST/WS, aut
 - API: 12 pruebas funcionales; PostgreSQL 18.7 aislado: 1 prueba; UI: 6 pruebas.
 - La suite B6–B19 se conserva sin regresiones.
 - El laboratorio local se sirve en `http://127.0.0.1:8000/`.
-- Usuarios y sesiones viven en memoria; no se persisten ni sobreviven a reinicios.
-- Persisten TLS/proxy inverso, despliegue de producción, respaldo operativo, Playwright, validación física, hardware B22–B27 y PL/SIL. No se declara aptitud industrial.
+- Usuarios y sesiones vivían en memoria en B20; B21 completó su persistencia PostgreSQL, tokens SHA-256 y revocación (DEC-B21-001).
+- Persisten TLS/proxy inverso, despliegue de producción, respaldo operativo, validación física, hardware B22–B27 y PL/SIL; Playwright se ejecutó en B21. No se declara aptitud industrial.
 
 ## 4. Referencias
 

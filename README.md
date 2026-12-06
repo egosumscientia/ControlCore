@@ -3,8 +3,8 @@
 **Plataforma modular de control y supervisión industrial**
 
 **Empresa:** makeAutomatic  
-**Estado:** Ingeniería; B1–B5 documentados, B6–B20 implementados; Fase II completada y Fase III en curso<br>
-**Versión de documentación:** 0.13
+**Estado:** Ingeniería; B1–B5 documentados, B6–B21 implementados; Fase II y Fase III completadas en simulación<br>
+**Versión de documentación:** 0.14
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 
 ---
@@ -144,7 +144,7 @@ Las decisiones no documentadas no deberán considerarse automáticamente aprobad
 
 ## 9. Estado actual
 
-**Fase:** Ingeniería de requisitos, arquitectura, diseño técnico y seguridad; Fase II completada en simulación (B6–B12) y Fase III en curso con B13–B20.
+**Fase:** Ingeniería de requisitos, arquitectura, diseño técnico y seguridad; Fase II completada en simulación (B6–B12) y Fase III completada en simulación (B13–B21); B22–B38 pendientes de autorización.
 
 En esta etapa:
 
@@ -152,7 +152,7 @@ En esta etapa:
 - Hay 13 requisitos aprobados y 26 candidatos; no existe línea base de requisitos concretos.
 - La arquitectura de referencia está propuesta y sus decisiones ADR-001 a ADR-008 están aprobadas.
 - El diseño técnico, la escala de riesgos y la estrategia de validación están aprobados.
-- B6, B7, B8, B9, B10, B11, B12, B13, B14, B15, B16, B17, B18, B19 y B20 están implementados y probados en simulación; la Fase II está completada y la Fase III en curso con núcleo/HAL, regulación, protección, estados/comandos, configuración, diagnóstico, comunicaciones y aplicación/interfaz; no hay validación física ni autorización de energización.
+- B6, B7, B8, B9, B10, B11, B12, B13, B14, B15, B16, B17, B18, B19, B20 y B21 están implementados y validados en simulación; la Fase II y la Fase III están completadas en alcance virtual, incluyendo validación integral, Playwright, autonomía e indisponibilidad de PostgreSQL y matriz de cumplimiento; no hay validación física ni autorización de energización.
 - Las especificaciones técnicas se desarrollan mediante rondas de decisiones documentadas.
 
 El estado actualizado debe consultarse en `docs/07-roadmap/plan-maestro.md`.

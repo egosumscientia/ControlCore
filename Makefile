@@ -6,7 +6,7 @@ HEADERS := $(shell find include -name '*.hpp')
 PG_INCLUDEDIR := $(shell pg_config --includedir 2>/dev/null)
 PG_LIBDIR := $(shell pg_config --libdir 2>/dev/null)
 
-.PHONY: all test test-postgres clean b20-extension test-api test-ui test-postgres-api
+.PHONY: all test test-postgres clean b20-extension test-api test-ui test-postgres-api test-b21
 
 all: build/test_simulation build/test_motors build/test_power build/test_emulation build/test_peripherals build/test_drivers build/test_scenarios build/test_core build/test_motion build/test_protection build/test_state build/test_config build/test_diagnostics build/test_communication
 
@@ -101,6 +101,9 @@ test-ui:
 
 test-postgres-api:
 	PYTHON=$(PYTHON) ./api/run_postgres_test.sh
+
+test-b21:
+	PYTHON=$(PYTHON) ./validation/run_b21.sh
 
 clean:
 	rm -rf build

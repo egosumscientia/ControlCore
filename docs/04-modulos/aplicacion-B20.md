@@ -97,10 +97,10 @@ No se ejecutaron pruebas Playwright de extremo a extremo ni validación física.
 
 ## 9. Límites y pendientes
 
-- Usuarios y sesiones en memoria; sin persistencia ni recuperación tras reinicio.
+- Usuarios y sesiones en memoria en B20; B21 añadió su persistencia PostgreSQL, tokens SHA-256 y revocación (ver `docs/05-validacion/validacion-integral-B21.md`).
 - Sin TLS, proxy inverso, despliegue de producción ni respaldo operativo.
 - Banco virtual: no representa una planta física ni demuestra plazos, jitter, aislamiento o CEM.
-- Sin Playwright ni validación de extremo a extremo en navegador real.
+- Playwright con Chromium headless se ejecutó en B21; no hay matriz multi-navegador ni dispositivos reales.
 - Sin B21–B38, PL/SIL, evaluación o aceptación de riesgos. No se declara aptitud industrial.
 
 ## 10. Referencias

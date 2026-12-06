@@ -52,18 +52,30 @@ const EMPTY_HISTORY: History = {
 };
 
 function appendHistory(history: History, state: StateSnapshot): History {
-  const point = (value: number): TrendPoint => ({ value, time: state.time_ns });
-  const append = (points: TrendPoint[], value: number) => {
-    if (!Number.isFinite(value)) return points;
+  const point = (value: number, status: string): TrendPoint => ({
+    value: (status === "valid" || status === "stale") && Number.isFinite(value)
+      ? value
+      : null,
+    time: state.time_ns,
+  });
+  const append = (points: TrendPoint[], value: number, status: string) => {
     if (points.length && points[points.length - 1].time === state.time_ns) return points;
-    return [...points.slice(-299), point(value)];
+    return [...points.slice(-299), point(value, status)];
   };
   return {
-    speed: append(history.speed, state.speed_rpm),
-    current: append(history.current, state.current_a),
-    voltage: append(history.voltage, state.bus_voltage_v),
-    motorTemperature: append(history.motorTemperature, state.motor_temperature_c),
-    powerTemperature: append(history.powerTemperature, state.power_temperature_c),
+    speed: append(history.speed, state.speed_rpm, state.measurements.speed.status),
+    current: append(history.current, state.current_a, state.measurements.current.status),
+    voltage: append(history.voltage, state.bus_voltage_v, state.measurements.bus_voltage.status),
+    motorTemperature: append(
+      history.motorTemperature,
+      state.motor_temperature_c,
+      state.measurements.motor_temperature.status,
+    ),
+    powerTemperature: append(
+      history.powerTemperature,
+      state.power_temperature_c,
+      state.measurements.power_temperature.status,
+    ),
   };
 }
 
@@ -408,7 +420,51 @@ export default function App() {
                 >
                   {state?.communication_available ? "Simular pérdida de enlace" : "Reactivar enlace"}
                 </button>
+                <h3>Inyección de fallas B21</h3>
+                <p className="muted">
+                  Las fallas se aplican al banco virtual y son respondidas por B15/B16.
+                </p>
+                <div className="command-buttons">
+                  {[
+                    ["overcurrent", "Sobrecorriente"],
+                    ["overvoltage", "Sobretensión"],
+                    ["undervoltage", "Subtensión"],
+                    ["motor_overtemperature", "Sobre temperatura motor"],
+                    ["encoder_loss", "Pérdida de encoder"],
+                  ].map(([fault, label]) => (
+                    <button
+                      key={fault}
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          applyState(await api.labFault(fault, true));
+                        } catch (failure) {
+                          setError(failure instanceof Error ? failure.message : "Error de falla");
+                        }
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className="ghost"
+                    onClick={async () => {
+                      try {
+                        applyState(await api.clearLabFaults());
+                      } catch (failure) {
+                        setError(failure instanceof Error ? failure.message : "Error al limpiar");
+                      }
+                    }}
+                  >
+                    Limpiar fallas
+                  </button>
+                </div>
                 <dl className="detail-grid">
+                  <div>
+                    <dt>Falla inyectada</dt>
+                    <dd>{state?.bench_fault || "ninguna"}</dd>
+                  </div>
                   <div>
                     <dt>Enlace</dt>
                     <dd>{state?.communication_up ? "UP" : "DOWN"}</dd>

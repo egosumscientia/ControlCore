@@ -1,10 +1,10 @@
 # Registro de validaciones — ControlCore
 
-**Versión:** 0.12 · **Estado:** Evidencia de simulación B8–B10, B15–B20 y PostgreSQL 18.7 real aislado; sin validación física · **Fase:** B20 · **Fecha:** 2026-12-06
+**Versión:** 0.13 · **Estado:** Validación integral virtual B6–B21 y PostgreSQL 18.7 real aislado; sin validación física · **Fase:** B21 · **Fecha:** 2026-12-06
 
 ## 1. Estado
 
-No se ha ejecutado ninguna validación física. B6–B20 disponen de pruebas de simulación reproducibles y B17/B18/B20 de integración PostgreSQL real aislada. No existe banco físico autorizado ni declaración de aptitud industrial.
+No se ha ejecutado ninguna validación física. B6–B21 disponen de pruebas de simulación reproducibles y B17/B18/B20/B21 de integración PostgreSQL real aislada. La Fase III se cierra en simulación. No existe banco físico autorizado ni declaración de aptitud industrial.
 
 ## 2. Formato
 
@@ -23,6 +23,7 @@ No se ha ejecutado ninguna validación física. B6–B20 disponen de pruebas de 
 | T-B18-001 | 2026-12-06 | Unitaria e integración B13–B17 | RF-027; RNF-003 | Superado: 4 casos, 85 comprobaciones, 0 fallos; eventos, fallas, alarmas, transiciones, retención, integridad, acceso, reconocimiento sin anulación de protecciones e indisponibilidad/reconexión | `tests/test_diagnostics.cpp`; `make test`; `docs/04-modulos/diagnostico-B18.md` |
 | T-B19-001 | 2026-12-06 | Unitaria, integración virtual y reutilización B12 | RF-014; SR-007; SS-06; RF-002; RF-023–RF-027 | Superado: 15 casos, 127 comprobaciones, 0 fallos; integridad de mensajes, pérdida, inválidos, duplicados, obsoletos, fuera de secuencia, reconexión y resincronización, comandos B16, configuración B17, alarmas B18, respuesta segura sin reanudación y Modbus RTU con escenarios B12 | `tests/test_communication.cpp`; `make test`; `docs/04-modulos/comunicaciones-B19.md` |
 | T-B20-001 | 2026-12-06 | Funcional de API y UI; integración PostgreSQL real aislada | RF-002; RF-014; RF-023–RF-027; RNF-004; P-B35-18 | Superado: 12 pruebas API, 1 prueba de integración PostgreSQL 18.7 y 6 pruebas de UI, 0 fallos; autenticación, roles, sesiones, bloqueo, comandos por etapas, configuración, auditoría, alarmas, eventos, navegación, mediciones válidas/obsoletas/inválidas/desconocidas, pérdida de comunicación y degradación; append-only verificado | `api/tests/test_api.py`; `api/tests/test_postgres_api.py`; `ui/src/__tests__/`; `docs/04-modulos/aplicacion-B20.md` |
+| T-B21-001 | 2026-12-06 | Validación integral virtual extremo a extremo | RF-001–RF-027; RNF-001–RNF-005; SR-001–SR-014; RES-001–RES-007; P-B35-18 | Superado: 190 casos/1953 comprobaciones C++, 42 PostgreSQL B18, 15 API B20/B21, 1 PostgreSQL API/auth, 6 UI y 4 Playwright; autonomía PostgreSQL, determinismo, prioridad de protecciones, sin reanudación automática; matriz de 53 requisitos; anomalías corregidas | `validation/run_b21.sh`; `docs/05-validacion/matriz-cumplimiento-B21.md`; `docs/05-validacion/validacion-integral-B21.md` |
 | T-PG-001 | 2026-12-06 | Integración PostgreSQL real aislada | RF-023–RF-027; RNF-002–RNF-004 | Superado: 42 comprobaciones en PostgreSQL 18.7; migraciones 1/2, transacciones y rollback, append-only, configuración/auditoría/eventos/alarmas, desconexión y reconexión idempotente | `tests/test_postgres.cpp`; `tests/run_postgres_test.sh`; `make test-postgres` |
 
 ## 4. Reglas
@@ -43,3 +44,4 @@ Toda falla se registra y gestiona. Sin evidencia no hay prueba superada. La simu
 - 0.10 — 2026-12-06 — B18 y PostgreSQL real: eventos, fallas, alarmas, retención e integridad; integración B13–B17; PostgreSQL 18.7 aislado con migraciones, transacciones, append-only y reconexión; 4 casos/85 comprobaciones de núcleo y 42 comprobaciones de integración; sin validación física.
 - 0.11 — 2026-12-06 — B19: comunicaciones e integración industrial; integridad de mensajes, supervisión de enlace, pérdida, duplicados, obsoletos, fuera de secuencia, reconexión y resincronización, comandos B16, configuración B17, alarmas B18, respuesta segura sin reanudación y Modbus RTU con escenarios B12; 15 casos y 127 comprobaciones; sin validación física.
 - 0.12 — 2026-12-06 — B20: API FastAPI y UI React/TypeScript; autenticación local, sesiones, roles, comandos por etapas, configuración, auditoría, alarmas, eventos, navegación, mediciones con estado, pérdida de comunicación y degradación; 12 pruebas API, 1 de integración PostgreSQL 18.7 aislado y 6 de UI; sin validación física.
+- 0.13 — 2026-12-06 — B21: validación integral virtual y cierre de Fase III en simulación; Playwright, persistencia de usuarios/sesiones, autonomía e indisponibilidad PostgreSQL, determinismo, prioridad de protecciones y ausencia de reanudación; anomalías corregidas; regresión final y matriz de 53 requisitos; sin validación física.

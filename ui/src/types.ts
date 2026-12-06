@@ -47,6 +47,7 @@ export interface StateSnapshot {
   degraded: boolean;
   time_ns: number;
   command_sequence: number;
+  bench_fault: string;
   measurements: Record<string, Measurement>;
   runtime: {
     api: string;

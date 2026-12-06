@@ -73,6 +73,7 @@ function snapshot(overrides: Partial<StateSnapshot> = {}): StateSnapshot {
     degraded: false,
     time_ns: 1_000_000,
     command_sequence: 0,
+    bench_fault: "",
     measurements: {
       speed: { value: 0, unit: "rpm", valid: false, status: "unknown" },
       reference: { value: 0, unit: "rpm", valid: false, status: "unknown" },

@@ -48,10 +48,14 @@ el servicio. La autenticación es local y no sustituye protecciones industriales
 PYTHONPATH=api python -m pytest -q api/tests/test_api.py
 (cd ui && npm test)
 PYTHON=python3 api/run_postgres_test.sh   # PostgreSQL 18.7 aislado
+(cd ui && npx playwright test)             # B21, laboratorio en ejecución
+PYTHON=python3 validation/run_b21.sh       # regresión integral B21
 ```
 
 `api/tests/test_postgres_api.py` verifica el esquema, configuración, auditoría,
-eventos, alarmas y el trigger append-only. `run_postgres_test.sh` crea una
+eventos, alarmas, usuarios, sesiones y el trigger append-only. Las pruebas
+Playwright cubren operador, técnico, administrador, permisos, comunicación y
+protección. `run_postgres_test.sh` crea una
 instancia temporal aislada.
 
 ## Endpoints
@@ -61,15 +65,17 @@ instancia temporal aislada.
 `POST /api/v1/config/validate`, `PUT /api/v1/config`, `GET /api/v1/config/versions`,
 `GET /api/v1/events`, `GET /api/v1/alarms`, `POST /api/v1/alarms/{id}/ack`,
 `GET /api/v1/audit`, `GET|POST /api/v1/users`, `DELETE /api/v1/users/{name}`,
-`GET /api/v1/access`, `POST /api/v1/lab/communication`,
+`GET /api/v1/access`, `POST /api/v1/lab/communication`, `POST /api/v1/lab/fault`,
+`POST /api/v1/lab/clear-faults`,
 `GET /ws/v1/telemetry`, `GET /ws/v1/events`.
 
 ## Límites
 
-- Usuarios y sesiones viven en memoria del proceso; no hay persistencia ni
-  recuperación de usuarios tras reinicio.
+- Usuarios y sesiones se persisten en PostgreSQL (migración 3); los tokens se
+  almacenan como SHA-256 y se revocan al desactivar un usuario. Sin PostgreSQL
+  se conserva una caché en memoria y la API informa degradación.
 - TLS, proxy inverso, autenticación de red y despliegue de producción pertenecen
   a la operación; este incremento usa enlace local.
 - El banco virtual no es una planta física ni valida plazos, jitter, aislamiento,
   CEM o protecciones independientes.
-- Sin B21–B38, PL/SIL, evaluación o aceptación de riesgos.
+- Sin B22–B38, PL/SIL, evaluación o aceptación de riesgos.

@@ -27,8 +27,10 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from auth_store import PostgresAuthStore
 from security import (
     ROLE_LEVEL,
+    PersistenceError,
     AccessEntry,
     access_log,
     session_store,
@@ -69,9 +71,26 @@ class LabCommunicationRequest(BaseModel):
     available: bool
 
 
+class LabFaultRequest(BaseModel):
+    fault: Literal[
+        "overcurrent",
+        "overvoltage",
+        "undervoltage",
+        "motor_overtemperature",
+        "power_overtemperature",
+        "encoder_loss",
+    ]
+    active: bool
+
+
 def create_app(service: RuntimeService | None = None) -> FastAPI:
-    app = FastAPI(title="ControlCore API", version="0.20.0")
+    app = FastAPI(title="ControlCore API", version="0.21.0")
     app.state.service = service or RuntimeService()
+    app.state.auth_store = PostgresAuthStore()
+    app.state.auth_store.initialize()
+    user_directory.attach_store(app.state.auth_store)
+    session_store.attach_store(app.state.auth_store)
+    app.state.auth_store.cleanup_expired()
 
     app.state.rate_window = {}
     max_body_bytes = 1_000_000
@@ -322,6 +341,11 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
             user = user_directory.create(
                 payload.username, payload.role, payload.password
             )
+        except PersistenceError as error:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={"code": "USER_STORE_UNAVAILABLE", "message": str(error)},
+            ) from error
         except ValueError as error:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
@@ -344,6 +368,12 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
             )
         try:
             user_directory.deactivate(username)
+            session_store.revoke_user(username)
+        except PersistenceError as error:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={"code": "USER_STORE_UNAVAILABLE", "message": str(error)},
+            ) from error
         except KeyError as error:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -365,6 +395,24 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
     ) -> dict[str, Any]:
         current_service(request).set_communication(payload.available)
         return current_service(request).state()
+
+    @app.post("/api/v1/lab/fault")
+    def lab_fault(
+        payload: LabFaultRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("admin")),
+    ) -> dict[str, Any]:
+        return current_service(request).inject_fault(payload.fault, payload.active)
+
+    @app.post("/api/v1/lab/clear-faults")
+    def lab_clear_faults(
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("admin")),
+    ) -> dict[str, Any]:
+        with request.app.state.service.lock:
+            request.app.state.service.runtime.clear_bench_faults()
+            request.app.state.service.sync_persistence()
+            return request.app.state.service.state()
 
     @app.websocket("/ws/v1/telemetry")
     async def telemetry_socket(websocket: WebSocket, token: str = "") -> None:

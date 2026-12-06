@@ -70,6 +70,29 @@ public:
         (void)communication_.drain_outbound();
     }
 
+    // B21 virtual-bench fault injection. It changes only the HAL doubles; the
+    // response is produced by the approved B14/B15/B16 logic.
+    void inject_fault(const std::string& fault, bool active) {
+        if (fault == "overcurrent") bench_overcurrent_ = active;
+        else if (fault == "overvoltage") bench_overvoltage_ = active;
+        else if (fault == "undervoltage") bench_undervoltage_ = active;
+        else if (fault == "motor_overtemperature") bench_motor_over_ = active;
+        else if (fault == "power_overtemperature") bench_power_over_ = active;
+        else if (fault == "encoder_loss") bench_encoder_loss_ = active;
+        else throw std::invalid_argument("unknown bench fault: " + fault);
+        encoder_.set_valid(!bench_encoder_loss_);
+    }
+
+    void clear_bench_faults() {
+        bench_overcurrent_ = false;
+        bench_overvoltage_ = false;
+        bench_undervoltage_ = false;
+        bench_motor_over_ = false;
+        bench_power_over_ = false;
+        bench_encoder_loss_ = false;
+        encoder_.set_valid(true);
+    }
+
     // Submits through B16, then advances at most five cycles to capture
     // acceptance, execution and verification. No stage is inferred.
     std::map<std::string, std::string> command(const std::string& type,
@@ -247,6 +270,7 @@ public:
             configuration_task_.manager().degraded() ? "true" : "false";
         result["time_ns"] = std::to_string(now_ns_);
         result["command_sequence"] = std::to_string(command_sequence_);
+        result["bench_fault"] = active_bench_fault();
         return result;
     }
 
@@ -437,6 +461,7 @@ private:
     public:
         drivers::DriverError read(hal::EncoderSample& sample) override {
             sample = hal::EncoderSample{};
+            if (!valid_) return drivers::DriverError::IntegrityError;
             sample.count = count_;
             sample.delta = count_ - last_count_;
             last_count_ = count_;
@@ -445,11 +470,14 @@ private:
             return drivers::DriverError::None;
         }
         void advance(double dt_s) {
+            if (!valid_) return;
             position_counts_ += speed_rpm_ / 60.0 * 4000.0 * dt_s;
             count_ = static_cast<std::int32_t>(std::llround(position_counts_));
         }
         void set_speed(double rpm) { speed_rpm_ = rpm; }
+        void set_valid(bool valid) { valid_ = valid; }
         double speed_rpm_ = 0.0;
+        bool valid_ = true;
         double position_counts_ = 0.0;
         std::int32_t count_ = 0;
         std::int32_t last_count_ = 0;
@@ -576,11 +604,19 @@ private:
         encoder_.set_speed(speed_rpm_);
         encoder_.advance(0.001);
         analog_.current_a =
-            1.2 + 4.0 * std::abs(measurement.duty);
+            bench_overcurrent_ ? 12.0
+                               : 1.2 + 4.0 * std::abs(measurement.duty);
+        analog_.bus_voltage_v = bench_overvoltage_
+                                    ? 30.0
+                                    : (bench_undervoltage_ ? 18.0 : 24.0);
         analog_.motor_temperature_c =
-            32.0 + 18.0 * std::abs(measurement.duty);
+            bench_motor_over_
+                ? 130.0
+                : 32.0 + 18.0 * std::abs(measurement.duty);
         analog_.power_temperature_c =
-            34.0 + 14.0 * std::abs(measurement.duty);
+            bench_power_over_
+                ? 110.0
+                : 34.0 + 14.0 * std::abs(measurement.duty);
     }
 
     void service_communication() {
@@ -625,6 +661,16 @@ private:
         return result;
     }
 
+    [[nodiscard]] std::string active_bench_fault() const {
+        if (bench_overcurrent_) return "overcurrent";
+        if (bench_overvoltage_) return "overvoltage";
+        if (bench_undervoltage_) return "undervoltage";
+        if (bench_motor_over_) return "motor_overtemperature";
+        if (bench_power_over_) return "power_overtemperature";
+        if (bench_encoder_loss_) return "encoder_loss";
+        return "";
+    }
+
     VirtualEncoder encoder_;
     VirtualAnalog analog_;
     VirtualActuation actuation_;
@@ -648,6 +694,12 @@ private:
     std::int64_t last_communication_ns_ = 0;
     double speed_rpm_ = 0.0;
     bool communication_available_ = false;
+    bool bench_overcurrent_ = false;
+    bool bench_overvoltage_ = false;
+    bool bench_undervoltage_ = false;
+    bool bench_motor_over_ = false;
+    bool bench_power_over_ = false;
+    bool bench_encoder_loss_ = false;
 };
 
 }  // namespace controlcore::api

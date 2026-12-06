@@ -96,6 +96,10 @@ public:
 
         const drivers::DriverError encoder_error = read_measurement(now_ns);
         if (encoder_error != drivers::DriverError::None) {
+            // A failed encoder read must not leave the previous speed looking
+            // valid: B15 and the UI distinguish invalid/stale measurements.
+            measurement_.valid = false;
+            measurement_.status = motion::MeasurementStatus::Invalid;
             write_neutral();
             return encoder_error;
         }
@@ -105,6 +109,12 @@ public:
             return open_loop_transition();
         }
         if (measurement_error != drivers::DriverError::None) {
+            measurement_.valid = false;
+            if (measurement_.status == motion::MeasurementStatus::NoEdges ||
+                measurement_.status ==
+                    motion::MeasurementStatus::BelowResolution) {
+                measurement_.status = motion::MeasurementStatus::Stale;
+            }
             write_neutral();
             return measurement_error;
         }

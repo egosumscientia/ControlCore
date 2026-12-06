@@ -86,6 +86,41 @@ def test_postgres_health_config_audit_events_alarms_and_append_only():
         ).json()
         assert versions and versions[0]["version"] == 2
 
+        created = client.post(
+            "/api/v1/users",
+            headers=headers(admin),
+            json={
+                "username": "pg-operator",
+                "role": "operator",
+                "password": "pg-operator-local",
+            },
+        )
+        assert created.status_code == 200, created.text
+        pg_login = client.post(
+            "/api/v1/auth/login",
+            json={"username": "pg-operator", "password": "pg-operator-local"},
+        )
+        assert pg_login.status_code == 200
+        pg_token = pg_login.json()["token"]
+        session_store.clear()
+        recovered = client.get(
+            "/api/v1/state", headers=headers(pg_token)
+        )
+        assert recovered.status_code == 200
+        assert (
+            client.delete(
+                "/api/v1/users/pg-operator", headers=headers(admin)
+            ).status_code
+            == 200
+        )
+        assert (
+            client.post(
+                "/api/v1/auth/login",
+                json={"username": "pg-operator", "password": "pg-operator-local"},
+            ).status_code
+            == 401
+        )
+
     with psycopg.connect(PG_URI, autocommit=True) as connection:
         with connection.cursor() as cursor:
             cursor.execute("SELECT version, sha256 FROM config_version ORDER BY version")
@@ -108,6 +143,18 @@ def test_postgres_health_config_audit_events_alarms_and_append_only():
             )
             cursor.execute("SELECT count(*) FROM event_log")
             assert cursor.fetchone()[0] > 0
+            cursor.execute("SELECT count(*) FROM api_user WHERE username='pg-operator'")
+            assert cursor.fetchone()[0] == 1
+            cursor.execute("SELECT active FROM api_user WHERE username='pg-operator'")
+            assert cursor.fetchone()[0] is False
+            cursor.execute(
+                "SELECT count(*) FROM api_session WHERE username='pg-operator'"
+            )
+            assert cursor.fetchone()[0] == 0
+            cursor.execute("SELECT count(*) FROM api_session")
+            assert cursor.fetchone()[0] >= 1
+            cursor.execute("SELECT max(version) FROM schema_migration")
+            assert cursor.fetchone()[0] >= 3
             cursor.execute("SELECT code, state FROM alarm_state")
             alarms = cursor.fetchall()
             assert any(

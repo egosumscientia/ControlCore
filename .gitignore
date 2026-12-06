@@ -7,3 +7,5 @@ ui/node_modules/
 ui/dist/
 ui/*.tsbuildinfo
 .pytest_cache/
+ui/test-results/
+ui/playwright-report/
