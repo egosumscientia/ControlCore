@@ -98,6 +98,9 @@ def test_identification_recovers_first_order_model(client):
     assert abs(float(model["parameters"]["tau_s"]["value"]) - 0.5) < 0.05
     assert model["data_class"] == "estimado"
     assert model["seed"] == 12345
+    assert model["validity"]["train_samples"] + model["validity"]["test_samples"] == 1000
+    assert float(model["validity"]["test_rmse"]) < 0.05
+    assert model["validity"]["domain"] == "nominal"
 
 
 def test_tuning_rejects_production_mode_and_missing_safety_limits(client):

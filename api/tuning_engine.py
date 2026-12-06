@@ -56,43 +56,60 @@ def identify(samples: list[dict[str, Any]], *, sample_period_s: str, seed: int |
     y = [_dec(item.get("output"), "/samples/output") for item in samples]
     if any(not value.is_finite() for value in u + y):
         _error("TUNING_VALUE_INVALID", "Muestra no finita", "/samples")
-    u0 = sum(u) / len(u)
-    y0 = sum(y) / len(y)
-    s11 = s12 = s22 = t1 = t2 = Decimal(0)
-    for index in range(1, len(samples)):
-        x1 = y[index - 1] - y0
-        x2 = u[index - 1] - u0
-        target = y[index] - y0
+    split = max(5, int(len(samples) * 0.7))
+    train_u = u[:split]
+    train_y = y[:split]
+    # Least squares with intercept: y[k] = a*y[k-1] + b*u[k-1] + c.
+    s11 = s12 = s13 = s22 = s23 = s33 = t1 = t2 = t3 = Decimal(0)
+    for index in range(1, split):
+        x1 = y[index - 1]
+        x2 = u[index - 1]
+        target = y[index]
         s11 += x1 * x1
         s12 += x1 * x2
+        s13 += x1
         s22 += x2 * x2
+        s23 += x2
+        s33 += Decimal(1)
         t1 += x1 * target
         t2 += x2 * target
-    determinant = s11 * s22 - s12 * s12
-    if abs(determinant) < Decimal("1e-18"):
-        _error("TUNING_IDENTIFICATION_FAILED", "Excitación insuficiente", "/samples")
-    a = (t1 * s22 - t2 * s12) / determinant
-    b = (t2 * s11 - t1 * s12) / determinant
+        t3 += target
+    matrix = [[s11, s12, s13, t1], [s12, s22, s23, t2], [s13, s23, s33, t3]]
+    for column in range(3):
+        pivot = max(range(column, 3), key=lambda row: abs(matrix[row][column]))
+        if abs(matrix[pivot][column]) < Decimal("1e-24"):
+            _error("TUNING_IDENTIFICATION_FAILED", "Excitación insuficiente", "/samples")
+        matrix[column], matrix[pivot] = matrix[pivot], matrix[column]
+        divisor = matrix[column][column]
+        matrix[column] = [value / divisor for value in matrix[column]]
+        for row in range(3):
+            if row == column:
+                continue
+            factor = matrix[row][column]
+            if factor:
+                matrix[row] = [matrix[row][i] - factor * matrix[column][i] for i in range(4)]
+    a, b, _c = matrix[0][3], matrix[1][3], matrix[2][3]
     if not Decimal(0) < a < Decimal(1) or b == 0:
         _error("TUNING_IDENTIFICATION_FAILED", "El modelo identificado no es estable o no es identificable", "/samples")
     gain = b / (Decimal(1) - a)
     tau = -dt / Decimal(str(math.log(float(a))))
     if tau <= 0:
         _error("TUNING_IDENTIFICATION_FAILED", "Constante de tiempo inválida", "/samples")
-    predicted = [y0]
+    y0 = Decimal(0)
+    u0 = Decimal(0)
+    c = _c
+    predicted = [a * y[0] + b * u[0] + c]
     for index in range(1, len(samples)):
-        predicted.append(y0 + a * (predicted[-1] - y0) + b * (u[index - 1] - u0))
-    residuals = [float(y[i] - predicted[i]) for i in range(len(y))]
+        predicted.append(a * predicted[-1] + b * u[index - 1] + c)
+    residuals = [float(y[i] - predicted[i]) for i in range(1, len(y))]
     rmse = math.sqrt(sum(value * value for value in residuals) / len(residuals))
     span = float(max(y) - min(y)) or 1.0
-    split = max(5, int(len(samples) * 0.7))
     train = samples[:split]
     test = samples[split:]
-    test_start = split
-    test_predicted = y[test_start]
+    test_predicted = y[split - 1]
     test_residuals = []
-    for index in range(test_start + 1, len(samples)):
-        test_predicted = y0 + a * (test_predicted - y0) + b * (u[index - 1] - u0)
+    for index in range(split, len(samples)):
+        test_predicted = a * test_predicted + b * u[index - 1] + c
         test_residuals.append(float(y[index] - test_predicted))
     test_rmse = math.sqrt(sum(value * value for value in test_residuals) / len(test_residuals)) if test_residuals else rmse
     quality = "nominal" if test_rmse / span <= 0.05 else "condicional"
