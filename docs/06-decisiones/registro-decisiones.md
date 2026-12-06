@@ -557,7 +557,7 @@ Las decisiones DEC-GOB-022 a DEC-GOB-030 consolidan decisiones conceptuales. No 
   - Se aprueban la separación entre controlador, drivers, transportes y dispositivos, y la reutilización de lógica y drivers compatibles en la transición física.
   - La seguridad, la trazabilidad y la verificación son transversales.
   - Los parámetros virtuales no constituyen límites industriales aprobados y la validación virtual no sustituye la validación física.
-  - B1 queda completado; B2 continúa en curso con 13 requisitos aprobados y 26 candidatos.
+  - B1 queda completado; B2 continúa en curso con 13 requisitos aprobados y 26 candidatos. (Actualizado por DEC-GOB-033: B2–B5 cerrados y 39 requisitos aprobados.)
 - **Justificación documentada:** El plan ordena el desarrollo incremental, permite concurrencia según dependencias y conserva los pendientes técnicos agrupados G1–G9.
 - **Estado:** Aprobada.
 - **Fecha de aprobación:** 2026-12-06.
@@ -565,6 +565,23 @@ Las decisiones DEC-GOB-022 a DEC-GOB-030 consolidan decisiones conceptuales. No 
 - **Origen:** Aprobación expresa del plan maestro durante B2.6/planificación.
 - **Referencias:** `docs/07-roadmap/plan-maestro.md`; `docs/07-roadmap/fases.md`; `docs/06-decisiones/pendientes.md`.
 - **Condiciones y límites:** No selecciona tecnologías, componentes, protocolos ni plataformas. No autoriza implementación, energización ni pruebas físicas. No declara conformidad industrial.
+
+### DEC-GOB-033 — Formalización de aprobaciones y cierre documental B2–B5
+
+- **Asunto:** Aprobación del conjunto técnico y de requisitos de B2–B5 y cierre documental de los bloques.
+- **Contenido aprobado:**
+  - Se aprueban P-B35-01 a P-B35-23, incluidas las propuestas cuantitativas, la escala 4 × 4, los mecanismos de configuración, acceso, persistencia, comunicaciones y evidencia, y la aprobación en un acto de P-B35-22. P-B35-23 conserva el hardware físico para B22.
+  - Se aprueban RF-001 a RF-027 y RNF-001 a RNF-005 en el nivel y versión registrados. La consolidación técnica de RF-001, RF-002, RF-022, RF-023, RF-024 y RF-026 se aprueba en versión 1.1.
+  - Se incorporan formalmente SR-001 a SR-014 en versión 1.0 como requisitos de seguridad aprobados, sin atribución PL/SIL.
+  - Se conservan las siete restricciones RES-001 a RES-007 en versión 1.0.
+  - Se aprueban los criterios de aceptación y la estrategia de validación.
+  - Se declaran cumplidas las condiciones formales y cerrados documentalmente B2–B5. B6 queda preparado y no autorizado.
+- **Justificación documentada:** Los valores aprobados son parámetros del banco virtual configurable; las decisiones resuelven las 23 entradas pendientes; los requisitos disponen de criterios verificables y trazabilidad. La aprobación no sustituye la verificación ni la evaluación de riesgos.
+- **Estado:** Aprobada.
+- **Fecha de aprobación:** 2026-12-06.
+- **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic.
+- **Referencias:** `docs/06-decisiones/decisiones-tecnicas-pendientes.md` (v1.0); `docs/05-validacion/criterios-aceptacion.md` (v1.0); `docs/03-seguridad-industrial/requisitos-seguridad.md` (v1.0); registros de requisitos.
+- **Condiciones y límites:** PostgreSQL permanece fuera del ciclo de control; el controlador es autónomo; las protecciones críticas son independientes; no se confirma una parada sin realimentación válida. Se conservan pendientes de hardware (B22), cobertura diagnóstica, PL/SIL, evaluación inicial y residual de riesgos y validación física. No autoriza implementación, energización ni pruebas físicas.
 
 ### ADR-001 — Tecnologías y plataformas de referencia
 
@@ -679,7 +696,9 @@ Las 60 decisiones de B2.4 se consolidan en `docs/06-decisiones/consolidacion-dec
 
 Las 79 decisiones de B2.5 se consolidan en `docs/06-decisiones/consolidacion-decisiones-B2.5.md` con referencias `B2.5-01` a `B2.5-79`. Fueron aprobadas por el responsable del proyecto: `B2.5-01` a `B2.5-19` individualmente y `B2.5-20` a `B2.5-79` íntegramente en su opción C. No reciben identificadores `DEC-GOB` adicionales: son criterios de ingeniería cuya consolidación es documental, no aprueban requisitos y no seleccionan arquitectura, tecnología ni componente.
 
-Las decisiones arquitectónicas de B3–B5 se registran como `ADR-001` a `ADR-008` y se consolidan en `docs/06-decisiones/consolidacion-decisiones-B3-B5.md`. Su registro no aprueba los documentos que las desarrollan, no convierte las propuestas cuantitativas en valores aprobados y no autoriza implementación.
+Las decisiones arquitectónicas de B3–B5 se registran como `ADR-001` a `ADR-008` y se consolidan en `docs/06-decisiones/consolidacion-decisiones-B3-B5.md`. Su registro inicial no aprobaba los documentos que las desarrollan; la aprobación posterior de P-B35-01 a P-B35-23 y del cierre B2–B5 se registra en DEC-GOB-033. No autoriza implementación.
+
+Las 23 decisiones P-B35-01 a P-B35-23 fueron aprobadas por DEC-GOB-033. No crean una nueva familia formal: son decisiones técnicas de B3–B5 consolidadas en `decisiones-tecnicas-pendientes.md`.
 
 Los asuntos pendientes se mantienen en `docs/06-decisiones/pendientes.md`, en el conjunto único `docs/06-decisiones/decisiones-tecnicas-pendientes.md` y en `docs/00-gobierno/ESTADO-ACTUAL.md`.
 

@@ -1,7 +1,7 @@
 # Arquitectura de firmware y núcleo — ControlCore
 
-**Versión:** 0.1 · **Estado:** Propuesta · **Fase:** B3 · **Fecha:** 2026-12-06 · **Aprobación:** Pendiente
-**Decisiones:** ADR-002; ADR-003; ADR-005
+**Versión:** 1.0 · **Estado:** Aprobado — línea base de arquitectura · **Fase:** B3 · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033
+**Decisiones:** ADR-002; ADR-003; ADR-005; P-B35-01 a P-B35-23
 
 ## 1. Alcance
 

@@ -1,10 +1,10 @@
 # Registro de validaciones — ControlCore
 
-**Versión:** 0.1 · **Estado:** Plantilla — sin validaciones ejecutadas · **Fase:** B5 · **Fecha:** 2026-12-06
+**Versión:** 0.2 · **Estado:** Plantilla — sin validaciones ejecutadas · **Fase:** B5 · **Fecha:** 2026-12-06
 
 ## 1. Estado
 
-No se ha ejecutado ninguna validación. No existe implementación ni banco físico autorizado. B2–B5 son documentales.
+No se ha ejecutado ninguna validación. No existe implementación ni banco físico autorizado. B2–B5 están cerrados documentalmente (DEC-GOB-033); B6 está preparado y no autorizado.
 
 ## 2. Formato
 
@@ -23,3 +23,4 @@ Toda falla se registra y gestiona. Sin evidencia no hay prueba superada. La simu
 ## 5. Historial
 
 - 0.1 — 2026-12-06 — B5: plantilla.
+- 0.2 — 2026-12-06 — Cierre documental B2–B5; sin validaciones ejecutadas.

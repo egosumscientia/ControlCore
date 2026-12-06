@@ -4,11 +4,11 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Índice y convenciones de requisitos
-**Versión:** 0.6
-**Estado:** Revisión de documento aprobado — 13 requisitos aprobados y 26 candidatos; propuestas de aceptación B3–B5 sin aprobar
+**Versión:** 0.7
+**Estado:** Aprobado — 39 requisitos y 14 requisitos de seguridad aprobados; línea base establecida
 **Fase:** Ingeniería de requisitos
 **Fecha de revisión:** 2026-12-06
-**Aprobación:** Estructura v0.1 aprobada el 2026-10-19; requisitos aprobados v1.0 por DEC-GOB-031 (2026-12-06); documento v0.6 pendiente de aprobación
+**Aprobación:** Estructura v0.1 aprobada el 2026-10-19; requisitos aprobados por DEC-GOB-031 y DEC-GOB-033 (2026-12-06); documento v0.7 aprobado como línea base
 
 ---
 
@@ -22,25 +22,20 @@ La creación de este índice evita duplicar las convenciones comunes en los tres
 
 ## 2. Alcance
 
-Este documento y los tres registros asociados constituyen la estructura y los candidatos de la ingeniería de requisitos.
+Este documento y los tres registros asociados constituyen la estructura y la línea base de la ingeniería de requisitos.
 
-No aprueban funcionalidades concretas, no seleccionan tecnologías, no establecen arquitecturas y no convierten los candidatos en línea base.
+La línea base de gestión de requisitos fue aprobada en B2.1.1 (DEC-GOB-010 a DEC-GOB-015). La línea base de requisitos concretos fue aprobada por DEC-GOB-033: 27 `RF-###`, 5 `RNF-###` y 7 `RES-###`, más los 14 `SR-###` incorporados formalmente en su registro de seguridad.
 
-Los requisitos se registrarán en:
+Los requisitos se registran en:
 
 - `docs/01-requisitos/requisitos-funcionales.md`
 - `docs/01-requisitos/requisitos-no-funcionales.md`
 - `docs/01-requisitos/restricciones-sistema.md`
+- `docs/03-seguridad-industrial/requisitos-seguridad.md` — `SR-###`
 
-La línea base de gestión de requisitos fue aprobada en B2.1.1 (DEC-GOB-010 a DEC-GOB-015). No existe todavía una línea base de requisitos concretos.
+B2.4 incorporó los 39 requisitos. B2.5 consolidó las 79 decisiones aprobadas y su trazabilidad. B2.6 aprobó 13 requisitos (DEC-GOB-031). DEC-GOB-033 aprobó los 26 restantes, la consolidación técnica de los seis revisados, los 14 SR y el cierre documental B2–B5.
 
-B2.4 incorporó 39 requisitos candidatos: 27 `RF-###`, 5 `RNF-###` y 7 `RES-###`. Los candidatos están en estado **Propuesto**, no están aprobados y no sustituyen la línea base de gestión.
-
-B2.5 consolidó las 79 decisiones aprobadas `B2.5-01` a `B2.5-79`, incorporó su trazabilidad en los 39 candidatos y los clasificó para revisión formal: 13 listos (RF-001, RF-002, RF-022, RF-023, RF-024, RF-026 y RES-001–RES-007) y 26 bloqueados por datos técnicos.
-
-B2.6 aprobó expresamente esos 13 requisitos en versión 1.0 (DEC-GOB-031), conservando sus pendientes técnicos. Los otros 26 permanecen como candidatos en estado **Propuesto**. La aprobación no declara conformidad industrial ni autoriza energización, pruebas físicas o implementación.
-
-B3–B5 prepararon propuestas de criterios de aceptación para los 13 aprobados y los 26 candidatos en `docs/05-validacion/criterios-aceptacion.md`, y agruparon las decisiones pendientes en `docs/06-decisiones/decisiones-tecnicas-pendientes.md`. Las propuestas no modifican el estado ni la versión de ningún requisito y no constituyen aprobación.
+La aprobación no declara conformidad industrial ni autoriza energización, pruebas físicas o implementación. Se conservan pendientes de hardware (B22), cobertura diagnóstica, PL/SIL y validación física.
 
 ## 3. Convenciones
 
@@ -53,6 +48,7 @@ Se aprueba el siguiente esquema (DEC-GOB-010):
 | `RF-###` | Requisito funcional | `docs/01-requisitos/requisitos-funcionales.md` |
 | `RNF-###` | Requisito no funcional | `docs/01-requisitos/requisitos-no-funcionales.md` |
 | `RES-###` | Restricción | `docs/01-requisitos/restricciones-sistema.md` |
+| `SR-###` | Requisito de seguridad | `docs/03-seguridad-industrial/requisitos-seguridad.md` |
 
 Reglas:
 
@@ -96,6 +92,8 @@ Se aprueba la siguiente escala (DEC-GOB-013):
 La prioridad no sustituye la evaluación de riesgos ni la clasificación de seguridad industrial.
 
 Mientras no se determine la prioridad de un requisito, el atributo se registrará como **Pendiente de determinar**.
+
+La prioridad de los requisitos aprobados se asigna conforme a P-B35-21: Crítica para peligros y protecciones, incluidos RNF-005 y SR-001 a SR-014; Alta para configuración, auditoría y comunicaciones críticas; Media para diagnóstico. La prioridad de las restricciones no está cubierta por P-B35-21 y permanece pendiente.
 
 ### 3.4. Referencias y vínculos
 
@@ -296,13 +294,11 @@ Las seis decisiones de B2.1 fueron aprobadas en B2.1.1 y registradas como DEC-GO
 
 B2.2 aprobó las necesidades, actores y escenarios (DEC-GOB-016) y resolvió conceptualmente las preguntas de producto (DEC-GOB-017 a DEC-GOB-021). B2.3 consolidó las decisiones conceptuales de alcance y comportamiento en DEC-GOB-022 a DEC-GOB-030.
 
-B2.4 consolidó las 60 decisiones de la ronda posterior a B2.3 y preparó 27 requisitos funcionales, 5 no funcionales y 7 restricciones candidatas. Todos están en estado **Propuesto**. No existe línea base de requisitos concretos.
+B2.4 consolidó las 60 decisiones y preparó los 39 requisitos. B2.5 consolidó las 79 decisiones y su trazabilidad. B2.6 aprobó 13 requisitos (DEC-GOB-031).
 
-B2.5 consolidó las 79 decisiones aprobadas, actualizó la trazabilidad de los 39 candidatos y los clasificó: 13 listos para revisión formal y 26 bloqueados por datos técnicos.
+DEC-GOB-033 aprobó los 26 requisitos restantes, consolidó los seis revisados en versión 1.1, incorporó SR-001 a SR-014 y conservó RES-001 a RES-007. La línea base de requisitos está establecida; no quedan candidatos.
 
-B2.6 aprobó expresamente los 13 requisitos listos en versión 1.0 (DEC-GOB-031), conservando sus pendientes técnicos. Los 26 restantes permanecen candidatos Propuestos y sus dependencias técnicas se agrupan en `docs/06-decisiones/pendientes.md` (sección 6.3).
-
-El siguiente paso es resolver las dependencias técnicas de los 26 candidatos durante el diseño y la verificación, y mantener actualizados los pendientes de los 13 aprobados. No se inicia automáticamente.
+El siguiente paso es materializar las dependencias de hardware (B22), cobertura diagnóstica, PL/SIL y validación física. La verificación de requisitos se ejecutará en los bloques de construcción y validación. No se inicia automáticamente.
 
 ## 9. Referencias
 
@@ -335,6 +331,7 @@ El siguiente paso es resolver las dependencias técnicas de los 26 candidatos du
 - **0.4 — 2026-12-06 — B2.5:** referencia a la consolidación B2.5, regla de trazabilidad `B2.5-##` y clasificación de los 39 candidatos. Las convenciones aprobadas no se modifican. Versión pendiente de aprobación.
 - **0.5 — 2026-12-06 — B2.6:** aprobación de 13 requisitos en v1.0 (DEC-GOB-031) y confirmación de 26 candidatos. Las convenciones aprobadas no se modifican. Versión pendiente de aprobación.
 - **0.6 — 2026-12-06 — B3–B5:** referencia a las propuestas de criterios de aceptación y al conjunto único de decisiones pendientes. Ningún requisito cambia de estado ni de versión. Versión pendiente de aprobación.
+- **0.7 — 2026-12-06 — Cierre B2–B5:** aprobación de los 39 requisitos y de SR-001 a SR-014 (DEC-GOB-033); línea base establecida; prioridades P-B35-21; pendientes físicos conservados.
 
 ---
 

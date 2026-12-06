@@ -4,24 +4,25 @@
 **Proyecto:** ControlCore  
 **Empresa:** makeAutomatic  
 **Fecha de actualización:** 2026-12-06
-**Versión del documento:** 0.16
-**Fase actual:** Ingeniería; B2–B5 en curso
-**Bloque:** Ingeniería integrada B2–B5
-**Estado del bloque:** B1 completado; B2 en curso con 13 requisitos aprobados y 26 candidatos; B3–B5 con propuestas de arquitectura, diseño técnico, riesgos y validación pendientes de aprobación
+**Versión del documento:** 0.17
+**Fase actual:** Ingeniería; B1–B5 completados documentalmente
+**Bloque:** Cierre documental B2–B5 y preparación de B6
+**Estado del bloque:** B1–B5 completados; 39 requisitos y 14 SR aprobados; línea base técnica establecida; B6 preparado y no autorizado
 **Gobierno documental:** Aprobado — DEC-GOB-009 (2026-10-19)
 **Convenciones de requisitos:** Aprobadas — DEC-GOB-010 a DEC-GOB-015
 **Necesidades, actores y escenarios:** Aprobados — DEC-GOB-016 (2026-10-20)
 **Decisiones conceptuales:** Aprobadas — DEC-GOB-017 a DEC-GOB-021; consolidadas — DEC-GOB-022 a DEC-GOB-030 (B2.3)
 **Decisiones B2.4:** D01–D60 consolidadas en documento de propuesta
 **Decisiones B2.5:** B2.5-01 a B2.5-79 aprobadas y consolidadas
-**Requisitos aprobados:** 13 — RF-001, RF-002, RF-022, RF-023, RF-024, RF-026 y RES-001–RES-007 (DEC-GOB-031, v1.0)
-**Requisitos candidatos:** 21 RF y 5 RNF — en estado Propuesto
-**Plan maestro:** B1–B38 aprobado — DEC-GOB-032; actualizado a v0.2
-**Decisiones arquitectónicas:** ADR-001 a ADR-008 aprobadas — arquitectura de referencia, no implementación
-**Arquitectura:** Propuesta B3 presentada (v0.1); pendiente de aprobación
-**Diseño técnico:** Propuesta B4 presentada; valores cuantitativos no aprobados
-**Seguridad y validación:** Propuestas B5 presentadas; escala de riesgos y criterios no aprobados
+**Requisitos aprobados:** 39 — RF-001–RF-027, RNF-001–RNF-005 y RES-001–RES-007; 14 SR incorporados (DEC-GOB-031 y DEC-GOB-033)
+**Requisitos candidatos:** Ninguno
+**Plan maestro:** B1–B38 aprobado — DEC-GOB-032; actualizado a v0.3
+**Decisiones arquitectónicas y técnicas:** ADR-001 a ADR-008 y P-B35-01 a P-B35-23 aprobadas
+**Arquitectura:** Aprobada — línea base B3 (DEC-GOB-033)
+**Diseño técnico:** Aprobado — línea base B4 (DEC-GOB-033); hardware físico B22
+**Seguridad y validación:** Escala, criterios, SR y estrategia aprobados; evaluación de riesgos y validación física pendientes
 **Implementación:** No autorizada
+**B6:** Preparado — no autorizado
 
 ---
 
@@ -64,7 +65,7 @@ Las capacidades concretas y las tecnologías del producto deberán definirse dur
 
 ## 3. Estado general
 
-El proyecto se encuentra en la etapa de gobierno documental aprobado, gestión de requisitos aprobada, necesidades, actores y escenarios aprobados, decisiones conceptuales consolidadas y requisitos candidatos propuestos. Los requisitos concretos permanecen pendientes de aprobación.
+El proyecto se encuentra en la etapa de gobierno documental aprobado, gestión y línea base de requisitos aprobadas, decisiones conceptuales y técnicas consolidadas, arquitectura y diseño aprobados como líneas base documentales B2–B5. No hay requisitos candidatos pendientes. La implementación y las pruebas físicas continúan no autorizadas.
 
 El trabajo documental de gobierno comprende los cinco documentos sustantivos, aprobados en versión 0.1:
 
@@ -106,11 +107,15 @@ En la misma fecha se ejecutó B2.6: el responsable del proyecto aprobó expresam
 
 En la misma fecha se formalizó el plan maestro de desarrollo (DEC-GOB-032): seis fases y 38 bloques B1–B38 con objetivo, dependencias, entregable y criterio de cierre. B1 queda completado y B2 en curso. El plan no selecciona tecnologías ni autoriza implementación o pruebas físicas.
 
-En la misma fecha se ejecutó la ingeniería integrada B2–B5: se registraron las decisiones arquitectónicas ADR-001 a ADR-008 (tecnologías y plataformas de referencia, arquitectura por capas, tiempo virtual determinista, emulación y Modbus RTU, separación control-supervisión-protección, configuración y auditoría, verificación y resolución G1–G9); se propusieron la arquitectura general, los contratos de interfaz, el diseño técnico, el análisis de riesgos, las normas aplicables, los requisitos de seguridad candidatos y la estrategia de validación. Se prepararon propuestas cuantitativas justificadas y criterios verificables para los 26 candidatos y los pendientes de los 13 aprobados. Las propuestas no están aprobadas, no convierten candidatos en requisitos y no autorizan implementación ni pruebas físicas.
+En la misma fecha se ejecutó la ingeniería integrada B2–B5: se registraron las decisiones arquitectónicas ADR-001 a ADR-008; se propusieron la arquitectura general, los contratos de interfaz, el diseño técnico, el análisis de riesgos, las normas aplicables, los requisitos de seguridad y la estrategia de validación. Se prepararon propuestas cuantitativas y criterios verificables.
 
-La arquitectura continúa como propuesta y no ha sido aprobada. El diseño técnico y la estrategia de validación tampoco han sido aprobados.
+En la misma fecha se formalizó el cierre documental B2–B5 (DEC-GOB-033): se aprobaron P-B35-01 a P-B35-23, RF-001 a RF-027, RNF-001 a RNF-005, SR-001 a SR-014 y los criterios de aceptación; se conservaron RES-001 a RES-007; se aprobaron la arquitectura, el diseño técnico y la estrategia de validación como líneas base documentales. B2–B5 quedan completados. B6 queda preparado y no autorizado.
 
-No se ha autorizado la implementación del producto.
+Los valores aprobados son parámetros del banco virtual configurable; no son límites industriales ni de fabricante. PostgreSQL permanece fuera del ciclo de control y el controlador opera con autonomía. Las protecciones críticas son independientes y ninguna parada se confirma sin realimentación válida.
+
+Se conservan pendientes de hardware (B22), cobertura diagnóstica, PL/SIL, evaluación inicial y residual de riesgos y validación física.
+
+No se ha autorizado la implementación del producto ni pruebas físicas.
 
 No deben asumirse como seleccionados componentes electrónicos, microcontroladores, protocolos, lenguajes de programación o tecnologías específicas que no cuenten con una decisión documentada.
 
@@ -148,7 +153,7 @@ Los documentos de gobierno se encuentran incorporados al repositorio y versionad
 
 La aprobación formal de los cinco documentos fue otorgada de forma expresa por el responsable del proyecto el 2026-10-19, conforme a `docs/00-gobierno/metodologia-diseno.md` (sección 24). El registro se encuentra en DEC-GOB-009.
 
-El registro formal `docs/06-decisiones/registro-decisiones.md` contiene las reglas DEC-GOB-001 a DEC-GOB-007 y las decisiones aprobadas DEC-GOB-008 a DEC-GOB-032, además de ADR-001 a ADR-008. DEC-GOB-009 registra la aprobación de la línea base de gobierno documental; DEC-GOB-010 a DEC-GOB-015, la línea base de gestión de requisitos; DEC-GOB-016, la aprobación de necesidades, actores y escenarios; DEC-GOB-017 a DEC-GOB-021, las respuestas a PREG-P-01 a PREG-P-15; DEC-GOB-022 a DEC-GOB-030, la consolidación de las decisiones conceptuales de B2.3; DEC-GOB-031, la aprobación de 13 requisitos; DEC-GOB-032, el plan maestro; y ADR-001 a ADR-008, la arquitectura de referencia B3–B5.
+El registro formal `docs/06-decisiones/registro-decisiones.md` contiene las reglas DEC-GOB-001 a DEC-GOB-007 y las decisiones aprobadas DEC-GOB-008 a DEC-GOB-033, además de ADR-001 a ADR-008. DEC-GOB-009 registra la aprobación de la línea base de gobierno documental; DEC-GOB-010 a DEC-GOB-015, la línea base de gestión de requisitos; DEC-GOB-016, la aprobación de necesidades, actores y escenarios; DEC-GOB-017 a DEC-GOB-021, las respuestas a PREG-P-01 a PREG-P-15; DEC-GOB-022 a DEC-GOB-030, la consolidación de las decisiones conceptuales de B2.3; DEC-GOB-031, la aprobación de 13 requisitos; DEC-GOB-032, el plan maestro; DEC-GOB-033, la aprobación de P-B35-01 a P-B35-23, los 26 requisitos restantes, SR-001 a SR-014 y el cierre documental B2–B5; y ADR-001 a ADR-008, la arquitectura de referencia B3–B5.
 
 La consolidación, la matriz de las 63 decisiones y el alcance funcional del primer incremento se documentan en `docs/06-decisiones/consolidacion-decisiones-B2.3.md`.
 
@@ -169,7 +174,7 @@ Permanecen sin contenido o como plantilla:
 - `docs/05-validacion/registro-validaciones.md` — plantilla sin validaciones ejecutadas.
 - `docs/04-modulos/` — índice y diseño técnico propuesto; no contiene especificaciones de módulos aprobadas.
 
-B3–B5 incorporaron contenido en `docs/02-arquitectura/`, `docs/03-seguridad-industrial/normas-aplicables.md`, `docs/03-seguridad-industrial/requisitos-seguridad.md`, `docs/05-validacion/estrategia-pruebas.md` y `docs/05-validacion/criterios-aceptacion.md`. Todo ese contenido es propuesta pendiente de aprobación.
+B3–B5 incorporaron contenido en `docs/02-arquitectura/`, `docs/03-seguridad-industrial/normas-aplicables.md`, `docs/03-seguridad-industrial/requisitos-seguridad.md`, `docs/05-validacion/estrategia-pruebas.md` y `docs/05-validacion/criterios-aceptacion.md`. La arquitectura, el diseño, los requisitos de seguridad, la estrategia y los criterios están aprobados por DEC-GOB-033. La evaluación normativa, la evaluación de riesgos y la validación física permanecen pendientes.
 
 `docs/07-roadmap/` contiene el plan maestro aprobado (DEC-GOB-032) y su índice de fases.
 
@@ -257,7 +262,7 @@ En B2.4 se incorporaron o actualizaron como propuestas:
 - `docs/01-requisitos/escenarios-uso.md` — versión 0.4, actualización de referencias de estado.
 - `docs/01-requisitos/actores-uso.md` — versión 0.3, actualización de referencias de estado.
 
-Los tres registros de requisitos conservan la aprobación de su estructura en versión 0.1; sus versiones 0.2 están en **Revisión de documento aprobado**. El índice está en versión 0.3; las necesidades y los escenarios, en 0.4; los actores, en 0.3. Todos están pendientes de aprobación. Los 39 candidatos están en estado **Propuesto**.
+Estado histórico de B2.4; superado por DEC-GOB-033: los tres registros están aprobados como línea base, los 39 requisitos están aprobados y los 14 SR están incorporados.
 
 ### 4.9. Documentos de B2.5
 
@@ -272,7 +277,7 @@ En B2.5 se incorporaron o actualizaron como propuestas:
 - `docs/06-decisiones/pendientes.md` — versión 0.5, clasificación de candidatos.
 - `docs/06-decisiones/registro-decisiones.md` — versión 0.5, referencia a la consolidación B2.5; sin nuevos `DEC-GOB`.
 
-Los registros de requisitos y el análisis de riesgos conservan la aprobación de su estructura; sus nuevas versiones están pendientes de aprobación.
+Estado histórico de B2.5; superado por DEC-GOB-033: los registros, el análisis de riesgos, la estrategia y los criterios están aprobados.
 
 ### 4.10. Documentos de B2.6
 
@@ -287,7 +292,7 @@ En B2.6 se actualizaron como propuestas:
 - `docs/06-decisiones/registro-decisiones.md` — versión 0.6, DEC-GOB-031.
 - `docs/06-decisiones/consolidacion-decisiones-B2.5.md` — versión 0.2, constancia de la aprobación sin modificar la consolidación.
 
-Los 13 requisitos aprobados tienen versión 1.0; los 26 restantes conservan versión 0.1 y estado **Propuesto**.
+Estado histórico de B2.6; superado por DEC-GOB-033: los 39 requisitos y los 14 SR están aprobados.
 
 ### 4.11. Documentos del plan maestro
 
@@ -311,9 +316,9 @@ En la ingeniería integrada B2–B5 se incorporaron o actualizaron como propuest
 - `docs/04-modulos/diseno-tecnico.md` — modelo, integración, control, protecciones y configuración.
 - `docs/03-seguridad-industrial/analisis-riesgos.md` — versión 0.4, escala propuesta y requisitos candidatos.
 - `docs/03-seguridad-industrial/normas-aplicables.md` — aplicabilidad normativa preliminar.
-- `docs/03-seguridad-industrial/requisitos-seguridad.md` — SR-001 a SR-014 candidatos.
+- `docs/03-seguridad-industrial/requisitos-seguridad.md` — SR-001 a SR-014 aprobados.
 - `docs/05-validacion/estrategia-pruebas.md` — niveles, entornos, determinismo y evidencia.
-- `docs/05-validacion/criterios-aceptacion.md` — criterios propuestos para 13 aprobados y 26 candidatos.
+- `docs/05-validacion/criterios-aceptacion.md` — criterios aprobados para los 39 requisitos y consolidación de los seis revisados.
 - `docs/05-validacion/registro-validaciones.md` — plantilla sin validaciones ejecutadas.
 - `docs/06-decisiones/consolidacion-decisiones-B3-B5.md` — consolidación de ADR-001 a ADR-008.
 - `docs/06-decisiones/decisiones-tecnicas-pendientes.md` — conjunto único de 23 decisiones pendientes.
@@ -321,7 +326,7 @@ En la ingeniería integrada B2–B5 se incorporaron o actualizaron como propuest
 - `docs/07-roadmap/plan-maestro.md` — versión 0.2, avance B2–B5.
 - `docs/01-requisitos/README.md` — versión 0.6, referencia a propuestas sin cambiar requisitos.
 
-Ninguno de estos documentos está aprobado por su incorporación. Las propuestas no autorizan implementación.
+Los documentos de arquitectura, diseño, requisitos de seguridad, estrategia y criterios están aprobados como líneas base B3–B5 por DEC-GOB-033. Su incorporación no autoriza implementación ni pruebas físicas. `normas-aplicables.md` conserva estado de propuesta: la evaluación normativa corresponde a B29.
 
 ## 5. Metodología de ingeniería
 
@@ -516,7 +521,19 @@ La aprobación conserva los pendientes técnicos de cada ficha y la prioridad pe
 
 El responsable del proyecto aprobó el 2026-12-06 el plan maestro `docs/07-roadmap/plan-maestro.md`: seis fases y 38 bloques B1–B38 con objetivo, dependencias, entregable y criterio de cierre.
 
-El plan adopta el desarrollo virtual primero, la emulación física determinista y reproducible, la separación controlador-drivers-transportes-dispositivos y la reutilización de lógica en la transición física. B1 queda completado y B2 en curso con 13 requisitos aprobados y 26 candidatos. No selecciona tecnologías y no autoriza implementación, energización ni pruebas físicas.
+El plan adopta el desarrollo virtual primero, la emulación física determinista y reproducible, la separación controlador-drivers-transportes-dispositivos y la reutilización de lógica en la transición física. Su versión 0.3 registra B1–B5 completados y B6 preparado. No selecciona tecnologías y no autoriza implementación, energización ni pruebas físicas.
+
+**DEC-GOB-033 — Formalización de aprobaciones y cierre documental B2–B5**
+
+El responsable del proyecto aprobó el 2026-12-06:
+
+- P-B35-01 a P-B35-23, incluidos los valores del banco virtual, la escala 4 × 4, los mecanismos y la aprobación en un acto; P-B35-23 difiere el hardware a B22.
+- RF-001 a RF-027 y RNF-001 a RNF-005; consolidación técnica en versión 1.1 de RF-001, RF-002, RF-022, RF-023, RF-024 y RF-026.
+- SR-001 a SR-014 en versión 1.0.
+- La conservación de RES-001 a RES-007.
+- Los criterios de aceptación y la estrategia de validación.
+
+Se declaran cumplidas las condiciones formales y cerrados documentalmente B2–B5. B6 queda preparado y no autorizado. La aprobación conserva los pendientes de hardware (B22), cobertura diagnóstica, PL/SIL, evaluación de riesgos y validación física. No autoriza implementación, energización ni pruebas físicas.
 
 ## 9. Asuntos pendientes
 
@@ -556,29 +573,32 @@ B2.5 consolidó las 79 decisiones aprobadas, incorporó su trazabilidad en los 3
 - **Listos para revisión formal (13):** RF-001, RF-002, RF-022, RF-023, RF-024, RF-026 y RES-001–RES-007.
 - **Bloqueados por datos técnicos (26):** RF-003–RF-021, RF-025, RF-027 y RNF-001–RNF-005.
 
-B2.6 aprobó expresamente los 13 requisitos en versión 1.0 (DEC-GOB-031). La aprobación conserva los pendientes técnicos y la prioridad pendiente, y no satisface por sí sola las condiciones de B2.5-76 y B2.5-77.
+B2.6 aprobó expresamente 13 requisitos en versión 1.0 (DEC-GOB-031). DEC-GOB-033 aprobó los 26 restantes, consolidó técnicamente los seis revisados y estableció la línea base de requisitos.
 
-Permanecen abiertos los datos técnicos y las decisiones necesarias para completar los criterios: límites eléctricos, térmicos y mecánicos; rangos de velocidad y rampas; umbrales y tiempos de protección; ganancias y límites PI; filtros y tiempos de comunicación; métricas de estabilidad y desempeño; matriz de criticidad de parámetros; escala y criterios de aceptación de riesgos; y autorización de pruebas físicas.
+Estado de la línea base:
 
-Hay 13 requisitos aprobados y 26 candidatos. No existe todavía una línea base de requisitos concretos.
+- RF-001 a RF-027: aprobados; seis en v1.1 y 21 en v1.0.
+- RNF-001 a RNF-005: aprobados en v1.0.
+- RES-001 a RES-007: conservados en v1.0.
+- SR-001 a SR-014: incorporados y aprobados en v1.0.
+- Prioridades asignadas conforme a P-B35-21; la prioridad de las restricciones permanece pendiente.
+- Criterios de aceptación aprobados en `docs/05-validacion/criterios-aceptacion.md`.
 
-B3–B5 prepararon propuestas de criterios de aceptación para los 13 aprobados y los 26 candidatos en `docs/05-validacion/criterios-aceptacion.md`, y agruparon las decisiones pendientes en `docs/06-decisiones/decisiones-tecnicas-pendientes.md`. Las propuestas no cambian el estado ni la versión de ningún requisito.
+Se conservan pendientes de hardware (B22), cobertura diagnóstica, PL/SIL, evaluación inicial y residual de riesgos y validación física. No se ha ejecutado ninguna prueba.
 
-El próximo paso recomendado es que el responsable del proyecto revise y apruebe, o reformule, la arquitectura, el diseño técnico, la escala de riesgos, la estrategia de validación y los valores cuantitativos propuestos. Después podrán resolverse los 26 candidatos y los pendientes de los 13 aprobados antes de establecer una línea base. No se inicia automáticamente.
-
-La aprobación de la línea base de gestión, de las necesidades, de los actores, de los escenarios, de las decisiones conceptuales y de los 13 requisitos no autoriza la implementación del producto. B2.6 no autoriza energización, pruebas físicas ni implementación.
+La aprobación de la línea base no autoriza la implementación del producto ni pruebas físicas.
 
 ### 9.4. Arquitectura
 
-La arquitectura general, las interfaces, el firmware, el software y el hardware de referencia se propusieron en `docs/02-arquitectura/` (versiones 0.1). Las decisiones ADR-001 a ADR-008 están aprobadas como arquitectura de referencia. Los documentos que las desarrollan permanecen pendientes de aprobación. La selección de hardware físico corresponde a B22.
+La arquitectura general, las interfaces, el firmware, el software y el hardware de referencia están aprobados en `docs/02-arquitectura/` (v1.0) como línea base B3 (DEC-GOB-033). Las decisiones ADR-001 a ADR-008 constituyen la arquitectura de referencia. La selección de hardware físico corresponde a B22.
 
 ### 9.5. Seguridad industrial
 
-La estructura preliminar de análisis de riesgos está preparada en `docs/03-seguridad-industrial/analisis-riesgos.md`, con peligros, FMEA, funciones de protección, escala 4 × 4 propuesta, estados seguros propuestos y referencia a los requisitos de seguridad candidatos `SR-001` a `SR-014`. `docs/03-seguridad-industrial/normas-aplicables.md` contiene una evaluación preliminar de aplicabilidad y `requisitos-seguridad.md` los requisitos candidatos.
+El análisis preliminar de riesgos está en `docs/03-seguridad-industrial/analisis-riesgos.md`, con peligros, FMEA, funciones de protección, escala 4 × 4 aprobada, estados seguros aprobados y requisitos de seguridad `SR-001` a `SR-014` aprobados. `docs/03-seguridad-industrial/normas-aplicables.md` contiene una evaluación preliminar de aplicabilidad.
 
-Permanecen pendientes la aprobación de la escala y los criterios de aceptación, la evaluación inicial y residual de los peligros `HZ-001`–`HZ-023`, la independencia de protecciones, la arquitectura de seguridad y la autorización de pruebas físicas.
+La escala y los criterios están aprobados (P-B35-11); los estados seguros y los SR están aprobados (P-B35-12 y DEC-GOB-033); la independencia de protecciones está decidida (P-B35-13). B2.5-76 y B2.5-77 se satisfacen documentalmente.
 
-B2.5-76 exige que los valores cuantitativos se determinen mediante análisis de riesgos, especificaciones de hardware y verificación. B2.5-77 exige aprobar las escalas, los criterios de aceptación y la evaluación inicial y residual antes de cerrar requisitos dependientes. Ninguna de estas condiciones está cumplida; B3–B5 solo prepararon propuestas.
+Permanecen pendientes la evaluación inicial y residual de `HZ-001`–`HZ-023`, la atribución PL/SIL, la arquitectura de seguridad física, la evaluación normativa (B29) y la autorización de pruebas físicas. No se aceptan riesgos.
 
 ### 9.6. Módulos
 
@@ -586,11 +606,11 @@ Pendiente definir los módulos del producto, sus responsabilidades, interfaces y
 
 ### 9.7. Validación
 
-La estrategia de pruebas y los criterios de aceptación se propusieron en `docs/05-validacion/estrategia-pruebas.md` y `docs/05-validacion/criterios-aceptacion.md` (versiones 0.1). El registro de validaciones es una plantilla sin entradas. No se ha ejecutado ninguna prueba, no existe implementación y no se autorizan ensayos físicos.
+La estrategia de pruebas y los criterios de aceptación están aprobados en `docs/05-validacion/estrategia-pruebas.md` (v1.0) y `docs/05-validacion/criterios-aceptacion.md` (v1.0). El registro de validaciones es una plantilla sin entradas. No se ha ejecutado ninguna prueba, no existe implementación y no se autorizan ensayos físicos. B6 está preparado y no autorizado.
 
 ### 9.8. Planificación
 
-El plan maestro B1–B38 está aprobado (DEC-GOB-032) y actualizado a v0.2. B1 está completado; B2–B5 están en curso con propuestas presentadas y pendientes de aprobación; B6–B38 permanecen pendientes. Ningún bloque se declara completado sin cumplir su criterio de cierre. El plan no autoriza implementación ni pruebas físicas.
+El plan maestro B1–B38 está aprobado (DEC-GOB-032) y actualizado a v0.3. B1–B5 están completados documentalmente; B6 está preparado y no autorizado; B7–B38 permanecen pendientes. Ningún bloque se declara completado sin cumplir su criterio de cierre. El plan no autoriza implementación ni pruebas físicas.
 
 ## 10. Riesgos e incertidumbres actuales
 
@@ -716,7 +736,9 @@ Interpretar la arquitectura, el diseño técnico, los criterios de aceptación o
 
 Utilizar los valores del perfil virtual, los umbrales o las tolerancias propuestas como límites del producto o como base de una declaración de seguridad.
 
-Los riesgos de terminología de estados y de hallazgos editoriales pendientes quedaron resueltos en B1.3. El riesgo de convenciones de requisitos no aprobadas quedó resuelto en B2.1.1. El riesgo de necesidades, actores y escenarios no aprobados quedó resuelto en B2.2.2. El riesgo de decisiones conceptuales dispersas quedó atendido por la consolidación de B2.3; la aprobación documental de esa consolidación permanece pendiente. B2.4 añade candidatos y estructura de riesgos, no aprobaciones. B2.6 aprueba 13 requisitos, no riesgos ni conformidad. El plan maestro ordena el desarrollo, no autoriza implementación ni pruebas.
+Los riesgos de terminología de estados y de hallazgos editoriales pendientes quedaron resueltos en B1.3. El riesgo de convenciones de requisitos no aprobadas quedó resuelto en B2.1.1. El riesgo de necesidades, actores y escenarios no aprobados quedó resuelto en B2.2.2. El riesgo de decisiones conceptuales dispersas quedó atendido por la consolidación de B2.3. B2.4 añadió candidatos y estructura de riesgos. B2.6 y DEC-GOB-033 aprueban requisitos y líneas base documentales, no riesgos ni conformidad. El plan maestro ordena el desarrollo, no autoriza implementación ni pruebas.
+
+Tras DEC-GOB-033, los riesgos vigentes son: tratar los parámetros virtuales como límites industriales; confundir el cierre documental con validación física; omitir los pendientes de hardware, cobertura diagnóstica, PL/SIL y evaluación de riesgos; y declarar aptitud industrial sin evidencia. Todos permanecen bajo control documental y no se consideran aceptados.
 
 Estos riesgos deberán gestionarse mediante la metodología de ingeniería y los controles documentales establecidos.
 
@@ -724,11 +746,11 @@ Estos riesgos deberán gestionarse mediante la metodología de ingeniería y los
 
 **Estado: No autorizada.**
 
-La aprobación del gobierno documental en B1.4, el inicio de B2.1, la aprobación de la línea base de gestión de requisitos en B2.1.1, el inicio de B2.2.1, la formalización de B2.2.2, la consolidación de B2.3, la preparación de candidatos de B2.4, la consolidación B2.5, la aprobación de 13 requisitos en B2.6, la aprobación del plan maestro y las propuestas B3–B5 no modifican este estado. La autorización para iniciar B2 — Ingeniería de requisitos no constituye autorización para implementar el producto.
+La aprobación del gobierno documental, de la línea base de gestión y de requisitos, de las decisiones conceptuales y técnicas, del plan maestro y el cierre documental B2–B5 no modifican este estado. La arquitectura y el diseño aprobados son líneas base documentales, no una autorización de construcción.
 
-No existe todavía una arquitectura definitiva aprobada para el producto; existe una arquitectura de referencia propuesta y decisiones ADR aprobadas.
+Se ha aprobado una arquitectura de referencia y un diseño técnico con parámetros virtuales. No se ha seleccionado hardware físico (B22).
 
-No se ha autorizado iniciar el desarrollo de hardware, firmware o software.
+No se ha autorizado iniciar el desarrollo de hardware, firmware o software ni realizar pruebas físicas.
 
 La siguiente etapa no deberá comenzar mediante la selección arbitraria de componentes o tecnologías.
 
@@ -1225,19 +1247,44 @@ La implementación deberá planificarse a partir de requisitos y decisiones de i
 
 **Cierre:** los cambios se preparan para revisión y se publican conforme a la autorización del responsable del proyecto. No se declara ningún bloque completado.
 
+### 12.17. Sesión 2026-12-06 — Formalización de aprobaciones y cierre documental B2–B5
+
+**Objetivo:** Formalizar las aprobaciones del responsable del proyecto, consolidar la línea base de requisitos y documentación técnica, actualizar estados, prioridades, trazabilidad y criterios, y cerrar B2–B5 si se cumplen las condiciones formales.
+
+**Actividades realizadas:**
+
+1. Se verificó la línea base `main` en `de1aafb` y el árbol limpio.
+2. Se formalizaron P-B35-01 a P-B35-23, RF-001 a RF-027, RNF-001 a RNF-005 y SR-001 a SR-014; se conservaron RES-001 a RES-007.
+3. Se consolidó técnicamente RF-001, RF-002, RF-022, RF-023, RF-024 y RF-026 en versión 1.1.
+4. Se actualizaron estados, versiones, prioridades (P-B35-21), trazabilidad y criterios de aceptación.
+5. Se aprobaron las líneas base de arquitectura, diseño técnico, seguridad y validación.
+6. Se registró DEC-GOB-033 y se actualizaron plan maestro, fases, pendientes y bitácora.
+
+**Resultados:**
+
+- B2–B5 completados documentalmente; B6 preparado y no autorizado.
+- 39 requisitos y 14 SR aprobados; ningún candidato pendiente.
+- Valores aprobados como parámetros del banco virtual configurable.
+- PostgreSQL fuera del ciclo de control; controlador autónomo; protecciones críticas independientes; parada no confirmada sin realimentación válida.
+- Pendientes conservados: hardware (B22), cobertura diagnóstica, PL/SIL, evaluación inicial/residual de riesgos y validación física.
+
+**Verificaciones ejecutadas:** revisión del diff; coherencia de estados, versiones y prioridades; trazabilidad P-B35–requisitos–criterios; ausencia de aprobaciones por inferencia; `git diff --check`; estado del árbol.
+
+**Limitaciones:** no se ejecutaron pruebas de software ni ensayos físicos. Los valores son virtuales y no sustituyen hojas de datos, análisis de riesgos ni verificación física.
+
 ## 13. Próximo paso
 
-B2.6 aprobó 13 requisitos en versión 1.0 (DEC-GOB-031) y conservó 26 candidatos. El plan maestro B1–B38 está aprobado (DEC-GOB-032) y actualizado a v0.2. B1 está completado; B2–B5 están en curso con propuestas presentadas.
+B1–B5 están completados documentalmente (DEC-GOB-033). La línea base comprende 39 requisitos, 14 SR, arquitectura, diseño, escala y criterios de riesgo y estrategia de validación. B6 está preparado y no autorizado.
 
-El próximo paso recomendado es **la revisión y aprobación, o reformulación, por el responsable del proyecto de la arquitectura, el diseño técnico, la escala de riesgos, la estrategia de validación y los valores cuantitativos propuestos**. Después podrán resolverse los 26 candidatos y los pendientes de los 13 aprobados antes de establecer una línea base. No se inicia automáticamente.
+El próximo paso recomendado es **autorizar expresamente el inicio de B6 — motor de simulación determinista**, con alcance congelado del kernel, contratos `IF-EMU` y criterio de cierre de determinismo y reproducibilidad. B6 puede ejecutarse en paralelo con los bloques de modelado B7–B10. No se inicia automáticamente.
 
-Las decisiones pendientes se agrupan en `docs/06-decisiones/decisiones-tecnicas-pendientes.md` (P-B35-01 a P-B35-23): perfil físico, medición, integración, periodos, PI, protecciones, comunicaciones, escala de riesgos, estados seguros, independencia de protecciones, configuración, acceso, persistencia, evidencia, prioridad y aprobación de valores.
+Se conservan pendientes de hardware (B22), cobertura diagnóstica, PL/SIL, evaluación inicial y residual de riesgos y validación física (B22–B27). Los parámetros virtuales no son límites industriales.
 
-La aprobación del plan, de los 13 requisitos y de las ADR no autoriza la implementación. La arquitectura continúa como propuesta y la implementación de hardware, firmware y software continúa no autorizada. No se declara conformidad industrial ni se autoriza energización o pruebas físicas.
+El cierre documental no autoriza la implementación de hardware, firmware o software ni la energización o las pruebas físicas. No se declara conformidad industrial.
 
 Al iniciar el próximo bloque deberán consultarse `docs/07-roadmap/plan-maestro.md`, `docs/02-arquitectura/`, `docs/04-modulos/diseno-tecnico.md`, `docs/03-seguridad-industrial/`, `docs/05-validacion/`, `docs/06-decisiones/consolidacion-decisiones-B3-B5.md`, `docs/06-decisiones/decisiones-tecnicas-pendientes.md`, los registros de requisitos, el registro de decisiones y esta bitácora.
 
-Las respuestas a las decisiones pendientes deberán registrarse como decisiones aprobadas; no deberán asumirse.
+Las decisiones de B6 deberán registrarse como decisiones aprobadas; no deberán asumirse.
 
 ## 14. Criterio de continuidad
 

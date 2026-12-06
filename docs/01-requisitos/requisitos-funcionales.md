@@ -4,11 +4,11 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Requisitos funcionales
-**Versión:** 0.4
-**Estado:** Revisión de documento aprobado — 6 requisitos aprobados y 21 candidatos
+**Versión:** 0.5
+**Estado:** Aprobado — 27 requisitos aprobados; línea base de requisitos funcionales
 **Fase:** Ingeniería de requisitos
 **Fecha de revisión:** 2026-12-06
-**Aprobación:** Estructura v0.1 aprobada el 2026-10-19; requisitos aprobados v1.0 por DEC-GOB-031 (2026-12-06); documento v0.4 pendiente de aprobación
+**Aprobación:** Estructura v0.1 aprobada el 2026-10-19; requisitos aprobados por DEC-GOB-031 y DEC-GOB-033 (2026-12-06); documento v0.5 aprobado como línea base
 
 ---
 
@@ -27,7 +27,7 @@ No comprende requisitos no funcionales ni restricciones, que se registran en:
 - `docs/01-requisitos/requisitos-no-funcionales.md`
 - `docs/01-requisitos/restricciones-sistema.md`
 
-RF-001, RF-002, RF-022, RF-023, RF-024 y RF-026 están **aprobados** en versión 1.0 (DEC-GOB-031). Los 21 restantes son **candidatos propuestos**. La aprobación no declara conformidad industrial ni autoriza energización, pruebas físicas o implementación.
+Los 27 requisitos están **aprobados**: RF-001, RF-002, RF-022, RF-023, RF-024 y RF-026 en versión 1.1, con su consolidación técnica aprobada (DEC-GOB-033), y los 21 restantes en versión 1.0 (DEC-GOB-033). La aprobación no declara conformidad industrial ni autoriza energización, pruebas físicas o implementación.
 
 ## 3. Convenciones
 
@@ -43,61 +43,67 @@ Se aplican las convenciones comunes de `docs/01-requisitos/README.md` (sección 
 
 ## 4. Atributos comunes
 
-Los seis requisitos aprobados en B2.6 —RF-001, RF-002, RF-022, RF-023, RF-024 y RF-026— tienen:
+Los 27 requisitos tienen:
 
 - **Tipo:** `RF`.
 - **Estado:** Aprobado.
-- **Versión:** 1.0.
-- **Aprobación:** 2026-12-06 — DEC-GOB-031.
-- **Prioridad:** Pendiente de determinar.
-- **Evidencia de verificación:** Pendiente.
+- **Versión:** 1.1 para RF-001, RF-002, RF-022, RF-023, RF-024 y RF-026; 1.0 para el resto.
+- **Aprobación:** 2026-12-06 — DEC-GOB-031 y DEC-GOB-033.
+- **Prioridad:** asignada conforme a P-B35-21 (sección 5.1).
+- **Evidencia de verificación:** Pendiente — no se ha ejecutado ninguna prueba.
 - **Responsable de aprobación:** Responsable del proyecto.
 
-Los 21 requisitos restantes conservan:
-
-- **Estado:** Propuesto.
-- **Versión:** 0.1.
-- **Prioridad:** Pendiente de determinar.
-- **Evidencia de verificación:** Pendiente.
-- **Responsable de aprobación:** Responsable del proyecto.
-
-La aprobación no asigna prioridad ni evidencia y conserva los pendientes técnicos de cada ficha. La verificabilidad se indica en cada ficha.
+La aprobación conserva los pendientes técnicos que dependen de hardware, cobertura diagnóstica, PL/SIL y validación física. La verificabilidad se indica en cada ficha; los criterios cuantitativos aprobados se consolidan en `docs/05-validacion/criterios-aceptacion.md` para evitar duplicación.
 
 ## 5. Índice de requisitos
 
 | Identificador | Título | Categoría | Origen | Verificabilidad | Estado | Versión |
 |---|---|---|---|---|---|---|
-| RF-001 | Habilitación condicionada del motor | Habilitación | D39; D40 | Completa cualitativa | Aprobado | 1.0 |
-| RF-002 | Validación y registro de comandos | Habilitación y arranque | D41 | Completa cualitativa | Aprobado | 1.0 |
-| RF-003 | Tipos de parada | Arranque y parada | D42 | Parcial — prioridades pendientes | Propuesto | 0.1 |
-| RF-004 | Verificación de parada real | Arranque y parada | D43 | Parcial — umbral pendiente | Propuesto | 0.1 |
-| RF-005 | Perfil de desaceleración | Rampas | D44 | Parcial — valores pendientes | Propuesto | 0.1 |
-| RF-006 | Perfil de aceleración | Rampas | D45 | Parcial — valores pendientes | Propuesto | 0.1 |
-| RF-007 | Referencias de velocidad | Referencias | D46 | Parcial — límites pendientes | Propuesto | 0.1 |
-| RF-008 | Transición lazo abierto/cerrado | Modos de control | D47 | Parcial — límite pendiente | Propuesto | 0.1 |
-| RF-009 | Regulación PI configurable | Regulación PI | D48; D54 | Parcial — criterios pendientes | Propuesto | 0.1 |
-| RF-010 | Límites PI y anti-windup | Regulación PI | D49 | Completa parametrizada | Propuesto | 0.1 |
-| RF-011 | Medición y validación de velocidad | Medición | D50 | Parcial — rangos pendientes | Propuesto | 0.1 |
-| RF-012 | Pérdida de realimentación | Fallas | D20 | Parcial — respuesta pendiente | Propuesto | 0.1 |
-| RF-013 | Fallas de sensores | Fallas | D21 | Parcial — umbrales pendientes | Propuesto | 0.1 |
-| RF-014 | Fallas de comunicaciones | Fallas | D22 | Parcial — tiempos pendientes | Propuesto | 0.1 |
-| RF-015 | Protecciones de sobrecorriente y tensión | Protecciones eléctricas | D23; D24 | Parcial — umbrales pendientes | Propuesto | 0.1 |
-| RF-016 | Protección térmica | Protecciones térmicas | D25 | Parcial — límites pendientes | Propuesto | 0.1 |
-| RF-017 | Bloqueo y pérdida de carga | Protecciones mecánicas | D26; D27 | Parcial — criterios pendientes | Propuesto | 0.1 |
-| RF-018 | Aceleración e inversión inesperadas | Fallas operativas | D28; D29 | Parcial — umbrales pendientes | Propuesto | 0.1 |
-| RF-019 | Pérdida de control y fallas de potencia | Supervisión de potencia | D30; D31 | Parcial — cobertura pendiente | Propuesto | 0.1 |
-| RF-020 | Fallas internas del controlador | Supervisión del controlador | D32 | Parcial — cobertura pendiente | Propuesto | 0.1 |
-| RF-021 | Pérdida y recuperación de alimentación | Recuperación | D19 | Parcial — condiciones pendientes | Propuesto | 0.1 |
-| RF-022 | Restablecimiento y reinicio condicionados | Recuperación | D18 | Completa cualitativa | Aprobado | 1.0 |
-| RF-023 | Configuración validada y persistente | Configuración | D55 | Completa cualitativa | Aprobado | 1.0 |
-| RF-024 | Recuperación de configuración inválida | Configuración | D56 | Completa cualitativa | Aprobado | 1.0 |
-| RF-025 | Cambio de parámetros por criticidad | Configuración | D57; D59 | Parcial — matriz pendiente | Propuesto | 0.1 |
-| RF-026 | Auditoría de cambios de configuración | Auditoría | D58 | Completa cualitativa | Aprobado | 1.0 |
-| RF-027 | Registro de eventos, fallas y protecciones | Auditoría y diagnóstico | D42; D43; D56 | Parcial — retención pendiente | Propuesto | 0.1 |
+| RF-001 | Habilitación condicionada del motor | Habilitación | D39; D40 | Completa — criterio aprobado | Aprobado | 1.1 |
+| RF-002 | Validación y registro de comandos | Habilitación y arranque | D41 | Completa — criterio aprobado | Aprobado | 1.1 |
+| RF-003 | Tipos de parada | Arranque y parada | D42 | Completa — criterio aprobado | Aprobado | 1.0 |
+| RF-004 | Verificación de parada real | Arranque y parada | D43 | Completa — criterio aprobado | Aprobado | 1.0 |
+| RF-005 | Perfil de desaceleración | Rampas | D44 | Completa — criterio aprobado | Aprobado | 1.0 |
+| RF-006 | Perfil de aceleración | Rampas | D45 | Completa — criterio aprobado | Aprobado | 1.0 |
+| RF-007 | Referencias de velocidad | Referencias | D46 | Completa — criterio aprobado | Aprobado | 1.0 |
+| RF-008 | Transición lazo abierto/cerrado | Modos de control | D47 | Completa — criterio aprobado | Aprobado | 1.0 |
+| RF-009 | Regulación PI configurable | Regulación PI | D48; D54 | Completa — criterio aprobado | Aprobado | 1.0 |
+| RF-010 | Límites PI y anti-windup | Regulación PI | D49 | Completa — criterio aprobado | Aprobado | 1.0 |
+| RF-011 | Medición y validación de velocidad | Medición | D50 | Completa — criterio aprobado | Aprobado | 1.0 |
+| RF-012 | Pérdida de realimentación | Fallas | D20 | Completa — criterio aprobado | Aprobado | 1.0 |
+| RF-013 | Fallas de sensores | Fallas | D21 | Completa — criterio aprobado | Aprobado | 1.0 |
+| RF-014 | Fallas de comunicaciones | Fallas | D22 | Completa — criterio aprobado | Aprobado | 1.0 |
+| RF-015 | Protecciones de sobrecorriente y tensión | Protecciones eléctricas | D23; D24 | Completa — criterio aprobado | Aprobado | 1.0 |
+| RF-016 | Protección térmica | Protecciones térmicas | D25 | Completa — criterio aprobado | Aprobado | 1.0 |
+| RF-017 | Bloqueo y pérdida de carga | Protecciones mecánicas | D26; D27 | Completa — criterio aprobado | Aprobado | 1.0 |
+| RF-018 | Aceleración e inversión inesperadas | Fallas operativas | D28; D29 | Completa — criterio aprobado | Aprobado | 1.0 |
+| RF-019 | Pérdida de control y fallas de potencia | Supervisión de potencia | D30; D31 | Completa — criterio aprobado | Aprobado | 1.0 |
+| RF-020 | Fallas internas del controlador | Supervisión del controlador | D32 | Completa — criterio aprobado | Aprobado | 1.0 |
+| RF-021 | Pérdida y recuperación de alimentación | Recuperación | D19 | Completa — criterio aprobado | Aprobado | 1.0 |
+| RF-022 | Restablecimiento y reinicio condicionados | Recuperación | D18 | Completa — criterio aprobado | Aprobado | 1.1 |
+| RF-023 | Configuración validada y persistente | Configuración | D55 | Completa — criterio aprobado | Aprobado | 1.1 |
+| RF-024 | Recuperación de configuración inválida | Configuración | D56 | Completa — criterio aprobado | Aprobado | 1.1 |
+| RF-025 | Cambio de parámetros por criticidad | Configuración | D57; D59 | Completa — criterio aprobado | Aprobado | 1.0 |
+| RF-026 | Auditoría de cambios de configuración | Auditoría | D58 | Completa — criterio aprobado | Aprobado | 1.1 |
+| RF-027 | Registro de eventos, fallas y protecciones | Auditoría y diagnóstico | D42; D43; D56 | Completa — criterio aprobado | Aprobado | 1.0 |
 
-El 2026-12-06 el responsable del proyecto aprobó expresamente RF-001, RF-002, RF-022, RF-023, RF-024 y RF-026, registrados como DEC-GOB-031. La aprobación conserva los pendientes técnicos de cada ficha, no asigna prioridad, no declara conformidad industrial y no autoriza energización ni pruebas físicas.
+El 2026-12-06 el responsable del proyecto aprobó los 27 requisitos: los seis consolidados (DEC-GOB-031 y DEC-GOB-033) y los 21 restantes (DEC-GOB-033). La aprobación conserva los pendientes técnicos que dependen de hardware, cobertura diagnóstica, PL/SIL y validación física; no declara conformidad industrial ni autoriza energización o pruebas físicas.
 
-## 6. Requisitos y candidatos
+### 5.1. Prioridades asignadas
+
+Conforme a P-B35-21 y a la escala DEC-GOB-013:
+
+| Prioridad | Requisitos |
+|---|---|
+| Crítica | RF-001; RF-002; RF-003; RF-004; RF-011; RF-012; RF-013; RF-015; RF-016; RF-017; RF-018; RF-019; RF-020; RF-021; RF-022 |
+| Alta | RF-005; RF-006; RF-007; RF-008; RF-009; RF-010; RF-014; RF-023; RF-024; RF-025; RF-026 |
+| Media | RF-027 |
+
+La prioridad no sustituye la evaluación de riesgos ni la clasificación PL/SIL, que permanece pendiente.
+
+## 6. Requisitos aprobados
+
+Las fichas conservan la descripción cualitativa y su trazabilidad. Los valores cuantitativos y criterios vigentes están aprobados y consolidados en `docs/05-validacion/criterios-aceptacion.md`. Cuando una ficha indique «pendiente», se refiere a la verificación, a la confirmación con hardware (B22) o a un pendiente físico, no a la aprobación documental.
 
 ### RF-001 — Habilitación condicionada del motor
 
@@ -112,7 +118,8 @@ El 2026-12-06 el responsable del proyecto aprobó expresamente RF-001, RF-002, R
 - **Criterio de aceptación:** Con al menos una condición ausente, inválida o no verificada, la etapa de potencia permanece deshabilitada y se registra el motivo. La pérdida de una condición supervisada produce la respuesta diferenciada aprobada. Una nueva habilitación solo se permite tras eliminar la falla, verificar seguridad y obtener autorización cuando corresponda. Se registran solicitud, origen, condiciones, resultado, rechazo y transición.
 - **Método de verificación:** Prueba funcional con condiciones válidas e inválidas; inspección de registros.
 - **Verificabilidad:** Completa cualitativa.
-- **Pendientes técnicos:** Definir condiciones, respuestas por escenario, tiempos máximos de confirmación y matriz de pruebas.
+- **Consolidación técnica (DEC-GOB-033):** siete condiciones de habilitación; confirmación ≤100 ms; respuesta diferenciada por escenario; matriz de pruebas en `criterios-aceptacion.md`.
+- **Pendientes técnicos:** Cobertura diagnóstica y verificación física; las condiciones eléctricas dependen de B22. Sin pendiente documental de valores.
 
 ### RF-002 — Validación y registro de comandos
 
@@ -127,7 +134,8 @@ El 2026-12-06 el responsable del proyecto aprobó expresamente RF-001, RF-002, R
 - **Criterio de aceptación:** Todo comando recorre y registra las etapas recepción, validación, aceptación, ejecución y resultado verificado. Los comandos inválidos, no autorizados, conflictivos, duplicados, obsoletos o fuera de secuencia se rechazan sin ejecutarse, se registran con su causa y no anulan protecciones. Las pérdidas de comunicación, de confirmación y las fallas de ejecución se distinguen y reciben la respuesta aprobada. Tiempos máximos y retención son pendientes.
 - **Método de verificación:** Prueba con comandos válidos, inválidos, conflictivos, duplicados, obsoletos, fuera de secuencia y no autorizados; interrupciones y vencimientos; inspección de registros.
 - **Verificabilidad:** Completa cualitativa.
-- **Pendientes técnicos:** Definir tiempos máximos de ejecución y confirmación, reglas de permisos y arbitraje, notificación y retención de registros.
+- **Consolidación técnica (DEC-GOB-033):** ejecución ≤100 ms; confirmación ≤200 ms; arbitraje por origen, autorización, estado y criticidad; retención de registros 90 días.
+- **Pendientes técnicos:** Verificación física y cobertura de escenarios de falla; sin pendiente documental de valores.
 
 ### RF-003 — Tipos de parada
 
@@ -427,7 +435,8 @@ El 2026-12-06 el responsable del proyecto aprobó expresamente RF-001, RF-002, R
 - **Criterio de aceptación:** El restablecimiento se rechaza mientras la falla o la condición insegura persista; se registran falla, condiciones verificadas, autorización, restablecimiento y resultado; el reinicio solo se permite cuando las condiciones son válidas.
 - **Método de verificación:** Prueba con falla presente y ausente; inspección de registros.
 - **Verificabilidad:** Completa cualitativa.
-- **Pendientes técnicos:** Definir condiciones seguras y autorizaciones por tipo de falla.
+- **Consolidación técnica (DEC-GOB-033):** restablecimiento en `DISABLED` con falla eliminada, condiciones verificadas y autorización; registro del evento.
+- **Pendientes técnicos:** Autorizaciones concretas por tipo de falla y validación física.
 
 ### RF-023 — Configuración validada y persistente
 
@@ -442,7 +451,8 @@ El 2026-12-06 el responsable del proyecto aprobó expresamente RF-001, RF-002, R
 - **Criterio de aceptación:** Una configuración inválida o corrupta es rechazada; la configuración válida anterior puede recuperarse; la aplicación del cambio se verifica y el resultado se registra.
 - **Método de verificación:** Inspección y prueba con corrupción e invalidez inducidas.
 - **Verificabilidad:** Completa cualitativa.
-- **Pendientes técnicos:** Definir mecanismo de integridad, almacenamiento y versionado.
+- **Consolidación técnica (DEC-GOB-033):** SHA-256; dos ranuras en almacenamiento no volátil del controlador; escritura atómica; esquema versionado; validación y reversión. No depende de PostgreSQL ni del API.
+- **Pendientes técnicos:** Selección del almacenamiento físico del controlador (B22) y verificación física.
 
 ### RF-024 — Recuperación de configuración inválida
 
@@ -457,7 +467,8 @@ El 2026-12-06 el responsable del proyecto aprobó expresamente RF-001, RF-002, R
 - **Criterio de aceptación:** Una configuración inválida no habilita el motor; se recupera una configuración válida o se mantiene un estado seguro; sin respaldo válido la habilitación se impide; el incidente se registra.
 - **Método de verificación:** Prueba con configuraciones inválidas y válidas; inspección de registros.
 - **Verificabilidad:** Completa cualitativa.
-- **Pendientes técnicos:** Definir configuraciones de respaldo y condiciones de seguridad.
+- **Consolidación técnica (DEC-GOB-033):** recuperación desde ranura válida; sin respaldo válido se impide la habilitación; el incidente se registra; la base de datos no participa en la recuperación.
+- **Pendientes técnicos:** Verificación con corrupción inducida y validación física del almacenamiento (B22).
 
 ### RF-025 — Cambio de parámetros por criticidad
 
@@ -487,7 +498,8 @@ El 2026-12-06 el responsable del proyecto aprobó expresamente RF-001, RF-002, R
 - **Criterio de aceptación:** Cada cambio produce un registro con todos los campos exigidos; el historial es íntegro, de acceso controlado y permite reconstruir la secuencia de cambios.
 - **Método de verificación:** Inspección de registros y prueba de cambios aceptados y rechazados.
 - **Verificabilidad:** Completa cualitativa.
-- **Pendientes técnicos:** Definir formato, retención, protección de integridad, control de acceso y mecanismo de consulta.
+- **Consolidación técnica (DEC-GOB-033):** campos completos; append-only; control de integridad; acceso por rol; retención 1 año.
+- **Pendientes técnicos:** Verificación de integridad y validación física; el formato se concreta en B17.
 
 ### RF-027 — Registro de eventos, fallas y protecciones
 
@@ -508,42 +520,43 @@ El 2026-12-06 el responsable del proyecto aprobó expresamente RF-001, RF-002, R
 
 | Requisito | Decisiones B2.4 | Decisiones B2.3 | Peligros | Verificación | Decisiones B2.5 |
 |---|---|---|---|---|---|
-| RF-001 | D39; D40 | B2.3-D25 | HZ-001; HZ-002; HZ-020; HZ-021 | Prueba e inspección | B2.5-01 a B2.5-10; B2.5-76; B2.5-77 |
-| RF-002 | D41 | B2.3-D25 | HZ-001; HZ-021 | Prueba e inspección | B2.5-11 a B2.5-19; B2.5-76 |
-| RF-003 | D42 | B2.3-D07; B2.3-D25 | HZ-003; HZ-004 | Prueba | B2.5-20 a B2.5-22; B2.5-76; B2.5-77 |
-| RF-004 | D43 | B2.3-D25 | HZ-003 | Prueba | B2.5-23; B2.5-24; B2.5-76 |
-| RF-005 | D44 | B2.3-D31 | HZ-003; HZ-005; HZ-010 | Prueba | B2.5-25; B2.5-26; B2.5-76 |
-| RF-006 | D45 | B2.3-D31 | HZ-005; HZ-007 | Prueba | B2.5-27; B2.5-28; B2.5-76 |
-| RF-007 | D46 | B2.3-D31; B2.3-D33 | HZ-004; HZ-008 | Prueba | B2.5-29; B2.5-30; B2.5-76 |
-| RF-008 | D47 | B2.3-D34 | HZ-004 | Prueba | B2.5-31; B2.5-32; B2.5-76 |
-| RF-009 | D48; D54 | B2.3-D26; B2.3-D35 | HZ-004 | Análisis y prueba | B2.5-33 a B2.5-35; B2.5-76 |
-| RF-010 | D49 | B2.3-D27 | HZ-004 | Prueba | B2.5-36; B2.5-37; B2.5-76 |
-| RF-011 | D50 | B2.3-D28; B2.3-D29 | HZ-013 | Prueba | B2.5-38; B2.5-39; B2.5-76 |
-| RF-012 | D20 | B2.3-D30 | HZ-013; HZ-004 | Simulación y prueba | B2.5-40; B2.5-41; B2.5-76 |
-| RF-013 | D21 | B2.3-D05; B2.3-D30 | HZ-013 | Prueba | B2.5-42; B2.5-43; B2.5-76 |
-| RF-014 | D22 | B2.3-D17 | HZ-014 | Prueba | B2.5-44; B2.5-45; B2.5-76 |
-| RF-015 | D23; D24 | B2.3-D05; B2.3-D07 | HZ-007; HZ-009; HZ-010; HZ-019 | Análisis y prueba | B2.5-46 a B2.5-48; B2.5-76; B2.5-77 |
-| RF-016 | D25 | B2.3-D05 | HZ-012 | Análisis y prueba | B2.5-49; B2.5-50; B2.5-76; B2.5-77 |
-| RF-017 | D26; D27 | B2.3-D05 | HZ-007; HZ-008 | Simulación y prueba | B2.5-51; B2.5-52; B2.5-76 |
-| RF-018 | D28; D29 | B2.3-D05 | HZ-005; HZ-006 | Simulación y prueba | B2.5-53; B2.5-54; B2.5-76 |
-| RF-019 | D30; D31 | B2.3-D05; B2.3-D07 | HZ-015 | Análisis y prueba | B2.5-55; B2.5-56; B2.5-76 |
-| RF-020 | D32 | B2.3-D38; B2.3-D47 | HZ-016 | Análisis y prueba | B2.5-57; B2.5-58; B2.5-76 |
-| RF-021 | D19 | B2.3-D11; B2.3-D51 | HZ-011; HZ-018 | Simulación y prueba | B2.5-59; B2.5-60; B2.5-76 |
-| RF-022 | D18 | B2.3-D11; B2.3-D51 | HZ-018; HZ-022 | Prueba | B2.5-61; B2.5-62; B2.5-77 |
-| RF-023 | D55 | B2.3-D36 | HZ-017 | Inspección y prueba | B2.5-63; B2.5-64; B2.5-76 |
-| RF-024 | D56 | B2.3-D36 | HZ-017 | Inspección y prueba | B2.5-65; B2.5-66; B2.5-77 |
-| RF-025 | D57; D59 | B2.3-D14; B2.3-D15 | HZ-017; HZ-023 | Inspección y prueba | B2.5-67 a B2.5-69; B2.5-76; B2.5-77 |
-| RF-026 | D58 | B2.3-D39; B2.3-D42 | HZ-017 | Inspección | B2.5-70 a B2.5-72 |
-| RF-027 | D42; D43; D56 | B2.3-D06; B2.3-D09; B2.3-D39 | HZ-003; HZ-004; HZ-017 | Inspección y prueba | B2.5-73 a B2.5-75 |
+| RF-001 | D39; D40 | B2.3-D25 | HZ-001; HZ-002; HZ-020; HZ-021 | Completa — criterio aprobado | B2.5-01 a B2.5-10; B2.5-76; B2.5-77 |
+| RF-002 | D41 | B2.3-D25 | HZ-001; HZ-021 | Completa — criterio aprobado | B2.5-11 a B2.5-19; B2.5-76 |
+| RF-003 | D42 | B2.3-D07; B2.3-D25 | HZ-003; HZ-004 | Completa — criterio aprobado | B2.5-20 a B2.5-22; B2.5-76; B2.5-77 |
+| RF-004 | D43 | B2.3-D25 | HZ-003 | Completa — criterio aprobado | B2.5-23; B2.5-24; B2.5-76 |
+| RF-005 | D44 | B2.3-D31 | HZ-003; HZ-005; HZ-010 | Completa — criterio aprobado | B2.5-25; B2.5-26; B2.5-76 |
+| RF-006 | D45 | B2.3-D31 | HZ-005; HZ-007 | Completa — criterio aprobado | B2.5-27; B2.5-28; B2.5-76 |
+| RF-007 | D46 | B2.3-D31; B2.3-D33 | HZ-004; HZ-008 | Completa — criterio aprobado | B2.5-29; B2.5-30; B2.5-76 |
+| RF-008 | D47 | B2.3-D34 | HZ-004 | Completa — criterio aprobado | B2.5-31; B2.5-32; B2.5-76 |
+| RF-009 | D48; D54 | B2.3-D26; B2.3-D35 | HZ-004 | Completa — criterio aprobado | B2.5-33 a B2.5-35; B2.5-76 |
+| RF-010 | D49 | B2.3-D27 | HZ-004 | Completa — criterio aprobado | B2.5-36; B2.5-37; B2.5-76 |
+| RF-011 | D50 | B2.3-D28; B2.3-D29 | HZ-013 | Completa — criterio aprobado | B2.5-38; B2.5-39; B2.5-76 |
+| RF-012 | D20 | B2.3-D30 | HZ-013; HZ-004 | Completa — criterio aprobado | B2.5-40; B2.5-41; B2.5-76 |
+| RF-013 | D21 | B2.3-D05; B2.3-D30 | HZ-013 | Completa — criterio aprobado | B2.5-42; B2.5-43; B2.5-76 |
+| RF-014 | D22 | B2.3-D17 | HZ-014 | Completa — criterio aprobado | B2.5-44; B2.5-45; B2.5-76 |
+| RF-015 | D23; D24 | B2.3-D05; B2.3-D07 | HZ-007; HZ-009; HZ-010; HZ-019 | Completa — criterio aprobado | B2.5-46 a B2.5-48; B2.5-76; B2.5-77 |
+| RF-016 | D25 | B2.3-D05 | HZ-012 | Completa — criterio aprobado | B2.5-49; B2.5-50; B2.5-76; B2.5-77 |
+| RF-017 | D26; D27 | B2.3-D05 | HZ-007; HZ-008 | Completa — criterio aprobado | B2.5-51; B2.5-52; B2.5-76 |
+| RF-018 | D28; D29 | B2.3-D05 | HZ-005; HZ-006 | Completa — criterio aprobado | B2.5-53; B2.5-54; B2.5-76 |
+| RF-019 | D30; D31 | B2.3-D05; B2.3-D07 | HZ-015 | Completa — criterio aprobado | B2.5-55; B2.5-56; B2.5-76 |
+| RF-020 | D32 | B2.3-D38; B2.3-D47 | HZ-016 | Completa — criterio aprobado | B2.5-57; B2.5-58; B2.5-76 |
+| RF-021 | D19 | B2.3-D11; B2.3-D51 | HZ-011; HZ-018 | Completa — criterio aprobado | B2.5-59; B2.5-60; B2.5-76 |
+| RF-022 | D18 | B2.3-D11; B2.3-D51 | HZ-018; HZ-022 | Completa — criterio aprobado | B2.5-61; B2.5-62; B2.5-77 |
+| RF-023 | D55 | B2.3-D36 | HZ-017 | Completa — criterio aprobado | B2.5-63; B2.5-64; B2.5-76 |
+| RF-024 | D56 | B2.3-D36 | HZ-017 | Completa — criterio aprobado | B2.5-65; B2.5-66; B2.5-77 |
+| RF-025 | D57; D59 | B2.3-D14; B2.3-D15 | HZ-017; HZ-023 | Completa — criterio aprobado | B2.5-67 a B2.5-69; B2.5-76; B2.5-77 |
+| RF-026 | D58 | B2.3-D39; B2.3-D42 | HZ-017 | Completa — criterio aprobado | B2.5-70 a B2.5-72 |
+| RF-027 | D42; D43; D56 | B2.3-D06; B2.3-D09; B2.3-D39 | HZ-003; HZ-004; HZ-017 | Completa — criterio aprobado | B2.5-73 a B2.5-75 |
+
+Las decisiones P-B35-01 a P-B35-23 quedan trazadas a los requisitos afectados mediante `docs/05-validacion/criterios-aceptacion.md` y `docs/06-decisiones/consolidacion-decisiones-B3-B5.md`; no se duplica la tabla en este registro.
 
 ## 8. Pendientes
 
-- 6 requisitos aprobados en v1.0: RF-001, RF-002, RF-022, RF-023, RF-024 y RF-026 (DEC-GOB-031).
-- 21 requisitos candidatos en v0.1. Sus dependencias técnicas se agrupan en `docs/06-decisiones/pendientes.md` (sección 6.3).
-- La prioridad permanece Pendiente de determinar para los 27; la aprobación no la asigna.
-- La evidencia de verificación está pendiente para todos.
-- Los pendientes técnicos de cada ficha aprobada se conservan y deberán resolverse durante el diseño y la verificación.
-- No existe línea base de requisitos funcionales.
+- Los 27 requisitos están aprobados (DEC-GOB-031 y DEC-GOB-033): seis en versión 1.1 y 21 en versión 1.0.
+- La línea base de requisitos funcionales está establecida. La prioridad está asignada conforme a P-B35-21.
+- La evidencia de verificación está pendiente para todos; no se ha ejecutado ninguna prueba.
+- Se conservan pendientes de hardware (B22), cobertura diagnóstica, PL/SIL y validación física.
+- Los pendientes técnicos de cada ficha se resolverán durante el diseño y la verificación.
 
 ## 9. Referencias
 
@@ -570,3 +583,4 @@ El 2026-12-06 el responsable del proyecto aprobó expresamente RF-001, RF-002, R
 - **0.2 — 2026-10-20 — B2.4:** incorporación de 27 requisitos funcionales candidatos, trazabilidad a D01–D60 y al análisis preliminar de riesgos. Ningún requisito aprobado.
 - **0.3 — 2026-12-06 — B2.5:** incorporación de la trazabilidad B2.5-01 a B2.5-79, clasificación de los 27 candidatos y actualización de la tabla de trazabilidad. Ningún requisito aprobado.
 - **0.4 — 2026-12-06 — B2.6:** aprobación de RF-001, RF-002, RF-022, RF-023, RF-024 y RF-026 en v1.0 (DEC-GOB-031); armonización con B2.5, especialmente RF-002; los 21 restantes conservan estado Propuesto.
+- **0.5 — 2026-12-06 — Cierre B2–B5:** aprobación de los 27 requisitos (DEC-GOB-033); consolidación técnica de los seis aprobados en v1.1; prioridades P-B35-21; criterios cuantitativos consolidados; línea base establecida; pendientes de hardware, cobertura diagnóstica, PL/SIL y validación física conservados.

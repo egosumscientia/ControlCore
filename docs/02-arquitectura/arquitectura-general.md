@@ -1,11 +1,11 @@
 # Arquitectura general — ControlCore
 
-**Versión:** 0.1 · **Estado:** Propuesta · **Fase:** B3 · **Fecha:** 2026-12-06 · **Aprobación:** Pendiente
-**Decisiones:** ADR-001 a ADR-008
+**Versión:** 1.0 · **Estado:** Aprobado — línea base de arquitectura · **Fase:** B3 · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033
+**Decisiones:** ADR-001 a ADR-008; P-B35-01 a P-B35-23
 
 ## 1. Alcance
 
-Arquitectura de referencia del primer incremento. Núcleo portable, independiente del emulador, SO e interfaz. Acceso al hardware solo por interfaces de dispositivo. No aprueba arquitectura, no selecciona hardware, no autoriza implementación ni pruebas.
+Arquitectura de referencia aprobada del primer incremento. Núcleo portable, independiente del emulador, SO e interfaz. Acceso al hardware solo por interfaces de dispositivo. No selecciona hardware físico (B22) ni autoriza implementación o pruebas.
 
 ## 2. Capas
 
@@ -54,7 +54,7 @@ Conjunto en proceso o separado por contrato local; UI/API local. Modos: tiempo r
 | Configuración y telemetría | 100 ms |
 | Watchdog | 10 ms |
 
-Reloj virtual único; misma compilación, configuración y semilla → mismo resultado. Periodos: P-B35-03/04, no aprobados.
+Reloj virtual único; misma compilación, configuración y semilla → mismo resultado. Periodos: P-B35-03/04, aprobados.
 
 ## 5. Flujo y seguridad
 

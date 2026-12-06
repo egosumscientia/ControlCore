@@ -1,7 +1,7 @@
 # Arquitectura de software — ControlCore
 
-**Versión:** 0.1 · **Estado:** Propuesta · **Fase:** B3 · **Fecha:** 2026-12-06 · **Aprobación:** Pendiente
-**Decisiones:** ADR-001; ADR-002; ADR-006; ADR-007
+**Versión:** 1.0 · **Estado:** Aprobado — línea base de arquitectura · **Fase:** B3 · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033
+**Decisiones:** ADR-001; ADR-002; ADR-006; ADR-007; P-B35-14 a P-B35-20
 
 ## 1. Procesos
 

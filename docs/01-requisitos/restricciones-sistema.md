@@ -4,11 +4,11 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Restricciones del sistema
-**Versión:** 0.4
-**Estado:** Revisión de documento aprobado — 7 restricciones aprobadas
+**Versión:** 0.5
+**Estado:** Aprobado — 7 restricciones conservadas; línea base de restricciones
 **Fase:** Ingeniería de requisitos
 **Fecha de revisión:** 2026-12-06
-**Aprobación:** Estructura v0.1 aprobada el 2026-10-19; restricciones aprobadas v1.0 por DEC-GOB-031 (2026-12-06); documento v0.4 pendiente de aprobación
+**Aprobación:** Estructura v0.1 aprobada el 2026-10-19; restricciones aprobadas v1.0 por DEC-GOB-031 y conservadas por DEC-GOB-033 (2026-12-06); documento v0.5 aprobado como línea base
 
 ---
 
@@ -188,11 +188,11 @@ La aprobación no asigna prioridad ni evidencia y conserva los pendientes técni
 
 ## 8. Pendientes
 
-- Las 7 restricciones están aprobadas en v1.0 (DEC-GOB-031).
-- La prioridad permanece Pendiente de determinar; la aprobación no la asigna.
+- Las 7 restricciones están aprobadas en v1.0 (DEC-GOB-031) y conservadas expresamente por DEC-GOB-033.
+- La línea base de restricciones está establecida.
+- La prioridad permanece Pendiente de determinar: P-B35-21 regula la prioridad de requisitos funcionales, no funcionales y de seguridad, no la de las restricciones. No se asigna por inferencia.
 - La evidencia de verificación está pendiente para todas.
 - Los pendientes técnicos de cada ficha se conservan y deberán resolverse durante el diseño y la verificación.
-- No existe línea base de restricciones.
 - La aprobación no declara conformidad industrial ni autoriza energización, pruebas físicas o implementación.
 
 ## 9. Referencias
@@ -220,3 +220,4 @@ La aprobación no asigna prioridad ni evidencia y conserva los pendientes técni
 - **0.2 — 2026-10-20 — B2.4:** incorporación de siete restricciones candidatas y trazabilidad a D01–D60. Ninguna restricción aprobada.
 - **0.3 — 2026-12-06 — B2.5:** incorporación de la trazabilidad B2.5-01 a B2.5-79, clasificación de las 7 candidatas y actualización de la tabla de trazabilidad. Ninguna restricción aprobada.
 - **0.4 — 2026-12-06 — B2.6:** aprobación de RES-001 a RES-007 en v1.0 (DEC-GOB-031); armonización con B2.5 y actualización de atributos e índice.
+- **0.5 — 2026-12-06 — Cierre B2–B5:** conservación expresa de las siete restricciones (DEC-GOB-033); línea base establecida; prioridad y evidencia conservadas como pendientes.

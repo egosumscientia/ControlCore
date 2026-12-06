@@ -3,20 +3,20 @@
 **Proyecto:** ControlCore
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
-**Documento:** Requisitos de seguridad candidatos
-**Versión:** 0.1
-**Estado:** Propuesta para revisión — requisitos candidatos, no aprobados
+**Documento:** Requisitos de seguridad
+**Versión:** 1.0
+**Estado:** Aprobado — SR-001 a SR-014 incorporados formalmente
 **Fase:** B5 — Seguridad industrial
 **Fecha de revisión:** 2026-12-06
-**Aprobación:** Pendiente — responsable del proyecto
+**Aprobación:** Responsable del proyecto — 2026-12-06 — DEC-GOB-033
 
 ---
 
 ## 1. Propósito
 
-Este documento propone requisitos de seguridad candidatos derivados del análisis preliminar de riesgos y de las funciones de protección `PF-001` a `PF-014`.
+Este documento registra los requisitos de seguridad derivados del análisis preliminar de riesgos y de las funciones de protección `PF-001` a `PF-014`.
 
-Los identificadores `SR-###` son locales de este documento. No constituyen una familia formal de requisitos aprobada, no sustituyen `RF-###`, `RNF-###` o `RES-###` y no autorizan implementación ni pruebas físicas.
+Los identificadores `SR-###` son locales de este documento y están **aprobados** en versión 1.0 (DEC-GOB-033). No sustituyen `RF-###`, `RNF-###` o `RES-###`, no atribuyen nivel PL/SIL y no autorizan implementación ni pruebas físicas.
 
 ## 2. Alcance
 
@@ -53,7 +53,9 @@ No sustituyen las protecciones de la máquina, del banco ni del sistema de segur
 | SR-013 | La configuración inválida o no autorizada no habilitará el motor y quedará registrada. | PF-012; PF-013 | HZ-017; HZ-023 | RF-023–RF-027 | Inspección y prueba |
 | SR-014 | La energización y las pruebas físicas requerirán la compuerta documental y la autorización expresa. | PF-014 | HZ-002; HZ-019; HZ-022 | RES-003; RES-004 | Inspección documental |
 
-## 4. Estados seguros propuestos
+Los 14 requisitos están aprobados en versión 1.0 y tienen prioridad **Crítica** conforme a P-B35-21. La aprobación no atribuye PL/SIL ni declara conformidad normativa. La independencia de las protecciones críticas se rige por P-B35-13: parada de emergencia, sobrecorriente y habilitación por hardware; el software no es barrera única.
+
+## 4. Estados seguros
 
 | ID | Escenario | Estado seguro |
 |---|---|---|
@@ -66,23 +68,25 @@ No sustituyen las protecciones de la máquina, del banco ni del sistema de segur
 | SS-07 | Pérdida de alimentación | Deshabilitación; sin reanudación automática |
 | SS-08 | Falla interna del controlador | Deshabilitación por watchdog y estado seguro |
 
-Los estados seguros son propuestas (P-B35-12). No se asume que detener el motor sea siempre la respuesta adecuada; la decisión depende del análisis de riesgos y de la carga.
+Los estados seguros están aprobados como referencia (P-B35-12 y DEC-GOB-033). No se asume que detener el motor sea siempre la respuesta adecuada; la decisión depende del análisis de riesgos y de la carga. SS-01 exige velocidad desconocida y parada no confirmada cuando falta realimentación válida.
 
 ## 5. Condiciones de aprobación
 
-Un requisito `SR-###` solo podrá aprobarse cuando:
+La incorporación formal de SR-001 a SR-014 se aprobó el 2026-12-06 (DEC-GOB-033) con las siguientes condiciones cumplidas:
 
-1. Exista una escala y criterios de aceptación de riesgos aprobados (B2.5-77).
-2. Los valores cuantitativos aplicables estén aprobados (B2.5-76).
-3. La independencia de protecciones esté decidida (P-B35-13).
-4. Exista trazabilidad a peligros, funciones de protección y verificación.
-5. El responsable del proyecto apruebe su incorporación formal.
+1. Escala y criterios de aceptación de riesgos aprobados (P-B35-11).
+2. Valores cuantitativos aprobados (P-B35-01 a P-B35-10, P-B35-17 y P-B35-19).
+3. Independencia de protecciones decidida (P-B35-13).
+4. Trazabilidad a peligros, funciones de protección y verificación.
+5. Aprobación expresa del responsable del proyecto.
+
+La evaluación inicial y residual de los peligros HZ-001–HZ-023 permanece pendiente y no se deduce de esta aprobación.
 
 ## 6. Límites
 
-- Los requisitos son candidatos y no están aprobados.
+- Los requisitos están aprobados; su verificación no se ha ejecutado.
 - No declaran conformidad con ISO 12100, ISO 13849-1, IEC 62061 ni otras normas.
-- No atribuyen nivel de integridad de seguridad.
+- No atribuyen nivel de integridad de seguridad (PL/SIL); esa evaluación permanece pendiente.
 - No sustituyen las protecciones de la máquina.
 - No autorizan energización ni pruebas físicas.
 
@@ -97,3 +101,4 @@ Un requisito `SR-###` solo podrá aprobarse cuando:
 ## 8. Historial de cambios
 
 - **0.1 — 2026-12-06 — B5:** propuesta de 14 requisitos de seguridad candidatos y estados seguros. Sin aprobación, conformidad ni autorización de pruebas.
+- **1.0 — 2026-12-06 — Cierre B2–B5:** incorporación formal y aprobación de SR-001 a SR-014 y de los estados seguros (DEC-GOB-033); prioridad Crítica; PL/SIL, evaluación de riesgos y validación física conservados como pendientes.

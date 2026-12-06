@@ -5,7 +5,7 @@
 **Tipo de proyecto:** Desarrollo de producto industrial comercial  
 **Documento:** Registro de asuntos de decisión  
 **Versión:** 0.7
-**Estado:** Registro de asuntos de decisión — B2.1, B2.2.1 y B2.3 resueltos conceptualmente; B2.4 con candidatos y datos técnicos pendientes; B2.5 consolidada; B2.6 con 13 requisitos aprobados y 26 candidatos; B3–B5 con propuestas y decisiones técnicas pendientes
+**Estado:** Registro de asuntos de decisión — B2.1, B2.2.1 y B2.3 resueltos; B2.4–B5 aprobados por DEC-GOB-033; 39 requisitos y 14 SR aprobados; pendientes físicos conservados
 **Fase:** Ingeniería de requisitos
 **Fecha de revisión:** 2026-12-06
 **Aprobación:** No aplica — registro de asuntos de decisión
@@ -152,11 +152,11 @@ Las 63 decisiones de la sesión de B2.3 fueron adoptadas por el responsable del 
 | `DEC-GOB-029` | Verificación, evidencia y cierre de incrementos | `D22`, `D23`, `D58`, `D59`, `D60`, `D61`, `D62` | Resuelto conceptualmente |
 | `DEC-GOB-030` | Cierre de las decisiones conceptuales | `D63` | Resuelto |
 
-La resolución conceptual no equivale a una especificación técnica completa. No se han aprobado requisitos `RF-###`, `RNF-###` o `RES-###`; B2.4 propuso 39 candidatos. La arquitectura, las tecnologías, los protocolos y los criterios cuantitativos de aceptación permanecen pendientes.
+La resolución conceptual no equivale a una especificación técnica completa. Tras DEC-GOB-033, los 39 requisitos de B2.4 y los 14 SR están aprobados; la arquitectura, los valores virtuales y los criterios cuantitativos están aprobados. Persisten los pendientes de materialización física, hardware, cobertura diagnóstica, PL/SIL y validación física.
 
 ## 6. Preguntas técnicas derivadas que permanecen abiertas
 
-Las decisiones DEC-GOB-017 a DEC-GOB-030 resuelven el marco conceptual, pero no especifican los valores, interfaces, arquitecturas ni procedimientos necesarios para implementar y verificar. Permanecen abiertos, al menos:
+Las decisiones DEC-GOB-017 a DEC-GOB-030 resuelven el marco conceptual. DEC-GOB-033 resuelve documentalmente los valores, interfaces, arquitectura y criterios de B2–B5. Permanecen abiertos los aspectos físicos y de verificación siguientes; la tabla conserva el origen conceptual de cada tema:
 
 | Tema | Descripción | Origen |
 |---|---|---|
@@ -173,13 +173,13 @@ Las decisiones DEC-GOB-017 a DEC-GOB-030 resuelven el marco conceptual, pero no 
 | Secuencia y contenido de incrementos posteriores | No se ha asignado alcance a incrementos posteriores al primero. | `D13`, `D24`; `DEC-GOB-022` |
 | Aplicación y sitio del piloto industrial | No se ha seleccionado la máquina, instalación o aplicación del piloto. | `D12`; `DEC-GOB-022` |
 
-Estos asuntos no son decisiones aprobadas. Deberán resolverse antes de implementar el alcance afectado.
+Estos asuntos se resuelven documentalmente por DEC-GOB-033 en el nivel virtual; su materialización física requiere B22–B27. Deberán resolverse antes de implementar o energizar el alcance afectado.
 
-### 6.1. Datos técnicos pendientes de B2.4
+### 6.1. Datos técnicos de B2.4
 
-Las 60 decisiones de B2.4 se consolidan en `docs/06-decisiones/consolidacion-decisiones-B2.4.md`. Los requisitos candidatos se registran en los tres documentos de requisitos. Permanecen pendientes, sin valores asignados:
+Las 60 decisiones de B2.4 se consolidan en `docs/06-decisiones/consolidacion-decisiones-B2.4.md`. Los requisitos se registran en los tres documentos. Los valores siguientes están aprobados como parámetros del banco virtual; su confirmación física permanece pendiente:
 
-| Dato pendiente | Requisitos afectados |
+| Dato aprobado (virtual) | Requisitos afectados |
 |---|---|
 | Tensión, corriente, potencia y límites térmicos del motor y la etapa de potencia | RF-015; RF-016; RF-019 |
 | Rango de velocidad, aceleración y desaceleración | RF-005–RF-007; RNF-001 |
@@ -193,23 +193,23 @@ Las 60 decisiones de B2.4 se consolidan en `docs/06-decisiones/consolidacion-dec
 | Escala y criterios de aceptación de riesgos | RES-001; RES-002; RES-004 |
 | Procedimiento, criterios de interrupción y autorización de pruebas físicas | RES-003; RES-005 |
 
-Estos datos no son decisiones aprobadas. Los pendientes de los 13 requisitos aprobados en B2.6 se conservan en sus fichas y deberán resolverse durante el diseño y la verificación.
+Estos datos están aprobados documentalmente (P-B35-01 a P-B35-23). La selección de hardware (B22), la cobertura diagnóstica, el PL/SIL y la validación física se conservan como pendientes.
 
-### 6.2. Decisiones B2.5, aprobación B2.6 y clasificación
+### 6.2. Decisiones B2.5, aprobaciones B2.6 y B2–B5
 
 B2.5 consolidó las 79 decisiones `B2.5-01` a `B2.5-79` en `docs/06-decisiones/consolidacion-decisiones-B2.5.md`. Las decisiones son criterios de ingeniería aprobados; no aprueban requisitos.
 
-B2.6 aprobó expresamente 13 requisitos en versión 1.0 (DEC-GOB-031). Los 26 restantes permanecen candidatos.
+B2.6 aprobó 13 requisitos en versión 1.0 (DEC-GOB-031). DEC-GOB-033 aprobó los 26 restantes y consolidó los seis revisados.
 
 | Situación | Requisitos | Cantidad |
 |---|---|---:|
-| Aprobados en B2.6 (v1.0) | RF-001; RF-002; RF-022; RF-023; RF-024; RF-026; RES-001–RES-007 | 13 |
-| Candidatos Propuestos (v0.1) | RF-003–RF-021; RF-025; RF-027; RNF-001–RNF-005 | 26 |
-| **Total** |  | **39** |
+| Aprobados | RF-001–RF-027; RNF-001–RNF-005; RES-001–RES-007 | 39 |
+| Incorporados | SR-001–SR-014 | 14 |
+| Candidatos pendientes | Ninguno | 0 |
 
-B2.5-76 exige aprobar previamente los valores cuantitativos y B2.5-77 las escalas, criterios de aceptación y evaluación de riesgos antes de cerrar requisitos dependientes. La aprobación B2.6 conserva esas condiciones y la prioridad pendiente.
+B2.5-76 (valores) y B2.5-77 (escala y criterios) se satisfacen documentalmente. La evaluación inicial y residual de riesgos permanece pendiente.
 
-### 6.3. Dependencias técnicas agrupadas de los 26 candidatos
+### 6.3. Dependencias técnicas de los requisitos aprobados
 
 | Grupo | Dependencia técnica | Requisitos afectados |
 |---|---|---|
@@ -223,13 +223,13 @@ B2.5-76 exige aprobar previamente los valores cuantitativos y B2.5-77 las escala
 | G8 | Condiciones y tiempos de recuperación tras pérdida de alimentación. | RF-021 |
 | G9 | Matriz y criterios de prueba de las funciones anteriores. | RF-003–RF-021; RF-025; RF-027; RNF-001–RNF-005 |
 
-Estas agrupaciones orientan el diseño y la verificación. No asignan valores ni convierten los candidatos en requisitos aprobados.
+Estas agrupaciones orientan el diseño y la verificación. Sus valores están aprobados en el nivel virtual; la confirmación física pertenece a B22–B27.
 
-### 6.4. Decisiones técnicas pendientes B3–B5
+### 6.4. Decisiones técnicas B3–B5
 
-El conjunto único de decisiones pendientes se encuentra en `docs/06-decisiones/decisiones-tecnicas-pendientes.md`. Comprende 23 entradas `P-B35-01` a `P-B35-23`, con propuesta recomendada, alternativas, justificación, requisitos afectados y condición de cierre.
+El conjunto único se encuentra en `docs/06-decisiones/decisiones-tecnicas-pendientes.md`. Las 23 entradas `P-B35-01` a `P-B35-23` están aprobadas por DEC-GOB-033. P-B35-23 difiere el hardware físico a B22.
 
-Las propuestas cuantitativas y los criterios verificables se desarrollan en `docs/04-modulos/diseno-tecnico.md` y `docs/05-validacion/criterios-aceptacion.md`. Ninguna propuesta está aprobada.
+Los valores y criterios verificables se desarrollan en `docs/04-modulos/diseno-tecnico.md` y `docs/05-validacion/criterios-aceptacion.md`. La aprobación no autoriza implementación ni pruebas físicas.
 
 ## 7. Reglas de gestión
 
@@ -240,6 +240,7 @@ Las propuestas cuantitativas y los criterios verificables se desarrollan en `doc
 - Las decisiones de B2.4 se consolidan con referencias `B2.4-D01` a `B2.4-D60`; no crean una nueva familia formal de decisiones.
 - Las decisiones de B2.5 se consolidan con referencias `B2.5-01` a `B2.5-79`; no crean una nueva familia formal de decisiones ni aprueban requisitos.
 - La aprobación B2.6 de 13 requisitos se registra como DEC-GOB-031 y conserva los pendientes técnicos y la prioridad pendiente.
+- La aprobación de los 26 requisitos restantes, P-B35-01 a P-B35-23, SR-001 a SR-014 y el cierre documental B2–B5 se registran como DEC-GOB-033.
 - La resolución conceptual no equivale a una especificación técnica completa. Las preguntas técnicas derivadas de la sección 6 permanecen abiertas.
 - La aprobación correspondió al responsable del proyecto. Las preguntas técnicas pendientes requieren su decisión.
 - Las alternativas no seleccionadas se conservan como historial.
@@ -273,6 +274,7 @@ Las propuestas cuantitativas y los criterios verificables se desarrollan en `doc
 - **0.5 — 2026-12-06 — B2.5:** consolidación de las 79 decisiones aprobadas; clasificación de los 39 candidatos en 13 listos para revisión formal y 26 bloqueados por datos técnicos. Ningún requisito aprobado.
 - **0.6 — 2026-12-06 — B2.6:** aprobación de 13 requisitos (DEC-GOB-031); 26 candidatos conservados; dependencias técnicas agrupadas (sección 6.3). Sin valores asignados ni autorización de pruebas.
 - **0.7 — 2026-12-06 — B3–B5:** remisión al conjunto único de decisiones pendientes `decisiones-tecnicas-pendientes.md`; propuestas cuantitativas y criterios en documentos de diseño y validación. Ninguna propuesta aprobada.
+- **0.8 — 2026-12-06 — Cierre B2–B5:** aprobación de P-B35-01 a P-B35-23, los 26 requisitos restantes y SR-001 a SR-014 (DEC-GOB-033); cierre documental; pendientes físicos conservados.
 
 ---
 

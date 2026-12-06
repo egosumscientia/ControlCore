@@ -4,9 +4,9 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Plan maestro de desarrollo
-**Versión:** 0.2
-**Estado:** Aprobado — actualización de avance B2–B5
-**Fase:** Planificación transversal; B2–B5 en curso
+**Versión:** 0.3
+**Estado:** Aprobado — actualización de cierre B2–B5 y preparación de B6
+**Fase:** Planificación transversal; B2–B5 cerrados documentalmente
 **Fecha de aprobación:** 2026-12-06
 **Fecha de actualización:** 2026-12-06
 **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic
@@ -50,10 +50,10 @@ El plan no sustituye los requisitos, la arquitectura, el análisis de riesgos, l
 | Bloque | Objetivo | Dependencias | Entregable | Criterio de cierre | Estado |
 |---|---|---|---|---|---|
 | B1 | Gobierno y metodología. | — | Línea base documental y convenciones. | Documentos de gobierno y gestión de requisitos aprobados. | Completado |
-| B2 | Ingeniería de requisitos. | B1 | Requisitos trazados y clasificados. | 39 requisitos resueltos y línea base de requisitos aprobada. | En curso — 13 aprobados, 26 candidatos; propuestas de cierre presentadas |
-| B3 | Arquitectura general. | B2 | Arquitectura general e interfaces. | Arquitectura aprobada; responsabilidades y límites definidos. | En curso — arquitectura propuesta; pendiente de aprobación |
-| B4 | Diseño técnico y selección tecnológica. | B3 | Diseño técnico y decisiones de selección. | Diseño aprobado; selecciones justificadas y registradas. | En curso — diseño técnico propuesto; pendiente de aprobación |
-| B5 | Seguridad industrial y estrategia de validación. | B2; B3 | Análisis de riesgos, requisitos de seguridad y plan de validación. | Escala y criterios de riesgo aprobados; estrategia de validación aprobada. | En curso — riesgos y validación propuestos; pendiente de aprobación |
+| B2 | Ingeniería de requisitos. | B1 | Requisitos trazados y clasificados. | 39 requisitos resueltos y línea base de requisitos aprobada. | Completado — 39 requisitos y 14 SR aprobados (DEC-GOB-033) |
+| B3 | Arquitectura general. | B2 | Arquitectura general e interfaces. | Arquitectura aprobada; responsabilidades y límites definidos. | Completado — arquitectura de referencia aprobada (ADR-001 a ADR-008; DEC-GOB-033) |
+| B4 | Diseño técnico y selección tecnológica. | B3 | Diseño técnico y decisiones de selección. | Diseño aprobado; selecciones justificadas y registradas. | Completado — diseño técnico y P-B35-01 a P-B35-23 aprobados; hardware físico difiere a B22 |
+| B5 | Seguridad industrial y estrategia de validación. | B2; B3 | Análisis de riesgos, requisitos de seguridad y plan de validación. | Escala y criterios de riesgo aprobados; estrategia de validación aprobada. | Completado — escala, criterios, SR y estrategia aprobados; evaluación de riesgos y validación física pendientes |
 
 B3, B4 y B5 pueden solaparse parcialmente, pero B4 requiere B3 y B5 requiere B2 y B3.
 
@@ -61,7 +61,7 @@ B3, B4 y B5 pueden solaparse parcialmente, pero B4 requiere B3 y B5 requiere B2 
 
 | Bloque | Objetivo | Dependencias | Entregable | Criterio de cierre | Estado |
 |---|---|---|---|---|---|
-| B6 | Motor de simulación determinista. | B2 | Motor de simulación y pruebas. | Reproducibilidad y determinismo verificados. | Pendiente |
+| B6 | Motor de simulación determinista. | B2 | Motor de simulación y pruebas. | Reproducibilidad y determinismo verificados. | Preparado — no iniciado; requiere autorización expresa |
 | B7 | Biblioteca de motores emulados. | B6 | Modelos de motor DC con escobillas. | Modelos validados con casos de referencia definidos. | Pendiente |
 | B8 | Alimentación y electrónica de potencia emuladas. | B6 | Modelos de alimentación y etapa de potencia. | Comportamiento eléctrico y fallas reproducibles. | Pendiente |
 | B9 | Sensores, cargas y actuadores emulados. | B6 | Modelos de sensores, cargas y actuadores. | Comportamiento y fallas validados. | Pendiente |
@@ -157,13 +157,14 @@ La resolución de cada grupo se registra como decisión aprobada antes de cerrar
 ## 7. Estado de avance
 
 - **B1 — Completado:** gobierno documental y metodología aprobados (DEC-GOB-009); gestión de requisitos aprobada (DEC-GOB-010 a DEC-GOB-015); necesidades, actores y escenarios aprobados (DEC-GOB-016).
-- **B2 — En curso:** 13 requisitos aprobados en v1.0 (DEC-GOB-031) y 26 candidatos. Las dependencias G1–G9 se resolvieron arquitectónicamente en ADR-008; los valores y criterios permanecen pendientes de aprobación.
-- **B3 — En curso:** arquitectura general e interfaces propuestas en `docs/02-arquitectura/`; pendiente de aprobación.
-- **B4 — En curso:** diseño técnico y línea base tecnológica propuestos en `docs/04-modulos/diseno-tecnico.md`; pendiente de aprobación.
-- **B5 — En curso:** análisis de riesgos, normas, requisitos de seguridad candidatos y estrategia de validación propuestos; escala de riesgos y criterios pendientes de aprobación.
-- **B6–B38 — Pendientes:** se inician según dependencias y autorización del responsable del proyecto.
+- **B2 — Completado:** 39 requisitos y 14 SR aprobados (DEC-GOB-031 y DEC-GOB-033); línea base de requisitos establecida.
+- **B3 — Completado:** arquitectura general e interfaces aprobadas sobre ADR-001 a ADR-008 (DEC-GOB-033).
+- **B4 — Completado:** diseño técnico y P-B35-01 a P-B35-23 aprobados; hardware físico difiere a B22.
+- **B5 — Completado:** escala, criterios de riesgo, SR-001 a SR-014 y estrategia de validación aprobados; evaluación inicial/residual y validación física pendientes.
+- **B6 — Preparado, no autorizado:** dependencias de B2 cerradas; su inicio requiere autorización expresa.
+- **B7–B38 — Pendientes:** se inician según dependencias y autorización del responsable del proyecto.
 
-Ninguno de B2–B5 se declara completado. Las propuestas no autorizan implementación ni pruebas físicas.
+El cierre de B2–B5 es documental. No autoriza implementación, energización ni pruebas físicas. Se conservan pendientes de hardware (B22), cobertura diagnóstica, PL/SIL, evaluación de riesgos y validación física.
 
 ## 8. Seguridad y trazabilidad transversales
 
@@ -196,3 +197,4 @@ Las pruebas virtuales se registran como evidencia de simulación; las pruebas f�
 
 - **0.1 — 2026-12-06 — Plan maestro:** formalización de seis fases y 38 bloques, dependencias, entregables, criterios de cierre, concurrencia y tratamiento de G1–G9. Plan aprobado; no selecciona tecnologías ni autoriza implementación o pruebas físicas.
 - **0.2 — 2026-12-06 — B2–B5:** actualización del avance real: B2 en curso con propuestas de cierre; B3–B5 en curso con arquitectura, diseño, riesgos y validación propuestos. Ningún bloque declarado completado; sin autorización de implementación ni pruebas.
+- **0.3 — 2026-12-06 — Cierre B2–B5:** B2–B5 completados documentalmente por DEC-GOB-033; B6 preparado y no autorizado; pendientes físicos y de validación conservados.

@@ -4,17 +4,17 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Análisis preliminar de riesgos
-**Versión:** 0.4
-**Estado:** Propuesta para aprobación — incluye escala de riesgos propuesta, estados seguros y requisitos de seguridad candidatos
+**Versión:** 0.5
+**Estado:** Aprobado — escala y criterios de riesgo aprobados; evaluación de peligros pendiente
 **Fase:** B5 — Seguridad industrial
 **Fecha de revisión:** 2026-12-06
-**Aprobación:** Pendiente — no constituye aceptación de riesgos ni autorización de pruebas
+**Aprobación:** Responsable del proyecto — DEC-GOB-033; no constituye aceptación de riesgos ni autorización de pruebas
 
 ---
 
 ## 1. Propósito
 
-Este documento prepara la estructura del análisis preliminar de riesgos del primer incremento de ControlCore y vincula los peligros identificados con funciones de protección y requisitos candidatos.
+Este documento prepara la estructura del análisis preliminar de riesgos del primer incremento de ControlCore y vincula los peligros identificados con funciones de protección y requisitos de seguridad aprobados.
 
 Su finalidad es orientar la especificación de requisitos de seguridad y la verificación futura. No sustituye un análisis de riesgos completo, no declara conformidad con normas y no autoriza pruebas físicas.
 
@@ -34,7 +34,7 @@ El alcance provisional es el sistema completo del banco de pruebas del primer in
 
 El análisis considera operación normal, arranque, parada, inversión, mantenimiento, fallas previsibles, errores del operador y recuperación tras interrupciones.
 
-No se asignan valores de gravedad, probabilidad, riesgo inicial o riesgo residual a los peligros. La escala de la sección 7.1 es una propuesta no aprobada. No se declara que un riesgo sea aceptable. No se seleccionan componentes, protecciones eléctricas concretas ni arquitectura de seguridad.
+No se asignan valores de gravedad, probabilidad, riesgo inicial o riesgo residual a los peligros. La escala de la sección 7.1 está aprobada (P-B35-11); la evaluación sigue pendiente. No se declara que un riesgo sea aceptable. No se seleccionan componentes, protecciones eléctricas concretas ni arquitectura de seguridad.
 
 ## 3. Método
 
@@ -63,7 +63,7 @@ Los identificadores `HZ-###`, `FMEA-###` y `PF-###` son locales de este document
 
 ## 5. Identificación de peligros
 
-| ID | Escenario u operación | Peligro | Causa posible | Efecto posible | Medidas existentes o propuestas | Función de protección | Requisito candidato | Riesgo inicial/residual |
+| ID | Escenario u operación | Peligro | Causa posible | Efecto posible | Medidas existentes o propuestas | Función de protección | Requisito | Riesgo inicial/residual |
 |---|---|---|---|---|---|---|---|---|
 | HZ-001 | Habilitación y arranque | Arranque inesperado | Comando inválido, configuración incorrecta, protección no comprobada | Movimiento no deseado | Habilitación condicionada, validación de comandos, configuración verificada | PF-001 | RF-001; RF-002 | Pendiente de evaluación |
 | HZ-002 | Energización del banco | Movimiento con protecciones no verificadas | Prueba sin análisis, protección ausente o no comprobada | Exposición mecánica o eléctrica | Compuerta de pruebas y autorización explícita | PF-014 | RES-003; RES-004 | Pendiente de evaluación |
@@ -110,18 +110,18 @@ La FMEA es preliminar. No se asignan índices de severidad, ocurrencia o detecta
 
 ## 7. Evaluación de riesgos
 
-No se asigna una escala numérica ni cualitativa definitiva. La evaluación requiere aprobar previamente:
+La escala y los criterios están aprobados (P-B35-11 y DEC-GOB-033). La evaluación de cada peligro requiere además:
 
 - Definiciones de gravedad, probabilidad y posibilidad de evitar o limitar el daño.
 - Criterios de aceptación y tolerabilidad.
 - Método de estimación del riesgo inicial y residual.
 - Evidencia requerida para demostrar la eficacia de las medidas.
 
-Mientras esos criterios no estén aprobados, cada peligro se registra como **Pendiente de evaluación**. No se declara riesgo aceptable.
+Los criterios están aprobados; la asignación de niveles a cada peligro permanece pendiente. Cada peligro se registra como **Pendiente de evaluación**. No se declara riesgo aceptable.
 
-### 7.1. Escala propuesta (no aprobada)
+### 7.1. Escala aprobada
 
-Se propone una matriz de 4 × 4:
+Matriz de 4 × 4 aprobada (P-B35-11):
 
 | Severidad | Definición |
 |---|---|
@@ -137,14 +137,14 @@ Se propone una matriz de 4 × 4:
 | P3 | Probable en operación o mantenimiento |
 | P4 | Frecuente o casi seguro |
 
-Criterio de aceptación propuesto:
+Criterio de aceptación aprobado:
 
 - `S4` con cualquier `P` y `S3` con `P3` o superior no son aceptables sin reducción.
 - `S3/P2`, `S2/P3` y combinaciones inferiores requieren justificación y riesgo residual documentado.
 - La aceptación final corresponde al responsable del proyecto.
 - La evaluación se realiza antes y después de las medidas, aplicando la jerarquía de ISO 12100.
 
-La escala, el método y los criterios son propuestas (P-B35-11) sujetas a B2.5-77. No se asigna todavía ningún nivel a los peligros `HZ-001`–`HZ-023`.
+La escala, el método y los criterios están aprobados (P-B35-11); se satisface B2.5-77 en el nivel documental. No se asigna todavía ningún nivel a los peligros `HZ-001`–`HZ-023`: la evaluación inicial y residual permanece pendiente.
 
 La matriz no determina PL ni SIL ni la categoría de parada: la primera exige ISO 12100, ISO 13849-1 o IEC 62061 y el contexto de B23; la parada de emergencia debe ser eléctrica conforme a IEC 60204-1 e independiente del software. La energía devuelta al bus en una parada de −6000 rpm/s es 7,55 J, ~170 veces la absorbida por 470 µF entre 24 y 27,6 V (44 mJ): peligro de sobretensión dependiente del absorbedor (B22).
 
@@ -160,7 +160,7 @@ La jerarquía se aplicará antes de considerar la información o la formación c
 
 ## 9. Funciones de protección derivadas
 
-| ID | Función de protección | Peligros mitigados | Comportamiento requerido | Requisito candidato | Verificación |
+| ID | Función de protección | Peligros mitigados | Comportamiento requerido | Requisito | Verificación |
 |---|---|---|---|---|---|
 | PF-001 | Habilitación supervisada | HZ-001; HZ-002; HZ-020; HZ-021 | Habilitar solo con condiciones válidas y protecciones comprobadas | RF-001; RF-002 | Inspección y prueba |
 | PF-002 | Parada de protección y verificación | HZ-003; HZ-018; HZ-020 | Ejecutar la parada y verificar su efecto real | RF-003; RF-004; RF-022 | Análisis y prueba |
@@ -177,11 +177,11 @@ La jerarquía se aplicará antes de considerar la información o la formación c
 | PF-013 | Registro y auditoría | HZ-017 | Registrar eventos y cambios con trazabilidad | RF-026; RF-027 | Inspección y prueba |
 | PF-014 | Compuerta de pruebas | HZ-002; HZ-019; HZ-022 | Impedir energización sin documentación y autorización | RES-003; RES-004 | Inspección documental |
 
-Las funciones de protección son candidatas. No son funciones de seguridad certificadas ni sustituyen las protecciones de la máquina o del banco.
+Las funciones de protección son candidatas en cuanto a su implementación. No son funciones de seguridad certificadas ni sustituyen las protecciones de la máquina o del banco.
 
-### 9.1. Requisitos de seguridad candidatos
+### 9.1. Requisitos de seguridad aprobados
 
-Los requisitos `SR-001` a `SR-014` propuestos en `docs/03-seguridad-industrial/requisitos-seguridad.md` derivan de las funciones `PF-001` a `PF-014`. Son candidatos locales, no requisitos aprobados, y conservan su trazabilidad a peligros y requisitos `RF`/`RES`.
+Los requisitos `SR-001` a `SR-014` registrados en `docs/03-seguridad-industrial/requisitos-seguridad.md` derivan de las funciones `PF-001` a `PF-014`. Están aprobados en versión 1.0 (DEC-GOB-033), conservan su trazabilidad a peligros y requisitos `RF`/`RES`, y no atribuyen PL/SIL.
 
 Los estados seguros `SS-01` a `SS-08` se proponen en ese documento y en P-B35-12. No se asume que detener el motor sea siempre la respuesta adecuada. `SS-01` se corrige: sin realimentación no existe parada controlada ni confirmación posible; la velocidad queda desconocida.
 
@@ -216,24 +216,24 @@ Cada protección requerirá:
 - Evidencia requerida.
 - Riesgo residual después de la medida.
 
-Los valores y tiempos no están definidos. No se declaran verificables las protecciones que dependan de ellos.
+Los valores y tiempos están aprobados como parámetros del banco virtual (P-B35-01 a P-B35-10, P-B35-17 y P-B35-19). Su validez para hardware físico depende de B22; no se declaran verificables protecciones que dependan de componentes no seleccionados.
 
-B2.5-76 exige determinar esos valores mediante análisis de riesgos, especificaciones de hardware y verificación, y someterlos a aprobación. B2.5-77 exige documentar y aprobar las escalas, los criterios de aceptación y la evaluación inicial y residual de riesgos antes de cerrar los requisitos dependientes. Ninguna de estas condiciones se considera cumplida por este documento.
+B2.5-76 (valores) y B2.5-77 (escala y criterios) se satisfacen documentalmente por DEC-GOB-033. La evaluación inicial y residual de los peligros `HZ-001`–`HZ-023` permanece pendiente y no se deduce de esta aprobación.
 
 ## 12. Riesgos residuales
 
-No se ha determinado ningún riesgo residual. Su evaluación requiere:
+No se ha determinado ningún riesgo residual. Los criterios de aceptación están aprobados (P-B35-11); su evaluación requiere:
 
 - Medidas de reducción definidas.
 - Eficacia verificada.
 - Riesgos restantes identificados.
-- Criterios de aceptación aprobados.
+- Evaluación inicial y residual asignada.
 
 La ausencia de un riesgo residual declarado no significa que el riesgo sea aceptable.
 
 ## 13. Requisitos derivados y trazabilidad
 
-| Peligro | Función de protección | Requisito candidato | Verificación |
+| Peligro | Función de protección | Requisito aprobado | Verificación |
 |---|---|---|---|
 | HZ-001 | PF-001 | RF-001; RF-002 | Prueba de habilitación y comandos |
 | HZ-002 | PF-014 | RES-003; RES-004 | Inspección documental |
@@ -254,17 +254,22 @@ La ausencia de un riesgo residual declarado no significa que el riesgo sea acept
 
 ## 14. Asuntos pendientes
 
-1. Aprobar la escala y los criterios de aceptación de riesgos.
-2. Definir los estados seguros por escenario.
-3. Definir límites eléctricos, térmicos y mecánicos.
-4. Definir umbrales y tiempos de protección.
-5. Definir la independencia y arquitectura de las protecciones.
-6. Definir el banco, la carga, los sensores y la alimentación.
-7. Definir el procedimiento de pruebas y los criterios de interrupción.
-8. Autorizar formalmente las pruebas físicas.
-9. Verificar la eficacia de las medidas y reevaluar el riesgo residual.
+Resueltos documentalmente (DEC-GOB-033):
 
-B3–B5 prepararon propuestas para los asuntos 1 a 5: escala 4 × 4 (P-B35-11), estados seguros (P-B35-12), límites eléctricos y térmicos (P-B35-01 y P-B35-07), umbrales y tiempos (P-B35-07 a P-B35-09) e independencia de protecciones (P-B35-13). Ninguna está aprobada. La evaluación de riesgos de los peligros `HZ-001`–`HZ-023` permanece pendiente.
+1. Escala y criterios de aceptación de riesgos (P-B35-11).
+2. Estados seguros por escenario (P-B35-12).
+3. Límites eléctricos, térmicos y mecánicos virtuales (P-B35-01 y P-B35-07).
+4. Umbrales y tiempos de protección (P-B35-07 a P-B35-10).
+5. Independencia y arquitectura de las protecciones (P-B35-13).
+
+Pendientes:
+
+6. Definir el banco físico, la carga, los sensores y la alimentación (B22).
+7. Definir el procedimiento de pruebas y los criterios de interrupción.
+8. Autorizar formalmente las pruebas físicas (RES-003).
+9. Asignar la evaluación inicial y residual de `HZ-001`–`HZ-023` y verificar la eficacia de las medidas.
+
+La evaluación de riesgos permanece pendiente; la aprobación documental no acepta riesgos.
 
 ### 14.1. Decisiones B2.5 aplicables
 
@@ -272,8 +277,8 @@ B3–B5 prepararon propuestas para los asuntos 1 a 5: escala 4 × 4 (P-B35-11), 
 |---|---|---|
 | B2.5-01; B2.5-04; B2.5-22; B2.5-47; B2.5-56 | Condiciones de habilitación, respuesta segura e independencia de protecciones derivadas del análisis de riesgos. | Pendiente de análisis |
 | B2.5-23; B2.5-24; B2.5-40; B2.5-42; B2.5-44; B2.5-48; B2.5-53 | Criterios y tiempos de detección y respuesta de las funciones de protección. | Pendiente de valores |
-| B2.5-76 | Determinación y aprobación de valores cuantitativos mediante análisis de riesgos, hardware y verificación. | Pendiente |
-| B2.5-77 | Aprobación de escalas, criterios de aceptación y evaluación inicial/residual antes de cerrar requisitos dependientes. | Pendiente |
+| B2.5-76 | Determinación y aprobación de valores cuantitativos mediante análisis de riesgos, hardware y verificación. | Aprobado documentalmente (P-B35-01 a P-B35-10, 17 y 19); hardware B22 |
+| B2.5-77 | Aprobación de escalas, criterios de aceptación y evaluación inicial/residual antes de cerrar requisitos dependientes. | Escala y criterios aprobados (P-B35-11); evaluación pendiente |
 
 La aplicabilidad de estas decisiones no asigna riesgo, no declara aceptación y no autoriza pruebas físicas.
 
@@ -299,4 +304,5 @@ La aplicabilidad de estas decisiones no asigna riesgo, no declara aceptación y 
 - **0.2 — 2026-12-06 — B2.5:** incorporación de las decisiones B2.5 aplicables y de la condición de cierre de requisitos dependientes (B2.5-76 y B2.5-77). Sin valores de riesgo asignados; sin autorización de pruebas.
 - **0.3 — 2026-12-06 — B2.6:** constancia de que la aprobación de RES-001 a RES-007 (DEC-GOB-031) no acepta riesgos ni autoriza pruebas. Sin valores de riesgo asignados.
 - **0.4 — 2026-12-06 — B5:** incorporación de la escala 4 × 4 propuesta, referencia a los requisitos de seguridad candidatos SR-001–SR-014 y estados seguros SS-01–SS-08. Sin evaluación asignada ni aceptación de riesgos.
+- **0.5 — 2026-12-06 — Cierre B2–B5:** escala y criterios aprobados (P-B35-11); SR-001–SR-014 y estados seguros aprobados (DEC-GOB-033). Evaluación inicial/residual, PL/SIL y pruebas físicas permanecen pendientes; no se aceptan riesgos.
 - **0.5 — 2026-12-06 — Corrección:** relación con ISO 12100/ISO 13849-1/IEC 62061/IEC 60204-1, frenado regenerativo como peligro dependiente de B22 y corrección de SS-01. Sin evaluación asignada.

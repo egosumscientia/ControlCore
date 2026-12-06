@@ -1,7 +1,7 @@
 # Arquitectura de hardware y banco — ControlCore
 
-**Versión:** 0.1 · **Estado:** Propuesta · **Fase:** B3 · **Fecha:** 2026-12-06 · **Aprobación:** Pendiente
-**Decisiones:** ADR-004; ADR-008
+**Versión:** 1.0 · **Estado:** Aprobado — línea base de arquitectura · **Fase:** B3 · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033
+**Decisiones:** ADR-004; ADR-008; P-B35-23
 
 ## 1. Alcance
 

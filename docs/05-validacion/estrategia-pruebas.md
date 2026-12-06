@@ -1,7 +1,7 @@
 # Estrategia de pruebas — ControlCore
 
-**Versión:** 0.1 · **Estado:** Propuesta · **Fase:** B5 · **Fecha:** 2026-12-06 · **Aprobación:** Pendiente
-**Decisiones:** ADR-007; ADR-008
+**Versión:** 1.0 · **Estado:** Aprobado — línea base de validación · **Fase:** B5 · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033
+**Decisiones:** ADR-007; ADR-008; P-B35-20
 
 ## 1. Niveles
 
@@ -35,7 +35,7 @@ Toda prueba fallida: no conformidad, causa, impacto, corrección y regresión. N
 
 ## 5. Compuertas
 
-B6: determinismo y estabilidad. B12: escenarios reproducibles. B21: validación virtual. B26: validación física. Cualquier prueba física: RES-003 y autorización expresa.
+B6: determinismo y estabilidad. B12: escenarios reproducibles. B21: validación virtual. B26: validación física. Cualquier prueba física: RES-003 y autorización expresa. B6 está preparado y no autorizado; su inicio requiere decisión expresa.
 
 ## 6. Cobertura
 
@@ -48,3 +48,4 @@ Sin pruebas ejecutadas, sin implementación y sin banco autorizado. La validaci�
 ## 8. Historial
 
 - 0.1 — 2026-12-06 — B5.
+- 1.0 — 2026-12-06 — Aprobación de la estrategia (DEC-GOB-033); B6 preparado y no autorizado.

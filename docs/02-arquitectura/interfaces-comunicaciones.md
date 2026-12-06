@@ -1,7 +1,7 @@
 # Interfaces y comunicaciones — ControlCore
 
-**Versión:** 0.1 · **Estado:** Propuesta · **Fase:** B3/B4 · **Fecha:** 2026-12-06 · **Aprobación:** Pendiente
-**Decisiones:** ADR-002; ADR-004; ADR-006
+**Versión:** 1.0 · **Estado:** Aprobado — línea base de arquitectura · **Fase:** B3/B4 · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033
+**Decisiones:** ADR-002; ADR-004; ADR-006; P-B35-10; P-B35-14 a P-B35-19
 
 ## 1. Convenciones
 

@@ -4,11 +4,11 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Requisitos no funcionales
-**Versión:** 0.4
-**Estado:** Revisión de documento aprobado — 5 requisitos candidatos
+**Versión:** 0.5
+**Estado:** Aprobado — 5 requisitos aprobados; línea base de requisitos no funcionales
 **Fase:** Ingeniería de requisitos
 **Fecha de revisión:** 2026-12-06
-**Aprobación:** Versión 0.1 aprobada el 2026-10-19 — Responsable del proyecto ControlCore, makeAutomatic; versiones 0.2, 0.3 y 0.4 pendientes de aprobación
+**Aprobación:** Versión 0.1 aprobada el 2026-10-19; requisitos aprobados por DEC-GOB-033 (2026-12-06); documento v0.5 aprobado como línea base
 
 ---
 
@@ -27,7 +27,7 @@ No comprende requisitos funcionales ni restricciones externas, que se registran 
 - `docs/01-requisitos/requisitos-funcionales.md`
 - `docs/01-requisitos/restricciones-sistema.md`
 
-Los requisitos de este documento son **candidatos propuestos**. B2.6 no aprobó ninguno; no constituyen una línea base y no autorizan implementación.
+Los cinco requisitos están **aprobados** en versión 1.0 (DEC-GOB-033) y constituyen la línea base de requisitos no funcionales. La aprobación no declara conformidad industrial ni autoriza energización, pruebas físicas o implementación.
 
 ## 3. Convenciones
 
@@ -41,30 +41,33 @@ Se aplican las convenciones comunes de `docs/01-requisitos/README.md` (sección 
 - La versión de este documento es independiente de la versión de cada requisito individual.
 - Las referencias documentales utilizan rutas relativas a la raíz del repositorio.
 
-## 4. Atributos comunes de los candidatos
+## 4. Atributos comunes
 
-Todos los candidatos de este documento tienen:
+Los cinco requisitos tienen:
 
 - **Tipo:** `RNF`.
-- **Estado:** Propuesto.
-- **Versión:** 0.1.
-- **Prioridad:** Pendiente de determinar.
-- **Evidencia de verificación:** Pendiente.
+- **Estado:** Aprobado.
+- **Versión:** 1.0.
+- **Aprobación:** 2026-12-06 — DEC-GOB-033.
+- **Prioridad:** RNF-001 a RNF-004 Alta; RNF-005 Crítica, conforme a P-B35-21.
+- **Evidencia de verificación:** Pendiente — no se ha ejecutado ninguna prueba.
 - **Responsable de aprobación:** Responsable del proyecto.
 
-La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto no se declara verificable ni aprobable.
+La verificabilidad se indica en cada ficha. Los criterios cuantitativos aprobados se consolidan en `docs/05-validacion/criterios-aceptacion.md` para evitar duplicación.
 
-## 5. Índice de requisitos candidatos
+## 5. Índice de requisitos
 
-| Identificador | Título | Atributo de calidad | Origen | Verificabilidad |
-|---|---|---|---|---|
-| RNF-001 | Estabilidad y desempeño del lazo de velocidad | Desempeño y estabilidad | D51; D52; D53; D54 | Parcial — métricas pendientes |
-| RNF-002 | Integridad y recuperabilidad de la configuración | Integridad y recuperabilidad | D55; D56 | Parcial — mecanismo pendiente |
-| RNF-003 | Integridad y trazabilidad de la auditoría | Auditabilidad | D58 | Parcial — mecanismo pendiente |
-| RNF-004 | Control de acceso a parámetros críticos | Seguridad de configuración | D57; D59 | Parcial — autenticación pendiente |
-| RNF-005 | Detección de fallas internas y disponibilidad de protecciones | Confiabilidad | D32 | Parcial — cobertura pendiente |
+| Identificador | Título | Atributo de calidad | Origen | Verificabilidad | Estado | Versión |
+|---|---|---|---|---|---|---|
+| RNF-001 | Estabilidad y desempeño del lazo de velocidad | Desempeño y estabilidad | D51; D52; D53; D54 | Completa — criterio aprobado | Aprobado | 1.0 |
+| RNF-002 | Integridad y recuperabilidad de la configuración | Integridad y recuperabilidad | D55; D56 | Completa — criterio aprobado | Aprobado | 1.0 |
+| RNF-003 | Integridad y trazabilidad de la auditoría | Auditabilidad | D58 | Completa — criterio aprobado | Aprobado | 1.0 |
+| RNF-004 | Control de acceso a parámetros críticos | Seguridad de configuración | D57; D59 | Completa — criterio aprobado | Aprobado | 1.0 |
+| RNF-005 | Detección de fallas internas y disponibilidad de protecciones | Confiabilidad | D32 | Completa — criterio aprobado | Aprobado | 1.0 |
 
-## 6. Requisitos candidatos
+## 6. Requisitos aprobados
+
+Las fichas conservan la descripción cualitativa y su trazabilidad. Los valores y criterios vigentes están aprobados y consolidados en `docs/05-validacion/criterios-aceptacion.md`. Cuando una ficha indique «pendiente», se refiere a la verificación o a un pendiente físico, no a la aprobación documental.
 
 ### RNF-001 — Estabilidad y desempeño del lazo de velocidad
 
@@ -153,15 +156,12 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 
 ## 8. Pendientes
 
-- Todos los requisitos son candidatos y están en estado **Propuesto**.
-- Las prioridades no están determinadas.
-- Los valores cuantitativos y las métricas no están definidos.
-- Varios criterios de aceptación están incompletos y por ello no se declaran verificables.
-- B2.5 clasificó los 5 RNF como bloqueados por datos técnicos (mecanismos, métricas, cobertura y tiempos pendientes).
-- B2.6 no aprobó ninguno. Los 5 permanecen en estado **Propuesto** y sus dependencias técnicas se agrupan en `docs/06-decisiones/pendientes.md` (sección 6.3).
-- La prioridad permanece Pendiente de determinar.
-- No existe línea base de requisitos no funcionales.
-- La aprobación corresponde al responsable del proyecto.
+- Los 5 requisitos están aprobados en versión 1.0 (DEC-GOB-033); la línea base de requisitos no funcionales está establecida.
+- Las prioridades están asignadas conforme a P-B35-21.
+- Los criterios cuantitativos están aprobados y consolidados en `docs/05-validacion/criterios-aceptacion.md`.
+- La evidencia de verificación está pendiente para todos; no se ha ejecutado ninguna prueba.
+- Se conservan pendientes de hardware (B22), cobertura diagnóstica, PL/SIL y validación física.
+- La aprobación no declara conformidad industrial ni autoriza pruebas físicas o implementación.
 
 ## 9. Referencias
 
@@ -188,3 +188,4 @@ La verificabilidad se indica en cada ficha. Un requisito con criterio incompleto
 - **0.2 — 2026-10-20 — B2.4:** incorporación de cinco requisitos no funcionales candidatos y trazabilidad a D01–D60. Ningún requisito aprobado.
 - **0.3 — 2026-12-06 — B2.5:** incorporación de la trazabilidad B2.5-01 a B2.5-79, clasificación de los 5 candidatos y actualización de la tabla de trazabilidad. Ningún requisito aprobado.
 - **0.4 — 2026-12-06 — B2.6:** confirmación de los 5 RNF como candidatos Propuestos; sin aprobación. Dependencias técnicas agrupadas en `pendientes.md`.
+- **0.5 — 2026-12-06 — Cierre B2–B5:** aprobación de RNF-001 a RNF-005 en versión 1.0 (DEC-GOB-033); prioridades P-B35-21; criterios consolidados; línea base establecida; evidencia y validación física pendientes.

@@ -1,15 +1,15 @@
 # Criterios de aceptación — ControlCore
 
-**Versión:** 0.3 · **Estado:** Propuesta · **Fase:** B5 · **Fecha:** 2026-12-06 · **Aprobación:** Pendiente
-**Decisiones:** ADR-007; ADR-008
+**Versión:** 1.0 · **Estado:** Aprobado — línea base de criterios de aceptación · **Fase:** B5 · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033
+**Decisiones:** ADR-007; ADR-008; P-B35-01 a P-B35-23
 
 ## 1. Reglas
 
-Propuestas, no aprobadas. Un requisito solo se aprueba por acto expreso. Los valores dependen de P-B35-01–10 y P-B35-17; su justificación está en `docs/06-decisiones/decisiones-tecnicas-pendientes.md` y `docs/04-modulos/diseno-tecnico.md`. La persistencia central es PostgreSQL (P-B35-19); el control no depende de ella.
+Criterios aprobados por DEC-GOB-033. Los valores son parámetros del banco virtual configurable y su justificación está en `docs/06-decisiones/decisiones-tecnicas-pendientes.md` y `docs/04-modulos/diseno-tecnico.md`. La persistencia central es PostgreSQL (P-B35-19), fuera del ciclo de control; el controlador conserva autonomía y opera sin base de datos. Las protecciones críticas son independientes (P-B35-13) y ninguna parada se confirma sin realimentación válida. La aprobación documental no sustituye la verificación ni la validación física.
 
-## 2. Pendientes de los 13 aprobados
+## 2. Consolidación técnica de los seis requisitos aprobados
 
-| Requisito | Cierre propuesto | Verificación |
+| Requisito | Criterio aprobado | Verificación |
 |---|---|---|
 | RF-001 | Siete condiciones de habilitación; confirmación ≤100 ms; respuesta por escenario | Prueba e inspección |
 | RF-002 | Ejecución ≤100 ms; confirmación ≤200 ms; arbitraje; retención 90 días | Comandos válidos/inválidos |
@@ -25,9 +25,9 @@ Propuestas, no aprobadas. Un requisito solo se aprueba por acto expreso. Los val
 | RES-006 | Todo valor trazable a análisis/decisión/fuente | Inspección |
 | RES-007 | Banco completo cubierto por el análisis | Inspección |
 
-## 3. Candidatos (26)
+## 3. Criterios de los 26 requisitos restantes
 
-| Requisito | Criterio propuesto | Verificación |
+| Requisito | Criterio aprobado | Verificación |
 |---|---|---|
 | RF-003 | Tres paradas distinguibles; tiempo = ω0/α + confirmación; sin confirmación temporal sin realimentación; protección > controlada > normal | Prueba/inspección |
 | RF-004 | <30 rpm y potencia deshabilitada; 500/200 ms solo con realimentación válida; sin ella parada no confirmada (1,44–2,97 s) | Prueba |
@@ -60,10 +60,13 @@ Condiciones de verificación: escalón de +100 rpm sobre 1000 rpm, TL = 0,1 N·m
 
 ## 4. Estado
 
-Ningún criterio aprobado. 13 aprobados conservan pendientes; 26 candidatos siguen **Propuesto**. Sin pruebas ejecutadas. Sin autorización física.
+Los 39 criterios (27 RF, 5 RNF, 7 RES) están aprobados. Los 14 requisitos SR se rigen por los criterios de SR-001 a SR-014 y las condiciones de `requisitos-seguridad.md`. No se ha ejecutado ninguna prueba; no existe evidencia de verificación ni validación física.
+
+Se conservan como pendientes: selección de hardware y hojas de datos (B22), cobertura diagnóstica, atribución PL/SIL, evaluación inicial y residual de riesgos y validación física (B22–B27). La aprobación no autoriza energización ni pruebas físicas.
 
 ## 5. Historial
 
 - 0.1 — 2026-12-06 — B5.
 - 0.2 — 2026-12-06 — Criterios coherentes con P-B35-01/02/06/08/09/19 y PostgreSQL.
 - 0.3 — 2026-12-06 — Sincronización con el diseño vigente: Kp/Ki 0,0150/0,0785, ωc 33,3 rad/s; resultados 60,6°/10,88 dB/4,97 %/0,081 s/0,000 %. Se retiran de la redacción vigente 0,0194/0,1015, 16,8 % y 23 rpm; permanecen en el historial.
+- 1.0 — 2026-12-06 — Aprobación de los criterios y consolidación técnica de RF-001, RF-002, RF-022, RF-023, RF-024 y RF-026 (DEC-GOB-033); pendientes de hardware, cobertura diagnóstica, PL/SIL y validación física conservados.

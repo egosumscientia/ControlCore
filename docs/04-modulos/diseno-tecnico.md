@@ -1,12 +1,12 @@
 # Diseño técnico — ControlCore
 
-**Versión:** 0.2 · **Estado:** Propuesta corregida · **Fase:** B4 · **Fecha:** 2026-12-06 · **Aprobación:** Pendiente
-**Decisiones:** ADR-003; ADR-004; ADR-005; ADR-006
-**Cambios 0.2:** perfil coherente, derivación del PI, cuadrantes y frenado, medición M/T, tiempos de parada y justificación de umbrales.
+**Versión:** 1.0 · **Estado:** Aprobado — línea base de diseño técnico · **Fase:** B4 · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033
+**Decisiones:** ADR-003; ADR-004; ADR-005; ADR-006; P-B35-01 a P-B35-23
+**Cambios 1.0:** aprobación de los valores y mecanismos de P-B35-01 a P-B35-23; se conserva la corrección técnica de la versión 0.2.
 
 ## 1. Perfil de referencia
 
-Valores virtuales del banco, no aprobados y no límites de fabricante ni de aplicación industrial.
+Valores virtuales aprobados para el banco configurable (P-B35-01 a P-B35-23); no son límites de fabricante ni de aplicación industrial.
 
 | Parámetro | Valor |
 |---|---:|
@@ -78,7 +78,7 @@ Tareas: integración 100 µs; control, medición y protecciones 1 ms; supervisi�
 
 ## 3. Control
 
-| Parámetro | Propuesta |
+| Parámetro | Valor aprobado |
 |---|---|
 | Referencia | −3000 a +3000 rpm; 1 rpm |
 | Rampas | 100–6000 rpm/s; defecto 1000; limitadas por la envolvente |
@@ -139,9 +139,9 @@ Habilitación: `READY`; configuración íntegra; sensores válidos; protecciones
 | Pérdida de realimentación | sin muestra válida | 20 ms | Deshabilitación; parada no confirmada |
 | Fin de parada | <30 rpm y potencia deshabilitada | 500/200 ms | Confirmación/falla |
 
-Histéresis 2 %. Valores P-B35-07 a P-B35-09, no aprobados.
+Histéresis 2 %. Valores P-B35-07 a P-B35-09 aprobados.
 
-Justificación: a rotor bloqueado la corriente es 20 A; los tiempos de OC son térmicamente irrelevantes para el motor (0,08 K a 7,5 A/100 ms) y limitan por el SOA del puente y el cableado (B22). La protección de inversión se evalúa contra la referencia para no disparar en inversión comandada, y la de bloqueo contra la envolvente para no disparar durante el arranque. Umbrales y tiempos no constituyen límites de seguridad aprobados. El SOA y los umbrales de corriente son hipótesis experimentales hasta seleccionar y verificar los componentes físicos (B22).
+Justificación: a rotor bloqueado la corriente es 20 A; los tiempos de OC son térmicamente irrelevantes para el motor (0,08 K a 7,5 A/100 ms) y limitan por el SOA del puente y el cableado (B22). La protección de inversión se evalúa contra la referencia para no disparar en inversión comandada, y la de bloqueo contra la envolvente para no disparar durante el arranque. Los umbrales y tiempos son parámetros aprobados del banco virtual; no son límites de seguridad industriales. El SOA y los umbrales de corriente requieren confirmación con los componentes físicos (B22).
 
 ## 6. Alimentación, configuración y registro
 
@@ -149,7 +149,7 @@ Pérdida: detectar la caída de bus en 10 ms por umbral inferior o derivada; la 
 
 Configuración: SHA-256; dos ranuras en almacenamiento no volátil del controlador; escritura atómica; esquema versionado; validación; aplicación en estado permitido; verificación; reversión. Criticidad: C1 seguridad, C2 proceso, C3 sintonía.
 
-Registro: identificador, tiempo, tipo, severidad, origen, código, contexto, correlación e integridad. Retención propuesta: operativos 90 días; fallas y auditoría 1 año.
+Registro: identificador, tiempo, tipo, severidad, origen, código, contexto, correlación e integridad. Retención aprobada: operativos 90 días; fallas y auditoría 1 año.
 
 Persistencia central en PostgreSQL (P-B35-19), propiedad de la API. El núcleo no la usa: sin base de datos opera con la configuración validada y se impide aplicar cambios; la versión vigente reside en las ranuras del controlador.
 
@@ -163,9 +163,10 @@ Modelo/potencia: RF-005–RF-018. PI: RF-009/010; RNF-001. Medición: RF-011–0
 
 ## 9. Pendientes
 
-P-B35-01 a P-B35-10 y P-B35-13 a P-B35-20, en su forma 0.2. Bloqueos de B6 en `decisiones-tecnicas-pendientes.md` §4. Sin implementación ni pruebas.
+P-B35-01 a P-B35-23 están aprobadas. Persisten: selección y confirmación de hardware (B22), SOA del puente, C_bus, absorbedor de frenado, base temporal del encoder, cobertura diagnóstica, PL/SIL y validación física. Bloqueos de B6 en `decisiones-tecnicas-pendientes.md` §4. Sin implementación ni pruebas.
 
 ## 10. Historial
 
 - 0.1 — 2026-12-06 — B4.
 - 0.2 — 2026-12-06 — Corrección técnica: perfil, derivación PI, cuadrantes, medición, parada, umbrales y PostgreSQL.
+- 1.0 — 2026-12-06 — Aprobación de P-B35-01 a P-B35-23 y del diseño técnico (DEC-GOB-033); pendientes físicos conservados.
