@@ -66,6 +66,10 @@ public:
         loop_.reset_filter(seeded_rpm);
     }
 
+    // B15 integration hook: immediate reference hold used when power must be
+    // removed. It never enables power nor substitutes a measurement.
+    void force_reference(double rpm = 0.0) { loop_.force_reference(rpm); }
+
     drivers::DriverError update(hal::TimeNs now_ns) {
         if (!started_) {
             started_ = true;

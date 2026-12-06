@@ -109,6 +109,11 @@ public:
         filter_.reset(measured_rpm / kRadToRpm);
     }
 
+    void force_reference(double rpm = 0.0) {
+        ramp_.force_reference(rpm);
+        pi_.reset(0.0);
+    }
+
     [[nodiscard]] const SpeedLoopConfig& config() const noexcept {
         return config_;
     }

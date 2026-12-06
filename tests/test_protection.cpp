@@ -1,0 +1,1137 @@
+#include "controlcore/core/kernel.hpp"
+#include "controlcore/integration/supervised_motion_task.hpp"
+#include "controlcore/integration/virtual_hal.hpp"
+#include "controlcore/motors/dc/dc_motor.hpp"
+#include "controlcore/protection/limits.hpp"
+#include "controlcore/protection/supervisor.hpp"
+#include "controlcore/scenarios/fault_library.hpp"
+#include "controlcore/scenarios/library.hpp"
+#include "controlcore/scenarios/runner.hpp"
+#include "controlcore/sim/simulation_engine.hpp"
+
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <functional>
+#include <iostream>
+#include <string>
+#include <vector>
+
+namespace core = controlcore::core;
+namespace protection = controlcore::protection;
+namespace integration = controlcore::integration;
+namespace motion = controlcore::motion;
+namespace motors = controlcore::motors;
+namespace hal = controlcore::hal;
+namespace drivers = controlcore::drivers;
+namespace scenarios = controlcore::scenarios;
+namespace sim = controlcore::sim;
+
+namespace {
+
+int g_failures = 0;
+int g_checks = 0;
+
+struct TestCase {
+    std::string name;
+    std::function<void()> fn;
+};
+std::vector<TestCase>& registry() {
+    static std::vector<TestCase> tests;
+    return tests;
+}
+struct Registrar {
+    Registrar(const char* name, std::function<void()> fn) {
+        registry().push_back({name, std::move(fn)});
+    }
+};
+
+#define TEST(name)                                                          \
+    void name();                                                            \
+    static Registrar registrar_##name(#name, name);                         \
+    void name()
+
+#define CHECK(condition)                                                    \
+    do {                                                                    \
+        ++g_checks;                                                         \
+        if (!(condition)) {                                                 \
+            std::cerr << "CHECK failed: " #condition " at line "          \
+                      << __LINE__ << "\n";                                \
+            ++g_failures;                                                   \
+        }                                                                   \
+    } while (false)
+
+#define CHECK_NEAR(actual, expected, tolerance)                             \
+    do {                                                                    \
+        ++g_checks;                                                         \
+        const double a_ = (actual);                                         \
+        const double e_ = (expected);                                       \
+        if (std::abs(a_ - e_) > (tolerance)) {                              \
+            std::cerr << "CHECK_NEAR failed: " #actual " = " << a_          \
+                      << ", expected " << e_ << " +/- " << (tolerance)      \
+                      << " at line " << __LINE__ << "\n";                   \
+            ++g_failures;                                                   \
+        }                                                                   \
+    } while (false)
+
+#define CHECK_THROWS_AS(expression, exception_type)                         \
+    do {                                                                    \
+        ++g_checks;                                                         \
+        bool threw_ = false;                                                \
+        try {                                                               \
+            (void)(expression);                                             \
+        } catch (const exception_type&) {                                   \
+            threw_ = true;                                                  \
+        } catch (...) {                                                     \
+        }                                                                   \
+        if (!threw_) {                                                      \
+            std::cerr << "Expected " #exception_type " from " #expression   \
+                      << " at line " << __LINE__ << "\n";                   \
+            ++g_failures;                                                   \
+        }                                                                   \
+    } while (false)
+
+using Inputs = protection::SupervisionInputs;
+using TimeNs = protection::TimeNs;
+using Id = protection::ProtectionId;
+
+Inputs nominal_inputs(TimeNs now_ns = 0) {
+    Inputs in;
+    in.now_ns = now_ns;
+    in.current_valid = true;
+    in.current_a = 2.0;
+    in.bus_valid = true;
+    in.bus_voltage_v = 24.0;
+    in.bus_derivative_valid = true;
+    in.bus_derivative_v_s = 0.0;
+    in.motor_temperature_valid = true;
+    in.motor_temperature_c = 25.0;
+    in.power_temperature_valid = true;
+    in.power_temperature_c = 25.0;
+    in.speed_valid = true;
+    in.speed_rpm = 1000.0;
+    in.acceleration_valid = true;
+    in.measured_acceleration_rpm_s = 0.0;
+    in.reference_rpm = 1000.0;
+    in.profile_accel_rpm_s = 1000.0;
+    in.power_enabled_feedback = true;
+    in.enable_readback_ok = true;
+    return in;
+}
+
+struct Rig {
+    Rig() : inputs(nominal_inputs(0)) { supervisor.update(inputs); }
+
+    void step(int milliseconds,
+              const std::function<void(Inputs&)>& mutate = {}) {
+        for (int i = 0; i < milliseconds; ++i) {
+            now += 1'000'000;
+            inputs.now_ns = now;
+            if (mutate) mutate(inputs);
+            (void)supervisor.update(inputs);
+        }
+    }
+
+    [[nodiscard]] const protection::ProtectionOutput& out() const {
+        return supervisor.output();
+    }
+
+    protection::ProtectionSupervisor supervisor;
+    Inputs inputs;
+    TimeNs now = 0;
+};
+
+// ---- fake HAL for the integration task --------------------------------
+
+class FakePwm final : public drivers::PwmOutput {
+public:
+    drivers::DriverError set_duty_permille(std::uint16_t duty) override {
+        duty_permille = duty;
+        return drivers::DriverError::None;
+    }
+    drivers::DriverError set_enabled(bool value) override {
+        enabled = value;
+        return drivers::DriverError::None;
+    }
+    [[nodiscard]] drivers::DriverError status() const override {
+        return drivers::DriverError::None;
+    }
+    std::uint16_t duty_permille = 500;
+    bool enabled = true;
+};
+
+class FakeLine final : public drivers::DigitalLine {
+public:
+    explicit FakeLine(bool initial) : value(initial) {}
+    drivers::DriverError write(bool high) override {
+        if (!(stuck_high && !high)) value = high;
+        return drivers::DriverError::None;
+    }
+    drivers::DriverError read(bool& high) override {
+        if (fail_read) return drivers::DriverError::IoError;
+        high = value;
+        return drivers::DriverError::None;
+    }
+    bool value;
+    bool fail_read = false;
+    bool stuck_high = false;
+};
+
+class FakeActuation final : public hal::Actuation {
+public:
+    FakeActuation() : enable(true), fault(false) {}
+    drivers::PwmOutput& pwm() override { return pwm_output; }
+    drivers::DigitalLine& enable_line() override { return enable; }
+    drivers::DigitalLine& fault_line() override { return fault; }
+    FakePwm pwm_output;
+    FakeLine enable;
+    FakeLine fault;
+};
+
+class FakeAnalog final : public hal::AnalogInput {
+public:
+    drivers::DriverError start_conversion(int) override {
+        return drivers::DriverError::None;
+    }
+    drivers::DriverError read(int channel, hal::AnalogSample& sample) override {
+        sample = hal::AnalogSample{};
+        sample.valid = true;
+        switch (channel) {
+            case 0: sample.voltage = bus; break;
+            case 1: sample.voltage = current; break;
+            case 2: sample.voltage = motor_temperature; break;
+            case 3: sample.voltage = power_temperature; break;
+            default: sample.valid = false; break;
+        }
+        return drivers::DriverError::None;
+    }
+    double bus = 24.0;
+    double current = 2.0;
+    double motor_temperature = 25.0;
+    double power_temperature = 25.0;
+};
+
+class FakeEncoder final : public hal::EncoderInput {
+public:
+    drivers::DriverError read(hal::EncoderSample& sample) override {
+        sample = hal::EncoderSample{};
+        sample.count = count;
+        sample.delta = count - last_count;
+        last_count = count;
+        sample.valid = true;
+        return drivers::DriverError::None;
+    }
+    std::int32_t count = 0;
+    std::int32_t last_count = 0;
+};
+
+// ---- closed-loop B6/B7 rig --------------------------------------------
+
+constexpr double kRpmToRadLocal = 6.28318530717958647692 / 60.0;
+
+class EnginePwm final : public drivers::PwmOutput {
+public:
+    EnginePwm(sim::SimulationEngine& engine, std::size_t input_index,
+              double bus_voltage)
+        : engine_(engine), input_index_(input_index), bus_(bus_voltage) {}
+    drivers::DriverError set_duty_permille(std::uint16_t duty) override {
+        const double signed_duty = static_cast<double>(duty) / 500.0 - 1.0;
+        engine_.set_input(input_index_, signed_duty * bus_);
+        duty_permille = duty;
+        return drivers::DriverError::None;
+    }
+    drivers::DriverError set_enabled(bool value) override {
+        enabled = value;
+        return drivers::DriverError::None;
+    }
+    [[nodiscard]] drivers::DriverError status() const override {
+        return drivers::DriverError::None;
+    }
+    std::uint16_t duty_permille = 500;
+    bool enabled = true;
+
+private:
+    sim::SimulationEngine& engine_;
+    std::size_t input_index_;
+    double bus_;
+};
+
+class PlantActuation final : public hal::Actuation {
+public:
+    PlantActuation(EnginePwm& pwm, FakeLine& enable, FakeLine& fault)
+        : pwm_(pwm), enable_(enable), fault_(fault) {}
+    drivers::PwmOutput& pwm() override { return pwm_; }
+    drivers::DigitalLine& enable_line() override { return enable_; }
+    drivers::DigitalLine& fault_line() override { return fault_; }
+
+private:
+    EnginePwm& pwm_;
+    FakeLine& enable_;
+    FakeLine& fault_;
+};
+
+class PlantEncoder final : public hal::EncoderInput {
+public:
+    PlantEncoder(const sim::SimulationEngine& engine, std::size_t state_index,
+                 int counts_per_revolution)
+        : engine_(engine),
+          state_index_(state_index),
+          counts_per_revolution_(counts_per_revolution) {}
+    drivers::DriverError read(hal::EncoderSample& sample) override {
+        const double position = engine_.state()[state_index_];
+        sample = hal::EncoderSample{};
+        sample.count = static_cast<std::int32_t>(
+            std::llround(position * counts_per_revolution_ /
+                         (2.0 * 3.14159265358979323846)));
+        sample.delta = sample.count - last_count_;
+        last_count_ = sample.count;
+        sample.direction = sample.delta > 0 ? 1 : (sample.delta < 0 ? -1 : 0);
+        sample.valid = true;
+        return drivers::DriverError::None;
+    }
+
+private:
+    const sim::SimulationEngine& engine_;
+    std::size_t state_index_;
+    int counts_per_revolution_;
+    std::int32_t last_count_ = 0;
+};
+
+class EngineAnalog final : public hal::AnalogInput {
+public:
+    EngineAnalog(const sim::SimulationEngine& engine,
+                 std::size_t current_state, std::size_t temperature_state)
+        : engine_(engine),
+          current_state_(current_state),
+          temperature_state_(temperature_state) {}
+    drivers::DriverError start_conversion(int) override {
+        return drivers::DriverError::None;
+    }
+    drivers::DriverError read(int channel, hal::AnalogSample& sample) override {
+        sample = hal::AnalogSample{};
+        sample.valid = true;
+        switch (channel) {
+            case 0: sample.voltage = 24.0; break;
+            case 1:
+                sample.voltage = override_current_valid
+                                     ? override_current
+                                     : engine_.state()[current_state_];
+                break;
+            case 2:
+                sample.voltage =
+                    engine_.state()[temperature_state_] - 273.15;
+                break;
+            case 3: sample.voltage = 35.0; break;
+            default: sample.valid = false; break;
+        }
+        return drivers::DriverError::None;
+    }
+    bool override_current_valid = false;
+    double override_current = 0.0;
+
+private:
+    const sim::SimulationEngine& engine_;
+    std::size_t current_state_;
+    std::size_t temperature_state_;
+};
+
+// ---- B12 scenario adapter ---------------------------------------------
+
+struct ScenarioResult {
+    bool applicable = false;
+    bool latched = false;
+    Id latched_id = Id::None;
+    protection::FaultCode fault_code = protection::FaultCode::None;
+    std::size_t updates = 0;
+};
+
+std::size_t find_output(const sim::ModelSchema& schema,
+                        const std::string& name) {
+    for (std::size_t i = 0; i < schema.outputs.size(); ++i) {
+        if (schema.outputs[i].name == name) return i;
+    }
+    return static_cast<std::size_t>(-1);
+}
+
+std::size_t find_input(const sim::ModelSchema& schema,
+                       const std::string& name) {
+    for (std::size_t i = 0; i < schema.inputs.size(); ++i) {
+        if (schema.inputs[i].name == name) return i;
+    }
+    return static_cast<std::size_t>(-1);
+}
+
+std::size_t find_state(const sim::ModelSchema& schema,
+                       const std::string& name) {
+    for (std::size_t i = 0; i < schema.states.size(); ++i) {
+        if (schema.states[i].name == name) return i;
+    }
+    return static_cast<std::size_t>(-1);
+}
+
+struct ScenarioObserver {
+    explicit ScenarioObserver(const scenarios::ScenarioSpec&)
+        : supervisor(protection::ProtectionThresholds{}) {}
+
+    void initialize(const sim::SimulationEngine& engine) {
+        const sim::ModelSchema& schema = engine.schema();
+        bus_index = find_output(schema, "bus_voltage");
+        current_index = find_output(schema, "motor_armature_current");
+        if (current_index == npos) {
+            current_index = find_output(schema, "armature_current");
+        }
+        if (current_index == npos) {
+            current_index = find_output(schema, "current_measured_value");
+        }
+        speed_index = find_output(schema, "motor_rotor_speed");
+        if (speed_index == npos) speed_index = find_output(schema, "rotor_speed");
+        temperature_index =
+            find_output(schema, "motor_winding_temperature");
+        if (temperature_index == npos) {
+            temperature_index = find_output(schema, "winding_temperature");
+        }
+        if (temperature_index == npos) {
+            temperature_index =
+                find_output(schema, "temperature_measured_value");
+        }
+        encoder_valid_index = find_output(schema, "encoder_valid");
+        current_valid_index = find_output(schema, "current_valid");
+        voltage_valid_index = find_output(schema, "voltage_valid");
+        temperature_valid_index = find_output(schema, "temperature_valid");
+        stage_enable_index = find_input(schema, "stage_enable");
+        applicable = bus_index != npos || current_index != npos ||
+                     speed_index != npos || temperature_index != npos;
+    }
+
+    void operator()(sim::SimulationEngine& engine) {
+        if (!applicable) return;
+        if (engine.time_ns() < next_update_ns) return;
+        next_update_ns = engine.time_ns() + 1'000'000;
+        const sim::ModelSchema& schema = engine.schema();
+        const auto& outputs = engine.outputs();
+        const auto& inputs = engine.inputs();
+
+        Inputs in;
+        in.now_ns = static_cast<TimeNs>(engine.time_ns());
+        in.motor_temperature_valid = false;
+        in.power_temperature_valid = false;
+
+        if (bus_index != npos) {
+            in.bus_voltage_v = outputs[bus_index];
+            in.bus_valid = std::isfinite(in.bus_voltage_v);
+        } else {
+            // These scenarios do not model the DC bus; a nominal virtual bus
+            // keeps the protection under test independent of an absent signal.
+            in.bus_voltage_v = 24.0;
+            in.bus_valid = true;
+        }
+        if (voltage_valid_index != npos) {
+            in.bus_valid = outputs[voltage_valid_index] >= 0.5;
+        }
+        in.bus_derivative_valid = true;
+        in.bus_derivative_v_s = 0.0;
+
+        if (current_index != npos) {
+            in.current_a = outputs[current_index];
+            in.current_valid = std::isfinite(in.current_a);
+        }
+        if (current_valid_index != npos) {
+            in.current_valid = outputs[current_valid_index] >= 0.5;
+        }
+
+        if (speed_index != npos) {
+            const double rad_s = outputs[speed_index];
+            in.speed_rpm = rad_s * (60.0 / 6.28318530717958647692);
+            in.speed_valid = std::isfinite(in.speed_rpm);
+            in.acceleration_valid = false;
+        }
+        if (encoder_valid_index != npos) {
+            in.speed_valid = outputs[encoder_valid_index] >= 0.5;
+        }
+        if (in.speed_valid) {
+            last_reference_rpm = in.speed_rpm;
+        }
+        in.reference_rpm = last_reference_rpm;
+        in.profile_accel_rpm_s = 6000.0;
+
+        if (temperature_index != npos) {
+            double value = outputs[temperature_index];
+            if (schema.outputs[temperature_index].unit == "K") {
+                value -= 273.15;
+            }
+            in.motor_temperature_c = value;
+            in.motor_temperature_valid = std::isfinite(value);
+        }
+        if (temperature_valid_index != npos) {
+            in.motor_temperature_valid =
+                outputs[temperature_valid_index] >= 0.5;
+        }
+
+        if (stage_enable_index != npos) {
+            in.power_enabled_feedback = inputs[stage_enable_index] >= 0.5;
+        } else {
+            in.power_enabled_feedback = true;
+        }
+        in.enable_readback_ok = true;
+
+        last = supervisor.update(in);
+        ++updates;
+    }
+
+    static constexpr std::size_t npos = static_cast<std::size_t>(-1);
+
+    protection::ProtectionSupervisor supervisor;
+    std::size_t bus_index = npos;
+    std::size_t current_index = npos;
+    std::size_t speed_index = npos;
+    std::size_t temperature_index = npos;
+    std::size_t encoder_valid_index = npos;
+    std::size_t current_valid_index = npos;
+    std::size_t voltage_valid_index = npos;
+    std::size_t temperature_valid_index = npos;
+    std::size_t stage_enable_index = npos;
+    bool applicable = false;
+    TimeNs next_update_ns = 0;
+    double last_reference_rpm = 0.0;
+    std::size_t updates = 0;
+    protection::ProtectionOutput last{};
+};
+
+ScenarioResult run_scenario_with_protection(
+    const scenarios::ScenarioSpec& spec) {
+    ScenarioObserver observer(spec);
+    bool initialized = false;
+    const scenarios::EvidenceRecord record =
+        scenarios::run_scenario(spec, [&](sim::SimulationEngine& engine) {
+            if (!initialized) {
+                observer.initialize(engine);
+                initialized = true;
+            }
+            observer(engine);
+        });
+    ScenarioResult result;
+    result.applicable = observer.applicable;
+    result.latched = observer.last.latched || observer.supervisor.output().latched;
+    result.latched_id = observer.supervisor.output().latched_id;
+    result.fault_code = observer.supervisor.output().fault_code;
+    result.updates = observer.updates;
+    (void)record;
+    return result;
+}
+
+}  // namespace
+
+TEST(limits_and_hysteresis) {
+    protection::ProtectionThresholds thresholds;
+    CHECK(thresholds.oc_preventive_time_ns == 100'000'000);
+    CHECK(thresholds.oc_instantaneous_time_ns == 5'000'000);
+    CHECK(thresholds.overvoltage_time_ns == 10'000'000);
+    CHECK(thresholds.undervoltage_time_ns == 50'000'000);
+    CHECK_NEAR(protection::clear_high(5.5), 5.39, 1e-12);
+    CHECK_NEAR(protection::clear_low(20.4), 20.808, 1e-12);
+
+    protection::ProtectionThresholds bad = thresholds;
+    bad.oc_timed_a = 5.0;
+    CHECK_THROWS_AS(bad.validate(), std::invalid_argument);
+}
+
+TEST(overcurrent_preventive_timed_and_instantaneous) {
+    {
+        Rig rig;
+        rig.inputs.current_a = 5.6;
+        rig.step(99);
+        CHECK(!rig.out().current_limited);
+        rig.step(1);
+        CHECK(rig.out().current_limited);
+        CHECK(!rig.out().latched);
+        CHECK(rig.out().response == protection::Response::Limit);
+        CHECK(rig.out().motion_permitted);
+        rig.inputs.current_a = 5.45;
+        rig.step(1);
+        CHECK(rig.out().current_limited);
+        rig.inputs.current_a = 5.30;
+        rig.step(1);
+        CHECK(!rig.out().current_limited);
+    }
+    {
+        Rig rig;
+        rig.inputs.current_a = 7.6;
+        rig.step(99);
+        CHECK(!rig.out().latched);
+        rig.step(1);
+        CHECK(rig.out().latched);
+        CHECK(rig.out().latched_id == Id::OvercurrentTimed);
+        CHECK(rig.out().response == protection::Response::ControlledStop);
+        CHECK(rig.out().controlled_stop);
+        CHECK(!rig.out().disable_power);
+    }
+    {
+        Rig rig;
+        rig.inputs.current_a = 10.1;
+        rig.step(4);
+        CHECK(!rig.out().latched);
+        rig.step(1);
+        CHECK(rig.out().latched);
+        CHECK(rig.out().latched_id == Id::OvercurrentInstantaneous);
+        CHECK(rig.out().response == protection::Response::ImmediateDisable);
+        CHECK(rig.out().disable_power);
+        CHECK(!rig.out().motion_permitted);
+        CHECK(!rig.out().power_enable_permitted);
+        CHECK(rig.out().fault_code == protection::FaultCode::Overcurrent);
+    }
+    {
+        Rig rig;
+        rig.inputs.current_a = 25.0;
+        rig.step(5);
+        CHECK(rig.out().fault_code == protection::FaultCode::ShortCircuit);
+        rig.inputs.current_a = 2.0;
+        rig.step(1);
+        CHECK(rig.out().fault_code == protection::FaultCode::ShortCircuit);
+    }
+}
+
+TEST(voltage_and_power_loss_timing) {
+    {
+        Rig rig;
+        rig.inputs.bus_voltage_v = 27.7;
+        rig.step(9);
+        CHECK(!rig.out().latched);
+        rig.step(1);
+        CHECK(rig.out().latched_id == Id::Overvoltage);
+        CHECK(rig.out().disable_power);
+    }
+    {
+        Rig rig;
+        rig.inputs.bus_voltage_v = 20.3;
+        rig.step(49);
+        CHECK(!rig.out().latched);
+        rig.step(1);
+        CHECK(rig.out().latched_id == Id::Undervoltage);
+    }
+    {
+        Rig rig;
+        rig.inputs.bus_voltage_v = 12.0;
+        rig.inputs.bus_derivative_v_s = -3000.0;
+        rig.step(9);
+        CHECK(!rig.out().latched);
+        rig.step(1);
+        CHECK(rig.out().latched_id == Id::PowerLoss);
+        CHECK(rig.out().fault_code == protection::FaultCode::PowerLoss);
+
+        rig.inputs.bus_voltage_v = 24.0;
+        rig.inputs.bus_derivative_v_s = 0.0;
+        rig.step(499);
+        CHECK(!rig.out().reset_available);
+        rig.step(1);
+        CHECK(rig.out().bus_stable);
+        CHECK(rig.out().reset_available);
+        const bool reset = rig.supervisor.reset(rig.inputs);
+        CHECK(reset);
+        CHECK(!rig.out().latched);
+        CHECK(rig.out().power_enable_permitted);
+        CHECK(!rig.out().disable_power);
+    }
+}
+
+TEST(thermal_warnings_stops_and_reset) {
+    {
+        Rig rig;
+        rig.inputs.motor_temperature_c = 100.1;
+        rig.step(99);
+        CHECK(!rig.out().warning);
+        rig.step(1);
+        CHECK(rig.out().warning);
+        CHECK(!rig.out().latched);
+        CHECK(rig.out().response == protection::Response::Alarm);
+        rig.inputs.motor_temperature_c = 99.0;
+        rig.step(1);
+        CHECK(rig.out().warning);
+        rig.inputs.motor_temperature_c = 97.0;
+        rig.step(1);
+        CHECK(!rig.out().warning);
+    }
+    {
+        Rig rig;
+        rig.inputs.motor_temperature_c = 115.1;
+        rig.step(99);
+        CHECK(!rig.out().latched);
+        rig.step(1);
+        CHECK(rig.out().latched_id == Id::MotorOvertemperatureStop);
+        CHECK(rig.out().response == protection::Response::ControlledStop);
+        rig.inputs.motor_temperature_c = 90.0;
+        rig.step(100);
+        CHECK(rig.out().reset_available);
+        CHECK(rig.supervisor.reset(rig.inputs));
+    }
+    {
+        Rig rig;
+        rig.inputs.power_temperature_c = 80.1;
+        rig.step(100);
+        CHECK(rig.out().warning);
+        rig.inputs.power_temperature_c = 95.1;
+        rig.step(100);
+        CHECK(rig.out().latched_id == Id::PowerOvertemperatureStop);
+    }
+}
+
+TEST(stall_load_loss_acceleration_and_reversal) {
+    {
+        Rig rig;
+        rig.inputs.speed_rpm = 0.0;
+        rig.inputs.current_a = 6.0;
+        rig.inputs.reference_rpm = 1000.0;
+        rig.step(499);
+        CHECK(!rig.out().latched);
+        rig.step(1);
+        CHECK(rig.out().latched_id == Id::Stall);
+        CHECK(rig.out().response == protection::Response::ImmediateDisable);
+    }
+    {
+        Rig rig;
+        rig.inputs.speed_rpm = 1200.0;
+        rig.inputs.current_a = 0.5;
+        rig.inputs.reference_rpm = 1000.0;
+        rig.step(199);
+        CHECK(!rig.out().latched);
+        rig.step(1);
+        CHECK(rig.out().latched_id == Id::LoadLoss);
+        CHECK(rig.out().response == protection::Response::ControlledStop);
+    }
+    {
+        Rig rig;
+        rig.inputs.measured_acceleration_rpm_s = 2100.0;
+        rig.step(99);
+        CHECK(!rig.out().latched);
+        rig.step(1);
+        CHECK(rig.out().latched_id == Id::Acceleration);
+    }
+    {
+        Rig rig;
+        rig.inputs.speed_rpm = -100.0;
+        rig.step(99);
+        CHECK(!rig.out().latched);
+        rig.step(1);
+        CHECK(rig.out().latched_id == Id::Reversal);
+    }
+}
+
+TEST(feedback_loss_and_unknown_speed) {
+    {
+        Rig rig;
+        rig.inputs.speed_valid = false;
+        rig.inputs.reference_rpm = 1000.0;
+        rig.step(19);
+        CHECK(!rig.out().latched);
+        rig.step(1);
+        CHECK(rig.out().latched_id == Id::FeedbackLoss);
+        CHECK(rig.out().disable_power);
+        CHECK(!rig.out().speed_known);
+        CHECK(!rig.out().stop_confirmed);
+        CHECK(rig.out().fault_code == protection::FaultCode::Encoder);
+        CHECK(!rig.supervisor.reset(rig.inputs));
+        rig.inputs.speed_valid = true;
+        rig.inputs.speed_rpm = 1000.0;
+        rig.step(1);
+        CHECK(rig.supervisor.reset(rig.inputs));
+    }
+    {
+        Rig rig;
+        rig.inputs.speed_valid = false;
+        rig.inputs.reference_rpm = 0.0;
+        rig.inputs.power_enabled_feedback = false;
+        rig.step(1000);
+        CHECK(!rig.out().latched);
+    }
+    {
+        Rig rig;
+        rig.inputs.encoder_error = true;
+        rig.step(20);
+        CHECK(rig.out().latched_id == Id::FeedbackLoss);
+    }
+}
+
+TEST(stop_confirmation_and_timeout) {
+    {
+        Rig rig;
+        rig.inputs.current_a = 7.6;
+        rig.step(100);
+        CHECK(rig.out().latched_id == Id::OvercurrentTimed);
+        rig.inputs.current_a = 2.0;
+        rig.inputs.speed_rpm = 20.0;
+        rig.step(1);
+        CHECK(rig.out().disable_power);
+        rig.inputs.power_enabled_feedback = false;
+        rig.step(199);
+        CHECK(!rig.out().stop_confirmed);
+        rig.step(1);
+        CHECK(rig.out().stop_confirmed);
+        CHECK(rig.out().latched);
+        CHECK(rig.out().disable_power);
+    }
+    {
+        Rig rig;
+        rig.inputs.current_a = 7.6;
+        rig.step(100);
+        rig.inputs.current_a = 2.0;
+        rig.inputs.speed_rpm = 100.0;
+        rig.step(499);
+        CHECK(!rig.out().stop_not_confirmed);
+        rig.step(1);
+        CHECK(rig.out().stop_not_confirmed);
+        CHECK(rig.out().latched_id == Id::StopNotConfirmed);
+        CHECK(rig.out().response == protection::Response::ImmediateDisable);
+        CHECK(rig.out().disable_power);
+    }
+    {
+        Rig rig;
+        rig.inputs.speed_rpm = 20.0;
+        rig.inputs.external_stop_request = true;
+        rig.step(1);
+        CHECK(rig.out().controlled_stop);
+        CHECK(rig.out().disable_power);
+        rig.inputs.power_enabled_feedback = false;
+        rig.step(200);
+        CHECK(rig.out().stop_confirmed);
+        CHECK(!rig.out().latched);
+        CHECK(rig.out().power_enable_permitted);
+        CHECK(!rig.out().disable_power);
+        rig.inputs.external_stop_request = false;
+        rig.step(1);
+        CHECK(!rig.out().stop_confirmed);
+        rig.inputs.external_stop_request = true;
+        rig.step(1);
+        CHECK(rig.out().controlled_stop);
+    }
+}
+
+TEST(reset_requires_cleared_conditions_and_stays_latched) {
+    Rig rig;
+    rig.inputs.current_a = 10.1;
+    rig.step(5);
+    CHECK(rig.out().latched_id == Id::OvercurrentInstantaneous);
+    rig.inputs.bus_voltage_v = 28.0;
+    rig.step(10);
+    CHECK(rig.out().latched_id == Id::OvercurrentInstantaneous);
+    rig.inputs.current_a = 6.0;
+    rig.step(100);
+    CHECK(rig.out().latched_id == Id::OvercurrentInstantaneous);
+    CHECK(!rig.supervisor.reset(rig.inputs));
+    rig.inputs.current_a = 2.0;
+    rig.inputs.bus_voltage_v = 24.0;
+    rig.step(500);
+    CHECK(rig.out().reset_available);
+    CHECK(rig.supervisor.reset(rig.inputs));
+    CHECK(!rig.out().latched);
+    CHECK(rig.out().motion_permitted);
+    CHECK(rig.out().power_enable_permitted);
+    CHECK(!rig.supervisor.reset(rig.inputs));
+}
+
+TEST(preventive_limit_duty_bounds) {
+    Rig rig;
+    rig.inputs.speed_rpm = 3000.0;
+    rig.inputs.reference_rpm = 3000.0;
+    rig.inputs.current_a = 5.6;
+    rig.step(100);
+    CHECK(rig.out().current_limited);
+    CHECK_NEAR(rig.out().duty_lower, 0.445, 1e-3);
+    CHECK_NEAR(rig.out().duty_upper, 0.995, 1e-3);
+    CHECK(rig.out().duty_lower < rig.out().duty_upper);
+}
+
+TEST(sensor_invalid_and_temperature_unavailable) {
+    {
+        Rig rig;
+        rig.inputs.current_valid = false;
+        rig.step(19);
+        CHECK(!rig.out().latched);
+        rig.step(1);
+        CHECK(rig.out().latched_id == Id::SensorInvalid);
+        CHECK(rig.out().fault_code == protection::FaultCode::SensorInvalid);
+    }
+    {
+        Rig rig;
+        rig.inputs.bus_valid = false;
+        rig.step(20);
+        CHECK(rig.out().latched_id == Id::SensorInvalid);
+    }
+    {
+        Rig rig;
+        rig.inputs.motor_temperature_valid = false;
+        rig.inputs.power_temperature_valid = false;
+        rig.step(1000);
+        CHECK(!rig.out().latched);
+        CHECK(!rig.out().motor_temperature_valid);
+        CHECK(!rig.out().power_temperature_valid);
+    }
+}
+
+TEST(internal_fault_and_enable_readback) {
+    {
+        Rig rig;
+        rig.inputs.internal_fault = true;
+        rig.step(19);
+        CHECK(!rig.out().latched);
+        rig.step(1);
+        CHECK(rig.out().latched_id == Id::InternalFault);
+        CHECK(rig.out().fault_code == protection::FaultCode::Corruption);
+    }
+    {
+        Rig rig;
+        rig.inputs.enable_readback_ok = false;
+        rig.step(20);
+        CHECK(rig.out().latched_id == Id::EnableReadback);
+        CHECK(rig.out().disable_power);
+    }
+}
+
+TEST(supervised_motion_task_disables_and_resets) {
+    FakeEncoder encoder;
+    FakeActuation actuation;
+    FakeAnalog analog;
+    integration::SupervisionSensorConfig sensors;
+    sensors.bus_voltage_channel = 0;
+    sensors.current_channel = 1;
+    sensors.motor_temperature_channel = 2;
+    sensors.power_temperature_channel = 3;
+
+    integration::SupervisedMotionTask task(
+        encoder, actuation, analog, motion::SpeedLoopConfig{},
+        motion::MtConfig{}, protection::ProtectionThresholds{}, sensors);
+
+    protection::TimeNs now = 0;
+    (void)task.update(now);
+    analog.current = 10.1;
+    for (int i = 0; i < 7; ++i) {
+        now += 1'000'000;
+        (void)task.update(now);
+    }
+    CHECK(task.status().latched);
+    CHECK(task.status().latched_id == Id::OvercurrentInstantaneous);
+    CHECK(!actuation.pwm_output.enabled);
+    CHECK(!actuation.enable.value);
+    CHECK(actuation.fault.value);
+    CHECK(actuation.pwm_output.duty_permille == 500);
+    CHECK(task.set_target_rpm(1000.0) ==
+          drivers::DriverError::ProtectionActive);
+
+    analog.current = 2.0;
+    for (int i = 0; i < 500; ++i) {
+        now += 1'000'000;
+        (void)task.update(now);
+    }
+    CHECK(task.status().reset_available);
+    CHECK(task.reset(now) == drivers::DriverError::None);
+    CHECK(!actuation.fault.value);
+    CHECK(!actuation.pwm_output.enabled);
+    CHECK(!actuation.enable.value);
+    CHECK(task.set_target_rpm(1000.0) == drivers::DriverError::None);
+}
+
+TEST(disable_readback_verification_detects_stuck_enable) {
+    FakeEncoder encoder;
+    FakeActuation actuation;
+    actuation.enable.stuck_high = true;
+    FakeAnalog analog;
+    integration::SupervisionSensorConfig sensors;
+    sensors.bus_voltage_channel = 0;
+    sensors.current_channel = 1;
+    sensors.motor_temperature_channel = 2;
+    sensors.power_temperature_channel = 3;
+
+    integration::SupervisedMotionTask task(
+        encoder, actuation, analog, motion::SpeedLoopConfig{},
+        motion::MtConfig{}, protection::ProtectionThresholds{}, sensors);
+
+    protection::TimeNs now = 0;
+    (void)task.update(now);
+    analog.current = 10.1;
+    for (int i = 0; i < 7; ++i) {
+        now += 1'000'000;
+        (void)task.update(now);
+    }
+    CHECK(task.status().latched);
+    CHECK(actuation.enable.value);
+    analog.current = 2.0;
+    for (int i = 0; i < 25; ++i) {
+        now += 1'000'000;
+        (void)task.update(now);
+    }
+    bool enable_readback_active = false;
+    for (std::size_t i = 0; i < task.status().active_count; ++i) {
+        if (task.status().active[i].id == Id::EnableReadback) {
+            enable_readback_active = true;
+        }
+    }
+    CHECK(enable_readback_active);
+    CHECK(actuation.fault.value);
+}
+
+TEST(supervised_closed_loop_nominal_then_overcurrent) {
+    auto model = std::make_shared<motors::DcMotorModel>(
+        scenarios::dc_motor_parameters());
+    sim::SimulationEngine engine({0, 100'000, 81}, model);
+    const sim::ModelSchema& schema = engine.schema();
+    const std::size_t voltage_input = find_input(schema, "armature_voltage");
+    const std::size_t load_input = find_input(schema, "external_load_torque");
+    const std::size_t speed_state = find_state(schema, "rotor_speed");
+    const std::size_t angle_state = find_state(schema, "rotor_angle");
+    const std::size_t current_state = find_state(schema, "armature_current");
+    const std::size_t temperature_state =
+        find_state(schema, "winding_temperature");
+    const std::size_t speed_output = find_output(schema, "rotor_speed");
+
+    const double omega = 1000.0 * kRpmToRadLocal;
+    const double torque = 0.1 + 5.0e-5 * omega;
+    const double current = torque / 0.055;
+    const double voltage = 0.055 * omega + 1.2 * current;
+    engine.set_state(speed_state, omega);
+    engine.set_state(angle_state, 0.0);
+    engine.set_state(current_state, current);
+    engine.set_state(temperature_state, 293.15);
+    engine.set_input(voltage_input, voltage);
+    engine.set_input(load_input, 0.0);
+
+    PlantEncoder encoder(engine, angle_state, 4000);
+    EnginePwm pwm(engine, voltage_input, 24.0);
+    FakeLine enable(true);
+    FakeLine fault(false);
+    PlantActuation actuation(pwm, enable, fault);
+    EngineAnalog analog(engine, current_state, temperature_state);
+    integration::EngineClock clock(engine);
+    hal::HardwareContext context{&clock, &analog, &encoder, &actuation,
+                                 nullptr};
+
+    motion::SpeedLoopConfig loop_config;
+    loop_config.reference.default_rate_rpm_s = 1000.0;
+    motion::MtConfig mt_config;
+    integration::SupervisionSensorConfig sensors;
+    sensors.bus_voltage_channel = 0;
+    sensors.current_channel = 1;
+    sensors.motor_temperature_channel = 2;
+    sensors.power_temperature_channel = 3;
+
+    integration::SupervisedMotionTask task(
+        encoder, actuation, analog, loop_config, mt_config,
+        protection::ProtectionThresholds{}, sensors, 1'000'000);
+    task.reset_measurement(1000.0, true);
+    (void)task.set_target_rpm(1000.0);
+    (void)task.set_acceleration_rpm_s(1000.0);
+    (void)task.set_deceleration_rpm_s(1000.0);
+
+    core::Kernel kernel(context, 0, 100'000);
+    task.attach_to_kernel(kernel, 0);
+    kernel.initialize();
+    integration::attach_kernel_to_engine(engine, kernel, 100'000);
+
+    double speed_rpm = 0.0;
+    engine.add_periodic_task(
+        "record", 1'000'000, 0, 1,
+        [&](sim::SimulationEngine& running) {
+            speed_rpm = running.outputs()[speed_output] * 60.0 /
+                        (2.0 * 3.14159265358979323846);
+        });
+    engine.start();
+    engine.advance(1'000'000'000);
+    CHECK(!task.status().trip);
+    CHECK(!task.status().latched);
+    CHECK(enable.value);
+    CHECK(!fault.value);
+    CHECK(std::abs(speed_rpm - 1000.0) < 20.0);
+
+    (void)task.set_target_rpm(1100.0);
+    engine.advance(500'000'000);
+    CHECK(!task.status().latched);
+    CHECK(std::abs(speed_rpm - 1100.0) < 25.0);
+
+    analog.override_current = 10.1;
+    analog.override_current_valid = true;
+    engine.advance(7'000'000);
+    CHECK(task.status().latched);
+    CHECK(task.status().latched_id == Id::OvercurrentInstantaneous);
+    CHECK(!pwm.enabled);
+    CHECK(!enable.value);
+    CHECK(fault.value);
+    CHECK(task.set_target_rpm(900.0) ==
+          drivers::DriverError::ProtectionActive);
+
+    analog.override_current_valid = false;
+    engine.advance(500'000'000);
+    CHECK(task.status().reset_available);
+    CHECK(task.reset(engine.time_ns()) == drivers::DriverError::None);
+    CHECK(!fault.value);
+    CHECK(!pwm.enabled);
+    CHECK(!enable.value);
+    CHECK(task.set_target_rpm(1000.0) == drivers::DriverError::None);
+}
+
+TEST(b12_plant_scenarios_reused_for_no_spurious_and_expected_trips) {
+    const std::vector<scenarios::ScenarioSpec> scenarios = {
+        scenarios::nominal_dc_motor(),
+        scenarios::electrical_switch_short_transient(),
+        scenarios::electrical_power_loss_persistent(),
+        scenarios::mechanical_load_jam_transient(),
+        scenarios::mechanical_load_loss_persistent(),
+        scenarios::mechanical_brake_stuck(),
+        scenarios::mechanical_actuator_stuck(),
+        scenarios::thermal_overload_high_ambient(),
+        scenarios::thermal_cooling_degraded(),
+        scenarios::sensory_encoder_disconnect(),
+        scenarios::sensory_sensor_stuck_and_out_of_range(),
+        scenarios::sensory_sensor_disconnected(),
+        scenarios::electrical_open_switch_diode(),
+        scenarios::electrical_phase_loss_branch_short(),
+        scenarios::sensory_analog_faults(),
+        scenarios::sensory_encoder_signal_faults(),
+        scenarios::sensory_brake_faults(),
+        scenarios::sensory_load_stuck(),
+        scenarios::sensory_load_open_short(),
+        scenarios::mechanical_actuator_open(),
+        scenarios::mechanical_actuator_short(),
+        scenarios::mechanical_actuator_degraded()};
+
+    std::size_t applicable = 0;
+    for (const scenarios::ScenarioSpec& spec : scenarios) {
+        const ScenarioResult result = run_scenario_with_protection(spec);
+        if (result.applicable) ++applicable;
+        if (spec.id == "nominal_dc_motor") {
+            CHECK(result.applicable);
+            CHECK(!result.latched);
+        }
+        if (spec.id == "electrical_power_loss_persistent") {
+            CHECK(result.applicable);
+            CHECK(result.latched);
+        }
+        if (spec.id == "sensory_encoder_disconnect") {
+            CHECK(result.applicable);
+            CHECK(result.latched);
+            CHECK(result.latched_id == Id::FeedbackLoss);
+        }
+        if (spec.id == "sensory_sensor_disconnected") {
+            CHECK(result.applicable);
+            CHECK(result.latched);
+            CHECK(result.latched_id == Id::SensorInvalid);
+        }
+    }
+    CHECK(scenarios.size() == 22);
+    CHECK(applicable == 13);
+}
+
+int main() {
+    for (const TestCase& test : registry()) {
+        const int before = g_failures;
+        try {
+            test.fn();
+        } catch (const std::exception& error) {
+            ++g_failures;
+            std::cerr << "Unhandled exception in " << test.name << ": "
+                      << error.what() << "\n";
+        }
+        if (g_failures != before) {
+            std::cerr << "FAILED: " << test.name << "\n";
+        }
+    }
+    std::cout << registry().size() << " cases, " << g_checks
+              << " checks, " << g_failures << " failures\n";
+    return g_failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+}

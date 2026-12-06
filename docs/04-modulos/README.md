@@ -3,11 +3,11 @@
 **Proyecto:** ControlCore
 **Empresa:** makeAutomatic
 **Documento:** Índice de especificaciones de módulos
-**Versión:** 0.13
-**Estado:** Índice — diseño técnico aprobado; B6–B14 implementados
-**Fase:** B4 — Diseño técnico y selección tecnológica; Fase II completada; Fase III en curso con B14
+**Versión:** 0.14
+**Estado:** Índice — diseño técnico aprobado; B6–B15 implementados
+**Fase:** B4 — Diseño técnico y selección tecnológica; Fase II completada; Fase III en curso con B15
 **Fecha de revisión:** 2026-12-06
-**Aprobación:** Diseño técnico aprobado por DEC-GOB-033; B6–B14 autorizados e implementados
+**Aprobación:** Diseño técnico aprobado por DEC-GOB-033; B6–B15 autorizados e implementados
 
 ---
 
@@ -44,6 +44,8 @@ B12 implementó los escenarios descritos en `docs/04-modulos/escenarios-B12.md`;
 B13 implementó el núcleo y la HAL descritos en `docs/04-modulos/nucleo-B13.md`; sus cabeceras están en `include/controlcore/hal/`, `core/` e `integration/`. Incluye contratos de reloj, adquisición, encoder, actuación y comunicación, ejecutor determinista, kernel portable, adaptadores B10/B11 y enganche a B6; no incluye protección B15, estados/comandos B16, configuración B17, diagnóstico B18, comunicaciones B19, hardware ni validación física.
 
 B14 implementó la regulación descrita en `docs/04-modulos/control-movimiento-B14.md`; sus cabeceras están en `include/controlcore/motion/` e `integration/motion_task.hpp`. Incluye PI, filtro, rampas, inversión, envolvente, medición M/T, frenado y tarea de 1 ms; no incluye protecciones B15, estados/comandos B16, configuración B17, diagnóstico B18, comunicaciones B19, hardware ni validación física.
+
+B15 implementó la supervisión y las protecciones descritas en `docs/04-modulos/proteccion-B15.md`; sus cabeceras están en `include/controlcore/protection/` e `integration/supervised_motion_task.hpp`. Incluye protecciones eléctricas, térmicas, mecánicas, de realimentación, sensores, alimentación y falla interna; enclavamiento, parada, confirmación y restablecimiento; no incluye estados/comandos B16, configuración B17, diagnóstico B18, comunicaciones B19, hardware, PL/SIL ni validación física.
 
 Los archivos que se incorporen en el futuro deberán contar con la autorización correspondiente y no deberán interpretarse como especificaciones aprobadas por el solo hecho de encontrarse en el repositorio.
 

@@ -107,6 +107,16 @@ public:
         }
     }
 
+    // Immediate hold used by the B15 protection integration when power is
+    // removed. It clears both the reference and the target so a stale ramp
+    // cannot restart motion when valid feedback returns.
+    void force_reference(double rpm = 0.0) {
+        reference_rpm_ = std::clamp(rpm, -config_.maximum_speed_rpm,
+                                    config_.maximum_speed_rpm);
+        target_rpm_ = reference_rpm_;
+        envelope_limited_ = false;
+    }
+
     [[nodiscard]] double reference_rpm() const noexcept {
         return reference_rpm_;
     }

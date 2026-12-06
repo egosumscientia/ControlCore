@@ -1,0 +1,341 @@
+#pragma once
+
+#include "controlcore/core/kernel.hpp"
+#include "controlcore/hal/hardware.hpp"
+#include "controlcore/integration/motion_task.hpp"
+#include "controlcore/protection/supervisor.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <stdexcept>
+#include <utility>
+
+namespace controlcore::integration {
+
+// Virtual-bench sensor map. Channels are indexes of the HAL AnalogInput; the
+// scaling turns a sample voltage into engineering units. Component selection
+// and final signal conditioning belong to B22.
+struct SupervisionSensorConfig {
+    int bus_voltage_channel = 0;
+    double bus_voltage_scale = 1.0;
+    int current_channel = 1;
+    double current_scale = 1.0;
+    int motor_temperature_channel = -1;
+    double motor_temperature_scale = 1.0;
+    double motor_temperature_offset_c = 0.0;
+    int power_temperature_channel = -1;
+    double power_temperature_scale = 1.0;
+    double power_temperature_offset_c = 0.0;
+
+    void validate() const {
+        if (bus_voltage_channel < -1 || current_channel < -1 ||
+            motor_temperature_channel < -1 ||
+            power_temperature_channel < -1) {
+            throw std::invalid_argument("invalid supervision channel");
+        }
+        const double scales[] = {bus_voltage_scale, current_scale,
+                                 motor_temperature_scale,
+                                 power_temperature_scale,
+                                 motor_temperature_offset_c,
+                                 power_temperature_offset_c};
+        for (double value : scales) {
+            if (!std::isfinite(value)) {
+                throw std::invalid_argument("invalid supervision scaling");
+            }
+        }
+    }
+};
+
+// Composes the B14 speed loop with the B15 protection supervisor at the 1 ms
+// task cadence. B14 writes the regulation duty first; B15 then has priority:
+// it can limit the duty, request a controlled stop, or remove power. Invalid
+// measurements are never replaced by synthetic values. B15 never enables
+// power or restarts motion; those remain B16 responsibilities.
+class SupervisedMotionTask {
+public:
+    SupervisedMotionTask(hal::EncoderInput& encoder, hal::Actuation& actuation,
+                         hal::AnalogInput& analog,
+                         motion::SpeedLoopConfig loop_config,
+                         motion::MtConfig measurement_config,
+                         protection::ProtectionThresholds thresholds = {},
+                         SupervisionSensorConfig sensors = {},
+                         hal::TimeNs period_ns = 1'000'000,
+                         double open_loop_duty = 0.15)
+        : motion_(encoder, actuation, std::move(loop_config),
+                  std::move(measurement_config), period_ns, open_loop_duty),
+          analog_(analog),
+          actuation_(actuation),
+          sensors_(std::move(sensors)),
+          supervisor_(std::move(thresholds)),
+          period_ns_(period_ns) {
+        sensors_.validate();
+        if (period_ns_ <= 0) {
+            throw std::invalid_argument("invalid supervision period");
+        }
+    }
+
+    drivers::DriverError set_target_rpm(double rpm) {
+        if (!status_.motion_permitted) {
+            return drivers::DriverError::ProtectionActive;
+        }
+        return motion_.set_target_rpm(rpm);
+    }
+
+    drivers::DriverError set_acceleration_rpm_s(double rpm_s) {
+        if (!status_.motion_permitted) {
+            return drivers::DriverError::ProtectionActive;
+        }
+        return motion_.set_acceleration_rpm_s(rpm_s);
+    }
+
+    drivers::DriverError set_deceleration_rpm_s(double rpm_s) {
+        if (!status_.motion_permitted) {
+            return drivers::DriverError::ProtectionActive;
+        }
+        return motion_.set_deceleration_rpm_s(rpm_s);
+    }
+
+    void set_absorber_available(bool available) noexcept {
+        motion_.set_absorber_available(available);
+    }
+    void set_dynamic_available(bool available) noexcept {
+        motion_.set_dynamic_available(available);
+    }
+    void set_regenerative_requested(bool requested) noexcept {
+        motion_.set_regenerative_requested(requested);
+    }
+    void set_external_stop(bool requested) noexcept {
+        external_stop_request_ = requested;
+    }
+
+    void reset_measurement(double seeded_rpm = 0.0,
+                           bool seeded_valid = false) {
+        motion_.reset_measurement(seeded_rpm, seeded_valid);
+    }
+
+    drivers::DriverError update(hal::TimeNs now_ns) {
+        const drivers::DriverError motion_error = motion_.update(now_ns);
+
+        hal::TimeNs dt_ns = 0;
+        if (initialized_ && now_ns > last_update_ns_) {
+            dt_ns = now_ns - last_update_ns_;
+        }
+        last_update_ns_ = now_ns;
+        initialized_ = true;
+        const double dt_s = static_cast<double>(dt_ns) * 1.0e-9;
+
+        const protection::SupervisionInputs inputs =
+            build_inputs(now_ns, dt_s, motion_error);
+        status_ = supervisor_.update(inputs);
+        apply_status();
+
+        if (status_.trip || status_.stop_requested) {
+            return drivers::DriverError::ProtectionActive;
+        }
+        if (motion_error != drivers::DriverError::None &&
+            motion_error != drivers::DriverError::NotReady) {
+            return motion_error;
+        }
+        return drivers::DriverError::None;
+    }
+
+    drivers::DriverError reset(hal::TimeNs now_ns) {
+        hal::TimeNs dt_ns = 0;
+        if (initialized_ && now_ns > last_update_ns_) {
+            dt_ns = now_ns - last_update_ns_;
+        }
+        last_update_ns_ = now_ns;
+        const protection::SupervisionInputs inputs = build_inputs(
+            now_ns, static_cast<double>(dt_ns) * 1.0e-9,
+            drivers::DriverError::None);
+        if (!supervisor_.reset(inputs)) {
+            return drivers::DriverError::ProtectionActive;
+        }
+        (void)actuation_.fault_line().write(false);
+        motion_.force_reference(0.0);
+        status_ = supervisor_.output();
+        return drivers::DriverError::None;
+    }
+
+    void attach_to_kernel(core::Kernel& kernel, int priority = 0) {
+        kernel.add_task(
+            "supervised_motion", period_ns_, 0, priority,
+            [this](hal::TimeNs now_ns) { (void)update(now_ns); });
+    }
+
+    [[nodiscard]] const protection::ProtectionOutput& status() const noexcept {
+        return status_;
+    }
+    [[nodiscard]] const protection::ProtectionSupervisor& supervisor()
+        const noexcept {
+        return supervisor_;
+    }
+    [[nodiscard]] const motion::SpeedMeasurement& measurement() const noexcept {
+        return motion_.measurement();
+    }
+    [[nodiscard]] const motion::SpeedLoopOutput& output() const noexcept {
+        return motion_.output();
+    }
+    [[nodiscard]] const MotionTask& motion() const noexcept { return motion_; }
+    [[nodiscard]] hal::TimeNs period_ns() const noexcept { return period_ns_; }
+
+private:
+    [[nodiscard]] bool read_channel(int channel, double scale, double offset,
+                                    double& value) {
+        if (channel < 0) return false;
+        hal::AnalogSample sample;
+        const drivers::DriverError error = analog_.read(channel, sample);
+        if (error != drivers::DriverError::None || !sample.valid ||
+            sample.out_of_range || !std::isfinite(sample.voltage)) {
+            return false;
+        }
+        value = sample.voltage * scale + offset;
+        return std::isfinite(value);
+    }
+
+    // The B10 ADC adapter starts a channel sequence; a new start is issued once
+    // per 1 ms cycle and the completed sequence is read on the next cycle. This
+    // avoids overrun and gives a deterministic one-cycle acquisition pipeline.
+    void start_sampling() {
+        int channel = sensors_.bus_voltage_channel;
+        if (channel < 0) channel = sensors_.current_channel;
+        if (channel < 0) channel = sensors_.motor_temperature_channel;
+        if (channel < 0) channel = sensors_.power_temperature_channel;
+        if (channel < 0) {
+            sampling_started_ = false;
+            return;
+        }
+        sampling_started_ =
+            analog_.start_conversion(channel) == drivers::DriverError::None;
+    }
+
+    [[nodiscard]] protection::SupervisionInputs build_inputs(
+        hal::TimeNs now_ns, double dt_s,
+        drivers::DriverError motion_error) {
+        protection::SupervisionInputs inputs;
+        inputs.now_ns = now_ns;
+
+        if (sampling_started_) {
+            inputs.current_valid = read_channel(
+                sensors_.current_channel, sensors_.current_scale, 0.0,
+                inputs.current_a);
+            inputs.bus_valid = read_channel(
+                sensors_.bus_voltage_channel, sensors_.bus_voltage_scale,
+                0.0, inputs.bus_voltage_v);
+            inputs.motor_temperature_valid = read_channel(
+                sensors_.motor_temperature_channel,
+                sensors_.motor_temperature_scale,
+                sensors_.motor_temperature_offset_c,
+                inputs.motor_temperature_c);
+            inputs.power_temperature_valid = read_channel(
+                sensors_.power_temperature_channel,
+                sensors_.power_temperature_scale,
+                sensors_.power_temperature_offset_c,
+                inputs.power_temperature_c);
+        }
+
+        if (inputs.bus_valid && last_bus_valid_ && dt_s > 0.0) {
+            inputs.bus_derivative_v_s =
+                (inputs.bus_voltage_v - last_bus_voltage_) / dt_s;
+            inputs.bus_derivative_valid = true;
+        }
+        if (inputs.bus_valid) {
+            last_bus_voltage_ = inputs.bus_voltage_v;
+            last_bus_valid_ = true;
+        } else {
+            last_bus_valid_ = false;
+        }
+
+        const motion::SpeedMeasurement& measurement = motion_.measurement();
+        inputs.speed_valid = measurement.valid;
+        inputs.speed_rpm = measurement.speed_rpm;
+        // A stale measurement is not, by itself, an encoder I/O error: it is
+        // expected at standstill. Feedback loss is decided from motion being
+        // expected and the measurement being invalid.
+        inputs.encoder_error =
+            motion_error == drivers::DriverError::IntegrityError ||
+            motion_error == drivers::DriverError::CrcError ||
+            motion_error == drivers::DriverError::IoError;
+        if (inputs.speed_valid && last_speed_valid_ && dt_s > 0.0) {
+            inputs.measured_acceleration_rpm_s =
+                (inputs.speed_rpm - last_speed_rpm_) / dt_s;
+            inputs.acceleration_valid = true;
+        }
+        if (inputs.speed_valid) {
+            last_speed_rpm_ = inputs.speed_rpm;
+            last_speed_valid_ = true;
+        } else {
+            last_speed_valid_ = false;
+        }
+
+        inputs.reference_rpm = motion_.loop().reference_rpm();
+        inputs.profile_accel_rpm_s = std::max(
+            std::abs(motion_.loop().ramp().acceleration_rpm_s()),
+            std::abs(motion_.loop().ramp().deceleration_rpm_s()));
+        inputs.internal_fault =
+            motion_error == drivers::DriverError::Internal ||
+            motion_error == drivers::DriverError::InvalidArgument ||
+            actuation_.pwm().status() != drivers::DriverError::None;
+
+        bool enable_high = false;
+        const drivers::DriverError readback =
+            actuation_.enable_line().read(enable_high);
+        inputs.enable_readback_ok =
+            readback == drivers::DriverError::None && disable_verified_;
+        inputs.power_enabled_feedback =
+            readback == drivers::DriverError::None && enable_high;
+        inputs.external_stop_request = external_stop_request_;
+        start_sampling();
+        return inputs;
+    }
+
+    void apply_status() {
+        if (status_.disable_power) {
+            motion_.force_reference(0.0);
+            (void)actuation_.pwm().set_duty_permille(500);
+            (void)actuation_.pwm().set_enabled(false);
+            (void)actuation_.enable_line().write(false);
+            bool high = false;
+            const drivers::DriverError readback =
+                actuation_.enable_line().read(high);
+            disable_verified_ =
+                readback == drivers::DriverError::None && !high;
+            (void)actuation_.fault_line().write(true);
+            return;
+        }
+        disable_verified_ = true;
+        if (status_.current_limited) {
+            const double limited = std::clamp(
+                motion_.output().signed_duty, status_.duty_lower,
+                status_.duty_upper);
+            const std::uint16_t permille = static_cast<std::uint16_t>(
+                std::lround(std::clamp((limited + 1.0) * 500.0, 0.0, 1000.0)));
+            (void)actuation_.pwm().set_duty_permille(permille);
+        }
+        if (status_.stop_requested) {
+            (void)motion_.set_target_rpm(0.0);
+        }
+        (void)actuation_.fault_line().write(status_.trip);
+    }
+
+    MotionTask motion_;
+    hal::AnalogInput& analog_;
+    hal::Actuation& actuation_;
+    SupervisionSensorConfig sensors_;
+    protection::ProtectionSupervisor supervisor_;
+    hal::TimeNs period_ns_;
+    protection::ProtectionOutput status_{};
+
+    bool initialized_ = false;
+    hal::TimeNs last_update_ns_ = 0;
+    bool last_bus_valid_ = false;
+    double last_bus_voltage_ = 0.0;
+    bool last_speed_valid_ = false;
+    double last_speed_rpm_ = 0.0;
+    bool external_stop_request_ = false;
+    bool disable_verified_ = true;
+    bool sampling_started_ = false;
+};
+
+}  // namespace controlcore::integration

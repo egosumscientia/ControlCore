@@ -1,6 +1,6 @@
 # Control de movimiento y regulación — B14
 
-**Versión:** 1.0 · **Estado:** Implementado y probado en simulación — 2026-12-06 · **Fase:** B14
+**Versión:** 1.1 · **Estado:** Implementado y probado en simulación — 2026-12-06 · **Fase:** B14
 **Decisiones:** ADR-003; ADR-005; P-B35-03 a P-B35-10
 **Límites:** Regulación de velocidad virtual. Sin protecciones B15, estados/comandos B16, configuración B17, diagnóstico B18, comunicaciones B19, hardware ni validación física.
 
@@ -83,7 +83,11 @@ B14 verifica además: fase del filtro a 43 rad/s (−28,7°), anti-windup, lími
 | RNF-001 | Control determinista de 1 ms | Sin plazos/jitter físicos |
 | HZ-004, HZ-005, HZ-006, HZ-013 | Ensayos de lazo, aceleración, inversión y realimentación | Sin mitigación ni eficacia protectora |
 
-## 7. Referencias
+## 7. Adición B15
+
+`ReferenceRamp`, `SpeedLoop` y `MotionTask` exponen el método aditivo `force_reference(rpm)`. B15 lo usa para fijar referencia y objetivo a cero y reiniciar el integrador del PI cuando retira potencia o restablece, evitando que una referencia o un integrador residual reinicien movimiento al recuperar realimentación. El método no se usa en B14, no altera sus contratos previos ni sus métricas verificadas.
+
+## 8. Referencias
 
 - `include/controlcore/motion/`
 - `include/controlcore/integration/motion_task.hpp`
