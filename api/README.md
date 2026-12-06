@@ -9,7 +9,7 @@ no accede a PostgreSQL ni a la red.
 
 ## Requisitos
 
-- Python 3.15 con las dependencias de `api/requirements.txt`.
+- Python 3.15 con las dependencias de `api/requirements.txt`; ReportLab 4.4.4 y Pillow 13.0.0 para PDF.
 - Node.js 26 y `ui/package.json`.
 - PostgreSQL 18.7 (`pg_config`) para persistencia central.
 
@@ -48,6 +48,8 @@ el servicio. La autenticación es local y no sustituye protecciones industriales
 PYTHONPATH=api python -m pytest -q api/tests/test_api.py
 (cd ui && npm test)
 PYTHON=python3 api/run_postgres_test.sh   # PostgreSQL 18.7 aislado
+PYTHON=python3 api/run_reporting_postgres_test.sh  # B40 PostgreSQL aislado
+PYTHONPATH=api python -m pytest -q api/tests/test_reports.py api/tests/test_exports.py
 (cd ui && npx playwright test)             # B21, laboratorio en ejecución
 PYTHON=python3 validation/run_b21.sh       # regresión integral B21
 ```
@@ -67,6 +69,9 @@ instancia temporal aislada.
 `GET /api/v1/audit`, `GET|POST /api/v1/users`, `DELETE /api/v1/users/{name}`,
 `GET /api/v1/access`, `POST /api/v1/lab/communication`, `POST /api/v1/lab/fault`,
 `POST /api/v1/lab/clear-faults`,
+`GET /api/v1/history/status|sessions|samples|states|events|coverage|retention`,
+`POST /api/v1/history/archive`, `GET /api/v1/history/export.csv`,
+`GET /api/v1/reports/catalog|templates|archive`, `POST /api/v1/reports/preview|export|archive`,
 `GET /ws/v1/telemetry`, `GET /ws/v1/events`.
 
 ## Límites
@@ -78,6 +83,7 @@ instancia temporal aislada.
   a la operación; este incremento usa enlace local.
 - El banco virtual no es una planta física ni valida plazos, jitter, aislamiento,
   CEM o protecciones independientes.
+- B40 es observación: no crea comandos, no altera el control y no declara seguridad, PL/SIL ni aptitud industrial.
 - Sin B22–B38, PL/SIL, evaluación o aceptación de riesgos.
 
 ## OPC UA seguro (biblioteca madura)

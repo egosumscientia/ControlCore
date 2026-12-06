@@ -300,6 +300,65 @@ def test_spatial_scope_and_scenario_comparison():
         assert values["evaluation_samples"] == "1"
 
 
+def test_temporal_comparison_uses_previous_period():
+    user_directory.reset()
+    session_store.clear()
+    access_log.clear()
+    service = RuntimeService(autostep=False)
+    start, end = seed_history(service)
+    previous_start = start - timedelta(hours=1)
+    service.history_store.append_state_intervals(
+        [
+            {
+                "interval_id": "state-previous-running",
+                "session_id": "ses-report-01",
+                "installation_id": "lab",
+                "asset_id": "core-01",
+                "axis_id": "axis-1",
+                "state": "RUNNING",
+                "state_code": 1,
+                "start_ns": 0,
+                "end_ns": 1_800_000_000_000,
+                "start_at": previous_start.isoformat(),
+                "end_at": (previous_start + timedelta(minutes=30)).isoformat(),
+                "quality": "valida",
+                "data_mode": "simulado",
+                "source_kind": "test",
+                "source_ref": "seed",
+            },
+            {
+                "interval_id": "state-previous-stopping",
+                "session_id": "ses-report-01",
+                "installation_id": "lab",
+                "asset_id": "core-01",
+                "axis_id": "axis-1",
+                "state": "STOPPING",
+                "state_code": 2,
+                "start_ns": 1_800_000_000_000,
+                "end_ns": 3_600_000_000_000,
+                "start_at": (previous_start + timedelta(minutes=30)).isoformat(),
+                "end_at": start.isoformat(),
+                "quality": "valida",
+                "data_mode": "simulado",
+                "source_kind": "test",
+                "source_ref": "seed",
+            },
+        ]
+    )
+    app = create_app(service)
+    with TestClient(app) as client:
+        operator = login(client, "operator")
+        document = client.post(
+            "/api/v1/reports/preview",
+            json=request_body(start, end, "R-OPE-02"),
+            headers=headers(operator),
+        ).json()
+        values = {metric["metric_id"]: metric["value"] for metric in document["sections"][0]["metrics"]}
+        assert values["previous_availability"] is not None
+        assert float(values["previous_availability"]) == 50.0
+        assert values["availability_difference"] is not None
+
+
 def test_report_permissions_and_invalid_period():
     user_directory.reset()
     session_store.clear()

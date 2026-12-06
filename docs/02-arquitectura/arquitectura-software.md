@@ -1,6 +1,6 @@
 # Arquitectura de software — ControlCore
 
-**Versión:** 1.5 · **Estado:** Aprobado — línea base de arquitectura; B39.0 aceptado y B39.1–B39.7 completados técnicamente, pendientes de aceptación formal; B40.0 completado técnicamente, pendiente de aceptación formal · **Fase:** B3; Fase VII (B39.0–B39.7); Fase VIII (B40.0–B40.6) · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033; DEC-B39-001 (B39.0 aceptado; B39.1–B39.7 pendientes); DEC-B40-001 (B40.0 pendiente)
+**Versión:** 1.6 · **Estado:** Aprobado — línea base de arquitectura; B39.0 aceptado y B39.1–B39.7 completados técnicamente, pendientes de aceptación formal; B40.0–B40.6 completados técnicamente, pendientes de aceptación formal; Fase VIII cerrada técnicamente · **Fase:** B3; Fase VII (B39.0–B39.7); Fase VIII (B40.0–B40.6) · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033; DEC-B39-001 (B39.0 aceptado; B39.1–B39.7 pendientes); DEC-B40-001 (B40.0–B40.6 pendientes)
 **Decisiones:** ADR-001; ADR-002; ADR-006; ADR-007; P-B35-14 a P-B35-20; DEC-B40-001
 
 ## 1. Procesos
@@ -58,9 +58,11 @@ El componente `ControlCoreSpatial2D` se integra en React/TypeScript y consume la
 
 El módulo B40 se formaliza en `docs/02-arquitectura/arquitectura-reportes-B40.md`, `docs/02-arquitectura/contratos-reportes-B40.md`, `docs/04-modulos/reportes-B40.md` y `docs/02-arquitectura/matriz-reutilizacion-B40.md`.
 
-**B40.0 es documental.** Define cuatro contratos propios: `controlcore.history/1` (registro y consulta), `controlcore.report/1` (documento canónico), `controlcore.report.template/1` (catálogo y plantilla) y `controlcore.report.export/1` (manifiesto). La arquitectura separa adquisición, persistencia, consultas/estadística, composición, exportación y presentación. La adquisición solo lee el runtime, usa una cola acotada y escribe por lotes; el control nunca se bloquea. PostgreSQL es propiedad de la API y el núcleo no conoce históricos, informes ni exportaciones.
+**B40.0–B40.6 implementados.** Cuatro contratos propios: `controlcore.history/1` (registro y consulta), `controlcore.report/1` (documento canónico), `controlcore.report.template/1` (catálogo y plantilla) y `controlcore.report.export/1` (manifiesto). La arquitectura separa adquisición, persistencia, consultas/estadística, composición, exportación y presentación. La adquisición solo lee el runtime, usa una cola acotada y escribe por lotes; el control nunca se bloquea. PostgreSQL es propiedad de la API y el núcleo no conoce históricos, informes ni exportaciones.
 
-La reutilización efectiva se evaluó sobre tres implementaciones propias de makeAutomatic en modo de solo lectura; la procedencia, commits y checksums se conservan en la matriz interna y en `DEC-B40-001` §5. Se adaptan patrones de contrato, agregación, consultas, retención, CSV y PDF; se desarrolla lo ausente (estados, sesiones, indicadores de accionamiento, integración B39). **B40.0 completado técnicamente, pendiente de aceptación formal; B40.1 no autorizado.**
+Implementación: `api/history_contract.py`, `api/history_store.py`, `api/history_acquisition.py`, `api/report_contract.py`, `api/report_engine.py`, `api/report_export.py`, rutas `/api/v1/history/*` y `/api/v1/reports/*`, y `ui/src/reports.tsx` con filtros, KPI, series SVG, tablas, estados vacíos, exportaciones y contexto espacial B39. Los 16 informes, 40 requisitos y cuatro contratos están cubiertos; la evidencia está en `docs/05-validacion/validacion-B40.1.md` a `validacion-B40.6.md` y `matriz-cumplimiento-B40.md`.
+
+La reutilización efectiva se evaluó sobre tres implementaciones propias de makeAutomatic en modo de solo lectura; la procedencia, commits y checksums se conservan en la matriz interna y en `DEC-B40-001` §5. Se adaptaron patrones de contrato, agregación, consultas, retención, CSV y PDF; se desarrolló lo ausente (estados, sesiones, indicadores de accionamiento, integración B39). **B40.0–B40.6 completados técnicamente, pendientes de aceptación formal; Fase VIII cerrada técnicamente.**
 
 ## 9. Historial
 
@@ -75,3 +77,4 @@ La reutilización efectiva se evaluó sobre tres implementaciones propias de mak
 - 1.0 — 2026-12-06 — B39.2–B39.7: modelo, catálogo, editor, conectividad, dinámica, persistencia PostgreSQL y validación integral; Fase VII cerrada técnicamente, pendiente de aceptación formal.
 - 0.9 — 2026-12-06 — B39.1: núcleo adaptado, constructor de escena, componente React/TypeScript, demostrador aislado, pruebas y presupuestos S1/S2; B39.0 aceptado; B39.1 pendiente de aceptación formal.
 - 1.5 — 2026-12-06 — B40.0: procesos `api/reporting` y `ui/reports`; adquisición desacoplada; consultas, indicadores, informes y exportaciones; cuatro contratos; tablas aditivas y retención; el núcleo no depende del módulo. Completado técnicamente, pendiente de aceptación formal.
+- 1.6 — 2026-12-06 — B40.1–B40.6 implementados: adquisición y PostgreSQL, 16 informes, UI operativa, CSV/PDF, alcance espacial y validación integral; Fase VIII cerrada técnicamente. Pendiente de aceptación formal.

@@ -55,7 +55,8 @@ function formatNumber(value: string | null, unit: string): string {
   if (value === null || value === "") return "Sin dato";
   const numeric = Number(value);
   if (Number.isFinite(numeric)) {
-    return `${numeric.toLocaleString("es-CO", { maximumFractionDigits: 2 })}${unit ? ` ${unit}` : ""}`;
+    const suffix = unit && unit !== "count" ? ` ${unit}` : "";
+    return `${numeric.toLocaleString("es-CO", { maximumFractionDigits: 2 })}${suffix}`;
   }
   return unit ? `${value} ${unit}` : value;
 }
@@ -276,7 +277,9 @@ export function ReportsPanel({
         </label>
         <label>
           Instalación
-          <input value={installationId} onChange={(event) => setInstallationId(event.target.value)} />
+          <select value={installationId} onChange={(event) => setInstallationId(event.target.value)}>
+            <option value="lab">Instalación local</option>
+          </select>
         </label>
         <label>
           Período

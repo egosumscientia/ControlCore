@@ -1,6 +1,6 @@
 # DEC-B40-001 — Arquitectura del módulo de reportes e históricos
 
-**Fecha:** 2026-12-06 · **Bloque:** B40.0 · **Estado:** **B40.0 completado técnicamente — pendiente de aceptación formal; Fase VIII abierta** · **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic
+**Fecha:** 2026-12-06 · **Bloque:** B40.0 · **Estado:** **B40.0 completado técnicamente; B40.1–B40.6 ejecutados bajo autorización única; Fase VIII cerrada técnicamente — pendiente de aceptación formal** · **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic
 
 ## 1. Contexto
 
@@ -87,9 +87,10 @@ La matriz completa con cada ruta, SHA-256, capacidad, clase, adaptación y etapa
 ## 7. Cierre
 
 - **B40.0 completado técnicamente el 2026-12-06, pendiente de aceptación formal.** No se atribuye aceptación formal al responsable del proyecto.
-- **No se inicia B40.1 sin aceptación formal y autorización expresa.**
-- La aceptación de B40.0, cuando ocurra, no autoriza actividades físicas ni declara seguridad, PL/SIL o aptitud industrial.
-- Las modificaciones de B40.0 pertenecen exclusivamente a ControlCore. Los repositorios de origen no fueron modificados.
+- **B40.1–B40.6 ejecutados bajo una única autorización del responsable del proyecto**, con seis cierres y commits independientes. B40.1–B40.6 y la Fase VIII quedan **completadas técnicamente, pendientes de aceptación formal**.
+- **No se inicia ningún desarrollo posterior a B40.6 sin autorización expresa.**
+- La aceptación de B40.0–B40.6, cuando ocurra, no autoriza actividades físicas ni declara seguridad, PL/SIL o aptitud industrial.
+- Las modificaciones de B40 pertenecen exclusivamente a ControlCore. Los repositorios de origen no fueron modificados.
 
 ## 8. Referencias
 

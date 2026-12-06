@@ -3,8 +3,8 @@
 **Proyecto:** ControlCore
 **Empresa:** makeAutomatic
 **Documento:** Catálogo funcional de informes, históricos y exportaciones
-**Versión:** 1.0
-**Estado:** Completado técnicamente — pendiente de aceptación formal (DEC-B40-001)
+**Versión:** 1.1
+**Estado:** Implementado y validado — B40.1–B40.6; pendiente de aceptación formal (DEC-B40-001)
 **Fase:** Fase VIII — Reportes e históricos operativos
 **Bloque:** B40.0 — exclusivamente documental
 **Fecha:** 2026-12-06
@@ -419,3 +419,4 @@ El CSV y el PDF se generan desde el mismo documento canónico que la pantalla. S
 ## 14. Historial
 
 - **1.0 — 2026-12-06 — B40.0:** catálogo funcional de 16 informes, períodos, filtros, indicadores, fórmulas, condiciones de validez, estados, fuentes, plantillas y exportaciones. Documento sin código funcional.
+- **1.1 — 2026-12-06 — B40.6:** los 16 informes implementados y verificados; R-OPE-04 y R-MAG-04 condicionales declarados; comparación temporal en R-OPE-02 y de escenarios en R-SIM-02.

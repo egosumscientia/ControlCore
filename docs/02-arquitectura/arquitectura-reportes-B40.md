@@ -3,8 +3,8 @@
 **Proyecto:** ControlCore
 **Empresa:** makeAutomatic
 **Documento:** Arquitectura y especificación del módulo de reportes, históricos, informes y exportaciones
-**Versión:** 1.0
-**Estado:** Completado técnicamente — pendiente de aceptación formal (DEC-B40-001)
+**Versión:** 1.1
+**Estado:** Completado técnicamente — B40.1–B40.6 implementados; Fase VIII cerrada técnicamente; pendiente de aceptación formal (DEC-B40-001)
 **Fase:** Fase VIII — Reportes e históricos operativos
 **Bloque:** B40.0 — exclusivamente documental y arquitectónico
 **Fecha:** 2026-12-06
@@ -737,3 +737,4 @@ Verificación documental realizada el 2026-12-06:
 ## 22. Historial
 
 - **1.0 — 2026-12-06 — B40.0:** arquitectura del módulo de reportes e históricos; separación de capas; estrategia de reutilización efectiva; contratos, modelo temporal, identidad, adquisición, persistencia, consultas, indicadores, API, UI, CSV/PDF, presupuestos, 40 requisitos derivados y criterios por etapa. Documento sin código funcional ni actividades físicas.
+- **1.1 — 2026-12-06 — B40.6:** B40.1–B40.6 implementados y validados; Fase VIII cerrada técnicamente; evidencia en `validacion-B40.1.md` a `validacion-B40.6.md` y `matriz-cumplimiento-B40.md`.

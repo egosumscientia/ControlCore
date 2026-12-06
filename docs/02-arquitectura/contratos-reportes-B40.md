@@ -3,8 +3,8 @@
 **Proyecto:** ControlCore
 **Empresa:** makeAutomatic
 **Documento:** Especificación normativa de los contratos de históricos y reportes
-**Versión:** 1.0
-**Estado:** Completado técnicamente — pendiente de aceptación formal (DEC-B40-001)
+**Versión:** 1.1
+**Estado:** Implementado y validado — B40.1–B40.6; pendiente de aceptación formal (DEC-B40-001)
 **Fase:** Fase VIII — Reportes e históricos operativos
 **Bloque:** B40.0 — exclusivamente documental y arquitectónico
 **Fecha:** 2026-12-06
@@ -792,3 +792,4 @@ Un error de validación no devuelve SQL, rutas, credenciales, trazas ni contenid
 ## 9. Historial
 
 - **1.0 — 2026-12-06 — B40.0:** definición de los contratos `controlcore.history/1`, `controlcore.report/1`, `controlcore.report.template/1` y `controlcore.report.export/1`; convenciones, invariantes, canonicalización, validación, versionado y relación con API/persistencia. Sin código funcional.
+- **1.1 — 2026-12-06 — B40.6:** contratos implementados y validados en `history_contract.py`, `report_contract.py` y `report_export.py`; pruebas de identidad, hash, manifiesto y rechazo de documentos manipulados.

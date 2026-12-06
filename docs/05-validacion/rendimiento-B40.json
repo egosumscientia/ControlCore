@@ -1,0 +1,74 @@
+{
+  "document": "Rendimiento integrado B40.6",
+  "generated_at": "2026-12-06T22:52:25.677432+00:00",
+  "environment": {
+    "platform": "macOS arm64",
+    "python": "3.15.2",
+    "postgresql": "18.7 aislado",
+    "samples_seeded": 10080,
+    "scenario": "API FastAPI + TestClient, informe R-MAG-01/R-OPE-02/R-ALR-01, exportación CSV/PDF y muestras"
+  },
+  "memory": {
+    "generated_at": "2026-12-06T22:52:19.018595+00:00",
+    "backend": "memory",
+    "persistent": false,
+    "samples_seeded": 10080,
+    "measurements_ms": {
+      "preview_p50": 20.88,
+      "preview_p95": 22.8,
+      "csv_p50": 22.05,
+      "csv_p95": 22.38,
+      "pdf_p50": 31.4,
+      "pdf_p95": 33.6,
+      "raw_csv_p50": 110.35,
+      "raw_csv_p95": 122.78
+    },
+    "budgets": {
+      "preview_p95_ms": 2000,
+      "csv_p95_ms": 10000,
+      "pdf_p95_ms": 30000,
+      "raw_csv_p95_ms": 10000
+    },
+    "within_budget": {
+      "preview_p95": true,
+      "csv_p95": true,
+      "pdf_p95": true,
+      "raw_csv_p95": true
+    }
+  },
+  "postgresql": {
+    "generated_at": "2026-12-06T22:52:25.677432+00:00",
+    "backend": "postgresql",
+    "persistent": true,
+    "samples_seeded": 10080,
+    "measurements_ms": {
+      "preview_p50": 32.33,
+      "preview_p95": 38.09,
+      "csv_p50": 37.9,
+      "csv_p95": 42.38,
+      "pdf_p50": 47.3,
+      "pdf_p95": 49.03,
+      "raw_csv_p50": 182.48,
+      "raw_csv_p95": 200.98
+    },
+    "budgets": {
+      "preview_p95_ms": 2000,
+      "csv_p95_ms": 10000,
+      "pdf_p95_ms": 30000,
+      "raw_csv_p95_ms": 10000
+    },
+    "within_budget": {
+      "preview_p95": true,
+      "csv_p95": true,
+      "pdf_p95": true,
+      "raw_csv_p95": true
+    }
+  },
+  "budgets_ms": {
+    "preview_p95_ms": 2000,
+    "csv_p95_ms": 10000,
+    "pdf_p95_ms": 30000,
+    "raw_csv_p95_ms": 10000
+  },
+  "result": "todos los presupuestos integrados superados"
+}

@@ -1,6 +1,6 @@
 # Arquitectura general — ControlCore
 
-**Versión:** 1.1 · **Estado:** Aprobado — línea base de arquitectura; B39.0 aceptado y B39.1–B39.7 completados técnicamente, pendientes de aceptación formal; B40.0 completado técnicamente, pendiente de aceptación formal · **Fase:** B3; Fase VII; Fase VIII · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033; DEC-B39-001; DEC-B40-001
+**Versión:** 1.2 · **Estado:** Aprobado — línea base de arquitectura; B39.0 aceptado y B39.1–B39.7 completados técnicamente, pendientes de aceptación formal; B40.0–B40.6 completados técnicamente, pendientes de aceptación formal; Fase VIII cerrada técnicamente · **Fase:** B3; Fase VII; Fase VIII · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033; DEC-B39-001; DEC-B40-001
 **Decisiones:** ADR-001 a ADR-008; P-B35-01 a P-B35-23; DEC-B39-001; DEC-B40-001
 
 ## 1. Alcance
@@ -91,3 +91,4 @@ Sin valores aprobados, sin hardware seleccionado, sin conformidad, sin pruebas. 
 - 0.1 — 2026-12-06 — B3.
 - 0.2 — 2026-12-06 — Persistencia central PostgreSQL; independencia del núcleo.
 - 1.1 — 2026-12-06 — B40.0: adquisición histórica desacoplada, motor de consultas e indicadores, informes y exportaciones; capas L3/L4 y cuatro contratos propios; el núcleo no depende del módulo. Completado técnicamente, pendiente de aceptación formal.
+- 1.2 — 2026-12-06 — B40.1–B40.6 implementados y Fase VIII cerrada técnicamente: adquisición, PostgreSQL, indicadores, UI, CSV/PDF, integración espacial y validación; el núcleo permanece independiente. Pendiente de aceptación formal.

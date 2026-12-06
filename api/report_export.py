@@ -284,6 +284,8 @@ def _display(value: Any, unit: str = "") -> str:
             text = text.rstrip("0").rstrip(".")
     except Exception:
         pass
+    if unit == "count":
+        unit = ""
     return f"{text} {unit}".strip()
 
 

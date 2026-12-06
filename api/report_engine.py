@@ -192,15 +192,15 @@ class ReportBuilder:
             )
         return self._series_cache[key]
 
-    def _state_summary(self) -> dict[str, Any]:
+    def _summary_from(self, intervals: list[dict[str, Any]], start: datetime, end: datetime) -> dict[str, Any]:
         summary: dict[str, dict[str, Decimal]] = {}
         transitions: list[dict[str, Any]] = []
-        ordered = sorted(self.states, key=lambda item: (str(item.get("asset_id")), str(item.get("start_at")), int(item.get("start_ns", 0))))
+        ordered = sorted(intervals, key=lambda item: (str(item.get("asset_id")), str(item.get("start_at")), int(item.get("start_ns", 0))))
         previous: dict[str, dict[str, Any]] = {}
         for interval in ordered:
             try:
-                left = max(parse_instant(str(interval["start_at"])), self.start)
-                right = min(parse_instant(str(interval["end_at"])), self.end)
+                left = max(parse_instant(str(interval["start_at"])), start)
+                right = min(parse_instant(str(interval["end_at"])), end)
             except Exception:
                 continue
             if right <= left:
@@ -224,6 +224,22 @@ class ReportBuilder:
                 )
             previous[asset] = {"state": state, "duration": decimal_text(seconds)}
         return {"by_asset": summary, "transitions": transitions}
+
+    def _state_summary(self) -> dict[str, Any]:
+        return self._summary_from(self.states, self.start, self.end)
+
+    def _previous_state_summary(self) -> tuple[dict[str, Any], datetime, datetime]:
+        duration = self.end - self.start
+        previous_end = self.start
+        previous_start = previous_end - duration
+        page = self.store.query_states(
+            installation_id=self.installation_id,
+            asset_ids=self.asset_ids,
+            start_wall=previous_start.isoformat(),
+            end_wall=previous_end.isoformat(),
+            limit=5000,
+        )
+        return self._summary_from(page["records"], previous_start, previous_end), previous_start, previous_end
 
     def _asset_names(self) -> dict[str, str]:
         return {asset_id: asset_id for asset_id in (self.asset_ids or [])}
@@ -382,7 +398,12 @@ class ReportBuilder:
             elif any(metric.get("value") is None for metric in metrics):
                 status = "parcial"
             else:
-                status = "completo"
+                coverages = [float(metric["coverage"]) for metric in metrics if metric.get("coverage") is not None]
+                qualities = [str(metric.get("quality", "no_calculable")) for metric in metrics]
+                if (coverages and min(coverages) < 1.0) or any(quality != "valida" for quality in qualities):
+                    status = "parcial"
+                else:
+                    status = "completo"
         if quality is None:
             quality = _worst([str(metric.get("quality", "no_calculable")) for metric in metrics])
         return {
@@ -511,8 +532,17 @@ class ReportBuilder:
         unclassified = max(Decimal("0"), self.duration_s - observed)
         faults = sum(1 for event in self.events if event.get("event_type") == "fault")
         mtbf = None if faults == 0 or running == 0 else (running / Decimal("3600")) / Decimal(faults)
+        previous_summary, previous_start, previous_end = self._previous_state_summary()
+        previous_by_asset = previous_summary["by_asset"]
+        previous_running = sum((bucket.get("RUNNING", Decimal("0")) for bucket in previous_by_asset.values()), Decimal("0"))
+        previous_stopped = sum((bucket.get("STOPPING", Decimal("0")) + bucket.get("FAULT", Decimal("0")) + bucket.get("RECOVERY", Decimal("0")) for bucket in previous_by_asset.values()), Decimal("0"))
+        previous_denominator = previous_running + previous_stopped
+        previous_availability = None if previous_denominator == 0 else previous_running / previous_denominator * Decimal("100")
+        difference = None if availability is None or previous_availability is None else availability - previous_availability
         metrics = [
             self._metric("availability", "Disponibilidad operativa", "ratio", "%", "mean", availability, coverage=coverage, denominator=denominator, sources=[{"kind": "history", "ref": "state_intervals"}], limitations=["no_es_produccion_ni_oee"]),
+            self._metric("previous_availability", "Disponibilidad del período anterior", "ratio", "%", "mean", previous_availability, coverage=None, sources=[{"kind": "history", "ref": "state_intervals"}], support={"start": previous_start.isoformat(), "end": previous_end.isoformat()}, limitations=[] if previous_availability is not None else ["sin_periodo_anterior"]),
+            self._metric("availability_difference", "Diferencia de disponibilidad", "ratio", "%", "difference", difference, coverage=None, sources=[{"kind": "history", "ref": "state_intervals"}], limitations=["comparacion_descriptiva_sin_causalidad"]),
             self._metric("state_coverage", "Cobertura de estado", "ratio", "%", "mean", (coverage * Decimal("100")) if coverage is not None else None, coverage=coverage, sources=[{"kind": "history", "ref": "state_intervals"}]),
             self._metric("unclassified_time", "Tiempo no clasificado", "time", "s", "sum", unclassified, coverage=coverage, sources=[{"kind": "history", "ref": "state_intervals"}], limitations=["hueco_no_es_parada"]),
             self._metric("mtbf", "Tiempo medio entre fallas", "time", "h", "mean", mtbf, coverage=coverage, sources=[{"kind": "event_log", "ref": "fault"}], limitations=["solo_fallas_registradas"]),
