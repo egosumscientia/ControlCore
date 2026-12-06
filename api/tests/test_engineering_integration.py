@@ -31,7 +31,7 @@ def client(app):
         yield test_client
 
 
-def test_phase_ix_end_to_end_project_to_commissioning_report(client):
+def test_phase_ix_end_to_end_project_to_commissioning_report(client, app):
     technician = login(client, "technician")
     admin = login(client, "admin")
     project = client.post("/api/v1/engineering/projects", json={"document": project_document(), "references": references()}, headers=headers(technician))
@@ -70,3 +70,16 @@ def test_phase_ix_end_to_end_project_to_commissioning_report(client):
     assert trace.status_code == 200
     assert len(trace.json()["artifacts"]) == 5
     assert trace.json()["coverage"]["requirements"] == 1
+    engineering_report = client.post("/api/v1/engineering/projects/prj-line-1/report", headers=headers(technician))
+    assert engineering_report.status_code == 200, engineering_report.text
+    from report_contract import validate_report
+    validate_report(engineering_report.json()["report"])
+    assert engineering_report.json()["report"]["provenance"]["artifacts"] == 5
+
+    bundle = client.get("/api/v1/engineering/projects/prj-line-1/export", headers=headers(technician))
+    assert bundle.status_code == 200
+    app.state.service.engineering.store = InMemoryEngineeringStore()
+    imported = client.post("/api/v1/engineering/projects/import", json={"bundle_base64": bundle.json()["bundle_base64"]}, headers=headers(technician))
+    assert imported.status_code == 201, imported.text
+    imported_trace = client.get("/api/v1/engineering/projects/prj-line-1/traceability", headers=headers(technician))
+    assert len(imported_trace.json()["artifacts"]) == 5
