@@ -16,3 +16,14 @@
 **Pruebas:** `api/tests/test_engineering_applications.py` — 2 pruebas superadas (contrato, catálogo, tipo no admitido, parámetro ausente, semilla ausente).
 
 **Límites:** sin PostgreSQL real; sin UI; modelos declarativos, no medidos; sin aptitud física.
+
+## B43.2 — Transportadores, bombas y ventiladores
+
+- Transportador: masa, fricción, inclinación, radio de polea, relación y eficiencia; par constante más componente gravitatoria.
+- Bomba y ventilador: leyes de afinidad `Q∝n`, `H∝n²`, `P∝n³`; límite de similitud declarado por la envolvente.
+- Evaluación determinista en el punto de operación y en velocidades intermedias.
+
+**Pruebas:** 2 pruebas nuevas (4 acumuladas) — referencia de transportador 2,724069 N·m y 54,481389 W (potencia en eje del motor), afinidad de bomba con reducción a 1/8 de potencia a mitad de velocidad, ventilador nominal y presupuesto de simulación.
+**Presupuesto:** validación de aplicación por debajo de 100 ms; 10.000 pasos por debajo de 1 s, equivalente a menos de 100 µs por paso en la prueba local.
+
+**Límites:** no se modela termodinámica ni pérdidas no declaradas; sin PostgreSQL real; sin UI.

@@ -75,8 +75,10 @@ def payload(kind: str = "conveyor") -> dict:
         "application": application,
         "parameters": parameters,
         "operating_envelope": {
-            "max_speed_rad_s": val("200", "rad/s"), "max_torque_nm": val("10", "N*m"),
-            "max_power_w": val("2000", "W"), "max_acceleration_rad_s2": val("100", "rad/s2"),
+            "max_speed_rad_s": val("200", "rad/s"),
+            "max_torque_nm": val({"pump": "20", "compressor": "50"}.get(kind, "10"), "N*m"),
+            "max_power_w": val({"pump": "3000", "fan": "1000", "compressor": "10000"}.get(kind, "2000"), "W"),
+            "max_acceleration_rad_s2": val("100", "rad/s2"),
             "temperature_range_c": {"min": val("0", "C"), "max": val("40", "C")},
             "duty_cycle": "S1", "interlocks": [],
         },
@@ -145,3 +147,51 @@ def test_application_rejects_unknown_kind_missing_parameter_and_seed(client):
     response = client.post("/api/v1/engineering/applications/preview", json=no_seed, headers=headers(technician))
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "APPLICATION_PARAMETER_INVALID"
+
+
+def test_conveyor_pump_and_fan_laws_and_affinity(client):
+    import time
+    technician = seed_project(client)
+    start = time.perf_counter()
+    conveyor = client.post("/api/v1/engineering/applications", json=payload("conveyor"), headers=headers(technician))
+    validation_ms = (time.perf_counter() - start) * 1000
+    assert conveyor.status_code == 201, conveyor.text
+    assert validation_ms < 100
+    point = conveyor.json()["document"]["load_model"]["operating_point"]
+    assert abs(float(point["load_torque_nm"]["value"]) - 2.724069) < 1e-4
+    assert abs(float(point["load_power_w"]["value"]) - 54.481389) < 1e-3
+
+    pump = client.post("/api/v1/engineering/applications", json=payload("pump"), headers=headers(technician))
+    assert pump.status_code == 201, pump.text
+    base = client.post("/api/v1/engineering/applications/app-pump/evaluate", json={"speed_rad_s": "100"}, headers=headers(technician))
+    half = client.post("/api/v1/engineering/applications/app-pump/evaluate", json={"speed_rad_s": "50"}, headers=headers(technician))
+    assert base.status_code == 200 and half.status_code == 200
+    assert abs(float(base.json()["load_power_w"]["value"]) - 1400.95) < 0.1
+    assert abs(float(half.json()["load_power_w"]["value"]) - 175.11875) < 0.1
+    assert abs(float(half.json()["load_torque_nm"]["value"]) - 3.502375) < 0.001
+
+    fan = client.post("/api/v1/engineering/applications", json=payload("fan"), headers=headers(technician))
+    assert fan.status_code == 201, fan.text
+    assert fan.json()["document"]["load_model"]["law"] == "affinity_law"
+    assert fan.json()["document"]["load_model"]["operating_point"]["validity"]["domain"] == "nominal"
+
+
+def test_application_simulation_budget_and_determinism(client):
+    import time
+    technician = seed_project(client)
+    created = client.post("/api/v1/engineering/applications", json=payload("conveyor"), headers=headers(technician))
+    assert created.status_code == 201
+    start = time.perf_counter()
+    first = client.post(
+        "/api/v1/engineering/applications/app-conveyor/simulate",
+        json={"steps": 10000, "dt_s": "0.0001", "motor_torque_nm": "3"}, headers=headers(technician),
+    )
+    elapsed = time.perf_counter() - start
+    assert first.status_code == 200, first.text
+    assert elapsed < 1.0
+    assert elapsed / 10000 < 0.0001
+    second = client.post(
+        "/api/v1/engineering/applications/app-conveyor/simulate",
+        json={"steps": 10000, "dt_s": "0.0001", "motor_torque_nm": "3"}, headers=headers(technician),
+    )
+    assert first.json()["trace_sha256"] == second.json()["trace_sha256"]
