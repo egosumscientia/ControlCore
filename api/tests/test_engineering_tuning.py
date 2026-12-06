@@ -113,3 +113,28 @@ def test_tuning_rejects_production_mode_and_missing_safety_limits(client):
     rejected = client.post("/api/v1/engineering/tuning/preview", json=payload, headers=headers(technician))
     assert rejected.status_code == 422
     assert rejected.json()["error"]["code"] == "TUNING_UNSAFE_MODE"
+
+
+def test_tuning_is_deterministic_and_respects_constraints(client):
+    import time
+    from engineering_contract import canonical_json
+    technician = seed_project(client)
+    payload = {"study": study(), "plant_model": plant(), "experiment": experiment(), "algorithm": algorithm()}
+    start = time.perf_counter()
+    created = client.post("/api/v1/engineering/tuning", json=payload, headers=headers(technician))
+    elapsed = time.perf_counter() - start
+    assert created.status_code == 201, created.text
+    assert elapsed < 5.0
+    document = created.json()["document"]
+    results = document["results"]
+    assert float(results["gains"]["kp"]["value"]) > 0
+    assert float(results["gains"]["ki"]["value"]) > 0
+    assert results["convergence"]["converged"] is True
+    assert results["convergence"]["iterations"] <= 100
+    assert float(results["transient"]["overshoot_pct"]["value"]) <= 20
+    assert float(results["margins"]["phase_margin_deg"]["value"]) >= 30
+    preview = client.post("/api/v1/engineering/tuning/preview", json=payload, headers=headers(technician))
+    assert preview.status_code == 200, preview.text
+    assert canonical_json(preview.json()["document"]["results"]) == canonical_json(results)
+    duplicate = client.post("/api/v1/engineering/tuning", json=payload, headers=headers(technician))
+    assert duplicate.status_code == 409

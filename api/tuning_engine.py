@@ -167,8 +167,8 @@ def _simulate(kp: Decimal, ki: Decimal, kd: Decimal, gain: Decimal, tau: Decimal
 
 def _loop(kp: Decimal, ki: Decimal, kd: Decimal, gain: Decimal, tau: Decimal, omega: float) -> tuple[float, float]:
     s = complex(0, omega)
-    controller = kp + ki / s + kd * s
-    plant = gain / (tau * s + 1)
+    controller = complex(kp) + complex(ki) / s + complex(kd) * s
+    plant = complex(gain) / (complex(tau) * s + 1)
     loop = complex(controller) * complex(plant)
     magnitude = abs(loop)
     phase = math.degrees(math.atan2(loop.imag, loop.real))

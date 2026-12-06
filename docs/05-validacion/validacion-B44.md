@@ -15,3 +15,16 @@
 **Pruebas:** `api/tests/test_engineering_tuning.py` — 2 pruebas superadas: recuperación de K≈2 y τ≈0,5 s; rechazo de producción y de experimento sin límites.
 
 **Límites:** sin PostgreSQL real; sin UI; identificación limitada a la excitación declarada; sin actividades físicas.
+
+## B44.2 — Ajuste determinista PI/PID
+
+- Inicialización IMC y búsqueda coordinada acotada; máximo 100 iteraciones, tolerancia declarada y parada por ausencia de mejora.
+- Restricciones de ganancia, actuador, sobreimpulso y asentamiento; una violación impide publicar la propuesta (`TUNING_UNSTABLE`).
+- Estructura PI/PID; para el modelo de primer orden el término derivativo se mantiene en cero y se declara.
+- Resultados con `kp`, `ki`, `kd`, unidad, clase calculada y número de iteraciones.
+- Repetibilidad bit a bit del resultado con las mismas entradas y versión de método.
+
+**Pruebas:** 1 prueba nueva (3 acumuladas) — convergencia, restricciones, margen de fase ≥30°, repetibilidad y duplicado.
+**Presupuesto:** ajuste con 26 iteraciones en 0,105 s (límite 100 iteraciones ≤ 5 s, medición local).
+
+**Límites:** el PID no se aplica al núcleo; solo se propone. Sin PostgreSQL real; sin UI.
