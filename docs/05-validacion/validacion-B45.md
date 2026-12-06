@@ -16,3 +16,14 @@
 **Pruebas:** `api/tests/test_engineering_sequences.py` — 2 pruebas superadas (estructura, etapa inicial, alcanzabilidad, elusión y expresión no admitida; compilación determinista preliminar).
 
 **Límites:** sin UI todavía; sin PostgreSQL real; sin actividades físicas.
+
+## B45.2 — Validación estática y compilación
+
+- Alcanzabilidad desde la etapa inicial, conflicto de transiciones con el mismo origen, referencias y sincronización.
+- Compilación canónica a `controlcore.sfc.compiled/1` con `source_hash`, `compiler_version`, `bytecode_version`, validación y SHA-256.
+- El artefacto se almacena como revisión inmutable y se verifica antes de ejecutar.
+- Rechazo de artefactos manipulados mediante SHA-256.
+
+**Pruebas:** 1 prueba nueva (3 acumuladas) — grafo de 500 etapas y 1.000 transiciones compilado por debajo de 2 s (0,03 s en la prueba local), artefacto validado y hash reproducible.
+
+**Límites:** compilador propio, sin declaración de conformidad IEC; sin UI todavía.

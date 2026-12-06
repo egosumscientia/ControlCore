@@ -204,6 +204,9 @@ def validate_sequence(document: dict[str, Any], *, validate_integrity: bool = Tr
         condition = transition.get("condition", {}).get("expression")
         _expression(condition, variables, f"/transitions/{index}/condition/expression")
         edges.append((set(sources), set(targets)))
+    source_sets = [frozenset(set(sources)) for sources, _targets in edges]
+    if len(source_sets) != len(set(source_sets)):
+        _error("SEQUENCE_INVALID", "Conflicto de transiciones con el mismo origen", "/transitions")
     changed = True
     while changed:
         changed = False

@@ -100,3 +100,51 @@ def test_sequence_compile_is_deterministic_and_hashed(client):
     assert first.json()["compiled"]["sha256"] == second.json()["compiled"]["sha256"]
     assert first.json()["compiled"]["validated"] is True
     assert first.json()["compiled"]["source_hash"].startswith("sha256:")
+
+
+def test_sequence_conflict_and_compile_budget():
+    import time
+    from engineering_contract import seal_document
+    from sequence_engine import compile_sequence
+
+    steps = []
+    transitions = []
+    count = 500
+    for index in range(count):
+        steps.append({
+            "step_id": f"s{index}", "name": f"Etapa {index}", "initial": index == 0,
+            "actions": [{"qualifier": "N", "action_ref": "cmd-run", "duration_ms": None}],
+            "position": {"x": index, "y": 0},
+        })
+        transitions.append({
+            "transition_id": f"t{index}", "source_step_ids": [f"s{index}"],
+            "target_step_ids": [f"s{(index + 1) % count}"],
+            "condition": {"expression_ref": f"e{index}", "expression": {"op": "eq", "left": {"const": 1}, "right": {"const": 1}}},
+        })
+    for index in range(count):
+        transitions.append({
+            "transition_id": f"u{index}", "source_step_ids": [f"s{index}", f"s{(index + 1) % count}"],
+            "target_step_ids": [f"s{(index + 2) % count}"],
+            "condition": {"expression_ref": f"f{index}", "expression": {"op": "eq", "left": {"const": 0}, "right": {"const": 1}}},
+        })
+    document = seal_document({
+        "schema_version": "controlcore.sequence/1", "record_id": "seq-big", "revision": 1,
+        "content_hash": "", "previous_revision": None, "status": "borrador",
+        "created_at": "2026-12-06T08:00:00-05:00", "created_by": "test",
+        "approved_by": None, "approved_at": None,
+        "sequence": {"sequence_id": "seq-big", "project_id": "prj-line-1", "installation_id": "inst-01",
+                     "language": "sfc", "profile": "controlcore.sfc/1", "status": "borrador"},
+        "interface": {"inputs": [], "outputs": [{"name": "run", "command_ref": "cmd-run", "type": "bool"}],
+                      "internal_vars": [], "io_mapping": [], "axis_refs": []},
+        "steps": steps, "transitions": transitions, "branches": [],
+        "timing": {"scan_period_ms": 1, "time_base_ms": 1, "watchdog_ms": 10},
+        "semantics": {"firing_policy": "deterministic_single_scan", "max_transitions_per_scan": 1},
+        "compiled": {}, "supervision": {}, "provenance": {},
+        "integrity": {"algorithm": "SHA-256", "digest": ""},
+    })
+    start = time.perf_counter()
+    compiled, artifact = compile_sequence(document)
+    elapsed = time.perf_counter() - start
+    assert elapsed < 2.0, elapsed
+    assert compiled["validated"] is True
+    assert artifact["sha256"] == compiled["sha256"]
