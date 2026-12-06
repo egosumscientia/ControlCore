@@ -13,16 +13,19 @@ Se validaron en simulación las siete familias B7 y sus dieciséis variantes; mi
 | Evidencia | Alcance | Resultado |
 |---|---|---|
 | `make test` (C++) | B6–B21, protocolos, plataformas y validación multifamilia | Suite completa sin fallos |
-| `tests/test_family_runtime.cpp` | 16 variantes, configuración, pérdida de fase, posición, determinismo | 6 casos / 102 comprobaciones, 0 fallos |
+| `tests/test_family_runtime.cpp` | 16 variantes, régimen estacionario y transitorio, configuración, pérdida de fase, posición, determinismo | 6 casos / 134 comprobaciones, 0 fallos |
 | `tests/test_control.cpp` | Microstepping 2/3 fases, inducción/síncrona/SRM, carga, inversión, StepLoss, multieje | 24 casos / 111 comprobaciones, 0 fallos |
 | `tests/test_motors.cpp` | Modelos B7, signo de par de inducción, cuadratura 2 fases | 122 comprobaciones, 0 fallos |
 | `tests/test_protocols.cpp` | Ethernet, Modbus TCP, PROFINET, OPC UA y transporte real | 15 casos / 194 comprobaciones, 0 fallos |
 | `tests/test_platform.cpp` | ESP32/PLC A/B/C, Modbus, PROFINET, OPC UA | 5 casos / 34 comprobaciones, 0 fallos |
 | `tests/test_postgres.cpp` | PostgreSQL 18.7 aislado | 42 comprobaciones, 0 fallos |
-| `api/tests` | API, autorización, persistencia y familia | Sin fallos |
+| `api/tests` | API, autorización, persistencia y familia | 13 pruebas, 0 fallos |
+| `api/tests/test_opcua_secure.py` | Basic256Sha256 SignAndEncrypt, certificados, trust store, rechazo de cliente no autorizado y sin cifrado | 1 prueba, 0 fallos |
 | `ui/src/__tests__`, `ui/e2e` | UI multifamilia y flujos de operador/técnico/administrador | Sin fallos |
 
 ## 3. Precisión y estabilidad por familia
+
+**Régimen estacionario:** velocidad media de los últimos 200 ms de una traza de 3 s; el error máximo admitido es 5 %. **Transitorio:** sobre una media móvil de 50 ms (que elimina el rizado físico de conmutación) se exige sobreimpulso acotado —≤25 % en máquinas de campo orientado y ≤75 % en paso a paso— y asentamiento dentro de ±5 % en ≤3 s, sin disparo de protecciones. Los 16 variantes cumplen ambas condiciones; el 5 % se aplica al régimen estacionario, no se usa para ocultar un transitorio.
 
 Velocidad media medida en ventana de 200 ms tras 3 s (la medición instantánea de máquinas conmutadas contiene el rizado físico de conmutación).
 
@@ -51,7 +54,8 @@ Se verificaron además: carga de 0,03 N·m en inducción y síncrona, 0,005 N·m
 ## 5. PROFINET y OPC UA
 
 - **PROFINET:** tramas RT con FrameID, IO cíclica, contador, DataStatus, transferencia y watchdog; DCP Identify/Set con identidad persistente y XID; configuración GSDML (identidad, nombre, longitudes de IO, SendClock y reducción); diagnóstico por canal con indicador de problema y alarmas hacia el controlador; planificador RT_CLASS_1 y RT_CLASS_3/IRT evaluado contra el reloj virtual (jitter, banda IRT y ciclos perdidos). El transporte de tramas completas con FCS se ejecuta sobre un socket de datagramas local real; AF_PACKET/BPF y la transmisión por NIC son dependencias de hardware/privilegio.
-- **OPC UA:** SecureChannel None con negociación explícita de política; autenticación anónima o usuario/contraseña; autorización por rol y nivel de acceso por nodo; sesiones múltiples; Read/Write/Browse; suscripciones, monitored items y Publish con cambios de datos y keepalive; eventos; métodos; cierre de sesión. Se ejecuta sobre transporte en proceso y sobre TCP loopback real. Las políticas cifradas Basic128Rsa15/Basic256Sha256, la conformidad OPC UA y la interoperabilidad con pilas de terceros son limitaciones normativas/herramientas, no virtudes declaradas.
+- **OPC UA funcional (C++):** SecureChannel None con negociación explícita de política; autenticación anónima o usuario/contraseña; autorización por rol; sesiones múltiples; Read/Write/Browse; suscripciones, eventos, métodos y cierre. Se ejecuta en proceso y sobre TCP loopback real.
+- **OPC UA seguro (capa API, biblioteca madura):** `api/opcua_secure.py` usa asyncua 2.2.0 sobre `cryptography` para Basic256Sha256 **SignAndEncrypt**, certificados X.509 de aplicación, clave privada, trust store y validación de certificados. Verificado: conexión cifrada y firmada, lectura/escritura, rechazo de un certificado no incluido en el trust store y rechazo de un cliente sin seguridad. No se implementaron primitivas criptográficas propias. La conformidad OPC UA y la interoperabilidad con pilas de terceros siguen siendo límites normativos/herramientas; el subconjunto C++ embebido no declara cifrado.
 
 ## 6. Integración y matrices
 
@@ -59,7 +63,7 @@ Se ejecutaron las dieciséis variantes, el banco multieje (tres ejes, parada del
 
 ## 7. Límites exclusivamente físicos y normativos
 
-Físicos: sensores/encoder reales, SOA y térmica de semiconductores, EMC, aislamiento, fuentes, protecciones eléctricas, NIC/PHY/switch, firmware ESP32/PLC, instrumentación y validación industrial. Normativos: conformidad Modbus/PROFINET/OPC UA, perfiles cifrados OPC UA, GSDML completo, certificaciones, PL/SIL y aceptación de riesgos. No se les atribuye cumplimiento por simulación.
+Físicos: sensores/encoder reales, SOA y térmica de semiconductores, EMC, aislamiento, fuentes, protecciones eléctricas, NIC/PHY/switch, firmware ESP32/PLC, instrumentación y validación industrial. Normativos: conformidad Modbus/PROFINET/OPC UA, GSDML completo, certificaciones, PL/SIL y aceptación de riesgos. El cifrado OPC UA se ejecuta con asyncua; su conformidad formal no se declara. No se les atribuye cumplimiento por simulación.
 
 ## 8. Estado de la fase
 

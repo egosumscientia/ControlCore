@@ -79,3 +79,18 @@ instancia temporal aislada.
 - El banco virtual no es una planta física ni valida plazos, jitter, aislamiento,
   CEM o protecciones independientes.
 - Sin B22–B38, PL/SIL, evaluación o aceptación de riesgos.
+
+## OPC UA seguro (biblioteca madura)
+
+`opcua_secure.py` expone un endpoint OPC UA con **Basic256Sha256
+SignAndEncrypt**, certificados X.509 de aplicación, clave privada, trust store
+y validación de certificados mediante **asyncua 2.2.0** (sobre
+`cryptography`). No implementa criptografía propia. El perfil OPC UA C++
+embebido sigue siendo funcional y sin cifrado; la exposición segura se
+realiza en la capa API.
+
+Verificación: `make test-opcua-secure` (requiere las dependencias de
+`api/requirements.txt`). Comprueba conexión cifrada y firmada, lectura y
+escritura, rechazo de un certificado no incluido en el trust store y rechazo
+de un cliente sin seguridad. La conformidad formal OPC UA y la
+interoperabilidad con pilas de terceros no se declaran.

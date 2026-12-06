@@ -19,7 +19,7 @@
 | PROFINET RT/IRT temporal | Planificador RT_CLASS_1/3, jitter, banda IRT y ciclos perdidos | Emulación temporal sobre reloj virtual | Sincronización, timestamping y hardware IRT |
 | OPC UA datos/sesiones | SecureChannel None, sesión anónima o usuario/contraseña, roles, Read/Write/Browse | Ejecutado sobre TCP real | Conformidad OPC UA |
 | OPC UA suscripciones/eventos/métodos | CreateSubscription, MonitoredItems, Publish, eventos y Call | Ejecutado funcionalmente | Perfil completo de terceros |
-| OPC UA seguridad cifrada | Rechazo explícito de políticas no soportadas | Negociación funcional | Basic128Rsa15/Basic256Sha256 (normativo) |
+| OPC UA seguridad cifrada | `api/opcua_secure.py` con asyncua 2.2.0: Basic256Sha256 SignAndEncrypt, X.509, trust store | Verificado: conexión segura y rechazo de certificado no autorizado/cliente sin cifrado | Conformidad OPC UA formal |
 
 ## 2. Contratos
 
@@ -37,7 +37,7 @@
 - IPv4/UDP: ida/vuelta, checksum y longitud.
 - Modbus TCP: lectura/escritura, excepciones y socket TCP real.
 - PROFINET: tramas RT, IO de entrada/salida, rechazo de ciclo duplicado, watchdog con salida segura, DCP Identify/Set con XID, GSDML, diagnóstico/alarmas y planificación RT/IRT.
-- OPC UA: Hello/Ack, OpenSecureChannel None, sesiones, autenticación de usuario y roles, Read/Write/Browse, suscripciones con cambios de datos y keepalive, eventos, métodos, borrado de suscripciones, rechazo de política cifrada y servicio no soportado.
+- OPC UA: Hello/Ack, OpenSecureChannel None, sesiones, autenticación de usuario y roles, Read/Write/Browse, suscripciones con cambios de datos y keepalive, eventos, métodos, borrado de suscripciones y servicio no soportado. En la capa API, asyncua ejecuta Basic256Sha256 SignAndEncrypt con certificados X.509, trust store y rechazo de clientes no autorizados o sin cifrado.
 - Transporte real: Modbus TCP y OPC UA sobre TCP loopback; PROFINET sobre enlace local de tramas completas.
 
 ## 4. Evidencia
@@ -46,4 +46,4 @@
 
 ## 5. Límites
 
-No se declara conformidad Modbus, PROFINET ni OPC UA. Las políticas cifradas OPC UA, el esquema GSDML completo, la interoperabilidad con pilas de terceros, el IRT real y las herramientas propietarias son límites normativos o físicos. La validación física corresponde a B23–B27 y permanece suspendida.
+No se declara conformidad Modbus, PROFINET ni OPC UA. El cifrado OPC UA se ejecuta mediante asyncua (biblioteca madura) y no mediante criptografía propia; la conformidad formal, el esquema GSDML completo, la interoperabilidad con pilas de terceros, el IRT real y las herramientas propietarias son límites normativos o físicos. La validación física corresponde a B23–B27 y permanece suspendida.

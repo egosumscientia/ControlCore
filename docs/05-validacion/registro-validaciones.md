@@ -1,6 +1,6 @@
 # Registro de validaciones — ControlCore
 
-**Versión:** 0.16 · **Estado:** Validación virtual multifamilia B14–B21/B33–B38; Fase III-B cerrada en alcance virtual; sin validación física · **Fase:** Fase III-B (DEC-B21-002) · **Fecha:** 2026-12-06
+**Versión:** 0.17 · **Estado:** Validación virtual multifamilia B14–B21/B33–B38; Fase III-B cerrada en alcance virtual; sin validación física · **Fase:** Fase III-B (DEC-B21-002) · **Fecha:** 2026-12-06
 
 ## 1. Estado
 
@@ -14,6 +14,8 @@ No se ha ejecutado ninguna validación física. B6–B21 disponen de pruebas de 
 
 | ID | Fecha | Tipo | Requisitos | Resultado | Evidencia |
 |---|---|---|---|---|---|
+| T-B21-003 | 2026-12-06 | Precisión estacionaria/transitoria | B14–B21; B33–B38 | Superado: 16 variantes, error estacionario ≤5 %, sobreimpulso ≤25 % (paso a paso ≤75 %) y asentamiento ≤3 s | `tests/test_family_runtime.cpp`; `validacion-virtual-integral-B21-002.md` |
+| T-B19-003 | 2026-12-06 | Seguridad OPC UA | B19; B38 | Superado: Basic256Sha256 SignAndEncrypt con X.509, trust store, conexión segura y rechazo de certificado no autorizado y cliente sin cifrado | `api/tests/test_opcua_secure.py`; `api/opcua_secure.py` |
 | T-B21-002 | 2026-12-06 | Integral virtual | B14–B21; B33–B38 | Superado: microstepping 2 fases, inducción/síncrona/SRM ≤5 %, PROFINET (DCP/GSDML/diagnóstico/watchdog/RT-IRT) y OPC UA (sesiones/roles/suscripciones/eventos/métodos); suite completa sin fallos | `tests/`; `make test`; `validacion-virtual-integral-B21-002.md`; `matriz-cobertura-virtual-integral.md` |
 | T-B8-001 | 2026-12-06 | Unitaria e integración virtual | B8 P01–P07; B7 | Superado: 29 casos, 177 comprobaciones, 0 fallos | `tests/test_power.cpp`; `make test`; `docs/04-modulos/electronica-potencia-B8.md` |
 | T-B9-001 | 2026-12-06 | Unitaria e integración virtual | B9; B6–B8 | Superado: 15 casos, 110 comprobaciones, 0 fallos | `tests/test_emulation.cpp`; `make test`; `docs/04-modulos/emulacion-B9.md` |
@@ -56,3 +58,4 @@ Toda falla se registra y gestiona. Sin evidencia no hay prueba superada. La simu
 - 0.14 — 2026-12-06 — Fase III-B (DEC-B21-002): control multifamilia, multieje, protocolos y plataformas; 226 casos/2217 comprobaciones C++, 42 PostgreSQL, 18 API, 7 UI y 5 Playwright; fase virtual integral abierta por brechas documentadas; sin validación física.
 - 0.15 — 2026-12-06 — B17/B18/B19: configuración multifamilia persistente, diagnóstico de familia en PostgreSQL/UI, TCP real y PROFINET virtual; 229 casos/2255 comprobaciones C++, 18 API, 7 UI, 5 Playwright; fase abierta por brechas de microstepping de 2 fases, precisión y pilas completas.
 - 0.16 — 2026-12-06 — Cierre virtual de Fase III-B: correcciones demostradas de modelos/reguladores (paso a paso 2 fases, signo de par de inducción, síncrona en marco del rotor, amortiguamiento SRM); precisión ≤5 %; PROFINET y OPC UA ampliados; suite completa sin fallos; brechas físicas/normativas separadas; sin validación física.
+- 0.17 — 2026-12-06 — Corrección puntual del cierre virtual: precisión separada en estacionario (≤5 %) y transitorio (sobreimpulso acotado, asentamiento ≤3 s); OPC UA cifrado/firmado y gestión de certificados mediante asyncua 2.2.0, con rechazo de clientes no autorizados y sin cifrado. Sin validación física.

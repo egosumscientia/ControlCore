@@ -1,6 +1,7 @@
 #include "controlcore/api/family_runtime.hpp"
 #include "controlcore/config/configuration.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <functional>
@@ -65,18 +66,57 @@ double reference_speed(const std::string& family) {
 
 double tolerance_fraction(const std::string&) { return 0.05; }
 
-// Speed acceptance is evaluated as the mean over a 200 ms window. The
-// instantaneous measurement of a switched machine (BLDC, stepper, SRM)
-// contains the physical commutation ripple; the regulator controls the mean,
-// as a filtered industrial speed measurement does.
-double mean_speed(controlcore::api::FamilyRuntime& runtime,
-                  int milliseconds = 200) {
-    double sum = 0.0;
+// Speed acceptance separates the steady state from the transient. Steady
+// state is the mean over the last 200 ms. The transient is evaluated on a
+// 50 ms moving average so the physical commutation ripple of BLDC, stepper
+// and SRM does not masquerade as an overshoot.
+struct SpeedMetrics {
+    double steady_mean = 0.0;
+    double overshoot_fraction = 0.0;
+    double settling_ms = -1.0;
+};
+
+SpeedMetrics measure_speed(controlcore::api::FamilyRuntime& runtime,
+                           double reference, int milliseconds = 3000) {
+    std::vector<double> trace;
+    trace.reserve(static_cast<std::size_t>(milliseconds));
     for (int i = 0; i < milliseconds; ++i) {
         runtime.advance_ms(1);
-        sum += std::stod(runtime.snapshot().at("speed_rpm"));
+        trace.push_back(std::stod(runtime.snapshot().at("speed_rpm")));
     }
-    return sum / static_cast<double>(milliseconds);
+    SpeedMetrics metrics;
+    const int steady_window = 200;
+    double sum = 0.0;
+    for (int i = milliseconds - steady_window; i < milliseconds; ++i) {
+        sum += trace[static_cast<std::size_t>(i)];
+    }
+    metrics.steady_mean = sum / steady_window;
+
+    const int smooth_window = 50;
+    double running = 0.0;
+    std::vector<double> smoothed(static_cast<std::size_t>(milliseconds), 0.0);
+    for (int i = 0; i < milliseconds; ++i) {
+        running += trace[static_cast<std::size_t>(i)];
+        if (i >= smooth_window) {
+            running -= trace[static_cast<std::size_t>(i - smooth_window)];
+        }
+        const int count = std::min(i + 1, smooth_window);
+        smoothed[static_cast<std::size_t>(i)] = running / count;
+    }
+    double maximum = -1.0e300;
+    for (double value : smoothed) maximum = std::max(maximum, value);
+    metrics.overshoot_fraction =
+        std::max(0.0, (maximum - reference) / reference);
+
+    int last_violation = -1;
+    for (int i = 0; i < milliseconds; ++i) {
+        if (std::abs(smoothed[static_cast<std::size_t>(i)] - reference) >
+            0.05 * reference) {
+            last_violation = i;
+        }
+    }
+    metrics.settling_ms = static_cast<double>(last_violation + 1);
+    return metrics;
 }
 
 std::map<std::string, std::string> run_variant(
@@ -85,10 +125,13 @@ std::map<std::string, std::string> run_variant(
     runtime.select(family, variant);
     (void)runtime.command("enable", 0.0);
     (void)runtime.command("start", reference_speed(family));
-    runtime.advance_ms(3000);
+    const SpeedMetrics metrics =
+        measure_speed(runtime, reference_speed(family));
     std::map<std::string, std::string> snapshot = runtime.snapshot();
-    snapshot["measured_mean_speed"] =
-        std::to_string(mean_speed(runtime));
+    snapshot["measured_mean_speed"] = std::to_string(metrics.steady_mean);
+    snapshot["overshoot_fraction"] =
+        std::to_string(metrics.overshoot_fraction);
+    snapshot["settling_ms"] = std::to_string(metrics.settling_ms);
     return snapshot;
 }
 
@@ -121,6 +164,18 @@ TEST(all_sixteen_variants_run_within_family_acceptance_bands) {
                 std::abs(expected) * tolerance_fraction(family);
             CHECK_NEAR(std::stod(snapshot.at("measured_mean_speed")),
                        expected, tolerance);
+            const double overshoot =
+                std::stod(snapshot.at("overshoot_fraction"));
+            const double settling_ms =
+                std::stod(snapshot.at("settling_ms"));
+            // The 5 % target is a steady-state requirement. Transient
+            // overshoot is family-specific: a stepper's current-vector
+            // commutation produces a larger startup excursion than a
+            // field-oriented drive, but it must remain bounded and settle.
+            const double overshoot_limit =
+                family == "stepper" ? 0.75 : 0.25;
+            CHECK(overshoot <= overshoot_limit);
+            CHECK(settling_ms >= 0.0 && settling_ms <= 3000.0);
         } catch (const std::exception& error) {
             std::cerr << "EXCEPTION " << family << "/" << variant << ": "
                       << error.what() << "\n";

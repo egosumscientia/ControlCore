@@ -6,7 +6,7 @@
 
 ## 0. Ampliación 2026-12-06 — Fase III-B
 
-La validación virtual se amplió a las dieciséis variantes, microstepping de 2 fases, precisión ≤5 % de inducción/síncrona/SRM, PROFINET (DCP, GSDML, diagnóstico, watchdog, RT/IRT temporal), OPC UA (sesiones, roles, suscripciones, eventos, métodos), multieje y plataformas ESP32/PLC. Las evidencias están en `validacion-virtual-integral-B21-002.md` y `matriz-cobertura-virtual-integral.md`. La Fase III-B se cierra en alcance virtual; los límites físicos/normativos se mantienen separados.
+La validación virtual se amplió a las dieciséis variantes, microstepping de 2 fases, precisión estacionaria ≤5 % con transitorios acotados y asentados, PROFINET (DCP, GSDML, diagnóstico, watchdog, RT/IRT temporal), OPC UA (sesiones, roles, suscripciones, eventos, métodos) y cifrado OPC UA Basic256Sha256 mediante asyncua, multieje y plataformas ESP32/PLC. Las evidencias están en `validacion-virtual-integral-B21-002.md` y `matriz-cobertura-virtual-integral.md`. La Fase III-B se cierra en alcance virtual; los límites físicos/normativos se mantienen separados.
 
 ## 1. Criterio de cierre
 

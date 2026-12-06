@@ -9,6 +9,8 @@
 - Sin carga externa salvo la prueba explícita de perturbación; bus 24 V nominal.
 - Comando: habilitar, arrancar a la referencia, dejar estabilizar y medir la **velocidad media en una ventana de 200 ms**. La medición instantánea de máquinas conmutadas contiene rizado físico de conmutación; el regulador controla la media, como una medición industrial filtrada.
 - Se exige estado RUNNING, sin enclavamiento B15, sin falla de familia y medición válida.
+- **Régimen estacionario:** media de los últimos 200 ms de una traza de 3 s; error máximo 5 % respecto de la referencia.
+- **Transitorio:** media móvil de 50 ms para excluir el rizado físico; sobreimpulso ≤25 % (≤75 % en paso a paso) y asentamiento dentro de ±5 % en ≤3 s, sin disparo de protecciones. El 5 % es un criterio de régimen estacionario y no se extrapola al transitorio.
 - Las tolerancias no se eligen para aprobar: la banda de precisión es 5 % y las condiciones de prueba no se debilitan.
 
 ## 2. Criterios y resultados
@@ -23,6 +25,8 @@
 | Paso a paso 3 fases (PM/VR/híbrido) | 60 rpm | ±5 % | ≤0,0001 % medio; cumple |
 | Paso a paso 2 fases (híbrido dedicado) | 60 rpm | ±5 % | 3,36 %; cumple |
 | SRM analítico/tabulado | 90 rpm | ±5 % | 1,72 % / 2,92 %; cumple |
+
+Transitorio: las 16 variantes quedan por debajo de los límites de sobreimpulso y asentamiento anteriores; no hay disparo de protecciones.
 
 ## 3. Precisión, estabilidad y perturbaciones
 

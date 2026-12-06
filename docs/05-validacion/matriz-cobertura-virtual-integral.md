@@ -42,9 +42,10 @@
 | PROFINET RT/DCP/IO | `profinet.hpp` | `test_protocols`, `test_platform` | IO cíclica, DCP Identify/Set, watchdog y diagnóstico |
 | GSDML (subconjunto) | `communication/gsdml.hpp` | `test_protocols` | Identidad, nombre, IO y SendClock; esquema completo fuera de alcance |
 | RT/IRT temporal | `ProfinetCycleScheduler` | `test_protocols` | RT_CLASS_1/3 evaluados sobre reloj virtual; cable/IRT hardware pendiente |
-| OPC UA sesiones/datos | `opcua.hpp`, `tcp_socket.hpp` | `test_protocols`, `test_platform` | TCP real; autenticación y roles |
+| OPC UA sesiones/datos (C++) | `opcua.hpp`, `tcp_socket.hpp` | `test_protocols`, `test_platform` | TCP real; autenticación y roles; SecurityPolicy None |
 | OPC UA suscripciones/eventos/métodos | `opcua.hpp` | `test_protocols` | Verificado funcionalmente |
-| Políticas cifradas OPC UA | — | — | Normativo/herramientas: Basic256Sha256 no implementado |
+| OPC UA cifrado/firma/certificados | `api/opcua_secure.py` con asyncua 2.2.0 | `api/tests/test_opcua_secure.py` | Basic256Sha256 SignAndEncrypt, X.509, trust store; rechazo de certificado no autorizado y cliente sin cifrado |
+| Conformidad e interoperabilidad OPC UA de terceros | — | — | Normativo/herramientas; no se declara |
 | ESP32-S3 / S7-1200 G2 / híbrida | `platform/virtual_controller.hpp` | `test_platform` | Verificado A/B/C con parada segura |
 | API/UI multifamilia | `api/`, `ui/` | API, UI, Playwright | Verificado |
 
@@ -59,7 +60,7 @@ La matriz de los 53 requisitos de B21 se conserva en `matriz-cumplimiento-B21.md
 ## 6. Límites separados
 
 1. Hardware: sensores, encoder, SOA/térmica, EMC, aislamiento, fuentes, protecciones, NIC/PHY/switch, firmware ESP32/PLC.
-2. Normativo/herramientas: conformidad Modbus/PROFINET/OPC UA, perfiles cifrados, GSDML completo, IRT real, interoperabilidad con pilas de terceros, certificaciones, PL/SIL y aceptación de riesgos.
+2. Normativo/herramientas: conformidad Modbus/PROFINET/OPC UA, GSDML completo, IRT real, interoperabilidad con pilas de terceros, certificaciones, PL/SIL y aceptación de riesgos. El cifrado OPC UA se ejecuta con asyncua; no se declara conformidad formal.
 
 ## 7. Conclusión
 
