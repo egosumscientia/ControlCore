@@ -4,7 +4,7 @@
 **Empresa:** makeAutomatic
 **Documento:** Matriz interna de reutilización y procedencia para la Fase IX
 **Versión:** 1.0
-**Estado:** Completado técnicamente — B41.0; pendiente de aceptación formal
+**Estado:** B41.0 aceptado formalmente; corrección de procedencia SimEnergy registrada
 **Fase:** Fase IX
 **Bloque:** B41.0 — exclusivamente documental
 **Fecha:** 2026-12-06
@@ -45,7 +45,7 @@ La verificación se realizó el 2026-12-06. Los checksums corresponden a los arc
 |---|---|---|---|---|
 | Gemelo de fábrica y PLC virtual | `egosumscientia/FactoryTwin` | `main` | `8dfcb961c22fffa1cc6a8b27775c72cd6b084987` | 2026-12-06 |
 | Monitoreo energético y contratos de medida | `egosumscientia/SmartEnergy` | `main` | `55674f45cb55b8061ebf8bbc4717a07f15baef0d` | 2026-12-06 |
-| Simulador de sistemas eléctricos | `egosumscientia/SmartEnergy-SimEnergy` | `feature/SimEnergy` | `77f3ce54592a404bfd86766017ea8f773bb9da10` | 2026-12-06 |
+| Simulador de sistemas eléctricos | `egosumscientia/SmartEnergy` | `feature/SimEnergy` | `77f3ce54592a404bfd86766017ea8f773bb9da10` | 2026-12-06 |
 | Monitoreo textil y flota de máquinas | `egosumscientia/ControlTextile` | `main` | `4a13c697fd22c22b4bf126a0d85253fd1abf6836` | 2026-12-06 |
 
 Los repositorios se consultaron en directorios separados y no se modificó su contenido, rama, configuración ni historial.

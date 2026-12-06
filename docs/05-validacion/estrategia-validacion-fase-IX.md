@@ -4,7 +4,7 @@
 **Empresa:** makeAutomatic
 **Documento:** Estrategia de validación, presupuestos y aceptación de la Fase IX
 **Versión:** 1.0
-**Estado:** Completado técnicamente — B41.0; pendiente de aceptación formal
+**Estado:** B41.0 aceptado formalmente; B41.1–B46.4 autorizados y en ejecución
 **Fase:** Fase IX
 **Bloque:** B41.0 — exclusivamente documental y arquitectónico
 **Fecha:** 2026-12-06

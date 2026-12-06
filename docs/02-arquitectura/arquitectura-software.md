@@ -1,6 +1,6 @@
 # Arquitectura de software — ControlCore
 
-**Versión:** 1.7 · **Estado:** Aprobado — línea base de arquitectura; B39.0 aceptado y B39.1–B39.7 completados técnicamente, pendientes de aceptación formal; B40.0–B40.6 completados técnicamente, pendientes de aceptación formal; Fase VIII cerrada técnicamente; B41.0 completado técnicamente, pendiente de aceptación formal; Fase IX abierta · **Fase:** B3; Fase VII (B39.0–B39.7); Fase VIII (B40.0–B40.6); Fase IX (B41.0–B46.4) · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033; DEC-B39-001 (B39.0 aceptado; B39.1–B39.7 pendientes); DEC-B40-001 (B40.0–B40.6 pendientes); DEC-B41-001 (B41.0 pendiente; B41.1–B46.4 no iniciados)
+**Versión:** 1.7 · **Estado:** Aprobado — línea base de arquitectura; B39.0 aceptado y B39.1–B39.7 completados técnicamente, pendientes de aceptación formal; B40.0–B40.6 completados técnicamente, pendientes de aceptación formal; Fase VIII cerrada técnicamente; B41.0 aceptado formalmente; Fase IX abierta · **Fase:** B3; Fase VII (B39.0–B39.7); Fase VIII (B40.0–B40.6); Fase IX (B41.0–B46.4) · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033; DEC-B39-001 (B39.0 aceptado; B39.1–B39.7 pendientes); DEC-B40-001 (B40.0–B40.6 pendientes); DEC-B41-001 (B41.0 aceptado; B41.1–B46.4 autorizados)
 **Decisiones:** ADR-001; ADR-002; ADR-006; ADR-007; P-B35-14 a P-B35-20; DEC-B40-001; DEC-B41-001
 
 ## 1. Procesos
@@ -77,7 +77,7 @@ La Fase IX añade los procesos previstos `api/engineering`, `ui/engineering` y `
 
 **Diseño y ejecución separados.** B41–B44 y B46 son servicios de L3/L4 que producen artefactos versionados y evidencia; no forman parte del lazo determinista. B45 compila fuera de línea y ejecuta en L2 un artefacto aprobado; sus comandos pasan exclusivamente por B16 y B15 conserva prioridad. La sintonización propone y aplica solo por B17. La puesta en marcha es virtual; la física requiere autorización separada.
 
-**B41.0 completado técnicamente, pendiente de aceptación formal; B41.1–B46.4 no iniciados.** El núcleo C++20 permanece independiente de PostgreSQL, red, UI, proyectos y secuencias fuente.
+**B41.0 aceptado formalmente; B41.1–B46.4 autorizados.** El núcleo C++20 permanece independiente de PostgreSQL, red, UI, proyectos y secuencias fuente.
 
 ## 10. Historial
 

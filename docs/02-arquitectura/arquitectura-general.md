@@ -1,6 +1,6 @@
 # Arquitectura general — ControlCore
 
-**Versión:** 1.3 · **Estado:** Aprobado — línea base de arquitectura; B39.0 aceptado y B39.1–B39.7 completados técnicamente, pendientes de aceptación formal; B40.0–B40.6 completados técnicamente, pendientes de aceptación formal; Fase VIII cerrada técnicamente; B41.0 completado técnicamente, pendiente de aceptación formal; Fase IX abierta · **Fase:** B3; Fase VII; Fase VIII; Fase IX · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033; DEC-B39-001; DEC-B40-001; DEC-B41-001
+**Versión:** 1.3 · **Estado:** Aprobado — línea base de arquitectura; B39.0 aceptado y B39.1–B39.7 completados técnicamente, pendientes de aceptación formal; B40.0–B40.6 completados técnicamente, pendientes de aceptación formal; Fase VIII cerrada técnicamente; B41.0 aceptado formalmente; Fase IX abierta · **Fase:** B3; Fase VII; Fase VIII; Fase IX · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033; DEC-B39-001; DEC-B40-001; DEC-B41-001
 **Decisiones:** ADR-001 a ADR-008; P-B35-01 a P-B35-23; DEC-B39-001; DEC-B40-001; DEC-B41-001
 
 ## 1. Alcance
@@ -106,7 +106,7 @@ La Fase IX se formaliza en `docs/02-arquitectura/arquitectura-fase-IX.md`, `docs
 
 Comprende seis bloques: B41 gestión de proyectos, B42 dimensionamiento, B43 aplicaciones industriales, B44 sintonización automática, B45 secuencias SFC/GRAFCET y B46 puesta en marcha virtual. Los servicios de ingeniería residen en L3/L4 y no forman parte del lazo determinista. El runtime de secuencia (B45) es la única incorporación prevista a L2 y se ejecuta por la vía B16/B15. La sintonización no aplica parámetros directamente: propone y sigue B17. La puesta en marcha es virtual; la validación física requiere autorización separada.
 
-**B41.0 queda completado técnicamente y pendiente de aceptación formal; B41.1–B46.4 no están iniciados.** La Fase IX no modifica las aceptaciones de B1–B40 ni declara seguridad, PL/SIL o aptitud industrial.
+**B41.0 queda aceptado formalmente; B41.1–B46.4 autorizados.** La Fase IX no modifica las aceptaciones de B1–B40 ni declara seguridad, PL/SIL o aptitud industrial.
 
 ## 10. Historial
 

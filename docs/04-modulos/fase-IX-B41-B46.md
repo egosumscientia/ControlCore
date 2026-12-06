@@ -4,7 +4,7 @@
 **Empresa:** makeAutomatic
 **Documento:** Especificaciones funcionales de gestión de proyectos, dimensionamiento, aplicaciones, sintonización, secuencias y puesta en marcha virtual
 **Versión:** 1.0
-**Estado:** Completado técnicamente — B41.0; B41.1–B46.4 no iniciados; pendiente de aceptación formal
+**Estado:** B41.0 aceptado formalmente; B41.1–B46.4 autorizados y en ejecución
 **Fase:** Fase IX
 **Bloque:** B41.0 — exclusivamente documental y arquitectónico
 **Fecha:** 2026-12-06

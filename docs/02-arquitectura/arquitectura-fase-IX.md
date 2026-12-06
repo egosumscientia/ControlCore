@@ -61,7 +61,7 @@ Se consultaron en modo de solo lectura, en directorios separados y sin modificar
 |---|---|---|
 | FactoryTwin | `main` | `8dfcb961c22fffa1cc6a8b27775c72cd6b084987` |
 | SmartEnergy | `main` | `55674f45cb55b8061ebf8bbc4717a07f15baef0d` |
-| SmartEnergy-SimEnergy (SimEnergy) | `feature/SimEnergy` | `77f3ce54592a404bfd86766017ea8f773bb9da10` |
+| SmartEnergy (SimEnergy) | `feature/SimEnergy` | `77f3ce54592a404bfd86766017ea8f773bb9da10` |
 | ControlTextile | `main` | `4a13c697fd22c22b4bf126a0d85253fd1abf6836` |
 
 La evaluación concluye que **no existe un módulo directamente importable**: los modelos de datos, el vocabulario, la autenticación y la persistencia pertenecen a otros productos. Lo reutilizable es código de infraestructura y patrones de contrato, revisión, simulación, escenarios, comparación y evidencia, adaptados a los contratos de ControlCore.

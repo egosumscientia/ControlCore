@@ -1,6 +1,6 @@
 # DEC-B41-001 — Arquitectura integral de la Fase IX
 
-**Fecha:** 2026-12-06 · **Bloque:** B41.0 · **Estado:** **B41.0 completado técnicamente; Fase IX abierta; B41.1–B46.4 no iniciados; pendiente de aceptación formal** · **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic
+**Fecha:** 2026-12-06 · **Bloque:** B41.0 · **Estado:** **B41.0 aceptado formalmente el 2026-12-06 por autorización del responsable; corrección documental de procedencia SimEnergy; Fase IX abierta; B41.1–B46.4 autorizados y en ejecución** · **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic
 
 ## 1. Contexto
 
@@ -44,7 +44,7 @@ La reutilización efectiva de patrimonio propio de makeAutomatic es la estrategi
 
 ## 4. Consecuencias
 
-- **B41.0 queda completado técnicamente el 2026-12-06, pendiente de aceptación formal.** Cumple los criterios documentales: arquitectura, contratos, especificaciones, requisitos, reutilización, validación, decisión, plan maestro y actualización de arquitecturas.
+- **B41.0 queda aceptado formalmente el 2026-12-06 por autorización expresa del responsable del proyecto.** Cumple los criterios documentales: arquitectura, contratos, especificaciones, requisitos, reutilización, validación, decisión, plan maestro y actualización de arquitecturas.
 - **La Fase IX queda abierta.** B41.1–B46.4 no se autorizan hasta aceptación formal y autorización expresa.
 - No se reabren B1–B40 ni se alteran sus aceptaciones. B39.1–B39.7 y B40.0–B40.6 conservan su estado de completados técnicamente, pendientes de aceptación formal.
 - No se modifica la línea base de requisitos B2; los 72 requisitos derivados se registran en la especificación y requieren incorporación formal si se aprueban.
@@ -64,7 +64,7 @@ Registro interno de trazabilidad. Los nombres, rutas y checksums de esta secció
 |---|---|---|---|
 | FactoryTwin | `main` | `8dfcb961c22fffa1cc6a8b27775c72cd6b084987` | Máquina de estados, línea, flujo, escenarios, comparación, configuración, PLC virtual, autorización |
 | SmartEnergy | `main` | `55674f45cb55b8061ebf8bbc4717a07f15baef0d` | Identidad de medida, incertidumbre, evidencia, catálogo de cálculos |
-| SmartEnergy-SimEnergy | `feature/SimEnergy` | `77f3ce54592a404bfd86766017ea8f773bb9da10` | Proyecto/revisión/bundle, ejecución determinista, modelos, solver, escenarios |
+| SmartEnergy | `feature/SimEnergy` | `77f3ce54592a404bfd86766017ea8f773bb9da10` | Proyecto/revisión/bundle, ejecución determinista, modelos, solver, escenarios |
 | ControlTextile | `main` | `4a13c697fd22c22b4bf126a0d85253fd1abf6836` | Inventario, incorporación, evidencia operativa, persistencia |
 
 La matriz completa con cada ruta, SHA-256, capacidad, clase, adaptación y etapa está en `docs/02-arquitectura/matriz-reutilizacion-fase-IX.md`. Los checksums no son de una copia adaptada; identifican el contenido consultado.
@@ -90,7 +90,7 @@ La matriz completa con cada ruta, SHA-256, capacidad, clase, adaptación y etapa
 
 ## 7. Cierre
 
-- **B41.0 completado técnicamente el 2026-12-06, pendiente de aceptación formal.** No se atribuye aceptación formal al responsable del proyecto.
+- **B41.0 aceptado formalmente el 2026-12-06.** La aceptación fue otorgada por autorización expresa del responsable del proyecto en el mandato de implementación B41.1–B46.4.
 - **B41.1–B46.4 no iniciados.** No se inicia ningún desarrollo posterior a B41.0 sin autorización expresa.
 - La aceptación de B41.0, cuando ocurra, no autoriza actividades físicas ni declara seguridad, PL/SIL o aptitud industrial.
 - Las modificaciones de la Fase IX pertenecen exclusivamente a ControlCore. Los repositorios de origen no fueron modificados.
