@@ -73,8 +73,10 @@ CREATE TABLE IF NOT EXISTS engineering_document (
     bytes BIGINT NOT NULL CHECK (bytes >= 0),
     media_type TEXT NOT NULL DEFAULT 'application/octet-stream',
     name TEXT NOT NULL DEFAULT '',
+    content BYTEA,
     PRIMARY KEY (project_id, document_id, revision)
 );
+ALTER TABLE engineering_document ADD COLUMN IF NOT EXISTS content BYTEA;
 CREATE TABLE IF NOT EXISTS engineering_permission (
     project_id TEXT NOT NULL,
     subject TEXT NOT NULL,
@@ -252,8 +254,26 @@ class InMemoryEngineeringStore:
             previous = row["entry_hash"]
         return True
 
-    def add_document(self, project_id: str, document: dict[str, Any]) -> None:
-        self.documents.append({"project_id": project_id, **document})
+    def add_document(self, project_id: str, document: dict[str, Any], content: bytes | None = None) -> None:
+        previous = next(
+            (item for item in reversed(self.documents)
+             if item["project_id"] == project_id and item["document_id"] == document["document_id"]),
+            None,
+        )
+        stored_content = content if content is not None else (previous or {}).get("content")
+        entry = {"project_id": project_id, **document, "content": stored_content}
+        self.documents = [
+            item for item in self.documents
+            if not (item["project_id"] == project_id and item["document_id"] == document["document_id"])
+        ]
+        self.documents.append(entry)
+
+    def get_document(self, project_id: str, document_id: str) -> dict[str, Any] | None:
+        return next(
+            (item for item in reversed(self.documents)
+             if item["project_id"] == project_id and item["document_id"] == document_id),
+            None,
+        )
 
     def set_permissions(self, project_id: str, permissions: list[dict[str, Any]], actor: str) -> None:
         self.permissions[project_id] = {item["subject"]: list(item["capabilities"]) for item in permissions}
@@ -465,16 +485,31 @@ class PostgresEngineeringStore:
             previous = row["entry_hash"]
         return True
 
-    def add_document(self, project_id: str, document: dict[str, Any]) -> None:
+    def add_document(self, project_id: str, document: dict[str, Any], content: bytes | None = None) -> None:
         with self._connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
-                    """INSERT INTO engineering_document (project_id, document_id, revision, sha256, bytes, media_type, name)
-                    VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (project_id, document_id, revision)
-                    DO UPDATE SET sha256=EXCLUDED.sha256, bytes=EXCLUDED.bytes, media_type=EXCLUDED.media_type, name=EXCLUDED.name""",
-                    (project_id, document["document_id"], int(document.get("revision", 1)), document["sha256"], int(document["bytes"]), document.get("media_type", "application/octet-stream"), document.get("name", "")),
+                    """INSERT INTO engineering_document (project_id, document_id, revision, sha256, bytes, media_type, name, content)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (project_id, document_id, revision)
+                    DO UPDATE SET sha256=EXCLUDED.sha256, bytes=EXCLUDED.bytes, media_type=EXCLUDED.media_type,
+                                  name=EXCLUDED.name, content=COALESCE(EXCLUDED.content, engineering_document.content)""",
+                    (project_id, document["document_id"], int(document.get("revision", 1)), document["sha256"], int(document["bytes"]), document.get("media_type", "application/octet-stream"), document.get("name", ""), content),
                 )
             connection.commit()
+
+    def get_document(self, project_id: str, document_id: str) -> dict[str, Any] | None:
+        with self._connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """SELECT document_id, revision, sha256, bytes, media_type, name, content
+                    FROM engineering_document WHERE project_id=%s AND document_id=%s
+                    ORDER BY revision DESC LIMIT 1""", (project_id, document_id),
+                )
+                row = cursor.fetchone()
+        if row is None:
+            return None
+        return {"document_id": row[0], "revision": row[1], "sha256": row[2], "bytes": row[3],
+                "media_type": row[4], "name": row[5], "content": bytes(row[6]) if row[6] is not None else None}
 
     def set_permissions(self, project_id: str, permissions: list[dict[str, Any]], actor: str) -> None:
         with self._connect() as connection:

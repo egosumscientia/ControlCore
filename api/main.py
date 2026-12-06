@@ -1504,6 +1504,16 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
     ) -> dict[str, Any]:
         return current_service(request).engineering.traceability(project_id, role=session["role"])
 
+    @app.post("/api/v1/engineering/projects/{project_id}/report")
+    def engineering_project_report(
+        project_id: str,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.engineering_report(
+            project_id, actor=session["username"], role=session["role"]
+        )
+
     @app.post("/api/v1/engineering/projects/{project_id}/documents")
     def engineering_project_document(
         project_id: str,
@@ -1513,6 +1523,17 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
     ) -> dict[str, Any]:
         return current_service(request).engineering.add_document(
             project_id, payload.document, actor=session["username"], role=session["role"]
+        )
+
+    @app.get("/api/v1/engineering/projects/{project_id}/documents/{document_id}")
+    def engineering_project_document_get(
+        project_id: str,
+        document_id: str,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.get_document(
+            project_id, document_id, role=session["role"], subject=session["username"]
         )
 
     @app.put("/api/v1/engineering/projects/{project_id}/permissions")

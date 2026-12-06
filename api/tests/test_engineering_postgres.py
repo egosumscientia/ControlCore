@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import base64
+import hashlib
 import os
 
 import pytest
@@ -52,6 +54,29 @@ def test_engineering_real_postgres_b41_to_b46_and_b17_apply():
         assert verified.status_code == 200
         assert verified.json()["valid"] is True
 
+        content = b"memoria tecnica persistida"
+        digest = "sha256:" + hashlib.sha256(content).hexdigest()
+        document = {
+            "document_id": "doc-pg", "name": "Memoria", "sha256": digest,
+            "bytes": len(content), "revision": 1, "media_type": "text/plain",
+            "content_base64": base64.b64encode(content).decode("ascii"),
+        }
+        added = client.post("/api/v1/engineering/projects/prj-line-1/documents", json={"document": document}, headers=headers(technician))
+        assert added.status_code == 200, added.text
+
+        second = project_document()
+        second["project"]["project_id"] = "prj-line-2"
+        second["record_id"] = "prj-line-2"
+        second["project"]["code"] = "LINEA-02"
+        second["project"]["name"] = "Segundo proyecto"
+        second_project = client.post("/api/v1/engineering/projects", json={"document": second, "references": references()}, headers=headers(technician))
+        assert second_project.status_code == 201, second_project.text
+        second_study = sizing_study()
+        second_study["study_id"] = "siz-002"
+        second_study["project_id"] = "prj-line-2"
+        second_sizing = client.post("/api/v1/engineering/sizing", json={"study": second_study, "inputs": sizing_inputs()}, headers=headers(technician))
+        assert second_sizing.status_code == 201, second_sizing.text
+
         sizing = client.post("/api/v1/engineering/sizing", json={"study": sizing_study(), "inputs": sizing_inputs()}, headers=headers(technician))
         assert sizing.status_code == 201, sizing.text
         application = client.post("/api/v1/engineering/applications", json=application_payload("conveyor"), headers=headers(technician))
@@ -89,6 +114,11 @@ def test_engineering_real_postgres_b41_to_b46_and_b17_apply():
         assert executed.json()["verdict"]["status"] == "pass"
         report = client.post(f"/api/v1/engineering/commissioning/runs/{executed.json()['run_id']}/report", headers=headers(technician))
         assert report.status_code == 200, report.text
+        first_trace = client.get("/api/v1/engineering/projects/prj-line-1/traceability", headers=headers(technician)).json()
+        second_trace = client.get("/api/v1/engineering/projects/prj-line-2/traceability", headers=headers(technician)).json()
+        assert len(first_trace["artifacts"]) == 5
+        assert len(second_trace["artifacts"]) == 1
+        assert {item["id"] for item in first_trace["artifacts"]}.isdisjoint({item["id"] for item in second_trace["artifacts"]})
 
         with psycopg.connect(PG_URI) as connection:
             with connection.cursor() as cursor:
@@ -99,3 +129,19 @@ def test_engineering_real_postgres_b41_to_b46_and_b17_apply():
                 assert cursor.fetchone()[0] >= 1
                 cursor.execute("SELECT count(*) FROM engineering_revision WHERE record_type='commissioning_run'")
                 assert cursor.fetchone()[0] >= 1
+                cursor.execute("SELECT count(*) FROM engineering_project")
+                assert cursor.fetchone()[0] == 2
+
+    restarted = RuntimeService(autostep=False)
+    assert restarted.db_available and restarted.engineering.persistent
+    app2 = create_app(restarted)
+    with TestClient(app2) as client2:
+        token = login(client2, "admin")
+        recovered = client2.get("/api/v1/engineering/projects/prj-line-1", headers=headers(token))
+        assert recovered.status_code == 200, recovered.text
+        assert recovered.json()["document"]["project"]["name"] == "Persistido"
+        document = client2.get("/api/v1/engineering/projects/prj-line-1/documents/doc-pg", headers=headers(token))
+        assert document.status_code == 200, document.text
+        assert base64.b64decode(document.json()["content_base64"]) == content
+        projects = client2.get("/api/v1/engineering/projects", headers=headers(token))
+        assert len(projects.json()) == 2

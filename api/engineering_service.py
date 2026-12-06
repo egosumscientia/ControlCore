@@ -318,21 +318,72 @@ class EngineeringService:
         project = seal_document(project)
         validate_project(project)
         record = self.store.create("project", project, actor)
+        allowed = {"sizing", "application", "tuning", "sequence", "commissioning"}
         for artifact in artifacts:
             record_type = artifact.get("record_type", "")
             payload = artifact.get("payload")
-            if record_type and isinstance(payload, dict) and self.store.get(record_type, payload.get("record_id", "")) is None:
-                self.store.create(record_type, payload, actor)
+            if record_type not in allowed or not isinstance(payload, dict):
+                raise EngineeringError("PROJECT_BUNDLE_INVALID", "Tipo de artefacto no admitido", status_code=422)
+            if self.store.get(record_type, payload.get("record_id", "")) is not None:
+                raise EngineeringConflict("PROJECT_REFERENCE_DUPLICATE", "Artefacto importado ya existente")
+            block = payload.get("study") or payload.get("application") or payload.get("sequence") or payload.get("protocol") or {}
+            if block.get("project_id") != project["record_id"]:
+                raise EngineeringError("PROJECT_BUNDLE_INVALID", "Artefacto de otro proyecto", status_code=422)
+            if record_type == "sizing":
+                validate_sizing(payload, project=project)
+            elif record_type == "application":
+                validate_application(payload, project=project)
+            elif record_type == "tuning":
+                validate_tuning(payload, project=project)
+            elif record_type == "sequence":
+                validate_sequence(payload)
+            else:
+                validate_protocol(payload)
+            self.store.create(record_type, payload, actor)
         return self._view(record)
 
     def add_document(self, project_id: str, document: dict[str, Any], *, actor: str, role: str) -> dict[str, Any]:
+        import base64
+        import hashlib
         head = self._require(project_id)
         self._authorize(role, "project.write", head["payload"], actor)
+        metadata = json.loads(json.dumps(document, ensure_ascii=False))
+        content_base64 = metadata.pop("content_base64", None)
+        content: bytes | None = None
+        if content_base64 is not None:
+            try:
+                content = base64.b64decode(content_base64, validate=True)
+            except Exception as error:
+                raise EngineeringError("PROJECT_DOCUMENT_INTEGRITY", "Contenido base64 inválido", status_code=422) from error
+            if len(content) > 16 * 1024 * 1024:
+                raise EngineeringError("PROJECT_DOCUMENT_TOO_LARGE", "Documento excede 16 MiB", status_code=413)
+            digest = "sha256:" + hashlib.sha256(content).hexdigest()
+            if metadata.get("sha256") != digest or int(metadata.get("bytes", -1)) != len(content):
+                raise EngineeringError("PROJECT_DOCUMENT_INTEGRITY", "Hash o tamaño no coincide con el contenido", status_code=422)
+            metadata["content_available"] = True
+        else:
+            metadata["content_available"] = bool((self.store.get_document(project_id, metadata.get("document_id", "")) or {}).get("content"))
         payload = json.loads(json.dumps(head["payload"], ensure_ascii=False))
-        docs = [item for item in payload.get("documents", []) if item.get("document_id") != document.get("document_id")]
-        docs.append(document)
+        docs = [item for item in payload.get("documents", []) if item.get("document_id") != metadata.get("document_id")]
+        docs.append(metadata)
         payload["documents"] = docs
-        return self.save_project(project_id, payload, expected_revision=head["revision"], actor=actor, role=role)
+        result = self.save_project(project_id, payload, expected_revision=head["revision"], actor=actor, role=role)
+        self.store.add_document(project_id, metadata, content)
+        return result
+
+    def get_document(self, project_id: str, document_id: str, *, role: str, subject: str = "") -> dict[str, Any]:
+        head = self._require(project_id)
+        self._authorize(role, "project.read", head["payload"], subject)
+        record = self.store.get_document(project_id, document_id)
+        if record is None:
+            raise EngineeringError("PROJECT_REFERENCE_MISSING", "Documento inexistente", status_code=404)
+        content = record.get("content")
+        return {
+            "document_id": record["document_id"], "revision": record["revision"],
+            "sha256": record["sha256"], "bytes": record["bytes"], "media_type": record["media_type"],
+            "name": record["name"], "content_available": content is not None,
+            "content_base64": __import__("base64").b64encode(content).decode("ascii") if content else None,
+        }
 
     def set_permissions(self, project_id: str, permissions: list[dict[str, Any]], *, actor: str, role: str) -> dict[str, Any]:
         self._authorize(role, "project.approve")
@@ -847,6 +898,10 @@ class EngineeringService:
         self._authorize(role, "sequence.execute")
         if record["status"] != "aprobado":
             raise EngineeringError("SEQUENCE_NOT_APPROVED", "La secuencia debe estar aprobada", status_code=409)
+        if self.runtime is not None:
+            state = self.runtime.state()
+            if state.get("protections_clear") is False:
+                raise EngineeringError("SEQUENCE_PROTECTION_BYPASS", "B15 no está libre; no se inicia la secuencia", status_code=409)
         payload = self._compiled_for(sequence_id, record["revision"])
         run_id = f"run-{sequence_id}-{len(self._runtimes()) + 1}"
         runtime = SequenceRuntime(payload["artifact"], run_id=run_id)
@@ -858,11 +913,23 @@ class EngineeringService:
         if runtime is None:
             raise EngineeringError("SEQUENCE_RUN_MISSING", "Ejecución inexistente", status_code=404)
         self._authorize(role, "sequence.execute")
+        protection_trip = bool(payload.get("protection_trip", False))
+        protection_source = "caller"
+        if self.runtime is not None:
+            state = self.runtime.state()
+            actual_trip = (
+                state.get("protections_clear") is False
+                or state.get("state") in {"FAULT", "ESTOP", "EMERGENCY_STOP"}
+            )
+            if actual_trip:
+                protection_trip = True
+                protection_source = "B15"
         result = runtime.scan(
             payload.get("inputs", {}), int(payload.get("now_ms", 0)),
-            protection_trip=bool(payload.get("protection_trip", False)),
+            protection_trip=protection_trip,
             command_channel_enabled=bool(payload.get("command_channel_enabled", True)),
         )
+        result["protection_source"] = protection_source
         return result
 
     def stop_sequence(self, run_id: str, *, actor: str, role: str) -> dict[str, Any]:
@@ -1087,6 +1154,72 @@ class EngineeringService:
         saved = None
         if self.runtime is not None and getattr(self.runtime, "history_store", None) is not None:
             saved = self.runtime.history_store.save_report(document, actor=actor, reason="B46 commissioning")
+        return {"report": document, "saved": saved}
+
+    def engineering_report(self, project_id: str, *, actor: str, role: str) -> dict[str, Any]:
+        self._authorize(role, "project.read")
+        head = self._require(project_id)
+        project = head["payload"]
+        artifacts = self._project_artifacts(project_id)
+        from report_contract import content_hash as report_hash, normalize_template, report_identity, validate_report
+        from datetime import datetime, timezone
+        end = datetime.now(timezone.utc).isoformat()
+        start = project.get("created_at", end)
+        if start >= end:
+            start = end
+        installation = (project.get("installations") or [{}])[0].get("installation_id", "project")
+        scope = {"installation_id": installation}
+        template = normalize_template("escenario")
+        period = {"start": start, "end": end, "timezone": "UTC", "semi_open": True, "granularity": "none", "dst_fold": None}
+        options = {"include_simulated": True}
+        by_type: dict[str, list[dict[str, Any]]] = {key: [] for key in ("sizing", "application", "tuning", "sequence", "commissioning")}
+        for artifact in artifacts:
+            by_type.setdefault(artifact["record_type"], []).append(artifact)
+        sections = []
+        for record_type in by_type:
+            rows = by_type[record_type]
+            approved = sum(1 for row in rows if row["status"] == "aprobado")
+            metrics = [
+                {"metric_id": f"{record_type}_count", "label": f"Artefactos {record_type}", "magnitude": "count", "value": str(len(rows)), "unit": "1", "aggregation": "count", "coverage": "1", "quality": "valida", "data_mode": "simulado", "sources": ["B41–B46"]},
+                {"metric_id": f"{record_type}_approved", "label": f"Aprobados {record_type}", "magnitude": "count", "value": str(approved), "unit": "1", "aggregation": "count", "coverage": "1", "quality": "valida", "data_mode": "simulado", "sources": ["B41–B46"]},
+            ]
+            sections.append({
+                "section_id": f"engineering-{record_type}", "family": "R-SIM-01",
+                "title": f"Ingeniería {record_type}", "status": "completo" if rows else "vacio",
+                "period": period, "scope": scope, "metrics": metrics, "quality": "valida",
+                "provenance": {"sources": ["B41–B46"], "data_modes": ["simulado"]},
+            })
+        total = len(artifacts)
+        approved = sum(1 for row in artifacts if row["status"] == "aprobado")
+        metrics = [
+            {"metric_id": "engineering_artifacts", "label": "Artefactos de ingeniería", "magnitude": "count", "value": str(total), "unit": "1", "aggregation": "count", "coverage": "1", "quality": "valida", "data_mode": "simulado", "sources": ["B41–B46"]},
+            {"metric_id": "engineering_approved", "label": "Artefactos aprobados", "magnitude": "count", "value": str(approved), "unit": "1", "aggregation": "count", "coverage": "1", "quality": "valida", "data_mode": "simulado", "sources": ["B41–B46"]},
+        ]
+        document = {
+            "schema_version": "controlcore.report/1", "report_id": "", "revision": 1,
+            "content_hash": "", "generated_at": end,
+            "generator": {"name": "ControlCore", "version": "0.48.0"},
+            "template": template, "families": ["R-SIM-01"], "scope": scope, "period": period, "options": options,
+            "summary": {"status": "completo" if sections else "vacio", "metrics": metrics, "findings_count": 0, "coverage": "1", "data_modes": {"fisico": 0, "simulado": 1, "desconocido": 0}},
+            "sections": sections or [{
+                "section_id": "engineering-empty", "family": "R-SIM-01", "title": "Sin artefactos",
+                "status": "vacio", "period": period, "scope": scope, "metrics": metrics,
+                "quality": "no_calculable", "provenance": {"sources": ["B41–B46"]},
+            }],
+            "data_quality": {"status": "valida"},
+            "provenance": {"project_id": project_id, "revision": head["revision"], "artifacts": total},
+            "limitations": ["Expediente de ingeniería virtual; no acredita aptitud industrial, conformidad ni validación física."],
+        }
+        document["report_id"] = report_identity(
+            families=document["families"], scope=scope,
+            period={key: period[key] for key in ("start", "end", "timezone", "semi_open", "granularity", "dst_fold")},
+            options=options, template_ref=f"{template['template_id']}@{template['version']}",
+        )
+        document["content_hash"] = report_hash(document)
+        validate_report(document)
+        saved = None
+        if self.runtime is not None and getattr(self.runtime, "history_store", None) is not None:
+            saved = self.runtime.history_store.save_report(document, actor=actor, reason="B41–B46 engineering dossier")
         return {"report": document, "saved": saved}
 
     def _project_artifacts(self, project_id: str) -> list[dict[str, Any]]:

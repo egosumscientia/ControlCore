@@ -375,3 +375,27 @@ def test_bundle_clone_archive_and_import_are_deterministic(client, app):
     )
     assert rejected.status_code == 422
     assert rejected.json()["error"]["code"] == "PROJECT_BUNDLE_INTEGRITY"
+
+
+def test_document_content_is_persisted_and_hash_verified(client):
+    import hashlib
+    technician = login(client, "technician")
+    _create(client, technician)
+    content = b"memoria tecnica de auditoria"
+    digest = "sha256:" + hashlib.sha256(content).hexdigest()
+    document = {
+        "document_id": "doc-content", "name": "Memoria", "sha256": digest,
+        "bytes": len(content), "revision": 1, "media_type": "text/plain",
+        "content_base64": base64.b64encode(content).decode("ascii"),
+    }
+    added = client.post("/api/v1/engineering/projects/prj-line-1/documents", json={"document": document}, headers=headers(technician))
+    assert added.status_code == 200, added.text
+    fetched = client.get("/api/v1/engineering/projects/prj-line-1/documents/doc-content", headers=headers(technician))
+    assert fetched.status_code == 200, fetched.text
+    assert base64.b64decode(fetched.json()["content_base64"]) == content
+    assert fetched.json()["content_available"] is True
+
+    tampered = {**document, "document_id": "doc-bad", "content_base64": base64.b64encode(b"otro").decode("ascii")}
+    rejected = client.post("/api/v1/engineering/projects/prj-line-1/documents", json={"document": tampered}, headers=headers(technician))
+    assert rejected.status_code == 422
+    assert rejected.json()["error"]["code"] == "PROJECT_DOCUMENT_INTEGRITY"
