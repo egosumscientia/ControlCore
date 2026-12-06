@@ -4,9 +4,9 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Plan maestro de desarrollo
-**Versión:** 0.30
-**Estado:** Aprobado — B2–B5 cerrados; B6–B21 y B33–B38 virtuales completados; Fase III-B cerrada en alcance virtual; B22 v0.3 aprobado; alcances software B24/B25/B27 completados y verificados en host; **firmware ESP32-S3 compilado y enlazado con ESP-IDF v5.4.5**; SCL bloqueado por herramienta propietaria; alcances físicos de B24/B25/B27 y B23/B26 suspendidos; B28–B32 suspendidos
-**Fase:** Fase III-B cerrada en alcance virtual (DEC-B21-002); Fase III-C software cerrada (DEC-B24-001); Fase IV física — B22 aprobado, B23/B26 suspendidos, alcances físicos de B24/B25/B27 pendientes
+**Versión:** 0.31
+**Estado:** Aprobado — B2–B5 cerrados; B6–B21 y B33–B38 virtuales completados; Fase III-B cerrada en alcance virtual; B22 v0.3 aprobado; alcances software B24/B25/B27 completados y verificados en host; **firmware ESP32-S3 compilado y enlazado con ESP-IDF v5.4.5**; SCL bloqueado por herramienta propietaria; alcances físicos de B24/B25/B27 y B23/B26 suspendidos; B28–B32 suspendidos; **B39.0 completado técnicamente, pendiente de aceptación formal; B39.1–B39.7 propuestos y no autorizados**
+**Fase:** Fase III-B cerrada en alcance virtual (DEC-B21-002); Fase III-C software cerrada (DEC-B24-001); Fase IV física — B22 aprobado, B23/B26 suspendidos, alcances físicos de B24/B25/B27 pendientes; Fase VII — arquitectura espacial 2D abierta en alcance documental (B39.0)
 **Fecha de aprobación:** 2026-12-06
 **Fecha de actualización:** 2026-12-06
 **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic
@@ -15,7 +15,7 @@
 
 ## 1. Propósito
 
-Este documento formaliza el plan maestro de desarrollo aprobado por el responsable del proyecto. Define las fases, los bloques B1–B38, su objetivo, dependencias, entregable y criterio de cierre.
+Este documento formaliza el plan maestro de desarrollo aprobado por el responsable del proyecto. Define las fases, los bloques B1–B39, su objetivo, dependencias, entregable y criterio de cierre.
 
 El plan ordena el trabajo sin seleccionar tecnologías ni autorizar implementación o pruebas físicas.
 
@@ -23,10 +23,10 @@ El plan ordena el trabajo sin seleccionar tecnologías ni autorizar implementaci
 
 El plan comprende:
 
-1. Las seis fases y los 38 bloques de desarrollo.
+1. Las siete fases y los 46 bloques de desarrollo (B1–B38 y B39.0–B39.7).
 2. Las reglas de dependencia y concurrencia.
 3. La integración de las dependencias técnicas G1–G9 de B2–B5.
-4. El estado de avance de B1 y B2.
+4. El estado de avance de B1–B39.0.
 
 El plan no sustituye los requisitos, la arquitectura, el análisis de riesgos, la estrategia de validación ni las decisiones técnicas. No selecciona componentes, protocolos, herramientas ni plataformas. No autoriza energización, pruebas físicas ni implementación.
 
@@ -166,6 +166,23 @@ B29 puede iniciarse en paralelo con B28 cuando B2 y B5 estén suficientemente de
 
 B33–B36 pueden ejecutarse en paralelo. B37 requiere las familias que coordine. El **alcance virtual** de B33–B38 depende de B14–B20 y se ejecuta antes de B22; B21 es la validación final de todas las capacidades virtuales y no es un prerrequisito de B33–B38. La **integración física** de esos bloques continúa dependiendo de B32 y permanece pendiente.
 
+### 4.7. Fase VII — Estación espacial 2D
+
+La Fase VII incorpora una estación espacial 2D interactiva para representar, generar y editar instalaciones, edificios, plantas y estaciones industriales, y para vincular su representación con la topología funcional, la simulación y el control existentes. **No reabre B1–B38, no modifica sus aceptaciones y no autoriza actividades físicas.** Su alcance es virtual y documental; la estación no sustituye la validación física ni constituye una protección de seguridad.
+
+| Bloque | Objetivo | Dependencias | Entregable | Criterio de cierre | Estado |
+|---|---|---|---|---|---|
+| B39.0 | Arquitectura y especificación de la estación espacial 2D. | B3; B4; B7; B19; B20; B22; B33–B38 | Arquitectura, contratos `controlcore.spatial/1`, `controlcore.scene/1`, `controlcore.symbols/1` y `controlcore.spatial.bundle/1`, matriz de requisitos y criterios por etapa. | Coherencia documental, trazabilidad y separación geometría/topología/simulación/control verificadas por inspección; sin código funcional. | **Completado técnicamente — pendiente de aceptación formal (DEC-B39-001)** |
+| B39.1 | Componente gráfico autónomo `ControlCoreSpatial2D` en React/TypeScript. | B39.0; B20 | Componente de representación, navegación, selección y capas con renderizador desacoplado. | Presupuestos de renderizado, navegación y selección superados en escenas de referencia; pruebas unitarias y de componente. | Propuesto — no autorizado |
+| B39.2 | Modelo espacial y catálogo de símbolos y equipos. | B39.0; B7; B22 | Validadores de escena y símbolos; catálogo de siete familias, dieciséis variantes, accionamientos, fuentes, sensores, controladores, cargas y protecciones. | Round-trip y validación estructural sin pérdida; cobertura 7/16 y conexiones eléctricas, mecánicas y de comunicación. | Propuesto — no autorizado |
+| B39.3 | Estación gráfica y editor interactivo. | B39.1; B39.2 | Editor con movimiento, rotación, alineación, snapping, capas, escalas, LOD y deshacer/rehacer. | Operaciones de edición, límites de deshacer/rehacer y accesibilidad verificados; topología funcional invariante ante edición geométrica. | Propuesto — no autorizado |
+| B39.4 | Equipamiento y conectividad funcional. | B39.2; B39.3 | Vinculación de puertos, redes eléctricas, acoplamientos mecánicos y enlaces de comunicación con la topología funcional. | Integridad referencial y de redes; ninguna conexión implícita ni mutación de topología por geometría. | Propuesto — no autorizado |
+| B39.5 | Dinámica, simulación y control. | B39.3; B39.4; B14–B21; B33–B38 | Enlace de magnitudes, estados, alarmas, protecciones, algoritmos, cargas, perturbaciones y fallas; escenarios, multieje y arquitecturas ESP32/PLC/híbridas. | Actualización observable, respuesta segura, escenarios reproducibles y ausencia de vía de mando que eluda B16/B15. | Propuesto — no autorizado |
+| B39.6 | Persistencia e interoperabilidad. | B39.2; B39.4; B17; B18; B20 | Esquema PostgreSQL, revisiones inmutables, integridad SHA-256, importación/exportación `controlcore.spatial.bundle/1`. | Concurrencia optimista, rollback, validación atómica y exportación determinista verificados. | Propuesto — no autorizado |
+| B39.7 | Validación y aceptación integral. | B39.1–B39.6 | Matriz de requisitos, evidencia de rendimiento, escenarios reproducibles y aceptación por etapa. | Todos los criterios cuantificables superados o desviaciones registradas; límites físicos separados. | Propuesto — no autorizado |
+
+B39.0 es exclusivamente documental y arquitectónico. B39.1 se inicia solo con autorización expresa. B39.1–B39.7 se ejecutan en alcance virtual y no requieren hardware, energización ni pruebas físicas. La representación espacial no modifica implícitamente la topología funcional ni el comportamiento físico, y ninguna interacción gráfica sustituye la autorización, el arbitraje ni las protecciones existentes.
+
 ## 5. Ejecución y concurrencia
 
 1. Cada bloque se inicia cuando sus dependencias están cerradas o suficientemente definidas.
@@ -223,6 +240,7 @@ La resolución de cada grupo se registra como decisión aprobada antes de cerrar
 - **Fase III-B — Cerrada en alcance virtual (DEC-B21-002):** B33–B38 completaron su alcance virtual; microstepping de 2 fases, precisión ≤5 % en régimen estacionario con transitorios acotados y asentados, PROFINET (IO, DCP, GSDML, diagnóstico, watchdog, RT/IRT temporal) y OPC UA (sesiones, roles, suscripciones, eventos, métodos; cifrado Basic256Sha256 mediante asyncua en la capa API) verificados. B22 fue posteriormente aprobado v0.3; B23, B26 y los alcances físicos de B24/B25/B27 permanecen suspendidos; validación física pendiente.
 - **Fase III-C — Software B24/B25/B27 (DEC-B24-001):** firmware portable y adaptadores host/ESP32/SCL implementados; integración con el banco virtual mediante frontera HIL; robustez medida en host (0 asignaciones en control, 600 000 ciclos/10 min virtuales, ≈30,2 ns/ciclo host). **ESP32-S3 compilado y enlazado con ESP-IDF v5.4.5 (imagen 679 248 B); SCL bloqueado por TIA Portal propietario.** Sin flasheo, energización, HIL real, WCET, jitter ni validación física.
 - **B22 — Aprobado v0.3 (mandato 2026-12-06):** catálogo de equipos que ControlCore puede operar para las siete familias y 16 variantes; requisitos eléctricos/térmicos/mecánicos/de sensado/comunicaciones; separación de componentes propios, externos comunes y externos específicos; validación modular M0 HIL, M1 potencia LV, M2 potencia HV con máquinas externas, M3 comunicaciones compartidas, M4 EMC/seguridad acreditados y M5 piloto; plataformas ESP32-S3/S7-1200 G2 y arquitecturas A/B/C conservadas. BOM de validación: bienes base USD 8.740, condicionales USD 4.200 y servicios externos USD 10.000 (estimación ±30 %); no se compran por defecto dinamómetro, instrumentación, máquinas AC, PLC/HMI ni laboratorio EMC. **Aprobada; la aprobación no autoriza compras, energización, pruebas físicas ni inicio de B23.**
+- **B39.0 — Completado técnicamente, pendiente de aceptación formal (DEC-B39-001):** arquitectura y especificación de la estación espacial 2D; separación entre geometría, topología funcional, simulación y control; contratos `controlcore.spatial/1`, `controlcore.scene/1`, `controlcore.symbols/1` y `controlcore.spatial.bundle/1`; componente `ControlCoreSpatial2D`; catálogo de siete familias, 16 variantes y equipos asociados; navegación, edición, capas, escalas, LOD y deshacer/rehacer; integración dinámica con magnitudes, estados, alarmas, protecciones y escenarios; persistencia PostgreSQL con revisiones e integridad; matriz de requisitos derivados y criterios cuantificables por etapa. **Sin código funcional, sin actividades físicas y sin autorización de B39.1.** La aceptación formal queda pendiente.
 
 El cierre de B2–B5 es documental. No autoriza implementación, energización ni pruebas físicas. Se conservan pendientes de hardware (B22), cobertura diagnóstica, PL/SIL, evaluación de riesgos y validación física.
 
@@ -249,6 +267,9 @@ Las pruebas virtuales se registran como evidencia de simulación; las pruebas f�
 - `docs/06-decisiones/decisiones-tecnicas-pendientes.md`
 - `docs/06-decisiones/registro-decisiones.md`
 - `docs/02-arquitectura/arquitectura-general.md`
+- `docs/02-arquitectura/arquitectura-espacial-2d-B39.md`
+- `docs/02-arquitectura/contratos-espaciales-B39.md`
+- `docs/06-decisiones/decision-B39-001-arquitectura-espacial.md`
 - `docs/04-modulos/diseno-tecnico.md`
 - `docs/05-validacion/estrategia-pruebas.md`
 - `docs/07-roadmap/plan-maestro.md`
@@ -286,3 +307,4 @@ Las pruebas virtuales se registran como evidencia de simulación; las pruebas f�
 - **0.28 — 2026-12-06 — Reformulación B22:** B22 deja de proponer un laboratorio completo y pasa a catálogo operativo de equipos para las siete familias y 16 variantes, requisitos de compatibilidad, componentes propios/externos y validación modular HIL/bancos compartidos/instalaciones externas; BOM exclusiva de adquisiciones justificadas (bienes base, condicionales y servicios). B22 pendiente de aprobación; B23–B32 suspendidos; sin compras, energización ni pruebas físicas.
 - **0.29 — 2026-12-06 — Cierre software B24/B25/B27 (DEC-B24-001):** B22 v0.3 aprobado; firmware portable sobre núcleo C++20, adaptadores HAL host/ESP32/SCL, persistencia de doble ranura y watchdog; frontera HIL y enlace de dispositivo; equivalencia con la plataforma virtual y cobertura de 7 familias/16 variantes; robustez host con 0 asignaciones, 600 000 ciclos y corrección demostrada de la parada externa; 22 casos/296 comprobaciones nuevas; ESP-IDF y SCL no compilados por ausencia de herramientas; alcances físicos y B23/B26/B28–B32 suspendidos.
 - **0.30 — 2026-12-06 — Compilación objetivo B24:** firmware ESP32-S3 compilado y enlazado con ESP-IDF v5.4.5 y xtensa-esp-elf-gcc 14.2.0; corregidos dos errores demostrados (`mcpwm_cmpr_handle_t` y conversión explícita a `double`); artefactos `controlcore_esp32s3.bin` (679 248 B) y `.elf`; SCL bloqueado por ausencia de TIA Portal licenciado en macOS arm64; sin flasheo, energización ni validación física.
+- **0.31 — 2026-12-06 — B39.0 arquitectura espacial 2D:** nueva Fase VII con B39.0–B39.7; B39.0 completado técnicamente y pendiente de aceptación formal; arquitectura de estación espacial 2D, estrategia de reutilización autónoma, separación geometría/topología/simulación/control, cuatro contratos versionados, componente React/TypeScript, catálogo 7 familias/16 variantes, conectividad, dinámica, escenarios, persistencia PostgreSQL, presupuestos de rendimiento y matriz de requisitos derivados. B1–B38 conservan sus aceptaciones; B39.1–B39.7 no autorizados; sin código funcional ni actividades físicas.

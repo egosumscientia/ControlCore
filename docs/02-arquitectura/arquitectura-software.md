@@ -1,6 +1,6 @@
 # Arquitectura de software — ControlCore
 
-**Versión:** 1.0 · **Estado:** Aprobado — línea base de arquitectura · **Fase:** B3 · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033
+**Versión:** 1.1 · **Estado:** Aprobado — línea base de arquitectura; B39.0 documental pendiente de aceptación formal · **Fase:** B3; Fase VII (B39.0) · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033; DEC-B39-001 pendiente
 **Decisiones:** ADR-001; ADR-002; ADR-006; ADR-007; P-B35-14 a P-B35-20
 
 ## 1. Procesos
@@ -10,6 +10,7 @@
 | `core` | C++20 | Núcleo y bindings |
 | `api` | Python/FastAPI | REST/WS, autenticación, persistencia |
 | `ui` | React/TypeScript | Operación, configuración, diagnóstico |
+| `ui/spatial` (B39) | React/TypeScript | Estación espacial 2D: representación, edición y vínculos declarativos; sin control directo |
 | `emulator` | C++20 | Planta y periféricos emulados |
 | `db` | PostgreSQL | Configuración, auditoría, eventos, resultados (servidor local) |
 
@@ -17,9 +18,9 @@ Integración en proceso (pybind11) o separada por contrato local. Modo por defec
 
 ## 2. Dependencias
 
-`UI → API → núcleo`; `API → PostgreSQL`; `núcleo → HAL → dispositivos/emulador`; `emulador → HAL emulada`.
+`UI → API → núcleo`; `API → PostgreSQL`; `núcleo → HAL → dispositivos/emulador`; `emulador → HAL emulada`; `UI espacial → UI → API → núcleo`.
 
-La UI no accede a la base de datos ni al núcleo. La API no implementa control. El núcleo no accede a PostgreSQL ni a red y opera sin base de datos. El emulador no depende del núcleo. Sin nube ni IA.
+La UI no accede a la base de datos ni al núcleo. La estación espacial no accede directamente a la API, a PostgreSQL ni al núcleo: recibe datos y emite intenciones a través del host de la UI. La API no implementa control. El núcleo no accede a PostgreSQL ni a red, no conoce escenas ni símbolos y opera sin base de datos. El emulador no depende del núcleo. Sin nube ni IA.
 
 ## 3. Servicio y seguridad
 
@@ -39,7 +40,13 @@ Unidad, contrato, integración, determinismo, UI y extremo a extremo; GoogleTest
 
 Integración por defecto, autenticación (P-B35-16), política de retención de la API (P-B35-15), despliegue y respaldo de PostgreSQL de producción (P-B35-19), latencias (P-B35-18).
 
-## 7. Historial
+## 7. Estación espacial 2D (B39.0)
+
+La estación espacial 2D se formaliza en `docs/02-arquitectura/arquitectura-espacial-2d-B39.md` y `docs/02-arquitectura/contratos-espaciales-B39.md`. Se separa en cuatro capas: geometría (`controlcore.spatial/1`), topología funcional (referencias, sin duplicación), simulación (B6–B12/B33–B38) y control (B13–B21). La escena resuelta (`controlcore.scene/1`) es derivada y no fuente de verdad; el catálogo (`controlcore.symbols/1`) es declarativo; el bundle (`controlcore.spatial.bundle/1`) es portátil y validado.
+
+El componente `ControlCoreSpatial2D` se integra en React/TypeScript y consume la API existente mediante el host de la UI. La persistencia espacial es propiedad de la API en PostgreSQL, con revisiones inmutables y concurrencia optimista (B39.6). El núcleo C++20 no depende de la estación. **B39.0 es documental; B39.1–B39.7 no están autorizados.**
+
+## 8. Historial
 
 - 0.1 — 2026-12-06 — B3.
 - 0.2 — 2026-12-06 — PostgreSQL; configuración en ranuras del controlador.
@@ -47,3 +54,4 @@ Integración por defecto, autenticación (P-B35-16), política de retención de 
 - 0.4 — 2026-12-06 — B18: eventos y alarmas, PostgreSQL 18.7 real aislado, migraciones 1/2 y reconexión; puertos de persistencia separados del núcleo.
 - 0.5 — 2026-12-06 — B20: API FastAPI y UI React/TypeScript sobre runtime pybind11; autenticación local, sesiones, roles, REST/WS y persistencia PostgreSQL propiedad de la API; laboratorio local y pruebas focalizadas.
 - 0.6 — 2026-12-06 — B21: validación integral virtual, Playwright, persistencia de usuarios/sesiones, autonomía e indisponibilidad PostgreSQL y matriz de cumplimiento; Fase III cerrada en simulación.
+- 0.7 — 2026-12-06 — B39.0: estación espacial 2D documental; componente aislado, contratos espaciales, separación geometría/topología/simulación/control y persistencia propiedad de la API; sin código funcional ni autorización de B39.1.
