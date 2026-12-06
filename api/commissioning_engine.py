@@ -17,6 +17,11 @@ from engineering_contract import EngineeringError, SCHEMA_COMMISSIONING, canonic
 
 MODES = {"virtual"}
 METRICS = {"final_output", "peak_output", "mean_output", "rms_output"}
+CORE_METRICS = {
+    "final_speed_rpm", "peak_speed_rpm", "final_current_a", "peak_current_a",
+    "final_position_rad", "final_bus_voltage_v", "final_motor_temperature_c",
+}
+CORE_QUANTITIES = {"speed_rpm", "current_a", "position_rad", "bus_voltage_v", "motor_temperature_c"}
 VERDICTS = {"pass", "fail", "inconclusive", "not_run"}
 
 
@@ -93,7 +98,7 @@ def validate_protocol(document: dict[str, Any], *, validate_integrity: bool = Tr
                 raise ValueError
         except (InvalidOperation, ValueError, EngineeringError):
             _error("COMMISSIONING_CASE_INVALID", "Tolerancia inválida", f"/cases/{index}/expected/tolerance")
-        if expected.get("metric") not in METRICS:
+        if expected.get("metric") not in METRICS | CORE_METRICS:
             _error("COMMISSIONING_CASE_INVALID", "Métrica no admitida", f"/cases/{index}/expected/metric")
         if not isinstance(case.get("abort_conditions"), list) or not case.get("abort_conditions"):
             _error("COMMISSIONING_CASE_INVALID", "Condiciones de aborto requeridas", f"/cases/{index}/abort_conditions")
@@ -102,7 +107,16 @@ def validate_protocol(document: dict[str, Any], *, validate_integrity: bool = Tr
         simulation = case.get("simulation")
         if not isinstance(simulation, dict):
             _error("COMMISSIONING_CASE_INVALID", "Simulación declarada requerida", f"/cases/{index}/simulation")
-        for key in ("gain", "tau_s", "duration_ms", "sample_period_ms"):
+        if simulation.get("model", "first_order") not in {"first_order", "core_family"}:
+            _error("COMMISSIONING_CASE_INVALID", "Modelo de simulación no admitido", f"/cases/{index}/simulation/model")
+        for key in ("duration_ms", "sample_period_ms"):
+            if key not in simulation:
+                _error("COMMISSIONING_CASE_INVALID", f"Simulación sin {key}", f"/cases/{index}/simulation/{key}")
+        if simulation.get("model", "first_order") == "core_family":
+            if not simulation.get("family") or not simulation.get("variant"):
+                _error("COMMISSIONING_CASE_INVALID", "Familia y variante B7/B9 requeridas", f"/cases/{index}/simulation")
+            continue
+        for key in ("gain", "tau_s"):
             if key not in simulation:
                 _error("COMMISSIONING_CASE_INVALID", f"Simulación sin {key}", f"/cases/{index}/simulation/{key}")
         if _dec(simulation["tau_s"], f"/cases/{index}/simulation/tau_s") <= 0:
@@ -114,8 +128,99 @@ def validate_protocol(document: dict[str, Any], *, validate_integrity: bool = Tr
                 _error("COMMISSIONING_CASE_INVALID", "Falla no admitida", f"/cases/{index}/simulation/faults/{fault_index}/fault")
 
 
+def _run_core_case(case: dict[str, Any], seed: int) -> dict[str, Any]:
+    try:
+        import controlcore_core
+    except ImportError as error:  # pragma: no cover - environment
+        raise EngineeringError("COMMISSIONING_CORE_UNAVAILABLE", "Simulador B7/B9 no disponible") from error
+    simulation = case["simulation"]
+    runtime = controlcore_core.Runtime()
+    selection = runtime.family_select(
+        simulation["family"], simulation["variant"], f"b46-{case['case_id']}", 3,
+        "B46 virtual commissioning", "B46-VIRTUAL",
+    )
+    if selection.get("accepted") == "false" and selection.get("rejection") != "values did not change":
+        _error("COMMISSIONING_CASE_INVALID", f"Familia no seleccionable: {selection.get('rejection')}")
+    commands = sorted(simulation.get("commands", []), key=lambda item: int(item.get("at_ms", 0)))
+    faults = sorted(simulation.get("faults", []), key=lambda item: int(item.get("at_ms", 0)))
+    speed_points = sorted(simulation.get("speed_rpm", []), key=lambda item: int(item.get("at_ms", 0)))
+    torque_points = sorted(simulation.get("torque_nm", []), key=lambda item: int(item.get("at_ms", 0)))
+    duration = int(simulation["duration_ms"])
+    dt = int(simulation["sample_period_ms"])
+    command_index = fault_index = speed_index = torque_index = 0
+    trace = []
+    values: dict[str, list[Decimal]] = {name: [] for name in CORE_QUANTITIES}
+    abort = ""
+    for step in range(0, duration + 1, dt):
+        while command_index < len(commands) and int(commands[command_index].get("at_ms", 0)) <= step:
+            command = commands[command_index]
+            result = runtime.family_command(command.get("type", "enable"), float(command.get("reference_rpm", 0)))
+            if result.get("accepted") != "true":
+                abort = f"command rejected: {command.get('type')}"
+            command_index += 1
+        while speed_index < len(speed_points) and int(speed_points[speed_index].get("at_ms", 0)) <= step:
+            runtime.family_set_speed(float(speed_points[speed_index].get("value", 0)))
+            speed_index += 1
+        while torque_index < len(torque_points) and int(torque_points[torque_index].get("at_ms", 0)) <= step:
+            runtime.family_set_torque(float(torque_points[torque_index].get("value", 0)))
+            torque_index += 1
+        while fault_index < len(faults) and int(faults[fault_index].get("at_ms", 0)) <= step:
+            fault = faults[fault_index]
+            runtime.family_inject_fault(fault["fault"], bool(fault.get("active", True)))
+            fault_index += 1
+        snapshot = runtime.family_snapshot()
+        sample = {"t_ms": step, "state": snapshot.get("state", "")}
+        for name in CORE_QUANTITIES:
+            value = _dec(snapshot.get(name, "0"))
+            values[name].append(value)
+            sample[name] = _fmt(value)
+        sample["protection_trip"] = snapshot.get("protection_trip", "false") == "true"
+        trace.append(sample)
+        runtime.family_advance_ms(dt)
+        for condition in case.get("abort_conditions", []):
+            quantity = condition.get("quantity")
+            if quantity in values and values[quantity] and condition.get("op") == "gt" and values[quantity][-1] > _dec(condition.get("value", "0")):
+                abort = f"abort: {quantity} > {condition.get('value')}"
+    expected = case["expected"]
+    metric = expected["metric"]
+    prefix, quantity = metric.split("_", 1)
+    if quantity not in values:
+        _error("COMMISSIONING_CASE_INVALID", "Métrica sin cantidad asociada", f"/cases/{case['case_id']}/expected/metric")
+    series = values[quantity]
+    if prefix == "peak":
+        value = max(series)
+    else:
+        value = series[-1]
+    expected_value = _dec(expected["value"])
+    tolerance = _dec(expected["tolerance"])
+    if abort:
+        status = "inconclusive"
+    elif abs(value - expected_value) <= tolerance:
+        status = "pass"
+    else:
+        status = "fail"
+    evidence_bytes = canonical_json({"case_id": case["case_id"], "seed": seed, "trace": trace}).encode("utf-8")
+    digest = hashlib.sha256(evidence_bytes).hexdigest()
+    evidence = {
+        "evidence_id": f"ev-{case['case_id']}-{digest[:12]}", "kind": "trace",
+        "ref": f"artifact:sha256:{digest}", "sha256": f"sha256:{digest}",
+        "bytes": len(evidence_bytes), "captured_at": now_iso(),
+        "source": "ControlCore B7/B9 core simulator", "immutable": True,
+    }
+    return {
+        "case_id": case["case_id"], "status": status,
+        "observed": {"value": _fmt(value), "unit": expected["unit"], "data_class": "simulado"},
+        "expected": {"value": _fmt(expected_value), "unit": expected["unit"], "tolerance": _fmt(tolerance)},
+        "deviation": _fmt(value - expected_value), "evidence_refs": [evidence["evidence_id"]],
+        "evidence": evidence, "abort": abort, "data_mode": "simulado",
+        "trace_samples": len(trace), "simulation_model": "core_family",
+    }
+
+
 def _run_case(case: dict[str, Any], seed: int) -> dict[str, Any]:
     simulation = case["simulation"]
+    if simulation.get("model") == "core_family":
+        return _run_core_case(case, seed)
     gain = _dec(simulation["gain"])
     tau = _dec(simulation["tau_s"])
     dt_ms = int(simulation["sample_period_ms"])

@@ -82,6 +82,17 @@ export function TuningPanel({ project }: { project: Project }) {
     finally { setBusy(false); }
   };
 
+  const status = async (target: string) => {
+    if (!selected) return;
+    setBusy(true); setError("");
+    try {
+      const updated = await api.engineeringTuningStatus(selected.record_id, target) as Record<string, any>;
+      setSelected(updated); setResult(updated.document);
+      setMessage(`Estado ${target}.`);
+    } catch (failure) { setError(failure instanceof Error ? failure.message : "Transición rechazada"); }
+    finally { setBusy(false); }
+  };
+
   const apply = async () => {
     if (!selected) { setError("Seleccione un estudio aprobado."); return; }
     setBusy(true); setError(""); setMessage("");
@@ -94,7 +105,7 @@ export function TuningPanel({ project }: { project: Project }) {
   };
 
   return (
-    <section className="panel" style={{ marginTop: 16 }}>
+    <section className="panel" aria-label="Sintonización automática B44" style={{ marginTop: 16 }}>
       <header className="panel-header">
         <div><h3>Sintonización automática B44</h3><p className="muted">Identificación · PI/PID · márgenes · solo propuesta</p></div>
         {result?.results?.margins ? <Badge tone="good">PM {result.results.margins.phase_margin_deg?.value}°</Badge> : null}
@@ -115,6 +126,8 @@ export function TuningPanel({ project }: { project: Project }) {
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
         <button type="button" className="ghost" disabled={busy} onClick={() => void identify()}>Identificar</button>
         <button type="button" disabled={busy} onClick={() => void create()}>Crear y ajustar</button>
+        <button type="button" className="ghost" disabled={busy || !selected} onClick={() => void status("en_revision")}>Revisión</button>
+        <button type="button" className="ghost" disabled={busy || !selected} onClick={() => void status("aprobado")}>Aprobar</button>
         <label>Autorización B17<input value={authorization} onChange={(event) => setAuthorization(event.target.value)} /></label>
         <button type="button" disabled={busy || !selected} onClick={() => void apply()}>Aplicar por B17</button>
       </div>

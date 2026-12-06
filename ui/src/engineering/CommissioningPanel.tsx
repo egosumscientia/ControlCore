@@ -4,22 +4,27 @@ import { Badge, Banner } from "../components";
 
 type Project = { project_id: string; document?: Record<string, any> };
 
-function caseSpec() {
-  return {
-    case_id: "c1", scenario_ref: { kind: "scenario", id: "scn-001", revision: "2" },
-    setup: { initial_output: "0" }, steps: [{ at_ms: 0, input: "1" }],
-    expected: { metric: "final_output", value: "1.0", unit: "1", tolerance: "0.01" },
-    abort_conditions: [{ op: "gt", value: "10" }], evidence_required: ["trace"],
-    simulation: {
-      model: "first_order", gain: "1", tau_s: "0.5", initial_output: "0",
-      sample_period_ms: 10, duration_ms: 4000,
-      inputs: [{ at_ms: 0, value: "1" }], faults: [], noise_sigma: "0",
-    },
-  };
-}
+const emptyCaseTemplate = {
+  case_id: "",
+  scenario_ref: { kind: "scenario", id: "", revision: "1" },
+  setup: {},
+  steps: [],
+  expected: { metric: "final_speed_rpm", value: "200", unit: "rpm", tolerance: "5" },
+  abort_conditions: [{ quantity: "speed_rpm", op: "gt", value: "1000" }],
+  evidence_required: ["trace"],
+  simulation: {
+    model: "core_family", family: "dc", variant: "pmdc",
+    duration_ms: 2000, sample_period_ms: 10,
+    commands: [{ at_ms: 0, type: "enable", reference_rpm: 0 }, { at_ms: 10, type: "start", reference_rpm: 200 }],
+    faults: [], seed: 1,
+  },
+};
 
 export function CommissioningPanel({ project }: { project: Project }) {
   const [protocolId, setProtocolId] = useState(`prt-${project.project_id}`);
+  const [objective, setObjective] = useState("");
+  const [scenarioId, setScenarioId] = useState("");
+  const [casesText, setCasesText] = useState("[]");
   const [seed, setSeed] = useState("7");
   const [protocols, setProtocols] = useState<Array<Record<string, any>>>([]);
   const [selected, setSelected] = useState<Record<string, any> | null>(null);
@@ -41,11 +46,12 @@ export function CommissioningPanel({ project }: { project: Project }) {
       protocol: {
         protocol_id: protocolId, project_id: project.project_id,
         installation_id: doc.installations?.[0]?.installation_id ?? "",
-        objective: "aceptacion_virtual", scope: { asset_ids: doc.assets?.map((asset: any) => asset.asset_id) ?? [], axis_ids: [] },
+        objective: objective || `aceptacion_virtual_${project.project_id}`,
+        scope: { asset_ids: doc.assets?.map((asset: any) => asset.asset_id) ?? [], axis_ids: [] },
         mode: "virtual", safety: "sin_energizacion", roles: ["tecnico", "administrador"], status: "borrador",
       },
       preconditions: [{ kind: "project", record_id: project.project_id }],
-      cases: [caseSpec()],
+      cases: JSON.parse(casesText),
     };
   };
 
@@ -79,10 +85,20 @@ export function CommissioningPanel({ project }: { project: Project }) {
     void mutate(async () => setReport(await api.engineeringCommissioningReport(run.run_id) as Record<string, any>), "Informe B40 generado.");
   };
 
+  const insertCase = () => {
+    if (!scenarioId.trim()) { setError("Indique un escenario B12/B21 antes de insertar el caso."); return; }
+    const parsed = JSON.parse(casesText);
+    const item = JSON.parse(JSON.stringify(emptyCaseTemplate));
+    item.case_id = `c${parsed.length + 1}`;
+    item.scenario_ref.id = scenarioId.trim();
+    parsed.push(item);
+    setCasesText(JSON.stringify(parsed, null, 2));
+  };
+
   return (
-    <section className="panel" style={{ marginTop: 16 }}>
+    <section className="panel" aria-label="Puesta en marcha virtual B46" style={{ marginTop: 16 }}>
       <header className="panel-header">
-        <div><h3>Puesta en marcha virtual B46</h3><p className="muted">Protocolo · casos · evidencia · veredicto · informe B40</p></div>
+        <div><h3>Puesta en marcha virtual B46</h3><p className="muted">Protocolo configurable · modelo B7/B9 · evidencia · informe B40</p></div>
         {run ? <Badge tone={run.verdict?.status === "pass" ? "good" : "warning"}>{run.verdict?.status ?? "sin veredicto"}</Badge> : null}
       </header>
       {error ? <Banner tone="critical" title="Puesta en marcha" detail={error} /> : null}
@@ -90,7 +106,9 @@ export function CommissioningPanel({ project }: { project: Project }) {
       <div style={{ display: "grid", gridTemplateColumns: "260px 1fr", gap: 16 }}>
         <div>
           <label>Protocolo<input value={protocolId} onChange={(event) => setProtocolId(event.target.value)} /></label>
+          <label>Objetivo<input value={objective} onChange={(event) => setObjective(event.target.value)} placeholder="aceptación virtual" /></label>
           <label>Semilla<input type="number" value={seed} onChange={(event) => setSeed(event.target.value)} /></label>
+          <label>Escenario<input value={scenarioId} onChange={(event) => setScenarioId(event.target.value)} placeholder="scn-..." /></label>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
             <button type="button" disabled={busy} onClick={create}>Crear</button>
             <button type="button" className="ghost" disabled={busy || !selected} onClick={() => status("en_revision")}>Revisión</button>
@@ -105,9 +123,13 @@ export function CommissioningPanel({ project }: { project: Project }) {
           </ul>
         </div>
         <div>
+          <label style={{ display: "block" }}>Casos del protocolo (JSON editable)
+            <textarea rows={16} value={casesText} onChange={(event) => setCasesText(event.target.value)} style={{ width: "100%", fontFamily: "monospace" }} />
+          </label>
+          <button type="button" className="ghost" onClick={insertCase}>Insertar plantilla B7/B9 editable</button>
           {run ? (
             <>
-              <h4>Resultados</h4>
+              <h4 style={{ marginTop: 12 }}>Resultados</h4>
               <p className="muted">run {run.run_id} · semilla {run.seed} · cobertura {run.coverage?.pass}/{run.coverage?.total}</p>
               <table>
                 <thead><tr><th>Caso</th><th>Estado</th><th>Observado</th><th>Esperado</th><th>Desviación</th><th>Evidencia</th></tr></thead>
@@ -121,7 +143,7 @@ export function CommissioningPanel({ project }: { project: Project }) {
               </table>
               {report ? <Banner tone="good" title="Informe B40" detail={`${report.report.report_id} · ${report.report.content_hash}`} /> : null}
             </>
-          ) : <p className="muted">Ejecute un protocolo aprobado para ver resultados y evidencia.</p>}
+          ) : <p className="muted" style={{ marginTop: 12 }}>Defina casos, cree el protocolo, apruébelo y ejecútelo.</p>}
         </div>
       </div>
     </section>

@@ -114,6 +114,12 @@ export function EngineeringWorkspace() {
     try {
       const project = await api.engineeringProject(projectId) as ProjectView;
       setSelected(project);
+      setForm({
+        project_id: project.project_id,
+        code: project.document?.project?.code ?? project.code,
+        name: project.document?.project?.name ?? project.name,
+        timezone: project.document?.project?.timezone ?? "America/Bogota",
+      });
       const [history, trace] = await Promise.all([
         api.engineeringRevisions(projectId) as Promise<Revision[]>,
         api.engineeringTraceability(projectId) as Promise<Traceability>,
@@ -176,6 +182,17 @@ export function EngineeringWorkspace() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const engineeringReport = async () => {
+    if (!selected) return;
+    setBusy(true); setError("");
+    try {
+      const result = await api.engineeringReport(selected.project_id) as Record<string, any>;
+      downloadJson(result, `${selected.project_id}-engineering-report.json`);
+      setMessage(`Informe B40 ${result.report.report_id.slice(0, 20)}… generado.`);
+    } catch (failure) { setError(failure instanceof Error ? failure.message : "Informe rechazado"); }
+    finally { setBusy(false); }
   };
 
   const exportBundle = async () => {
@@ -287,6 +304,7 @@ export function EngineeringWorkspace() {
                 <button type="button" disabled={busy || selected.status !== "en_revision"} onClick={() => void transition("aprobado")}>Aprobar</button>
                 <button type="button" disabled={busy || !["aprobado", "obsoleto"].includes(selected.status)} onClick={() => void api.engineeringBranch(selected.project_id).then(() => open(selected.project_id))}>Rama de trabajo</button>
                 <button type="button" className="ghost" onClick={() => void exportBundle()}>Exportar bundle</button>
+                <button type="button" className="ghost" disabled={busy} onClick={() => void engineeringReport()}>Informe de ingeniería</button>
                 <button type="button" className="ghost" disabled={busy || selected.status === "archivado"} onClick={() => void api.engineeringArchive(selected.project_id).then(() => open(selected.project_id))}>Archivar</button>
               </div>
               <h4>Revisiones</h4>

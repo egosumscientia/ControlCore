@@ -209,3 +209,57 @@ def test_commissioning_report_is_b40_valid_and_fast(client):
     assert document["scope"]["installation_id"] == "virtual"
     assert report.json()["saved"]["content_hash"] == document["content_hash"]
     assert elapsed < 30
+
+
+def core_case():
+    item = case()
+    item["case_id"] = "c-core"
+    item["expected"] = {"metric": "final_speed_rpm", "value": "200", "unit": "rpm", "tolerance": "5"}
+    item["abort_conditions"] = [{"quantity": "speed_rpm", "op": "gt", "value": "1000"}]
+    item["simulation"] = {
+        "model": "core_family", "family": "dc", "variant": "pmdc",
+        "duration_ms": 2000, "sample_period_ms": 10,
+        "commands": [
+            {"at_ms": 0, "type": "enable", "reference_rpm": 0},
+            {"at_ms": 10, "type": "start", "reference_rpm": 200},
+        ],
+        "faults": [], "seed": 1,
+    }
+    return item
+
+
+def test_commissioning_runs_on_core_b7_b9_simulator(client):
+    technician = seed_project(client)
+    admin = login(client, "admin")
+    payload = {"protocol": protocol(), "preconditions": [{"kind": "project", "record_id": "prj-line-1"}], "cases": [core_case()]}
+    payload["protocol"]["protocol_id"] = "prt-core"
+    created = client.post("/api/v1/engineering/commissioning", json=payload, headers=headers(technician))
+    assert created.status_code == 201, created.text
+    client.post("/api/v1/engineering/commissioning/prt-core/status", json={"status": "en_revision"}, headers=headers(technician))
+    client.post("/api/v1/engineering/commissioning/prt-core/status", json={"status": "aprobado"}, headers=headers(admin))
+    run = client.post("/api/v1/engineering/commissioning/prt-core/run", json={"seed": 1}, headers=headers(technician))
+    assert run.status_code == 200, run.text
+    result = run.json()["results"][0]
+    assert result["simulation_model"] == "core_family"
+    assert result["evidence"]["source"] == "ControlCore B7/B9 core simulator"
+    assert result["status"] in {"pass", "fail"}
+    assert result["trace_samples"] > 0
+    assert abs(float(result["observed"]["value"]) - 200) <= 5
+
+
+def test_commissioning_core_fault_injection_is_effective(client):
+    technician = seed_project(client)
+    admin = login(client, "admin")
+    item = core_case()
+    item["case_id"] = "c-core-fault"
+    item["expected"] = {"metric": "final_speed_rpm", "value": "0", "unit": "rpm", "tolerance": "5"}
+    item["simulation"]["faults"] = [{"at_ms": 500, "fault": "bus_undervoltage", "active": True}]
+    payload = {"protocol": protocol(), "preconditions": [{"kind": "project", "record_id": "prj-line-1"}], "cases": [item]}
+    payload["protocol"]["protocol_id"] = "prt-core-fault"
+    client.post("/api/v1/engineering/commissioning", json=payload, headers=headers(technician))
+    client.post("/api/v1/engineering/commissioning/prt-core-fault/status", json={"status": "en_revision"}, headers=headers(technician))
+    client.post("/api/v1/engineering/commissioning/prt-core-fault/status", json={"status": "aprobado"}, headers=headers(admin))
+    run = client.post("/api/v1/engineering/commissioning/prt-core-fault/run", json={"seed": 1}, headers=headers(technician))
+    assert run.status_code == 200, run.text
+    assert run.json()["results"][0]["simulation_model"] == "core_family"
+    assert float(run.json()["results"][0]["observed"]["value"]) <= 5

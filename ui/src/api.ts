@@ -480,6 +480,10 @@ export class ApiClient {
     return this.request<Record<string, any>>("/api/v1/engineering/tuning", { method: "POST", token: this.token, body });
   }
 
+  engineeringTuningStatus(tuningId: string, status: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/tuning/${encodeURIComponent(tuningId)}/status`, { method: "POST", token: this.token, body: { status } });
+  }
+
   engineeringTuningApply(tuningId: string, authorizationId: string) {
     return this.request<Record<string, any>>(`/api/v1/engineering/tuning/${encodeURIComponent(tuningId)}/apply`, { method: "POST", token: this.token, body: { authorization_id: authorizationId } });
   }
@@ -544,6 +548,14 @@ export class ApiClient {
   engineeringRevisions(projectId: string) {
     return this.request<Array<Record<string, any>>>(`/api/v1/engineering/projects/${encodeURIComponent(projectId)}/revisions`, {
       token: this.token,
+    });
+  }
+
+  engineeringReport(projectId: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/projects/${encodeURIComponent(projectId)}/report`, {
+      method: "POST",
+      token: this.token,
+      body: {},
     });
   }
 

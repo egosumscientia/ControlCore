@@ -106,7 +106,7 @@ export function ApplicationPanel({ project }: { project: Project }) {
   };
 
   return (
-    <section className="panel" style={{ marginTop: 16 }}>
+    <section className="panel" aria-label="Aplicaciones industriales B43" style={{ marginTop: 16 }}>
       <header className="panel-header">
         <div><h3>Aplicaciones industriales B43</h3><p className="muted">Ley de carga, envolvente y vínculo de simulación</p></div>
         {result?.load_model?.law ? <Badge tone="neutral">{result.load_model.law}</Badge> : null}
