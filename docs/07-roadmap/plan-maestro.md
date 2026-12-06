@@ -4,9 +4,9 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Plan maestro de desarrollo
-**Versión:** 0.46
-**Estado:** Aprobado — B2–B5 cerrados; B6–B21 y B33–B38 virtuales completados; Fase III-B cerrada en alcance virtual; B22 v0.3 aprobado; alcances software B24/B25/B27 completados y verificados en host; **firmware ESP32-S3 compilado y enlazado con ESP-IDF v5.4.5**; SCL bloqueado por herramienta propietaria; alcances físicos de B24/B25/B27 y B23/B26 suspendidos; B28–B32 suspendidos; **B39.0 aceptado formalmente; B39.1–B39.7 completados técnicamente, pendientes de aceptación formal; Fase VII cerrada técnicamente; B40.0–B40.6 completados técnicamente, pendientes de aceptación formal; Fase VIII cerrada técnicamente**
-**Fase:** Fase III-B cerrada en alcance virtual (DEC-B21-002); Fase III-C software cerrada (DEC-B24-001); Fase IV física — B22 aprobado, B23/B26 suspendidos, alcances físicos de B24/B25/B27 pendientes; Fase VII — B39.0 aceptado, B39.1–B39.7 completados técnicamente y pendientes de aceptación formal; Fase VIII — B40.0–B40.6 completados técnicamente y pendientes de aceptación formal; cerrada técnicamente
+**Versión:** 0.47
+**Estado:** Aprobado — B2–B5 cerrados; B6–B21 y B33–B38 virtuales completados; Fase III-B cerrada en alcance virtual; B22 v0.3 aprobado; alcances software B24/B25/B27 completados y verificados en host; **firmware ESP32-S3 compilado y enlazado con ESP-IDF v5.4.5**; SCL bloqueado por herramienta propietaria; alcances físicos de B24/B25/B27 y B23/B26 suspendidos; B28–B32 suspendidos; **B39.0 aceptado formalmente; B39.1–B39.7 completados técnicamente, pendientes de aceptación formal; Fase VII cerrada técnicamente; B40.0–B40.6 completados técnicamente, pendientes de aceptación formal; Fase VIII cerrada técnicamente; B41.0 completado técnicamente, pendiente de aceptación formal; Fase IX abierta; B41.1–B46.4 no iniciados**
+**Fase:** Fase III-B cerrada en alcance virtual (DEC-B21-002); Fase III-C software cerrada (DEC-B24-001); Fase IV física — B22 aprobado, B23/B26 suspendidos, alcances físicos de B24/B25/B27 pendientes; Fase VII — B39.0 aceptado, B39.1–B39.7 completados técnicamente y pendientes de aceptación formal; Fase VIII — B40.0–B40.6 completados técnicamente y pendientes de aceptación formal; cerrada técnicamente; Fase IX — B41.0 completado técnicamente, pendiente de aceptación formal; B41.1–B46.4 no iniciados
 **Fecha de aprobación:** 2026-12-06
 **Fecha de actualización:** 2026-12-06
 **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic
@@ -15,7 +15,7 @@
 
 ## 1. Propósito
 
-Este documento formaliza el plan maestro de desarrollo aprobado por el responsable del proyecto. Define las fases, los bloques B1–B40, su objetivo, dependencias, entregable y criterio de cierre.
+Este documento formaliza el plan maestro de desarrollo aprobado por el responsable del proyecto. Define las fases, los bloques B1–B46, su objetivo, dependencias, entregable y criterio de cierre.
 
 El plan ordena el trabajo sin seleccionar tecnologías ni autorizar implementación o pruebas físicas.
 
@@ -23,10 +23,10 @@ El plan ordena el trabajo sin seleccionar tecnologías ni autorizar implementaci
 
 El plan comprende:
 
-1. Las ocho fases y los 53 bloques de desarrollo (B1–B38, B39.0–B39.7 y B40.0–B40.6).
+1. Las nueve fases y los 78 elementos de planificación (B1–B38, B39.0–B39.7, B40.0–B40.6, B41.0–B41.4, B42.1–B42.4, B43.1–B43.4, B44.1–B44.4, B45.1–B45.4 y B46.1–B46.4).
 2. Las reglas de dependencia y concurrencia.
 3. La integración de las dependencias técnicas G1–G9 de B2–B5.
-4. El estado de avance de B1–B40.0.
+4. El estado de avance de B1–B46.4.
 
 El plan no sustituye los requisitos, la arquitectura, el análisis de riesgos, la estrategia de validación ni las decisiones técnicas. No selecciona componentes, protocolos, herramientas ni plataformas. No autoriza energización, pruebas físicas ni implementación.
 
@@ -212,6 +212,51 @@ B40.0 fue exclusivamente documental y arquitectónico. B40.1–B40.6 se completa
 
 Un presupuesto no cumplido se registra con su desviación; no se ajusta retroactivamente sin aprobación.
 
+### 4.9. Fase IX — Ingeniería integral de máquinas y accionamientos industriales
+
+La Fase IX incorpora la ingeniería integral de máquinas y accionamientos: proyectos, dimensionamiento, aplicaciones, sintonización, secuencias y puesta en marcha virtual. **No reabre B1–B40, no modifica sus aceptaciones y no autoriza actividades físicas.** Su alcance es virtual y documental en B41.0; las etapas posteriores implementan servicios, cálculos, editores, compilación y ejecución determinista sin alterar el núcleo C++20 ni el ciclo de control.
+
+| Etapa | Objetivo | Dependencias | Entregable | Estado |
+|---|---|---|---|---|
+| B41.0 | Arquitectura integral de la Fase IX. | B3; B4; B7; B9; B17; B18; B20; B22; B39; B40 | Arquitectura, contratos, especificaciones B41–B46, matriz de reutilización, estrategia de validación, requisitos derivados y decisión B41. | **Completado técnicamente — pendiente de aceptación formal (DEC-B41-001)** |
+| B41.1 | Modelo de proyectos, instalaciones y equipos. | B41.0; B17; B22; B39 | Jerarquía, identidad, referencias y validación estructural. | No iniciado |
+| B41.2 | Configuraciones, revisiones y escenarios. | B41.1; B12/B21; B17 | Revisiones inmutables, concurrencia optimista y vínculo de escenarios. | No iniciado |
+| B41.3 | Documentación, permisos y trazabilidad. | B41.1; B17; B18; B20 | Capacidades, auditoría, documentos y matriz de trazabilidad. | No iniciado |
+| B41.4 | Ciclo de vida, importación/exportación e interfaz; validación B41. | B41.1–B41.3; B39; B40 | Bundle determinista, clonación, archivo, UI y validación B41. | No iniciado |
+| B42.1 | Fundamentos y cálculo electromecánico. | B41.1; B7; B8; B9; B22 | Fórmulas, unidades, validez, potencia, par, inercia y aceleración. | No iniciado |
+| B42.2 | Frenado, régimen térmico y ciclo de trabajo. | B42.1 | Energía de frenado, `T_rms`, ciclo y elevación térmica. | No iniciado |
+| B42.3 | Selección y comparación de componentes. | B42.1; B42.2; B22 | Selección B22, márgenes, alternativas y trazabilidad. | No iniciado |
+| B42.4 | Sensibilidad, incertidumbre y validación B42. | B42.1–B42.3 | Propagación, dominio, repetibilidad y matriz. | No iniciado |
+| B43.1 | Catálogo y contratos de aplicaciones. | B41.1; B7; B9 | Esquemas por tipo, leyes de carga y validación. | No iniciado |
+| B43.2 | Transportadores, bombas y ventiladores. | B43.1; B42.1 | Modelos, envolventes y pruebas. | No iniciado |
+| B43.3 | Compresores, elevación y posicionamiento. | B43.1; B42.1 | Modelos, restricciones y pruebas. | No iniciado |
+| B43.4 | Bobinado, multieje, integración y validación B43. | B43.1–B43.3; B14; B37 | Radio variable, coordinación, simulación y matriz. | No iniciado |
+| B44.1 | Identificación de modelos. | B41; B42; B43; B13; B14 | Experimento, estimación, validación y límites. | No iniciado |
+| B44.2 | Ajuste determinista de controladores. | B44.1; B14; B15 | PI/PID, restricciones, convergencia y repetibilidad. | No iniciado |
+| B44.3 | Estabilidad, transitorios y perturbaciones. | B44.1; B44.2 | Márgenes, sobreimpulso, asentamiento y rechazo. | No iniciado |
+| B44.4 | Comparación, aplicación controlada y validación B44. | B44.1–B44.3; B17 | Comparación, propuesta B17, reversión y matriz. | No iniciado |
+| B45.1 | Lenguaje, modelo y editor SFC/GRAFCET. | B41.1; B13; B16; B20 | Documento, editor y validación estructural. | No iniciado |
+| B45.2 | Validación estática y compilación. | B45.1 | Alcanzabilidad, conflictos, bloqueos y artefacto. | No iniciado |
+| B45.3 | Ejecución determinista y supervisión. | B45.2; B13; B15; B16; B18 | Scan, transiciones, watchdog, B16/B15 y observabilidad. | No iniciado |
+| B45.4 | Temporización, paralelismo, integración y validación B45. | B45.1–B45.3; B37 | Temporizadores, sincronización, multieje y matriz. | No iniciado |
+| B46.1 | Protocolos y catálogo de casos. | B41; B42; B43; B44; B45; B12/B21 | Precondiciones, criterios, aborto y roles. | No iniciado |
+| B46.2 | Ejecución automatizada y evidencia. | B46.1; B39; B40 | Reproducibilidad, captura, hash y resultados. | No iniciado |
+| B46.3 | Inyección de fallas y criterios cuantitativos. | B46.1; B46.2; B12 | Fallas, tolerancias, veredicto y cobertura. | No iniciado |
+| B46.4 | Informes, trazabilidad y validación integral de Fase IX. | B41–B46; B40 | Informe B40, matriz completa, regresión, seguridad y aceptación. | No iniciado |
+
+**Presupuestos por etapa (objetivos, no resultados de B41.0):**
+
+| Etapa | Presupuesto verificable |
+|---|---|
+| B41 | Apertura de proyecto de 1.000 equipos p95 ≤ 500 ms; guardado de revisión p95 ≤ 1 s; bundle de 50 MB ≤ 10 s |
+| B42 | 10.000 puntos de ciclo ≤ 2 s; punto de operación ≤ 50 ms; error ≤ 0,1 % frente a referencia en dominio |
+| B43 | Validación ≤ 100 ms; paso de modelo ≤ 100 µs; 10.000 pasos ≤ 1 s |
+| B44 | Identificación de 10.000 muestras ≤ 30 s; ajuste de 100 iteraciones ≤ 5 s; repetibilidad bit a bit |
+| B45 | Compilación de 500 etapas/1.000 transiciones ≤ 2 s; scan dentro de 1 ms; 0 dependencia de reloj de pared |
+| B46 | 100 casos virtuales ≤ 10 min; informe ≤ 30 s; mismo hash con misma semilla y configuración |
+
+Un presupuesto no cumplido se registra con su desviación; no se ajusta retroactivamente sin aprobación. Los criterios de aceptación por etapa se detallan en `docs/04-modulos/fase-IX-B41-B46.md` y `docs/05-validacion/estrategia-validacion-fase-IX.md`.
+
 ## 5. Ejecución y concurrencia
 
 1. Cada bloque se inicia cuando sus dependencias están cerradas o suficientemente definidas.
@@ -284,6 +329,7 @@ La resolución de cada grupo se registra como decisión aprobada antes de cerrar
 - **B40.4 — Completado técnicamente, pendiente de aceptación formal:** CSV UTF-8 con BOM, escape de fórmulas y muestras filtradas; PDF profesional con portada, resumen, conclusiones, tablas, gráficas, cabecera/pie y paginación; manifiesto `controlcore.report.export/1` con SHA-256; API y botones de exportación; ReportLab 4.4.4 (BSD) y Pillow 13.0.0; 3 pruebas nuevas, PDF de 3 páginas inspeccionado y determinismo verificado. **Sin modificaciones del núcleo C++20 ni actividades físicas.** Evidencia en `docs/05-validacion/validacion-B40.4.md`.
 - **B40.5 — Completado técnicamente, pendiente de aceptación formal:** alcance espacial B39 por instalación, equipo y eje; contexto de equipo desde la estación; R-SIM-01 y R-SIM-02 con sesiones, semilla, dominio de reloj y condiciones declaradas; comparación sin causalidad; 1 prueba nueva y 62 UI. **Sin duplicar geometría, topología ni simulación; sin modificaciones del núcleo C++20 ni actividades físicas.** Evidencia en `docs/05-validacion/validacion-B40.5.md`.
 - **B40.6 — Completado técnicamente, pendiente de aceptación formal:** validación de los 40 requisitos, 16 informes y 4 contratos; 33 pruebas API, 2 PostgreSQL real, 62 UI, 2 Playwright, PDF de 3 páginas inspeccionado y rendimiento integrado en memoria y PostgreSQL; matriz de cumplimiento y desviaciones registradas. **Fase VIII cerrada técnicamente; sin modificaciones del núcleo C++20 ni actividades físicas.** Evidencia en `docs/05-validacion/validacion-B40.6.md` y `docs/05-validacion/matriz-cumplimiento-B40.md`.
+- **B41.0 — Completado técnicamente, pendiente de aceptación formal (DEC-B41-001):** arquitectura integral de la Fase IX con seis bloques B41–B46; separación estricta de diseño, simulación, ejecución, supervisión y protección; seis contratos propios `controlcore.project/1`, `controlcore.sizing/1`, `controlcore.application/1`, `controlcore.tuning/1`, `controlcore.sequence/1` y `controlcore.commissioning/1`; identidades, revisiones, clases de dato, unidades, incertidumbre y validez; persistencia PostgreSQL aditiva, permisos y flujo de ingeniería; fundamentos científicos y referencias; matriz de reutilización con cuatro orígenes en solo lectura; 72 requisitos derivados; presupuestos cuantitativos; 25 etapas implementables con criterios; riesgos y decisiones abiertas. **Sin código funcional, dependencias nuevas, modificaciones de bases de datos ni actividades físicas. Fase IX abierta; B41.1–B46.4 no iniciados.** Evidencia en `docs/02-arquitectura/arquitectura-fase-IX.md`, `docs/02-arquitectura/contratos-fase-IX.md`, `docs/04-modulos/fase-IX-B41-B46.md`, `docs/02-arquitectura/matriz-reutilizacion-fase-IX.md` y `docs/05-validacion/estrategia-validacion-fase-IX.md`.
 
 El cierre de B2–B5 es documental. No autoriza implementación, energización ni pruebas físicas. Se conservan pendientes de hardware (B22), cobertura diagnóstica, PL/SIL, evaluación de riesgos y validación física.
 
@@ -319,6 +365,12 @@ Las pruebas virtuales se registran como evidencia de simulación; las pruebas f�
 - `docs/02-arquitectura/matriz-reutilizacion-B40.md`
 - `docs/04-modulos/reportes-B40.md`
 - `docs/06-decisiones/decision-B40-001-modulo-reportes.md`
+- `docs/02-arquitectura/arquitectura-fase-IX.md`
+- `docs/02-arquitectura/contratos-fase-IX.md`
+- `docs/02-arquitectura/matriz-reutilizacion-fase-IX.md`
+- `docs/04-modulos/fase-IX-B41-B46.md`
+- `docs/05-validacion/estrategia-validacion-fase-IX.md`
+- `docs/06-decisiones/decision-B41-001-arquitectura-fase-IX.md`
 - `docs/04-modulos/diseno-tecnico.md`
 - `docs/05-validacion/estrategia-pruebas.md`
 - `docs/07-roadmap/plan-maestro.md`
@@ -372,3 +424,4 @@ Las pruebas virtuales se registran como evidencia de simulación; las pruebas f�
 - **0.44 — 2026-12-06 — B40.4 exportaciones CSV/PDF:** CSV con BOM, escape de fórmulas y muestras filtradas; PDF con identidad, portada, resumen, conclusiones, tablas, gráficas y paginación; manifiesto de exportación con SHA-256; ReportLab 4.4.4 y Pillow 13.0.0; 3 pruebas nuevas, inspección visual y determinismo. B40.4 completado técnicamente y pendiente de aceptación formal; B40.5 no iniciado; sin modificaciones del núcleo ni actividades físicas.
 - **0.45 — 2026-12-06 — B40.5 integración espacial y escenarios:** alcance B39 por instalación, equipo y eje; contexto desde la estación; R-SIM-01 y R-SIM-02 con sesiones, semilla y condiciones declaradas; comparación sin causalidad; 1 prueba nueva y 62 UI. B40.5 completado técnicamente y pendiente de aceptación formal; B40.6 no iniciado; sin modificaciones del núcleo ni actividades físicas.
 - **0.46 — 2026-12-06 — B40.6 validación integral y cierre técnico de Fase VIII:** 40 requisitos, 16 informes y 4 contratos; comparación temporal; pruebas API, PostgreSQL aislado, UI y Playwright; PDF de 3 páginas inspeccionado; rendimiento integrado en memoria y PostgreSQL; matriz de cumplimiento y desviaciones. B40.1–B40.6 y la Fase VIII completadas técnicamente, pendientes de aceptación formal; sin desarrollo posterior a B40.6 ni actividades físicas.
+- **0.47 — 2026-12-06 — B41.0 arquitectura integral de la Fase IX:** nueva Fase IX con B41–B46; arquitectura de proyectos, dimensionamiento, aplicaciones, sintonización, secuencias y puesta en marcha virtual; separación diseño/simulación/ejecución/supervisión/protección; seis contratos propios; identidades, revisiones, clases de dato, unidades, incertidumbre y validez; persistencia aditiva, permisos y flujo de ingeniería; fundamentos científicos y referencias; matriz de reutilización con cuatro orígenes en solo lectura; 72 requisitos derivados; presupuestos cuantitativos; 25 etapas implementables; riesgos y decisiones abiertas. B41.0 completado técnicamente y pendiente de aceptación formal; B41.1–B46.4 no iniciados; sin código funcional, dependencias nuevas, modificaciones de bases de datos ni actividades físicas.
