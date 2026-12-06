@@ -122,6 +122,8 @@ export function ReportsPanel({
   const [customEnd, setCustomEnd] = useState(() => new Date().toISOString().slice(0, 16));
   const [installationId, setInstallationId] = useState("lab");
   const [scenario, setScenario] = useState("");
+  const [referenceScenario, setReferenceScenario] = useState("");
+  const [evaluationScenario, setEvaluationScenario] = useState("");
   const [includeSimulated, setIncludeSimulated] = useState(true);
   const [document, setDocument] = useState<ReportDocument | null>(null);
   const [lastRequest, setLastRequest] = useState<ReportRequest | null>(null);
@@ -171,13 +173,18 @@ export function ReportsPanel({
         installation_id: installationId || "lab",
         spatial_id: context?.spatialId,
         asset_ids: context?.assetId ? [context.assetId] : undefined,
-        scenario_ref: scenario || undefined,
+        scenario_ref: family === "R-SIM-02" ? undefined : scenario || undefined,
       },
       period,
-      options: { include_simulated: includeSimulated, detail: true },
+      options: {
+        include_simulated: includeSimulated,
+        detail: true,
+        reference_scenario_ref: family === "R-SIM-02" ? referenceScenario || undefined : undefined,
+        evaluation_scenario_ref: family === "R-SIM-02" ? evaluationScenario || undefined : undefined,
+      },
       template,
     };
-  }, [context?.assetId, context?.spatialId, customEnd, customStart, family, includeSimulated, installationId, preset, scenario, template]);
+  }, [context?.assetId, context?.spatialId, customEnd, customStart, evaluationScenario, family, includeSimulated, installationId, preset, referenceScenario, scenario, template]);
 
   const generate = useCallback(async () => {
     setLoading(true);
@@ -293,10 +300,23 @@ export function ReportsPanel({
             </label>
           </>
         ) : null}
-        <label>
-          Escenario (opcional)
-          <input value={scenario} onChange={(event) => setScenario(event.target.value)} placeholder="Identificador declarado" />
-        </label>
+        {family === "R-SIM-02" ? (
+          <>
+            <label>
+              Escenario de referencia
+              <input value={referenceScenario} onChange={(event) => setReferenceScenario(event.target.value)} placeholder="Escenario declarado" />
+            </label>
+            <label>
+              Escenario de evaluación
+              <input value={evaluationScenario} onChange={(event) => setEvaluationScenario(event.target.value)} placeholder="Escenario declarado" />
+            </label>
+          </>
+        ) : (
+          <label>
+            Escenario (opcional)
+            <input value={scenario} onChange={(event) => setScenario(event.target.value)} placeholder="Identificador declarado" />
+          </label>
+        )}
         <label className="report-check">
           <input type="checkbox" checked={includeSimulated} onChange={(event) => setIncludeSimulated(event.target.checked)} />
           Incluir datos de simulación

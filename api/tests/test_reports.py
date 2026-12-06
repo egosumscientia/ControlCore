@@ -222,6 +222,84 @@ def test_all_sixteen_reports_build_with_contract_and_determinism():
         assert any(metric["metric_id"] == "availability" for metric in documents["R-OPE-02"]["sections"][0]["metrics"])
 
 
+def test_spatial_scope_and_scenario_comparison():
+    from tests.test_spatial_api import catalog as spatial_catalog, document as spatial_document
+
+    user_directory.reset()
+    session_store.clear()
+    access_log.clear()
+    service = RuntimeService(autostep=False)
+    start, end = seed_history(service)
+    second_session = {
+        "session_id": "ses-report-02",
+        "installation_id": "lab",
+        "clock_domain": "simulated",
+        "time_scale": "10",
+        "seed": "42",
+        "origin": "simulado",
+        "scenario_ref": "scene-02",
+        "started_ns": 0,
+        "started_at": start.isoformat(),
+        "ended_ns": 3_600_000_000_000,
+        "ended_at": end.isoformat(),
+    }
+    service.history_store.create_session(second_session)
+    service.history_store.append_samples(
+        [
+            {
+                "sample_id": "sample-scene-02-current",
+                "session_id": "ses-report-02",
+                "installation_id": "lab",
+                "asset_id": "core-01",
+                "axis_id": "axis-1",
+                "magnitude": "current_a",
+                "unit": "A",
+                "time_ns": 1_000_000,
+                "wall_time": (start + timedelta(minutes=5)).isoformat(),
+                "sequence": 1,
+                "value": "10.0",
+                "sample_status": "valid",
+                "quality": "valida",
+                "data_mode": "simulado",
+                "source_kind": "test",
+                "source_ref": "seed",
+            }
+        ]
+    )
+    app = create_app(service)
+    with TestClient(app) as client:
+        operator = login(client, "operator")
+        from spatial_contract import require_valid
+
+        sealed = require_valid(spatial_document(), spatial_catalog())
+        service.spatial_store.create(sealed, spatial_catalog(), "technician")
+        spatial_body = request_body(start, end, "R-ACT-01")
+        spatial_body["scope"] = {"installation_id": "lab", "spatial_id": "sp:test"}
+        spatial_report = client.post(
+            "/api/v1/reports/preview", json=spatial_body, headers=headers(operator)
+        )
+        assert spatial_report.status_code == 200, spatial_report.text
+        assert spatial_report.json()["scope"]["spatial_id"] == "sp:test"
+        assert spatial_report.json()["sections"][0]["metrics"]
+
+        comparison = request_body(start, end, "R-SIM-02")
+        comparison["scope"] = {"installation_id": "lab", "asset_ids": ["core-01"]}
+        comparison["options"] = {
+            "include_simulated": True,
+            "reference_scenario_ref": "scene-01",
+            "evaluation_scenario_ref": "scene-02",
+        }
+        compared = client.post(
+            "/api/v1/reports/preview", json=comparison, headers=headers(operator)
+        )
+        assert compared.status_code == 200, compared.text
+        document = compared.json()
+        assert document["sections"][0]["status"] == "completo"
+        values = {metric["metric_id"]: metric["value"] for metric in document["sections"][0]["metrics"]}
+        assert values["reference_samples"] == "60"
+        assert values["evaluation_samples"] == "1"
+
+
 def test_report_permissions_and_invalid_period():
     user_directory.reset()
     session_store.clear()

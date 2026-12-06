@@ -513,12 +513,12 @@ class RuntimeService:
 
     def resolve_spatial_scope(self, spatial_id: str) -> dict[str, Any]:
         try:
-            record = self.spatial_get(spatial_id)
+            record = self.spatial_store.get(spatial_id)
         except Exception:
             return {}
         if not record:
             return {}
-        document = record.get("document", {})
+        document = record.get("payload", record.get("document", {}))
         assets: set[str] = set()
         for binding in document.get("bindings", {}).get("equipment", []):
             role = str(binding.get("role", ""))
