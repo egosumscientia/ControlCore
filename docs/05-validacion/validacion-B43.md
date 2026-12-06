@@ -38,3 +38,14 @@
 **Pruebas:** 1 prueba nueva (5 acumuladas) — compresor 2.857,14 W / 28,5714 N·m, elevación 39,2266 N·m / 196,133 W, posicionamiento 0,22 N·m / 1,1 W y rechazo de presión inválida.
 
 **Límites:** modelos funcionales declarados, no modelos termodinámicos ni mecánicos validados.
+
+## B43.4 — Bobinado, multieje, integración y validación B43
+
+- Bobinado con tensión y radio variable dentro del rango declarado; el radio se ajusta por velocidad de línea y se acota al rango.
+- Multieje con al menos dos ejes, tolerancia de sincronización, rigidez de acoplamiento y límites por eje.
+- Simulación determinista de la ley de carga con integración mecánica de primer orden, hash de traza y `data_class=simulado`.
+- UI de aplicaciones integrada en «Ingeniería», con selección de tipo, parámetros declarados, creación, evaluación, simulación y listado.
+
+**Pruebas:** 1 prueba nueva de API (6 acumuladas), prueba de componente/build. Bobinado 1,0 N·m a 20 rad/s y 0,5 N·m a 100 rad/s; multieje 2,0 N·m; simulación reproducible; rechazo de multieje con un solo eje.
+
+**Límites:** el modelo de simulación es una integración mecánica de prueba, no un modelo B7/B9 validado; sin PostgreSQL real; sin actividades físicas. B43 completado técnicamente y pendiente de aceptación formal.

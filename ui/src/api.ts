@@ -409,6 +409,24 @@ export class ApiClient {
 
 
 
+
+  engineeringApplications(projectId: string) {
+    const query = new URLSearchParams({ project_id: projectId });
+    return this.request<Array<Record<string, any>>>(`/api/v1/engineering/applications?${query}`, { token: this.token });
+  }
+
+  engineeringApplicationCreate(body: unknown) {
+    return this.request<Record<string, any>>("/api/v1/engineering/applications", { method: "POST", token: this.token, body });
+  }
+
+  engineeringApplicationEvaluate(applicationId: string, speedRadS: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/applications/${encodeURIComponent(applicationId)}/evaluate`, { method: "POST", token: this.token, body: { speed_rad_s: speedRadS } });
+  }
+
+  engineeringApplicationSimulate(applicationId: string, steps: number, motorTorque: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/applications/${encodeURIComponent(applicationId)}/simulate`, { method: "POST", token: this.token, body: { steps, dt_s: "0.0001", motor_torque_nm: motorTorque } });
+  }
+
   engineeringSizingPreview(body: unknown) {
     return this.request<Record<string, any>>("/api/v1/engineering/sizing/preview", { method: "POST", token: this.token, body });
   }

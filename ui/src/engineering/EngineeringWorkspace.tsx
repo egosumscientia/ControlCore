@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError, api } from "../api";
 import { Badge, Banner } from "../components";
 import { SizingPanel } from "./SizingPanel";
+import { ApplicationPanel } from "./ApplicationPanel";
 
 type ProjectView = {
   project_id: string;
@@ -313,6 +314,7 @@ export function EngineeringWorkspace() {
         </article>
       </div>
       {selected ? <SizingPanel project={selected} /> : null}
+      {selected ? <ApplicationPanel project={selected} /> : null}
     </section>
   );
 }

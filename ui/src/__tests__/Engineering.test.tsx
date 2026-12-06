@@ -39,5 +39,7 @@ describe("EngineeringWorkspace", () => {
     fireEvent.click(screen.getByRole("button", { name: "Crear" }));
     await waitFor(() => expect(mocks.engineeringCreate).toHaveBeenCalledTimes(1));
     expect(await screen.findByText(/Proyecto prj-001 creado/)).toBeInTheDocument();
+    expect(await screen.findByText("Aplicaciones industriales B43")).toBeInTheDocument();
+    expect(screen.getByText("Dimensionamiento B42")).toBeInTheDocument();
   });
 });

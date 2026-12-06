@@ -224,3 +224,35 @@ def test_compressor_hoist_and_positioning_models(client):
     rejected = client.post("/api/v1/engineering/applications/preview", json=invalid, headers=headers(technician))
     assert rejected.status_code == 422
     assert rejected.json()["error"]["code"] == "APPLICATION_PARAMETER_INVALID"
+
+
+def test_winding_multi_axis_and_simulation_integration(client):
+    technician = seed_project(client)
+    winding = client.post("/api/v1/engineering/applications", json=payload("winding"), headers=headers(technician))
+    assert winding.status_code == 201, winding.text
+    assert winding.json()["document"]["load_model"]["law"] == "variable_radius_tension"
+    slow = client.post("/api/v1/engineering/applications/app-winding/evaluate", json={"speed_rad_s": "20"}, headers=headers(technician))
+    fast = client.post("/api/v1/engineering/applications/app-winding/evaluate", json={"speed_rad_s": "100"}, headers=headers(technician))
+    assert slow.status_code == fast.status_code == 200
+    assert abs(float(slow.json()["load_torque_nm"]["value"]) - 1.0) < 1e-9
+    assert abs(float(fast.json()["load_torque_nm"]["value"]) - 0.5) < 1e-9
+
+    multi = client.post("/api/v1/engineering/applications", json=payload("multi_axis"), headers=headers(technician))
+    assert multi.status_code == 201, multi.text
+    point = multi.json()["document"]["load_model"]["operating_point"]
+    assert abs(float(point["load_torque_nm"]["value"]) - 2.0) < 1e-9
+    assert multi.json()["document"]["application"]["axes"][0]["axis_id"] == "axis-x"
+
+    simulation = client.post(
+        "/api/v1/engineering/applications/app-winding/simulate",
+        json={"steps": 2000, "dt_s": "0.0001", "motor_torque_nm": "1.2"}, headers=headers(technician),
+    )
+    assert simulation.status_code == 200, simulation.text
+    assert simulation.json()["data_class"] == "simulado"
+    assert simulation.json()["trace_sha256"]
+
+    invalid = payload("multi_axis")
+    invalid["application"]["axes"] = invalid["application"]["axes"][:1]
+    rejected = client.post("/api/v1/engineering/applications/preview", json=invalid, headers=headers(technician))
+    assert rejected.status_code == 422
+    assert rejected.json()["error"]["code"] == "APPLICATION_PARAMETER_INVALID"
