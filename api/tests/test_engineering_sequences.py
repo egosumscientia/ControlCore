@@ -148,3 +148,64 @@ def test_sequence_conflict_and_compile_budget():
     assert elapsed < 2.0, elapsed
     assert compiled["validated"] is True
     assert artifact["sha256"] == compiled["sha256"]
+
+
+def test_sequence_runtime_transitions_watchdog_protection_and_execution(client):
+    import time
+    technician = seed_project(client)
+    admin = login(client, "admin")
+    created = client.post("/api/v1/engineering/sequences", json=payload(), headers=headers(technician))
+    assert created.status_code == 201, created.text
+    early = client.post("/api/v1/engineering/sequences/seq-001/runtime/start", headers=headers(admin))
+    assert early.status_code == 409
+    client.post("/api/v1/engineering/sequences/seq-001/status", json={"status": "en_revision"}, headers=headers(technician))
+    approved = client.post("/api/v1/engineering/sequences/seq-001/status", json={"status": "aprobado"}, headers=headers(admin))
+    assert approved.status_code == 200, approved.text
+
+    started = client.post("/api/v1/engineering/sequences/seq-001/runtime/start", headers=headers(admin))
+    assert started.status_code == 200, started.text
+    run_id = started.json()["run_id"]
+    first = client.post(
+        f"/api/v1/engineering/sequences/runtime/{run_id}/scan",
+        json={"inputs": {"start": {"value": True, "valid": True}}, "now_ms": 0},
+        headers=headers(admin),
+    )
+    assert first.status_code == 200, first.text
+    assert first.json()["active_steps"] == ["s1"]
+    assert first.json()["outputs"]["cmd-run"] is True
+    second = client.post(
+        f"/api/v1/engineering/sequences/runtime/{run_id}/scan",
+        json={"inputs": {"start": {"value": False, "valid": True}}, "now_ms": 1},
+        headers=headers(admin),
+    )
+    assert second.status_code == 200
+    assert second.json()["active_steps"] == ["s0"]
+    safe = client.post(
+        f"/api/v1/engineering/sequences/runtime/{run_id}/scan",
+        json={"inputs": {}, "now_ms": 2, "protection_trip": True},
+        headers=headers(admin),
+    )
+    assert safe.json()["status"] == "seguro"
+    assert safe.json()["outputs"]["cmd-run"] is False
+
+    restarted = client.post("/api/v1/engineering/sequences/seq-001/runtime/start", headers=headers(admin)).json()
+    client.post(f"/api/v1/engineering/sequences/runtime/{restarted['run_id']}/scan", json={"inputs": {}, "now_ms": 0}, headers=headers(admin))
+    expired = client.post(f"/api/v1/engineering/sequences/runtime/{restarted['run_id']}/scan", json={"inputs": {}, "now_ms": 20}, headers=headers(admin))
+    assert expired.json()["status"] == "seguro"
+    assert expired.json()["reason"] == "watchdog"
+
+    third = client.post("/api/v1/engineering/sequences/seq-001/runtime/start", headers=headers(admin)).json()
+    stopped = client.post(f"/api/v1/engineering/sequences/runtime/{third['run_id']}/stop", headers=headers(admin))
+    assert stopped.status_code == 200, stopped.text
+    executions = client.get("/api/v1/engineering/sequences/executions", headers=headers(admin))
+    assert executions.status_code == 200
+    assert any(item["run_id"] == third["run_id"] for item in executions.json())
+
+    from sequence_engine import SequenceRuntime
+    compiled = client.post("/api/v1/engineering/sequences/seq-001/compile", headers=headers(admin)).json()
+    runtime = SequenceRuntime(compiled["artifact"], run_id="bench")
+    start = time.perf_counter()
+    for index in range(1000):
+        runtime.scan({}, index)
+    elapsed = time.perf_counter() - start
+    assert elapsed / 1000 < 0.001

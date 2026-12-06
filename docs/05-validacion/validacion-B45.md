@@ -27,3 +27,16 @@
 **Pruebas:** 1 prueba nueva (3 acumuladas) — grafo de 500 etapas y 1.000 transiciones compilado por debajo de 2 s (0,03 s en la prueba local), artefacto validado y hash reproducible.
 
 **Límites:** compilador propio, sin declaración de conformidad IEC; sin UI todavía.
+
+## B45.3 — Ejecución determinista y supervisión
+
+- Runtime que consume exclusivamente el artefacto compilado y aprobado; toda salida es una intención simbólica `command_ref` para B16.
+- Política de disparo determinista, máximo de transiciones por scan y orden declarado.
+- B15 conserva prioridad: `protection_trip` o canal de mando deshabilitado llevan a estado seguro, sin reinicio automático.
+- Watchdog por tiempo virtual suministrado; una regresión temporal también lleva a estado seguro.
+- Entradas ausentes o inválidas no se interpretan como verdaderas.
+- Historial de scans y evidencia de ejecución almacenada e inmutable.
+
+**Pruebas:** 1 prueba nueva (4 acumuladas) — transición s0→s1→s0, salida simbólica, protección, watchdog, ejecución registrada y 1.000 scans por debajo de 1 ms/scan.
+
+**Límites:** el runtime no accede a hardware; no sustituye B15 ni B16; sin UI todavía.

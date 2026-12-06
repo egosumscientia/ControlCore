@@ -16,6 +16,7 @@ from typing import Any
 from engineering_contract import (
     B22_CATALOG,
     EngineeringConflict,
+    canonical_json,
     EngineeringError,
     apply_status,
     clone_project,
@@ -798,7 +799,10 @@ class EngineeringService:
         updated["sequence"]["status"] = target
         updated["integrity"] = {"algorithm": "SHA-256", "digest": ""}
         updated = seal_document(updated)
-        return self._artifact_view(self.store.status("sequence", sequence_id, updated, actor, f"status:{target}"))
+        record = self.store.status("sequence", sequence_id, updated, actor, f"status:{target}")
+        if target == "aprobado":
+            self.compile_sequence_document(sequence_id, role=role, actor=actor)
+        return self._artifact_view(record)
 
     def compile_sequence_document(self, sequence_id: str, *, role: str, actor: str) -> dict[str, Any]:
         record = self.store.get("sequence", sequence_id)

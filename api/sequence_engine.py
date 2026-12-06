@@ -410,7 +410,7 @@ class SequenceRuntime:
         variables.update({"__now_ms__": now_ms})
         timers = self._timers(now_ms)
         fired = []
-        if self.status == "listo":
+        if self.status in {"listo", "ejecutando"}:
             for transition in self.transitions:
                 if len(fired) >= self.semantics["max_transitions_per_scan"]:
                     break
