@@ -4,9 +4,9 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Plan maestro de desarrollo
-**Versión:** 0.3
-**Estado:** Aprobado — actualización de cierre B2–B5 y preparación de B6
-**Fase:** Planificación transversal; B2–B5 cerrados documentalmente
+**Versión:** 0.4
+**Estado:** Aprobado — B2–B5 cerrados y B6 completado
+**Fase:** Planificación transversal; B6 implementado
 **Fecha de aprobación:** 2026-12-06
 **Fecha de actualización:** 2026-12-06
 **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic
@@ -61,7 +61,7 @@ B3, B4 y B5 pueden solaparse parcialmente, pero B4 requiere B3 y B5 requiere B2 
 
 | Bloque | Objetivo | Dependencias | Entregable | Criterio de cierre | Estado |
 |---|---|---|---|---|---|
-| B6 | Motor de simulación determinista. | B2 | Motor de simulación y pruebas. | Reproducibilidad y determinismo verificados. | Preparado — no iniciado; requiere autorización expresa |
+| B6 | Motor de simulación determinista. | B2 | Motor de simulación y pruebas. | Reproducibilidad y determinismo verificados. | Completado — implementado y pruebas superadas |
 | B7 | Biblioteca de motores emulados. | B6 | Modelos de motor DC con escobillas. | Modelos validados con casos de referencia definidos. | Pendiente |
 | B8 | Alimentación y electrónica de potencia emuladas. | B6 | Modelos de alimentación y etapa de potencia. | Comportamiento eléctrico y fallas reproducibles. | Pendiente |
 | B9 | Sensores, cargas y actuadores emulados. | B6 | Modelos de sensores, cargas y actuadores. | Comportamiento y fallas validados. | Pendiente |
@@ -161,7 +161,7 @@ La resolución de cada grupo se registra como decisión aprobada antes de cerrar
 - **B3 — Completado:** arquitectura general e interfaces aprobadas sobre ADR-001 a ADR-008 (DEC-GOB-033).
 - **B4 — Completado:** diseño técnico y P-B35-01 a P-B35-23 aprobados; hardware físico difiere a B22.
 - **B5 — Completado:** escala, criterios de riesgo, SR-001 a SR-014 y estrategia de validación aprobados; evaluación inicial/residual y validación física pendientes.
-- **B6 — Preparado, no autorizado:** dependencias de B2 cerradas; su inicio requiere autorización expresa.
+- **B6 — Completado:** motor de simulación determinista implementado; 13 pruebas y 53 comprobaciones superadas; contrato en `docs/04-modulos/motor-simulacion-B6.md`.
 - **B7–B38 — Pendientes:** se inician según dependencias y autorización del responsable del proyecto.
 
 El cierre de B2–B5 es documental. No autoriza implementación, energización ni pruebas físicas. Se conservan pendientes de hardware (B22), cobertura diagnóstica, PL/SIL, evaluación de riesgos y validación física.
@@ -198,3 +198,4 @@ Las pruebas virtuales se registran como evidencia de simulación; las pruebas f�
 - **0.1 — 2026-12-06 — Plan maestro:** formalización de seis fases y 38 bloques, dependencias, entregables, criterios de cierre, concurrencia y tratamiento de G1–G9. Plan aprobado; no selecciona tecnologías ni autoriza implementación o pruebas físicas.
 - **0.2 — 2026-12-06 — B2–B5:** actualización del avance real: B2 en curso con propuestas de cierre; B3–B5 en curso con arquitectura, diseño, riesgos y validación propuestos. Ningún bloque declarado completado; sin autorización de implementación ni pruebas.
 - **0.3 — 2026-12-06 — Cierre B2–B5:** B2–B5 completados documentalmente por DEC-GOB-033; B6 preparado y no autorizado; pendientes físicos y de validación conservados.
+- **0.4 — 2026-12-06 — B6:** motor de simulación determinista implementado; pruebas unitarias de RK4, reloj, multirritmo, eventos, reinicio y determinismo superadas; sin pruebas físicas.

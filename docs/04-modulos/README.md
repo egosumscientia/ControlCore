@@ -3,11 +3,11 @@
 **Proyecto:** ControlCore
 **Empresa:** makeAutomatic
 **Documento:** Índice de especificaciones de módulos
-**Versión:** 0.3
-**Estado:** Índice — diseño técnico aprobado; sin especificaciones de módulos
-**Fase:** B4 — Diseño técnico y selección tecnológica
+**Versión:** 0.4
+**Estado:** Índice — diseño técnico aprobado; motor B6 implementado
+**Fase:** B4 — Diseño técnico y selección tecnológica; B6
 **Fecha de revisión:** 2026-12-06
-**Aprobación:** Diseño técnico aprobado por DEC-GOB-033; índice sin aprobación de módulos
+**Aprobación:** Diseño técnico aprobado por DEC-GOB-033; B6 autorizado e implementado
 
 ---
 
@@ -21,11 +21,13 @@ Cada especificación deberá describir un módulo concreto del producto y permit
 
 El directorio se creó para resolver la referencia documental del repositorio.
 
-No se ha definido ni aprobado ningún módulo del producto.
+No se ha definido ni aprobado ninguna especificación de módulo del producto. B6 es infraestructura de simulación, no un módulo de control del producto.
 
-No existen especificaciones de módulos aprobadas en esta fase.
+No existen especificaciones de módulos de producto aprobadas en esta fase.
 
 B4 incorporó `docs/04-modulos/diseno-tecnico.md`, aprobado por DEC-GOB-033 como línea base de diseño técnico del primer incremento. No es una especificación de módulo ni autoriza implementación.
+
+B6 implementó el motor de simulación genérico descrito en `docs/04-modulos/motor-simulacion-B6.md`; su contrato está en `include/controlcore/sim/`. No incorpora modelos de motor ni autoriza pruebas físicas.
 
 Los archivos que se incorporen en el futuro deberán contar con la autorización correspondiente y no deberán interpretarse como especificaciones aprobadas por el solo hecho de encontrarse en el repositorio.
 

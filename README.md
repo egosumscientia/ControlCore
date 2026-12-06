@@ -3,8 +3,8 @@
 **Plataforma modular de control y supervisión industrial**
 
 **Empresa:** makeAutomatic  
-**Estado:** Ingeniería conceptual y diseño  
-**Versión de documentación:** 0.2
+**Estado:** Ingeniería; B1–B5 documentados y B6 implementado<br>
+**Versión de documentación:** 0.3
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 
 ---
@@ -103,6 +103,8 @@ El repositorio separa las reglas de gobierno, las especificaciones técnicas, la
 | `docs/06-decisiones/` | Registro de decisiones y asuntos pendientes |
 | `docs/07-roadmap/` | Fases y planificación de implementación |
 | `docs/08-prompts/` | Contratos e instrucciones de trabajo para agentes |
+| `include/controlcore/` | Núcleo C++20; motor de simulación B6 |
+| `tests/` | Pruebas unitarias de los componentes implementados |
 
 Los documentos inicialmente vacíos se completarán progresivamente a medida que avance la ingeniería.
 

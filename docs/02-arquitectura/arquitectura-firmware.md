@@ -50,7 +50,7 @@ Cargar → validar → verificar integridad → conservar versión anterior en l
 
 ## 8. Pendientes
 
-P-B35-03/04, 12, 13 y 14. Sin pruebas ejecutadas.
+P-B35-03/04, 12, 13 y 14. B6 verificado en simulación; sin pruebas físicas ni de firmware real.
 
 ## 9. Historial
 
