@@ -1,4 +1,5 @@
-import { core } from "../vendor/core";
+import { INDUSTRIAL_CATALOG, portForConnection } from "../catalog";
+import { sealSpatialDocument } from "../contracts";
 import { buildScene } from "../scene-builder";
 import type {
   PointMm,
@@ -13,7 +14,7 @@ import type {
   SymbolCatalog,
 } from "../types";
 
-export const demoCatalog = core.SYMBOL_LIBRARY as SymbolCatalog;
+export const demoCatalog: SymbolCatalog = INDUSTRIAL_CATALOG;
 
 type Spec = {
   symbol_id: string;
@@ -36,7 +37,7 @@ const MOTORS: Spec[] = [
   ["stepper.hybrid", "Paso a paso híbrido", "stepper", "hybrid"], ["srm.analytic", "SRM analítico", "srm", "analytic"],
   ["srm.tabulated", "SRM tabulado", "srm", "tabulated"],
 ].map(([id, label, family, variant]) => ({
-  symbol_id: `motor.${id}`,
+  symbol_id: `cc.motor.${id}`,
   equipment_kind: "motor",
   family,
   variant,
@@ -45,37 +46,37 @@ const MOTORS: Spec[] = [
 }));
 
 const DRIVES: Spec[] = [
-  ["hbridge", "Puente H"], ["inverter_lv", "Inversor LV"], ["inverter_hv", "Inversor HV"],
+  ["h_bridge_dc", "Puente H"], ["inverter_lv", "Inversor LV"], ["inverter_hv", "Inversor HV"],
   ["srm_bridge", "Puente SRM"], ["stepper", "Driver paso a paso"], ["servo", "Servo drive"], ["vfd", "Variador"],
-].map(([id, label]) => ({ symbol_id: `drive.${id}`, equipment_kind: "drive", label: label as string, role: "drive" as const }));
+].map(([id, label]) => ({ symbol_id: `cc.drive.${id}`, equipment_kind: "drive", label: label as string, role: "drive" as const }));
 
 const SUPPLIES: Spec[] = [
   ["acdc_24", "Fuente 24 V"], ["acdc_48", "Fuente 48 V"], ["dc_bus", "Bus DC"], ["field", "Fuente de campo"],
   ["precharge", "Precarga"], ["brake_chopper", "Chopper"], ["transformer", "Transformador"],
-].map(([id, label]) => ({ symbol_id: `supply.${id}`, equipment_kind: "supply", label: label as string, role: "supply" as const }));
+].map(([id, label]) => ({ symbol_id: `cc.supply.${id}`, equipment_kind: "supply", label: label as string, role: "supply" as const }));
 
 const SENSORS: Spec[] = [
-  ["encoder", "Encoder"], ["resolver", "Resolver"], ["hall", "Hall"], ["current", "Corriente"],
-  ["voltage", "Tensión"], ["temperature", "Temperatura"], ["torque", "Par"],
-].map(([id, label]) => ({ symbol_id: `sensor.${id}`, equipment_kind: "sensor", label: label as string, role: "sensor" as const }));
+  ["encoder_incremental", "Encoder"], ["resolver", "Resolver"], ["hall", "Hall"], ["current", "Corriente"],
+  ["voltage", "Tensión"], ["pt1000", "Temperatura"], ["torque", "Par"],
+].map(([id, label]) => ({ symbol_id: `cc.sensor.${id}`, equipment_kind: "sensor", label: label as string, role: "sensor" as const }));
 
 const CONTROLLERS: Spec[] = [
-  ["esp32", "ESP32-S3"], ["plc", "PLC S7-1200 G2"], ["hybrid", "PLC+ESP32"], ["hil", "Adaptador HIL"],
-].map(([id, label]) => ({ symbol_id: `controller.${id}`, equipment_kind: "controller", label: label as string, role: "controller" as const }));
+  ["esp32_s3", "ESP32-S3"], ["s7_1200_g2", "PLC S7-1200 G2"], ["hybrid", "PLC+ESP32"], ["hil", "Adaptador HIL"],
+].map(([id, label]) => ({ symbol_id: `cc.controller.${id}`, equipment_kind: "controller", label: label as string, role: "controller" as const }));
 
 const LOADS: Spec[] = [
-  ["inertial", "Carga inercial"], ["conveyor", "Transportador"], ["pump", "Bomba"],
-  ["dynamometer", "Dinamómetro"], ["actuator", "Actuador lineal"], ["brake", "Freno"],
-].map(([id, label]) => ({ symbol_id: `load.${id}`, equipment_kind: "load", label: label as string, role: "load" as const }));
+  ["inertial", "Carga inercial"], ["conveyor", "Transportador"], ["pump_fan", "Bomba"],
+  ["dynamometer", "Dinamómetro"], ["linear_actuator", "Actuador lineal"], ["brake", "Freno"],
+].map(([id, label]) => ({ symbol_id: `cc.load.${id}`, equipment_kind: "load", label: label as string, role: "load" as const }));
 
 const PROTECTIONS: Spec[] = [
   ["fuse", "Fusible"], ["breaker", "Magnetotérmico"], ["contactor", "Contactor"],
   ["overload", "Relé térmico"], ["safety_relay", "Relé STO"],
-].map(([id, label]) => ({ symbol_id: `protection.${id}`, equipment_kind: "protection", label: label as string, role: "protection" as const }));
+].map(([id, label]) => ({ symbol_id: `cc.protection.${id}`, equipment_kind: "protection", label: label as string, role: "protection" as const }));
 
 const CONNECTIVITY: Spec[] = [
   ["terminal", "Bornera"], ["junction", "Caja de unión"], ["tray", "Bandeja"],
-].map(([id, label]) => ({ symbol_id: `connectivity.${id}`, equipment_kind: "connectivity", label: label as string, role: "connectivity" as const }));
+].map(([id, label]) => ({ symbol_id: `cc.connectivity.${id}`, equipment_kind: "connectivity", label: label as string, role: "connectivity" as const }));
 
 const ALL_SPECS = [...MOTORS, ...DRIVES, ...SUPPLIES, ...SENSORS, ...CONTROLLERS, ...LOADS, ...PROTECTIONS, ...CONNECTIVITY];
 const STATUSES = ["ok", "ok", "ok", "warn", "alarm", "offline", "unknown"];
@@ -191,8 +192,8 @@ export function createDemoDocument(options: { equipment?: number; routes?: numbe
       domain = "communication";
       connection_type = index % 3 === 0 ? "profinet" : "ethernet";
     } else if (mode === 2) {
-      from = motors[index % motors.length];
-      to = loads[index % loads.length];
+      from = motors[Math.floor(index / 4) % motors.length];
+      to = loads[Math.floor(index / 4) % loads.length];
       domain = "mechanical";
       connection_type = "coupling";
     } else if (mode === 3) {
@@ -202,6 +203,9 @@ export function createDemoDocument(options: { equipment?: number; routes?: numbe
       connection_type = "modbus_rtu";
     }
     if (!from || !to) continue;
+    const fromPort = portForConnection(demoCatalog, from.symbol_id, domain, connection_type);
+    const toPort = portForConnection(demoCatalog, to.symbol_id, domain, connection_type);
+    if (!fromPort || !toPort) continue;
     const start = placementWorld.get(from.placement_id) || { x: 0, y: 0 };
     const end = placementWorld.get(to.placement_id) || { x: 1000, y: 1000 };
     const elbow = { x: start.x, y: end.y };
@@ -210,8 +214,8 @@ export function createDemoDocument(options: { equipment?: number; routes?: numbe
       domain,
       connection_type,
       layer_id: "connection",
-      from: { kind: "port", placement_id: from.placement_id, port_id: "main" },
-      to: { kind: "port", placement_id: to.placement_id, port_id: "main" },
+      from: { kind: "port", placement_id: from.placement_id, port_id: fromPort.port_id },
+      to: { kind: "port", placement_id: to.placement_id, port_id: toPort.port_id },
       waypoints_mm: [start, elbow, end],
       functional_connection_ref: `connection:${index + 1}`,
       provenance: { origin: "generation", source_ref: "demo" },
@@ -273,7 +277,7 @@ export function createDemoDocument(options: { equipment?: number; routes?: numbe
     }
   }
 
-  return {
+  return sealSpatialDocument({
     contract: "controlcore.spatial/1",
     schema_version: 1,
     spatial_id: "spatial:demo",
@@ -294,8 +298,8 @@ export function createDemoDocument(options: { equipment?: number; routes?: numbe
     })).filter((group) => group.placement_ids.length > 0),
     bindings,
     metadata: { author: "ControlCore", tags: ["demo", `level-${levels}`] },
-    integrity: { algorithm: "SHA-256", digest: "demo" },
-  };
+    integrity: { algorithm: "SHA-256", digest: "" },
+  });
 }
 
 export function buildDemoScene(options: { equipment?: number; routes?: number; levels?: number; title?: string } = {}): SpatialScene {

@@ -1,9 +1,9 @@
 import { core } from "./vendor/core";
+import { resolveSymbol, validateSpatialDocument } from "./validation";
 import type {
   Matrix,
   PointMm,
   RectMm,
-  SceneDiagnostic,
   SceneItem,
   SpatialAnnotation,
   SpatialDocument,
@@ -13,8 +13,10 @@ import type {
   SpatialRoute,
   SpatialScene,
   SymbolCatalog,
-  SymbolDefinition,
 } from "./types";
+
+export { validateSpatialDocument, validateSymbolCatalog, validateSceneContract } from "./validation";
+export { resolveSymbol } from "./validation";
 
 type GeometryApi = {
   compose(a: Matrix, b: Matrix): Matrix;
@@ -48,143 +50,6 @@ const REQUIRED_LAYERS: SpatialLayer[] = [
   { layer_id: "diagnostic", name: "Diagnóstico", kind: "diagnostic", order: 60, visible: true, locked: false },
 ];
 
-const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
-
-function diagnostic(code: string, severity: SceneDiagnostic["severity"], message: string, path?: string): SceneDiagnostic {
-  return { code, severity, message, path };
-}
-
-function pushUniqueId(seen: Set<string>, id: string, path: string, out: SceneDiagnostic[]) {
-  if (!ID_PATTERN.test(id)) out.push(diagnostic("SPATIAL_INVALID_ID", "error", `ID inválido '${id}'.`, path));
-  if (seen.has(id)) out.push(diagnostic("SPATIAL_DUPLICATE_ID", "error", `ID repetido '${id}'.`, path));
-  seen.add(id);
-}
-
-export function validateSpatialDocument(document: SpatialDocument, catalog: SymbolCatalog): SceneDiagnostic[] {
-  const out: SceneDiagnostic[] = [];
-  if (document.contract !== "controlcore.spatial/1" || document.schema_version !== 1) {
-    out.push(diagnostic("SPATIAL_SCHEMA_VERSION", "error", "Contrato o versión de esquema no soportados.", "/contract"));
-    return out;
-  }
-  if (document.units?.length !== "mm" || document.units?.angle !== "deg") {
-    out.push(diagnostic("SPATIAL_UNITS", "error", "Las unidades deben ser mm y deg.", "/units"));
-  }
-  if (document.coordinate_system?.x !== "right" || document.coordinate_system?.y !== "up") {
-    out.push(diagnostic("SPATIAL_COORDINATES", "error", "El sistema de coordenadas debe ser x-derecha e y-arriba.", "/coordinate_system"));
-  }
-
-  const ids = new Set<string>();
-  const frameById = new Map<string, SpatialFrame>();
-  const layerIds = new Set<string>();
-  const placementIds = new Set<string>();
-
-  for (const [index, layer] of (document.layers || []).entries()) {
-    pushUniqueId(layerIds, layer.layer_id, `/layers/${index}`, out);
-  }
-  const orders = new Set<number>();
-  for (const [index, layer] of (document.layers || []).entries()) {
-    if (orders.has(layer.order)) out.push(diagnostic("SPATIAL_DUPLICATE_ORDER", "error", `Orden de capa repetido '${layer.order}'.`, `/layers/${index}`));
-    orders.add(layer.order);
-  }
-  for (const required of REQUIRED_LAYERS) {
-    if (!(document.layers || []).some((layer) => layer.kind === required.kind)) {
-      out.push(diagnostic("SPATIAL_LAYER_MISSING", "warning", `Falta la capa '${required.kind}'; se añadirá por defecto.`, "/layers"));
-    }
-  }
-
-  for (const [index, frame] of (document.frames || []).entries()) {
-    pushUniqueId(ids, frame.frame_id, `/frames/${index}`, out);
-    frameById.set(frame.frame_id, frame);
-    if (!Number.isFinite(frame.origin_mm?.x) || !Number.isFinite(frame.origin_mm?.y)) {
-      out.push(diagnostic("SPATIAL_FRAME_ORIGIN", "error", `Origen inválido en '${frame.frame_id}'.`, `/frames/${index}`));
-    }
-  }
-  for (const [index, frame] of (document.frames || []).entries()) {
-    if (frame.parent_id && !frameById.has(frame.parent_id)) {
-      out.push(diagnostic("SPATIAL_FRAME_MISSING", "error", `Marco padre inexistente '${frame.parent_id}'.`, `/frames/${index}`));
-    }
-    let depth = 0;
-    let current: SpatialFrame | undefined = frame;
-    const chain = new Set<string>();
-    while (current?.parent_id) {
-      if (chain.has(current.frame_id)) {
-        out.push(diagnostic("SPATIAL_FRAME_CYCLE", "error", `Ciclo de marcos en '${frame.frame_id}'.`, `/frames/${index}`));
-        break;
-      }
-      chain.add(current.frame_id);
-      current = frameById.get(current.parent_id);
-      depth += 1;
-      if (depth > 8) {
-        out.push(diagnostic("SPATIAL_FRAME_DEPTH", "error", `Profundidad de marcos mayor que 8 en '${frame.frame_id}'.`, `/frames/${index}`));
-        break;
-      }
-    }
-  }
-
-  for (const [index, placement] of (document.placements || []).entries()) {
-    pushUniqueId(ids, placement.placement_id, `/placements/${index}`, out);
-    placementIds.add(placement.placement_id);
-    if (!frameById.has(placement.frame_id)) {
-      out.push(diagnostic("SPATIAL_FRAME_MISSING", "error", `Marco inexistente '${placement.frame_id}'.`, `/placements/${index}`));
-    }
-    if (Number(placement.footprint_mm?.width) <= 0 || Number(placement.footprint_mm?.height) <= 0) {
-      out.push(diagnostic("SPATIAL_FOOTPRINT", "error", `Huella inválida en '${placement.placement_id}'.`, `/placements/${index}`));
-    }
-    const symbol = resolveSymbol(placement, catalog);
-    if (!symbol.definition) {
-      out.push(diagnostic("SPATIAL_SYMBOL_MISSING", "error", `Símbolo inexistente en '${placement.placement_id}'.`, `/placements/${index}`));
-    } else if (symbol.fallback) {
-      out.push(diagnostic("SPATIAL_SYMBOL_FALLBACK", "warning", `Símbolo de reserva aplicado a '${placement.placement_id}'.`, `/placements/${index}`));
-    }
-  }
-
-  for (const [index, route] of (document.routes || []).entries()) {
-    pushUniqueId(ids, route.route_id, `/routes/${index}`, out);
-    if (!Array.isArray(route.waypoints_mm) || route.waypoints_mm.length < 2) {
-      out.push(diagnostic("SPATIAL_ROUTE_DEGENERATE", "error", `Ruta '${route.route_id}' con menos de 2 puntos.`, `/routes/${index}`));
-    }
-    for (const endpoint of [route.from, route.to]) {
-      if (endpoint.kind === "port" && !placementIds.has(endpoint.placement_id)) {
-        out.push(diagnostic("SPATIAL_ROUTE_ORPHAN", "error", `Extremo de ruta '${route.route_id}' sin colocación.`, `/routes/${index}`));
-      }
-      if (endpoint.kind === "anchor" && !frameById.has(endpoint.frame_id)) {
-        out.push(diagnostic("SPATIAL_ROUTE_ORPHAN", "error", `Extremo de ruta '${route.route_id}' sin marco.`, `/routes/${index}`));
-      }
-    }
-  }
-
-  for (const [index, annotation] of (document.annotations || []).entries()) {
-    pushUniqueId(ids, annotation.annotation_id, `/annotations/${index}`, out);
-    if (!frameById.has(annotation.frame_id)) {
-      out.push(diagnostic("SPATIAL_FRAME_MISSING", "error", `Marco inexistente '${annotation.frame_id}'.`, `/annotations/${index}`));
-    }
-  }
-
-  const equipmentIds = new Set((document.bindings?.equipment || []).map((binding) => binding.spatial_id));
-  for (const id of equipmentIds) {
-    if (!placementIds.has(id)) out.push(diagnostic("SPATIAL_BINDING_ORPHAN", "error", `Vínculo funcional sin colocación '${id}'.`, "/bindings/equipment"));
-  }
-  return out;
-}
-
-export function resolveSymbol(placement: SpatialPlacement, catalog: SymbolCatalog): { definition: SymbolDefinition; fallback: boolean } {
-  if (placement.symbol_id) {
-    const explicit = catalog.symbols[placement.symbol_id];
-    if (explicit) return { definition: explicit, fallback: false };
-    return { definition: catalog.symbols[catalog.fallback_id], fallback: true };
-  }
-  const candidates = [
-    placement.catalog_ref,
-    placement.family && placement.variant ? `motor.${placement.family}.${placement.variant}` : null,
-    placement.family ? `motor.${placement.family}` : null,
-    placement.equipment_kind ? `${placement.equipment_kind}.generic` : null,
-    catalog.fallback_id,
-  ].filter(Boolean) as string[];
-  for (const candidate of candidates) {
-    if (catalog.symbols[candidate]) return { definition: catalog.symbols[candidate], fallback: candidate === catalog.fallback_id };
-  }
-  return { definition: catalog.symbols[catalog.fallback_id], fallback: true };
-}
 
 function normaliseLayers(document: SpatialDocument): SpatialLayer[] {
   const layers = (document.layers || []).map((layer) => ({ ...layer, id: layer.layer_id }));

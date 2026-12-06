@@ -3,7 +3,7 @@
 **Proyecto:** ControlCore
 **Empresa:** makeAutomatic
 **Documento:** Especificación normativa de los contratos espaciales
-**Versión:** 1.2
+**Versión:** 1.3
 **Estado:** Completado técnicamente — pendiente de aceptación formal (DEC-B39-001)
 **Fase:** Fase VII — Estación espacial 2D
 **Bloque:** B39.0 — exclusivamente documental y arquitectónico
@@ -616,9 +616,10 @@ Cualquier error rechaza el bundle completo. No hay importación parcial.
 
 - **1.0 — 2026-12-06 — B39.0:** definición normativa de `controlcore.spatial/1`, `controlcore.scene/1`, `controlcore.symbols/1` y `controlcore.spatial.bundle/1`; convenciones, invariantes, canonicalización, validación, versionado y límites. Documental; sin implementación.
 - **1.1 — 2026-12-06 — Reutilización efectiva:** se aclara que los contratos son propios de ControlCore; B39.1 puede adaptar código compatible, pero ningún contrato, esquema o identificador de origen se traslada. Sin cambios de esquema.
+- **1.3 — 2026-12-06 — B39.2:** canonicalización y SHA-256 implementados; validadores de `spatial/1`, `scene/1` y `symbols/1`; catálogo de 66 entradas; sin cambios de esquema.
 - **1.2 — 2026-12-06 — B39.1:** corrección de los umbrales LOD de `scene/1` a la escala en milímetros (`0,00035/0,0008/0,0025 px/mm`), equivalentes a `0,35/0,8/2,5 px/m`; sin cambios estructurales.
 
 ---
 
 **ControlCore — makeAutomatic**
-**Contratos espaciales — B39.0/B39.1 — v1.2**
+**Contratos espaciales — B39.0/B39.1/B39.2 — v1.3**

@@ -55,6 +55,7 @@ export interface SpatialPlacement {
   footprint_mm: RectMm;
   layer_id: string;
   z_index?: number;
+  alias_of?: string;
   provenance?: Provenance;
   metadata?: Record<string, unknown>;
 }
@@ -162,10 +163,31 @@ export interface SymbolDefinition {
   id: string;
   label: string;
   category: string;
+  equipment_kind?: string;
+  family?: string;
+  variant?: string;
   size: number;
   status_ring: boolean;
   hit_radius: number;
   primitives: SymbolPrimitive[];
+  ports?: SymbolPort[];
+  bbox_mm?: RectMm;
+  rotation_policy?: "free" | "90" | "fixed";
+}
+
+export interface SymbolCatalogEntry {
+  catalog_id: string;
+  version: string;
+  equipment_kind: string;
+  label: string;
+  category: string;
+  family?: string;
+  variant?: string;
+  symbol_id: string;
+  functional_roles: string[];
+  ports: SymbolPort[];
+  compatibility?: Record<string, unknown>;
+  metadata?: Record<string, unknown>;
 }
 
 export interface SymbolCatalog {
@@ -175,6 +197,7 @@ export interface SymbolCatalog {
   box: number;
   fallback_id: string;
   symbols: Record<string, SymbolDefinition>;
+  entries?: SymbolCatalogEntry[];
   bindings: Array<{ selector: { kind?: string; model?: string; family?: string; variant?: string }; symbol_id: string; layer_id?: string }>;
 }
 
