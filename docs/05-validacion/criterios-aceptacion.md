@@ -1,6 +1,6 @@
 # Criterios de aceptación — ControlCore
 
-**Versión:** 0.1 · **Estado:** Propuesta · **Fase:** B5 · **Fecha:** 2026-12-06 · **Aprobación:** Pendiente
+**Versión:** 0.3 · **Estado:** Propuesta · **Fase:** B5 · **Fecha:** 2026-12-06 · **Aprobación:** Pendiente
 **Decisiones:** ADR-007; ADR-008
 
 ## 1. Reglas
@@ -35,7 +35,7 @@ Propuestas, no aprobadas. Un requisito solo se aprueba por acto expreso. Los val
 | RF-006 | Aceleración 100–6000 rpm/s (6000 solo hasta ~2540 rpm); desviación ≤10 %; corriente ≤7,5 A | Registro |
 | RF-007 | ±3000 rpm; 1 rpm; fuera de rango rechazada; rampa | Prueba |
 | RF-008 | Transición solo con realimentación válida; salto ≤0,05 duty/ciclo | Prueba |
-| RF-009 | Kp 0,0194; Ki 0,1015; ωc 42,7 rad/s; MF 52,0°; MG 8,65 dB; sobreimpulso 16,8 % a escalón (≤10 % pendiente); recálculo si cambian R, Kt, Ke o B | Análisis/prueba |
+| RF-009 | Kp 0,0150; Ki 0,0785; ωc 33,3 rad/s; recálculo si cambian R, Kt, Ke o B | Análisis/prueba |
 | RF-010 | Salida ±1 con signo; anti-windup; saturación reportada a 200 ms | Prueba |
 | RF-011 | Error ≤0,01 %·n; estados sin flancos/bajo resolución/obsoleto/falla; 0 rpm solo con evidencia eléctrica; filtro 20 Hz; ±3300 rpm | Prueba |
 | RF-012 | Pérdida detectada en 20 ms; deshabilitación; velocidad desconocida y parada no confirmada (SS-01) | Simulación/prueba |
@@ -50,13 +50,13 @@ Propuestas, no aprobadas. Un requisito solo se aprueba por acto expreso. Los val
 | RF-021 | Pérdida detectada en 10 ms; recuperación con 500 ms estable; sin reanudación | Simulación/prueba |
 | RF-025 | Matriz C1/C2/C3; C1/C2 sin cambio en operación; C3 autorizado | Inspección/prueba |
 | RF-027 | Campos completos y reconstruibles; retención definida | Inspección |
-| RNF-001 | MF ≥45°; MG ≥6 dB (calculado 52,0°/8,65 dB); sobreimpulso ≤10 % (16,8 % a escalón, pendiente); error ≤1 % en régimen; establecimiento ≤2 s | Análisis/prueba |
+| RNF-001 | MF ≥45° (60,6°); MG ≥6 dB (10,88 dB); sobreimpulso ≤10 % (4,97 %); establecimiento ≤2 s (0,081 s); error estacionario ≤1 % (0,000 %) | Análisis/prueba |
 | RNF-002 | Corrupción detectada; recuperación ≤5 s; sin habilitación sin condiciones | Prueba |
 | RNF-003 | Registros completos, ordenados, atribuibles e íntegros | Inspección |
 | RNF-004 | Solo roles autorizados cambian parámetros críticos; rechazos registrados | Prueba |
 | RNF-005 | Fallas internas detectadas; watchdog 10 ms; protección disponible o estado seguro | Análisis/simulación |
 
-La cota de error ≤1 % se interpreta en régimen permanente; en rampa el error es a/ω_c (23 rpm a 1000 rpm/s). La interpretación requiere aprobación. El sobreimpulso de 16,8 % se calculó para escalón; con referencia en rampa difiere y el criterio debe fijar la excitación.
+Condiciones de verificación: escalón de +100 rpm sobre 1000 rpm, TL = 0,1 N·m y banda de establecimiento del 2 %. El error en régimen permanente es nulo; en rampa es a/ω_c (30 rpm a 1000 rpm/s). Los valores entre paréntesis son resultados nominales del entorno virtual; la validación industrial queda pendiente (B22/B24).
 
 ## 4. Estado
 
@@ -66,3 +66,4 @@ Ningún criterio aprobado. 13 aprobados conservan pendientes; 26 candidatos sigu
 
 - 0.1 — 2026-12-06 — B5.
 - 0.2 — 2026-12-06 — Criterios coherentes con P-B35-01/02/06/08/09/19 y PostgreSQL.
+- 0.3 — 2026-12-06 — Sincronización con el diseño vigente: Kp/Ki 0,0150/0,0785, ωc 33,3 rad/s; resultados 60,6°/10,88 dB/4,97 %/0,081 s/0,000 %. Se retiran de la redacción vigente 0,0194/0,1015, 16,8 % y 23 rpm; permanecen en el historial.
