@@ -708,6 +708,8 @@ Los asuntos pendientes se mantienen en `docs/06-decisiones/decisiones-tecnicas-p
 
 `DEC-B24-001` registra la separación entre los alcances software y físicos de B24, B25 y B27, la frontera HIL, la definición única del mapa de proceso, las reglas compartidas de watchdog/comandos, la extensión opcional de dirección en HAL y la corrección demostrada de la parada externa de `FamilyBench`. Los alcances físicos permanecen suspendidos. Documento: `docs/06-decisiones/decision-B24-001-alcance-software-firmware.md`.
 
+`DEC-B40-001` formaliza la arquitectura del módulo de reportes e históricos B40: adquisición desacoplada, persistencia PostgreSQL propiedad de la API, cuatro contratos `controlcore.*`, motor determinista de consultas e indicadores, interfaz operativa y exportaciones CSV/PDF. **B40.0 completado técnicamente, pendiente de aceptación formal; B40.1 no autorizado.** Documento: `docs/06-decisiones/decision-B40-001-modulo-reportes.md`.
+
 ---
 
 **ControlCore — makeAutomatic**  

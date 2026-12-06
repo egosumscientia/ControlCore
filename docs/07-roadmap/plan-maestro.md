@@ -4,9 +4,9 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Plan maestro de desarrollo
-**Versión:** 0.39
-**Estado:** Aprobado — B2–B5 cerrados; B6–B21 y B33–B38 virtuales completados; Fase III-B cerrada en alcance virtual; B22 v0.3 aprobado; alcances software B24/B25/B27 completados y verificados en host; **firmware ESP32-S3 compilado y enlazado con ESP-IDF v5.4.5**; SCL bloqueado por herramienta propietaria; alcances físicos de B24/B25/B27 y B23/B26 suspendidos; B28–B32 suspendidos; **B39.0 aceptado formalmente; B39.1–B39.7 completados técnicamente, pendientes de aceptación formal; Fase VII cerrada técnicamente**
-**Fase:** Fase III-B cerrada en alcance virtual (DEC-B21-002); Fase III-C software cerrada (DEC-B24-001); Fase IV física — B22 aprobado, B23/B26 suspendidos, alcances físicos de B24/B25/B27 pendientes; Fase VII — B39.0 aceptado, B39.1–B39.7 completados técnicamente y pendientes de aceptación formal; Fase VII cerrada técnicamente
+**Versión:** 0.40
+**Estado:** Aprobado — B2–B5 cerrados; B6–B21 y B33–B38 virtuales completados; Fase III-B cerrada en alcance virtual; B22 v0.3 aprobado; alcances software B24/B25/B27 completados y verificados en host; **firmware ESP32-S3 compilado y enlazado con ESP-IDF v5.4.5**; SCL bloqueado por herramienta propietaria; alcances físicos de B24/B25/B27 y B23/B26 suspendidos; B28–B32 suspendidos; **B39.0 aceptado formalmente; B39.1–B39.7 completados técnicamente, pendientes de aceptación formal; Fase VII cerrada técnicamente; B40.0 completado técnicamente, pendiente de aceptación formal; Fase VIII abierta**
+**Fase:** Fase III-B cerrada en alcance virtual (DEC-B21-002); Fase III-C software cerrada (DEC-B24-001); Fase IV física — B22 aprobado, B23/B26 suspendidos, alcances físicos de B24/B25/B27 pendientes; Fase VII — B39.0 aceptado, B39.1–B39.7 completados técnicamente y pendientes de aceptación formal; Fase VIII — B40.0 completado técnicamente y pendiente de aceptación formal
 **Fecha de aprobación:** 2026-12-06
 **Fecha de actualización:** 2026-12-06
 **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic
@@ -15,7 +15,7 @@
 
 ## 1. Propósito
 
-Este documento formaliza el plan maestro de desarrollo aprobado por el responsable del proyecto. Define las fases, los bloques B1–B39, su objetivo, dependencias, entregable y criterio de cierre.
+Este documento formaliza el plan maestro de desarrollo aprobado por el responsable del proyecto. Define las fases, los bloques B1–B40, su objetivo, dependencias, entregable y criterio de cierre.
 
 El plan ordena el trabajo sin seleccionar tecnologías ni autorizar implementación o pruebas físicas.
 
@@ -23,10 +23,10 @@ El plan ordena el trabajo sin seleccionar tecnologías ni autorizar implementaci
 
 El plan comprende:
 
-1. Las siete fases y los 46 bloques de desarrollo (B1–B38 y B39.0–B39.7).
+1. Las ocho fases y los 53 bloques de desarrollo (B1–B38, B39.0–B39.7 y B40.0–B40.6).
 2. Las reglas de dependencia y concurrencia.
 3. La integración de las dependencias técnicas G1–G9 de B2–B5.
-4. El estado de avance de B1–B39.0.
+4. El estado de avance de B1–B40.0.
 
 El plan no sustituye los requisitos, la arquitectura, el análisis de riesgos, la estrategia de validación ni las decisiones técnicas. No selecciona componentes, protocolos, herramientas ni plataformas. No autoriza energización, pruebas físicas ni implementación.
 
@@ -183,6 +183,35 @@ La Fase VII incorpora una estación espacial 2D interactiva para representar, ge
 
 B39.0 fue exclusivamente documental y arquitectónico y quedó aceptado el 2026-12-06. B39.1 y B39.2 se completaron técnicamente y quedan pendientes de aceptación formal. **B39.7 completado; no se inicia ningún desarrollo posterior sin autorización expresa del responsable.** B39.1–B39.7 se ejecutan en alcance virtual y no requieren hardware, energización ni pruebas físicas. La representación espacial no modifica implícitamente la topología funcional ni el comportamiento físico, y ninguna interacción gráfica sustituye la autorización, el arbitraje ni las protecciones existentes.
 
+### 4.8. Fase VIII — Reportes e históricos operativos
+
+La Fase VIII incorpora el módulo integral de reportes, históricos, informes y exportaciones CSV/PDF de ControlCore. **No reabre B1–B39, no modifica sus aceptaciones y no autoriza actividades físicas.** Su alcance es virtual y documental en B40.0; las etapas posteriores implementan adquisición, persistencia, consultas, interfaz y exportaciones sin alterar el núcleo C++20 ni el ciclo determinista de control.
+
+| Bloque | Objetivo | Dependencias | Entregable | Criterio de cierre | Estado |
+|---|---|---|---|---|---|
+| B40.0 | Arquitectura, requisitos y catálogo de informes. | B3; B4; B17; B18; B20; B39 | Arquitectura, contratos `controlcore.history/1`, `controlcore.report/1`, `controlcore.report.template/1` y `controlcore.report.export/1`, catálogo funcional, matriz de reutilización y decisión B40. | Coherencia documental, trazabilidad, separación control/adquisición/persistencia/presentación y ausencia de código funcional verificadas por inspección. | **Completado técnicamente — pendiente de aceptación formal (DEC-B40-001)** |
+| B40.1 | Adquisición y persistencia histórica. | B40.0; B13; B17; B18; B20 | Esquema PostgreSQL aditivo, adquisición desacoplada, índices, cobertura, retención y archivo verificado. | Control no bloqueado; descarte y huecos visibles; identidad, sesión y tiempo persistidos; retención y archivo verificados. | No iniciado |
+| B40.2 | Consultas, estadísticas e indicadores. | B40.0; B40.1 | Contratos de históricos e informe implementados; consultas keyset, agregación determinista, indicadores y comparaciones. | Fórmulas, unidades, denominadores, cobertura y validez verificados; sin valores inventados. | No iniciado |
+| B40.3 | Interfaz operativa. | B40.0; B40.2; B20; B39 | Sección «Reportes e históricos» con filtros, KPI, gráficas, tablas, estados vacíos y permisos por rol. | Recorridos de operario y supervisor; accesibilidad; sin detalles internos; coherencia con el documento canónico. | No iniciado |
+| B40.4 | Exportaciones CSV/PDF. | B40.2; B40.3 | Exportación CSV/ZIP y PDF desde el documento canónico, con manifiesto y límites. | Excel/LibreOffice, escape de fórmulas, PDF profesional, coherencia UI/CSV/PDF y dependencia aprobada. | No iniciado |
+| B40.5 | Integración espacial y escenarios. | B40.3; B40.4; B39; B12; B21 | Alcance por instalación, equipo y eje; escenarios reproducibles y comparación declarada. | Sin duplicar geometría ni topología; datos simulados identificados; condiciones declaradas. | No iniciado |
+| B40.6 | Validación integral. | B40.1–B40.5 | Matriz de requisitos, evidencia de rendimiento, seguridad, regresión y aceptación por etapa. | Todos los criterios cuantificables superados o desviaciones registradas; límites físicos separados. | No iniciado |
+
+B40.0 fue exclusivamente documental y arquitectónico y quedó completado técnicamente el 2026-12-06, pendiente de aceptación formal. **No se inicia B40.1 sin aceptación formal y autorización expresa del responsable.** B40.1–B40.6 se ejecutan en alcance virtual y no requieren hardware, energización ni pruebas físicas. La adquisición y los informes no bloquean el control, no crean comandos y no sustituyen autorizaciones, arbitraje ni protecciones.
+
+**Presupuestos por etapa (objetivos, no resultados de B40.0):**
+
+| Etapa | Presupuesto verificable |
+|---|---|
+| B40.1 | Adquisición de 10 equipos a 1 Hz sin bloqueo del control; lote de escritura p95 ≤ 250 ms; descarte y huecos visibles; migraciones aditivas |
+| B40.2 | Vista previa p95 ≤ 2 s para ≤ 90 días y ≤ 20.000 puntos; página histórica p95 ≤ 500 ms para 500 filas; serie de 5.000 puntos ≤ 1 s |
+| B40.3 | Primera pintura de la sección ≤ 1 s; interacción de filtros ≤ 300 ms; accesibilidad WCAG 2.2 AA verificada |
+| B40.4 | CSV ≤ 100.000 filas o 50 MB con memoria constante; PDF ≤ 100 páginas, 25 MB o 30 s; exportación determinista |
+| B40.5 | Consulta con alcance espacial ≤ 2 s; comparación de escenarios ≤ 3 s; datos simulados identificados |
+| B40.6 | Regresión completa y medición de todos los presupuestos; desviaciones registradas con causa y mitigación |
+
+Un presupuesto no cumplido se registra con su desviación; no se ajusta retroactivamente sin aprobación.
+
 ## 5. Ejecución y concurrencia
 
 1. Cada bloque se inicia cuando sus dependencias están cerradas o suficientemente definidas.
@@ -248,6 +277,7 @@ La resolución de cada grupo se registra como decisión aprobada antes de cerrar
 - **B39.4 — Completado técnicamente, pendiente de aceptación formal:** validación de puertos y rutas eléctricas, mecánicas, de comunicación y de contención; dominio/tipo, cardinalidad, extremos, buses y ciclos; `FunctionalTopologyPort` de solo lectura; rebind explícito y validado; informe de cobertura; 4 pruebas nuevas (49 en total). **Sin API, PostgreSQL, núcleo C++20 ni actividades físicas.**
 - **B39.3 — Completado técnicamente, pendiente de aceptación formal:** editor integrado en `ui/src/App.tsx` y `SpatialWorkspace`; selección múltiple, marquesina, rotación, alineación, distribución, snapping 1/10/100 mm y 15°, edición de rutas y rebind, capas con bloqueo, LOD y deshacer/rehacer de 100 pasos; duplicar no crea topología; 10 pruebas nuevas (45 en total). **Sin API, PostgreSQL, núcleo C++20 ni actividades físicas.**
 - **B39.2 — Completado técnicamente, pendiente de aceptación formal:** validadores completos de `spatial/1`, `scene/1` y `symbols/1`; canonicalización con claves/IDs ordenados, mm enteros, ángulos a 0,001° y SHA-256; sellado y verificación de integridad; catálogo industrial de 66 entradas con 7 familias, 16 variantes, puertos tipados y símbolo de reserva; generación determinista desde plantillas con equipos no colocados y conexiones omitidas explícitas; 17 pruebas nuevas (28 en total) y build superado. **Sin API, PostgreSQL, núcleo C++20 ni actividades físicas.**
+- **B40.0 — Completado técnicamente, pendiente de aceptación formal (DEC-B40-001):** arquitectura del módulo de reportes e históricos; separación entre adquisición, persistencia, composición, presentación y control; contratos `controlcore.history/1`, `controlcore.report/1`, `controlcore.report.template/1` y `controlcore.report.export/1`; modelo temporal, identidad, cobertura y calidad; adquisición desacoplada con descarte explícito; esquema PostgreSQL, índices, retención y archivo; motor determinista de consultas e indicadores; API y permisos; interfaz operativa; exportaciones CSV/PDF; 40 requisitos derivados; matriz de reutilización con procedencia, commits y checksums; presupuestos y criterios por etapa. **Sin código funcional, dependencias nuevas ni actividades físicas. Fase VIII abierta.**
 
 El cierre de B2–B5 es documental. No autoriza implementación, energización ni pruebas físicas. Se conservan pendientes de hardware (B22), cobertura diagnóstica, PL/SIL, evaluación de riesgos y validación física.
 
@@ -278,6 +308,11 @@ Las pruebas virtuales se registran como evidencia de simulación; las pruebas f�
 - `docs/02-arquitectura/contratos-espaciales-B39.md`
 - `docs/06-decisiones/decision-B39-001-arquitectura-espacial.md`
 - `docs/05-validacion/validacion-B39.1.md`
+- `docs/02-arquitectura/arquitectura-reportes-B40.md`
+- `docs/02-arquitectura/contratos-reportes-B40.md`
+- `docs/02-arquitectura/matriz-reutilizacion-B40.md`
+- `docs/04-modulos/reportes-B40.md`
+- `docs/06-decisiones/decision-B40-001-modulo-reportes.md`
 - `docs/04-modulos/diseno-tecnico.md`
 - `docs/05-validacion/estrategia-pruebas.md`
 - `docs/07-roadmap/plan-maestro.md`
@@ -324,3 +359,4 @@ Las pruebas virtuales se registran como evidencia de simulación; las pruebas f�
 - **0.35 — 2026-12-06 — B39.3 completado técnicamente:** editor integrado sobre el componente adaptado; selección múltiple y marquesina; rotación, alineación, distribución, snapping y rutas; capas bloqueables y deshacer/rehacer de 100 pasos; duplicar sin crear topología; 10 pruebas nuevas (45 en total); build superado. B39.3 pendiente de aceptación formal; B39.4–B39.7 no autorizados; sin API, PostgreSQL, núcleo C++20 ni actividades físicas.
 - **0.34 — 2026-12-06 — B39.2 completado técnicamente:** validadores de `spatial/1`, `scene/1` y `symbols/1`; canonicalización y SHA-256 con round-trip y detección de manipulación; catálogo de 66 entradas (7 familias, 16 variantes) con puertos; generación determinista desde plantilla/catálogo con no colocados y conexiones omitidas; 17 pruebas nuevas (28 en total). B39.2 pendiente de aceptación formal; B39.3–B39.7 no autorizados; sin API, PostgreSQL, núcleo C++20 ni actividades físicas.
 - **0.33 — 2026-12-06 — B39.0 aceptado y B39.1 completado técnicamente:** aceptación formal de B39.0; apertura de B39.1; núcleo gráfico adaptado, componente `ControlCoreSpatial2D`, contratos propios en mm/y-arriba, demostrador aislado y escenas S1/S2; build, 11 pruebas nuevas (18 en total), 31 comprobaciones de equivalencia y presupuestos de rendimiento superados; corrección de umbrales LOD a px/mm. B39.1 pendiente de aceptación formal; B39.2–B39.7 no autorizados; sin API, PostgreSQL, núcleo C++20 ni actividades físicas.
+- **0.40 — 2026-12-06 — B40.0 arquitectura de reportes e históricos:** nueva Fase VIII con B40.0–B40.6; arquitectura de observación desacoplada del control; cuatro contratos propios; modelo temporal, identidad, cobertura y calidad; adquisición, persistencia PostgreSQL, retención y archivo; consultas e indicadores deterministas; API y permisos; interfaz operativa; exportaciones CSV/PDF; 40 requisitos derivados; matriz de reutilización con tres orígenes propios, commits y checksums; presupuestos y criterios por etapa. B40.0 completado técnicamente y pendiente de aceptación formal; B40.1 no autorizado; sin código funcional, dependencias nuevas ni actividades físicas.
