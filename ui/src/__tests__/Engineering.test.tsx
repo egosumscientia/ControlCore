@@ -41,5 +41,6 @@ describe("EngineeringWorkspace", () => {
     expect(await screen.findByText(/Proyecto prj-001 creado/)).toBeInTheDocument();
     expect(await screen.findByText("Aplicaciones industriales B43")).toBeInTheDocument();
     expect(screen.getByText("Dimensionamiento B42")).toBeInTheDocument();
+    expect(screen.getByText("Sintonización automática B44")).toBeInTheDocument();
   });
 });

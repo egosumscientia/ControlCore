@@ -48,7 +48,7 @@ def experiment():
 def algorithm():
     return {
         "name": "optimization", "version": "1", "objective": "tracking",
-        "constraints": {"kp_max": "100", "ki_max": "100", "actuator_max": "10", "overshoot_max_pct": "20", "settling_max_s": "5"},
+        "constraints": {"kp_max": "1", "ki_max": "10", "actuator_max": "10", "overshoot_max_pct": "20", "settling_max_s": "5"},
         "convergence": {"tolerance": "0.001", "max_iterations": 100},
     }
 
@@ -166,3 +166,43 @@ def test_tuning_rejects_unreachable_transient_constraints(client):
     rejected = client.post("/api/v1/engineering/tuning/preview", json=payload, headers=headers(technician))
     assert rejected.status_code == 422
     assert rejected.json()["error"]["code"] == "TUNING_UNSTABLE"
+
+
+def test_compare_apply_and_rollback_through_b17(client, app):
+    technician = seed_project(client)
+    admin = login(client, "admin")
+    payload = {"study": study(), "plant_model": plant(), "experiment": experiment(), "algorithm": algorithm()}
+    created = client.post("/api/v1/engineering/tuning", json=payload, headers=headers(technician))
+    assert created.status_code == 201, created.text
+    second_study = study()
+    second_study["tuning_id"] = "tun-002"
+    second = client.post("/api/v1/engineering/tuning", json={"study": second_study, "plant_model": plant(3.0, 0.7), "experiment": experiment(), "algorithm": algorithm()}, headers=headers(technician))
+    assert second.status_code == 201, second.text
+    comparison = client.post("/api/v1/engineering/tuning/compare", json={"left": "tun-001", "right": "tun-002"}, headers=headers(technician))
+    assert comparison.status_code == 200
+    assert comparison.json()["same_conditions"] is False
+
+    client.post("/api/v1/engineering/tuning/tun-001/status", json={"status": "en_revision"}, headers=headers(technician))
+    approved = client.post("/api/v1/engineering/tuning/tun-001/status", json={"status": "aprobado"}, headers=headers(admin))
+    assert approved.status_code == 200, approved.text
+    denied = client.post("/api/v1/engineering/tuning/tun-001/apply", json={"authorization_id": "auth-001"}, headers=headers(technician))
+    assert denied.status_code == 403
+    engineering = app.state.service.engineering
+    engineering.runtime.parameters = lambda: {"parameters": [
+        {"key": "speed_kp", "value": "0.015"}, {"key": "speed_ki", "value": "0.0785"},
+    ]}
+    engineering.runtime.change_configuration = lambda updates, identity, role, reason, authorization, operational: {
+        "accepted": True, "version": 7, "hash": "sha256:" + "a" * 64,
+    }
+    applied = client.post("/api/v1/engineering/tuning/tun-001/apply", json={"authorization_id": "auth-001"}, headers=headers(admin))
+    assert applied.status_code == 200, applied.text
+    assert applied.json()["accepted"] is True
+    assert set(applied.json()["applied"]) == {"speed_kp", "speed_ki"}
+    previous = applied.json()["previous"]
+    assert previous
+    rolled = client.post(
+        "/api/v1/engineering/tuning/tun-001/rollback",
+        json={"previous": previous, "authorization_id": "auth-002"}, headers=headers(admin),
+    )
+    assert rolled.status_code == 200, rolled.text
+    assert rolled.json()["rolled_back"] is True

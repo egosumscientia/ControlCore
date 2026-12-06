@@ -3,6 +3,7 @@ import { ApiError, api } from "../api";
 import { Badge, Banner } from "../components";
 import { SizingPanel } from "./SizingPanel";
 import { ApplicationPanel } from "./ApplicationPanel";
+import { TuningPanel } from "./TuningPanel";
 
 type ProjectView = {
   project_id: string;
@@ -315,6 +316,7 @@ export function EngineeringWorkspace() {
       </div>
       {selected ? <SizingPanel project={selected} /> : null}
       {selected ? <ApplicationPanel project={selected} /> : null}
+      {selected ? <TuningPanel project={selected} /> : null}
     </section>
   );
 }

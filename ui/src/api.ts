@@ -410,6 +410,24 @@ export class ApiClient {
 
 
 
+
+  engineeringTuningIdentify(samples: unknown[], samplePeriodS: string, seed: number) {
+    return this.request<Record<string, any>>("/api/v1/engineering/tuning/identify", { method: "POST", token: this.token, body: { samples, sample_period_s: samplePeriodS, seed } });
+  }
+
+  engineeringTuningList(projectId: string) {
+    const query = new URLSearchParams({ project_id: projectId });
+    return this.request<Array<Record<string, any>>>(`/api/v1/engineering/tuning?${query}`, { token: this.token });
+  }
+
+  engineeringTuningCreate(body: unknown) {
+    return this.request<Record<string, any>>("/api/v1/engineering/tuning", { method: "POST", token: this.token, body });
+  }
+
+  engineeringTuningApply(tuningId: string, authorizationId: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/tuning/${encodeURIComponent(tuningId)}/apply`, { method: "POST", token: this.token, body: { authorization_id: authorizationId } });
+  }
+
   engineeringApplications(projectId: string) {
     const query = new URLSearchParams({ project_id: projectId });
     return this.request<Array<Record<string, any>>>(`/api/v1/engineering/applications?${query}`, { token: this.token });

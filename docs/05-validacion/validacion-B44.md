@@ -39,3 +39,14 @@
 **Pruebas:** 2 pruebas nuevas (5 acumuladas) — margen 30–180°, métricas transitorias, perturbación y rechazo de restricciones inalcanzables.
 
 **Límites:** márgenes calculados sobre el modelo identificado; no son una garantía de estabilidad física ni una certificación.
+
+## B44.4 — Comparación, aplicación B17, reversión y validación B44
+
+- Comparación de estudios con ganancias, márgenes, transitorios y declaración de condiciones equivalentes.
+- Aplicación exclusivamente mediante B17: estudio aprobado, autorización explícita, rol administrativo, ganancias dentro de límites y verificación de respuesta.
+- Reversión a los valores previos mediante B17, con autorización y auditoría del núcleo.
+- La UI de sintonización permite identificar desde muestras, crear/ajustar, listar, ver resultados y solicitar aplicación por B17.
+- Se mantiene `production` no autorizado y no se escribe directamente en B14.
+
+**Pruebas:** 1 prueba nueva (6 acumuladas) — comparación, aprobación, denegación a técnico, aplicación y reversión en la frontera B17 (runtime sustituido por doble de prueba; la integración PostgreSQL/B17 real se valida en B46.4).
+**Límites:** la aplicación real requiere PostgreSQL y runtime disponibles; sin actividades físicas; la propuesta no garantiza estabilidad física. B44 completado técnicamente y pendiente de aceptación formal.
