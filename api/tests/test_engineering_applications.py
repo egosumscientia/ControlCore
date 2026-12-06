@@ -256,3 +256,20 @@ def test_winding_multi_axis_and_simulation_integration(client):
     rejected = client.post("/api/v1/engineering/applications/preview", json=invalid, headers=headers(technician))
     assert rejected.status_code == 422
     assert rejected.json()["error"]["code"] == "APPLICATION_PARAMETER_INVALID"
+
+
+def test_all_eight_application_kinds_are_parameterised(client):
+    technician = seed_project(client)
+    laws = {
+        "conveyor": "constant_plus_gravity", "pump": "affinity_law", "fan": "affinity_law",
+        "compressor": "declared_pressure_flow", "hoist": "gravity",
+        "positioning": "motion_profile", "winding": "variable_radius_tension",
+        "multi_axis": "coordinated_axes",
+    }
+    for kind, law in laws.items():
+        payload_kind = payload(kind)
+        payload_kind["application"]["application_id"] = f"app-test-{kind}"
+        response = client.post("/api/v1/engineering/applications/preview", json=payload_kind, headers=headers(technician))
+        assert response.status_code == 200, (kind, response.text)
+        assert response.json()["document"]["load_model"]["law"] == law
+        assert response.json()["document"]["load_model"]["operating_point"]["validity"]["domain"] in {"nominal", "condicional", "fuera_de_dominio"}
