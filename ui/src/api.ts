@@ -49,6 +49,38 @@ export class ApiClient {
     return this.token;
   }
 
+  private async download(path: string, options: RequestOptions = {}): Promise<Response> {
+    const headers: Record<string, string> = {};
+    if (options.body !== undefined) headers["Content-Type"] = "application/json";
+    if (options.token) headers.Authorization = `Bearer ${options.token}`;
+    let response: Response;
+    try {
+      response = await fetch(path, {
+        method: options.method ?? "GET",
+        headers,
+        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      });
+    } catch {
+      throw new ApiError(0, "API_UNAVAILABLE", "API no disponible");
+    }
+    if (!response.ok) {
+      const text = await response.text();
+      let payload: { error?: { code?: string; message?: string; correlation_id?: string } } | null = null;
+      try {
+        payload = text ? JSON.parse(text) : null;
+      } catch {
+        payload = null;
+      }
+      throw new ApiError(
+        response.status,
+        payload?.error?.code ?? `HTTP_${response.status}`,
+        payload?.error?.message ?? response.statusText,
+        payload?.error?.correlation_id ?? "",
+      );
+    }
+    return response;
+  }
+
   private async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
     const headers: Record<string, string> = { Accept: "application/json" };
     if (options.body !== undefined) headers["Content-Type"] = "application/json";
@@ -331,6 +363,48 @@ export class ApiClient {
       token: this.token,
       body: request,
     });
+  }
+
+  async reportExport(request: ReportRequest, format: "csv" | "pdf") {
+    const response = await this.download("/api/v1/reports/export", {
+      method: "POST",
+      token: this.token,
+      body: { ...request, format },
+    });
+    return {
+      blob: await response.blob(),
+      filename:
+        response.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1] ??
+        `controlcore-informe.${format}`,
+      reportId: response.headers.get("X-Report-Id") ?? "",
+      contentHash: response.headers.get("X-Content-Hash") ?? "",
+    };
+  }
+
+  async historyExportCsv(params: {
+    installation_id?: string;
+    asset_id?: string[];
+    magnitude?: string[];
+    start: string;
+    end: string;
+    timezone: string;
+  }) {
+    const query = new URLSearchParams();
+    if (params.installation_id) query.set("installation_id", params.installation_id);
+    for (const asset of params.asset_id ?? []) query.append("asset_id", asset);
+    for (const magnitude of params.magnitude ?? []) query.append("magnitude", magnitude);
+    query.set("start", params.start);
+    query.set("end", params.end);
+    query.set("timezone", params.timezone);
+    const response = await this.download(`/api/v1/history/export.csv?${query.toString()}`, {
+      token: this.token,
+    });
+    return {
+      blob: await response.blob(),
+      filename:
+        response.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1] ??
+        "controlcore-muestras.csv",
+    };
   }
 
   telemetryUrl() {

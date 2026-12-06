@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
   reportCatalog: vi.fn(),
   reportTemplates: vi.fn(),
   reportPreview: vi.fn(),
+  reportExport: vi.fn(),
+  historyExportCsv: vi.fn(),
 }));
 
 vi.mock("../api", () => {
@@ -137,6 +139,18 @@ beforeEach(() => {
     },
   ]);
   mocks.reportPreview.mockResolvedValue(report());
+  mocks.reportExport.mockResolvedValue({
+    blob: new Blob(["informe"], { type: "text/csv" }),
+    filename: "informe.csv",
+    reportId: "sha256:abc",
+    contentHash: "sha256:def",
+  });
+  mocks.historyExportCsv.mockResolvedValue({
+    blob: new Blob(["muestras"], { type: "text/csv" }),
+    filename: "muestras.csv",
+  });
+  Object.defineProperty(URL, "createObjectURL", { value: vi.fn(() => "blob:report"), writable: true });
+  Object.defineProperty(URL, "revokeObjectURL", { value: vi.fn(), writable: true });
 });
 
 describe("ReportsPanel", () => {
@@ -183,6 +197,16 @@ describe("ReportsPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Generar informe" }));
     await waitFor(() => expect(screen.getByText("Sin dato")).toBeInTheDocument());
     expect(screen.getByText(/sin intervalos de estado/)).toBeInTheDocument();
+  });
+
+  it("exports the generated report through the API", async () => {
+    render(<ReportsPanel role="operator" context={null} />);
+    await waitFor(() => expect(mocks.reportCatalog).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "Generar informe" }));
+    await waitFor(() => expect(mocks.reportPreview).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "Exportar CSV" }));
+    await waitFor(() => expect(mocks.reportExport).toHaveBeenCalledWith(expect.anything(), "csv"));
+    await waitFor(() => expect(screen.getByText("Exportación descargada.")).toBeInTheDocument());
   });
 
   it("shows an operational error instead of internal details", async () => {

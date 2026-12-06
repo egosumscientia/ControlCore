@@ -25,7 +25,7 @@ from fastapi import (
     WebSocketDisconnect,
     status,
 )
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -157,6 +157,10 @@ class ReportPreviewRequest(BaseModel):
 class ReportArchiveRequest(BaseModel):
     document: dict[str, Any]
     reason: str = ""
+
+
+class ReportExportRequest(ReportPreviewRequest):
+    format: Literal["csv", "pdf"] = "csv"
 
 
 @asynccontextmanager
@@ -925,6 +929,72 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail={"code": error.code, "message": str(error), "path": error.path},
             ) from error
+
+    @app.post("/api/v1/reports/export")
+    def reports_export(
+        payload: ReportExportRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> Response:
+        body = payload.model_dump()
+        fmt = body.pop("format")
+        try:
+            data, media, filename, manifest = current_service(request).report_export(
+                body, fmt, session["username"]
+            )
+        except ReportValidationError as error:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"code": error.code, "message": str(error), "path": error.path},
+            ) from error
+        except Exception as error:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={"code": "REPORT_EXPORT_UNAVAILABLE", "message": "export unavailable"},
+            ) from error
+        return Response(
+            content=data,
+            media_type=media,
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "X-Report-Id": manifest["report_id"],
+                "X-Content-Hash": manifest["content_hash"],
+                "X-Export-Id": manifest["export_id"],
+            },
+        )
+
+    @app.get("/api/v1/history/export.csv")
+    def history_export_csv(
+        request: Request,
+        installation_id: str | None = None,
+        asset_id: list[str] | None = Query(None),
+        magnitude: list[str] | None = Query(None),
+        start: str | None = None,
+        end: str | None = None,
+        timezone: str = "UTC",
+        limit: int = 100000,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> Response:
+        try:
+            data = current_service(request).history_samples_csv(
+                installation_id=installation_id,
+                asset_ids=asset_id,
+                magnitudes=magnitude,
+                start=start,
+                end=end,
+                timezone_name=timezone,
+                limit=max(1, min(limit, 100000)),
+            )
+        except ValueError as error:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail={"code": "EXPORT_TRUNCATED", "message": str(error)},
+            ) from error
+        return Response(
+            content=data,
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="controlcore-muestras.csv"'},
+        )
 
     @app.post("/api/v1/reports/archive")
     def reports_archive(

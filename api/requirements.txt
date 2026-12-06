@@ -6,3 +6,5 @@ setuptools==84.2.1
 pytest==9.2.0
 httpx==0.29.0
 asyncua==2.2.0
+reportlab==4.4.4
+pillow==13.0.0

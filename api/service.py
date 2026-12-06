@@ -17,6 +17,7 @@ from persistence import PostgresStore
 from report_contract import catalog as report_catalog_contract
 from report_contract import templates as report_templates_contract
 from report_engine import build_report
+from report_export import export_bytes, samples_csv
 from spatial_contract import (
     SpatialValidationError,
     export_bundle,
@@ -556,6 +557,48 @@ class RuntimeService:
 
             payload = json.loads(payload)
         return _history_json({"report_id": report_id, "revision": revision, "content_hash": record.get("content_hash", ""), "document": payload})
+
+    def report_export(self, request: dict[str, Any], fmt: str, actor: str) -> tuple[bytes, str, str, dict[str, Any]]:
+        document = self.report_preview(request, actor)
+        data, media, filename, manifest = export_bytes(document, fmt)
+        self.history_store.save_export(manifest, actor=actor)
+        return data, media, filename, manifest
+
+    def report_export_document(self, document: dict[str, Any], fmt: str, actor: str) -> tuple[bytes, str, str, dict[str, Any]]:
+        data, media, filename, manifest = export_bytes(document, fmt)
+        self.history_store.save_export(manifest, actor=actor)
+        return data, media, filename, manifest
+
+    def history_samples_csv(
+        self,
+        *,
+        installation_id: str | None = None,
+        asset_ids: list[str] | None = None,
+        magnitudes: list[str] | None = None,
+        start: str | None = None,
+        end: str | None = None,
+        timezone_name: str = "UTC",
+        limit: int = 100000,
+    ) -> bytes:
+        records: list[dict[str, Any]] = []
+        cursor = None
+        while True:
+            page = self.history_samples(
+                installation_id=installation_id,
+                asset_ids=asset_ids,
+                magnitudes=magnitudes,
+                start_wall=start,
+                end_wall=end,
+                limit=min(5000, max(1, limit - len(records))),
+                cursor=cursor,
+            )
+            records.extend(page["records"])
+            if not page.get("truncated"):
+                break
+            cursor = page.get("cursor")
+            if cursor is None or len(records) >= limit:
+                raise ValueError("history export exceeds the row limit")
+        return samples_csv(records, timezone_name)
 
     def family_catalog(self) -> list[dict[str, Any]]:
         with self.lock:

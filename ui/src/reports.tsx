@@ -5,6 +5,7 @@ import type {
   ReportCatalogEntry,
   ReportDocument,
   ReportMetric,
+  ReportRequest,
   ReportSection,
   ReportSeries,
   ReportTable,
@@ -123,7 +124,10 @@ export function ReportsPanel({
   const [scenario, setScenario] = useState("");
   const [includeSimulated, setIncludeSimulated] = useState(true);
   const [document, setDocument] = useState<ReportDocument | null>(null);
+  const [lastRequest, setLastRequest] = useState<ReportRequest | null>(null);
   const [loading, setLoading] = useState(false);
+  const [exporting, setExporting] = useState("");
+  const [exportMessage, setExportMessage] = useState("");
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
 
@@ -159,31 +163,68 @@ export function ReportsPanel({
     [catalog, family],
   );
 
+  const makeRequest = useCallback((): ReportRequest => {
+    const period = periodFor(preset, customStart, customEnd);
+    return {
+      families: [family],
+      scope: {
+        installation_id: installationId || "lab",
+        spatial_id: context?.spatialId,
+        asset_ids: context?.assetId ? [context.assetId] : undefined,
+        scenario_ref: scenario || undefined,
+      },
+      period,
+      options: { include_simulated: includeSimulated, detail: true },
+      template,
+    };
+  }, [context?.assetId, context?.spatialId, customEnd, customStart, family, includeSimulated, installationId, preset, scenario, template]);
+
   const generate = useCallback(async () => {
     setLoading(true);
     setError("");
+    setExportMessage("");
     try {
-      const period = periodFor(preset, customStart, customEnd);
-      const result = await api.reportPreview({
-        families: [family],
-        scope: {
-          installation_id: installationId || "lab",
-          spatial_id: context?.spatialId,
-          asset_ids: context?.assetId ? [context.assetId] : undefined,
-          scenario_ref: scenario || undefined,
-        },
-        period,
-        options: { include_simulated: includeSimulated, detail: true },
-        template,
-      });
+      const request = makeRequest();
+      const result = await api.reportPreview(request);
       setDocument(result);
+      setLastRequest(request);
     } catch (failure) {
       setError(failure instanceof ApiError ? `${failure.code}: ${failure.message}` : "No se pudo generar el informe.");
       setDocument(null);
     } finally {
       setLoading(false);
     }
-  }, [context?.assetId, context?.spatialId, customEnd, customStart, family, includeSimulated, installationId, preset, scenario, template]);
+  }, [makeRequest]);
+
+  const download = useCallback(async (format: "report-csv" | "report-pdf" | "samples") => {
+    if (!lastRequest) return;
+    setExporting(format);
+    setError("");
+    setExportMessage("");
+    try {
+      const result =
+        format === "samples"
+          ? await api.historyExportCsv({
+              installation_id: String(lastRequest.scope.installation_id ?? "lab"),
+              asset_id: lastRequest.scope.asset_ids,
+              start: lastRequest.period.start,
+              end: lastRequest.period.end,
+              timezone: lastRequest.period.timezone,
+            })
+          : await api.reportExport(lastRequest, format === "report-pdf" ? "pdf" : "csv");
+      const url = URL.createObjectURL(result.blob);
+      const link = window.document.createElement("a");
+      link.href = url;
+      link.download = result.filename;
+      link.click();
+      URL.revokeObjectURL(url);
+      setExportMessage("Exportación descargada.");
+    } catch (failure) {
+      setError(failure instanceof ApiError ? `${failure.code}: ${failure.message}` : "No se pudo exportar el informe.");
+    } finally {
+      setExporting("");
+    }
+  }, [lastRequest]);
 
   if (role !== "operator" && role !== "technician" && role !== "admin") {
     return <div className="empty-state">No tiene permiso para consultar informes.</div>;
@@ -268,6 +309,19 @@ export function ReportsPanel({
       {selected?.limitations.length ? (
         <p className="muted report-note">Nota del catálogo: {selected.limitations.join(" · ")}</p>
       ) : null}
+
+      <div className="report-actions" role="group" aria-label="Exportaciones">
+        <button type="button" disabled={!lastRequest || Boolean(exporting)} onClick={() => void download("report-csv")}>
+          {exporting === "report-csv" ? "Exportando…" : "Exportar CSV"}
+        </button>
+        <button type="button" disabled={!lastRequest || Boolean(exporting)} onClick={() => void download("report-pdf")}>
+          {exporting === "report-pdf" ? "Exportando…" : "Exportar PDF"}
+        </button>
+        <button type="button" disabled={!lastRequest || Boolean(exporting)} onClick={() => void download("samples")}>
+          {exporting === "samples" ? "Exportando…" : "Exportar muestras CSV"}
+        </button>
+        {exportMessage ? <span className="muted" role="status">{exportMessage}</span> : null}
+      </div>
 
       {error ? <Banner tone="critical" title="No se pudo generar el informe" detail={error} /> : null}
 
