@@ -4,10 +4,10 @@
 **Proyecto:** ControlCore  
 **Empresa:** makeAutomatic  
 **Fecha de actualización:** 2026-12-06
-**Versión del documento:** 0.14
-**Fase actual:** Ingeniería de requisitos (B2)
-**Bloque:** B2.6 — Aprobación de requisitos
-**Estado del bloque:** 13 requisitos aprobados en v1.0; 26 candidatos; pendientes técnicos agrupados
+**Versión del documento:** 0.15
+**Fase actual:** Planificación transversal; B2 en curso
+**Bloque:** Plan maestro de desarrollo
+**Estado del bloque:** Plan B1–B38 aprobado; B1 completado; B2 en curso con 13 requisitos aprobados y 26 candidatos
 **Gobierno documental:** Aprobado — DEC-GOB-009 (2026-10-19)
 **Convenciones de requisitos:** Aprobadas — DEC-GOB-010 a DEC-GOB-015
 **Necesidades, actores y escenarios:** Aprobados — DEC-GOB-016 (2026-10-20)
@@ -16,6 +16,7 @@
 **Decisiones B2.5:** B2.5-01 a B2.5-79 aprobadas y consolidadas
 **Requisitos aprobados:** 13 — RF-001, RF-002, RF-022, RF-023, RF-024, RF-026 y RES-001–RES-007 (DEC-GOB-031, v1.0)
 **Requisitos candidatos:** 21 RF y 5 RNF — en estado Propuesto
+**Plan maestro:** B1–B38 aprobado — DEC-GOB-032
 **Arquitectura:** No definida
 **Implementación:** No autorizada
 
@@ -100,6 +101,8 @@ El 6 de diciembre de 2026 se ejecutó B2.5: se consolidaron las 79 decisiones ap
 
 En la misma fecha se ejecutó B2.6: el responsable del proyecto aprobó expresamente los 13 requisitos en versión 1.0 (DEC-GOB-031), se armonizaron sus descripciones y criterios con B2.5 —especialmente RF-002— y se conservaron sus pendientes técnicos. Los 26 restantes permanecen candidatos. Se agruparon sus dependencias técnicas para el diseño. La aprobación no declara conformidad industrial ni autoriza energización, pruebas físicas o implementación.
 
+En la misma fecha se formalizó el plan maestro de desarrollo (DEC-GOB-032): seis fases y 38 bloques B1–B38 con objetivo, dependencias, entregable y criterio de cierre. B1 queda completado y B2 en curso. El plan no selecciona tecnologías ni autoriza implementación o pruebas físicas.
+
 No se ha aprobado todavía una arquitectura definitiva.
 
 No se ha autorizado la implementación del producto.
@@ -159,9 +162,10 @@ Permanecen sin contenido:
 - `docs/02-arquitectura/` — arquitectura general, hardware, firmware, software e interfaces.
 - `docs/03-seguridad-industrial/normas-aplicables.md` y `docs/03-seguridad-industrial/requisitos-seguridad.md` — evaluación normativa y requisitos de seguridad específicos. `analisis-riesgos.md` contiene una propuesta preliminar.
 - `docs/05-validacion/` — estrategia de pruebas, criterios de aceptación y registro de validaciones.
-- `docs/07-roadmap/` — fases y planificación de implementación.
 - `docs/08-prompts/` — contratos e instrucciones de trabajo para agentes.
 - `docs/04-modulos/` — solo el índice inicial; no contiene especificaciones de módulos.
+
+`docs/07-roadmap/` contiene el plan maestro aprobado (DEC-GOB-032) y su índice de fases.
 
 Los archivos vacíos no deberán interpretarse como especificaciones ni decisiones aprobadas.
 
@@ -278,6 +282,16 @@ En B2.6 se actualizaron como propuestas:
 - `docs/06-decisiones/consolidacion-decisiones-B2.5.md` — versión 0.2, constancia de la aprobación sin modificar la consolidación.
 
 Los 13 requisitos aprobados tienen versión 1.0; los 26 restantes conservan versión 0.1 y estado **Propuesto**.
+
+### 4.11. Documentos del plan maestro
+
+En la formalización del plan maestro se incorporaron o actualizaron:
+
+- `docs/07-roadmap/plan-maestro.md` — versión 0.1, plan aprobado B1–B38.
+- `docs/07-roadmap/fases.md` — versión 0.1, índice de fases.
+- `docs/06-decisiones/registro-decisiones.md` — versión 0.7, DEC-GOB-032.
+
+El plan no sustituye los requisitos, la arquitectura, el análisis de riesgos ni la estrategia de validación.
 
 ## 5. Metodología de ingeniería
 
@@ -468,6 +482,12 @@ El responsable del proyecto aprobó expresamente en versión 1.0 los requisitos 
 
 La aprobación conserva los pendientes técnicos de cada ficha y la prioridad pendiente de determinar. Los 26 requisitos restantes permanecen en estado **Propuesto**. No declara conformidad industrial, no acepta riesgos y no autoriza energización, pruebas físicas ni implementación.
 
+**DEC-GOB-032 — Plan maestro de desarrollo**
+
+El responsable del proyecto aprobó el 2026-12-06 el plan maestro `docs/07-roadmap/plan-maestro.md`: seis fases y 38 bloques B1–B38 con objetivo, dependencias, entregable y criterio de cierre.
+
+El plan adopta el desarrollo virtual primero, la emulación física determinista y reproducible, la separación controlador-drivers-transportes-dispositivos y la reutilización de lógica en la transición física. B1 queda completado y B2 en curso con 13 requisitos aprobados y 26 candidatos. No selecciona tecnologías y no autoriza implementación, energización ni pruebas físicas.
+
 ## 9. Asuntos pendientes
 
 ### 9.1. Línea base de gobierno
@@ -536,7 +556,7 @@ Pendiente establecer la estrategia de pruebas, los criterios específicos de ace
 
 ### 9.8. Planificación
 
-Pendiente definir las fases de desarrollo y la secuencia de implementación.
+El plan maestro B1–B38 está aprobado (DEC-GOB-032). B1 está completado y B2 en curso. Los bloques B3–B38 se inician según dependencias y autorización del responsable del proyecto. El plan no autoriza implementación ni pruebas físicas.
 
 ## 10. Riesgos e incertidumbres actuales
 
@@ -646,7 +666,15 @@ Citar `B2.5-##` sin indicar el bloque de origen o asumir equivalencia con `B2.3-
 
 Interpretar DEC-GOB-031 como aceptación de riesgos, conformidad industrial, autorización de energización, pruebas físicas o implementación.
 
-Los riesgos de terminología de estados y de hallazgos editoriales pendientes quedaron resueltos en B1.3. El riesgo de convenciones de requisitos no aprobadas quedó resuelto en B2.1.1. El riesgo de necesidades, actores y escenarios no aprobados quedó resuelto en B2.2.2. El riesgo de decisiones conceptuales dispersas quedó atendido por la consolidación de B2.3; la aprobación documental de esa consolidación permanece pendiente. B2.4 añade candidatos y estructura de riesgos, no aprobaciones. B2.6 aprueba 13 requisitos, no riesgos ni conformidad.
+**Parámetros virtuales tratados como límites industriales**
+
+Asignar a los modelos emulados valores o límites sin análisis y aprobación documentada.
+
+**Validación virtual tratada como validación física**
+
+Considerar la simulación evidencia suficiente para uso industrial o para omitir pruebas físicas.
+
+Los riesgos de terminología de estados y de hallazgos editoriales pendientes quedaron resueltos en B1.3. El riesgo de convenciones de requisitos no aprobadas quedó resuelto en B2.1.1. El riesgo de necesidades, actores y escenarios no aprobados quedó resuelto en B2.2.2. El riesgo de decisiones conceptuales dispersas quedó atendido por la consolidación de B2.3; la aprobación documental de esa consolidación permanece pendiente. B2.4 añade candidatos y estructura de riesgos, no aprobaciones. B2.6 aprueba 13 requisitos, no riesgos ni conformidad. El plan maestro ordena el desarrollo, no autoriza implementación ni pruebas.
 
 Estos riesgos deberán gestionarse mediante la metodología de ingeniería y los controles documentales establecidos.
 
@@ -654,7 +682,7 @@ Estos riesgos deberán gestionarse mediante la metodología de ingeniería y los
 
 **Estado: No autorizada.**
 
-La aprobación del gobierno documental en B1.4, el inicio de B2.1, la aprobación de la línea base de gestión de requisitos en B2.1.1, el inicio de B2.2.1, la formalización de B2.2.2, la consolidación de B2.3, la preparación de candidatos de B2.4, la consolidación B2.5 y la aprobación de 13 requisitos en B2.6 no modifican este estado. La autorización para iniciar B2 — Ingeniería de requisitos no constituye autorización para implementar el producto.
+La aprobación del gobierno documental en B1.4, el inicio de B2.1, la aprobación de la línea base de gestión de requisitos en B2.1.1, el inicio de B2.2.1, la formalización de B2.2.2, la consolidación de B2.3, la preparación de candidatos de B2.4, la consolidación B2.5, la aprobación de 13 requisitos en B2.6 y la aprobación del plan maestro no modifican este estado. La autorización para iniciar B2 — Ingeniería de requisitos no constituye autorización para implementar el producto.
 
 No existe todavía una arquitectura definitiva aprobada para el producto.
 
@@ -1095,17 +1123,45 @@ La implementación deberá planificarse a partir de requisitos y decisiones de i
 
 **Cierre:** los cambios se prepararon y verificaron; el commit y el push se realizan al final del bloque conforme a la autorización del responsable del proyecto.
 
+### 12.15. Sesión 2026-12-06 — Plan maestro de desarrollo
+
+**Objetivo:** Formalizar el plan maestro B1–B38 aprobado por el responsable del proyecto e integrar las dependencias G1–G9 en la planificación técnica.
+
+**Actividades realizadas:**
+
+1. Se verificó la rama `main`, el árbol limpio y la sincronización con `origin/main` en el commit B2.6 `905df0e`.
+2. Se creó `docs/07-roadmap/plan-maestro.md` con las seis fases, los 38 bloques, dependencias, entregables, criterios de cierre y reglas de concurrencia.
+3. Se actualizó `docs/07-roadmap/fases.md` como índice del plan.
+4. Se registró DEC-GOB-032 en el registro formal de decisiones.
+5. Se integraron las dependencias G1–G9 en los bloques B2–B5 y se registró el estado B1 completado y B2 en curso.
+6. Se actualizó esta bitácora.
+7. Se revisó el diff y se ejecutaron las verificaciones documentales.
+
+**Resultados:**
+
+- Plan maestro aprobado con cobertura B1–B38.
+- B1 completado; B2 en curso con 13 requisitos aprobados y 26 candidatos.
+- Dependencias G1–G9 asignadas a B2–B5.
+- Sin selección de tecnologías, componentes o protocolos.
+- Sin autorización de implementación, energización o pruebas físicas.
+
+**Verificaciones ejecutadas:** revisión del diff; cobertura de los 38 bloques; dependencias declaradas; coherencia con B2.5/B2.6 y G1–G9; unicidad de DEC-GOB; tablas consistentes; `git diff --check`; estado del árbol y sincronización con el remoto.
+
+**Limitaciones:** el plan es de planificación. No sustituye arquitectura, análisis de riesgos, diseño técnico ni validación. No se ejecutaron pruebas de software ni ensayos físicos.
+
+**Cierre:** los cambios se prepararon y verificaron; el commit y el push se realizan al final del bloque conforme a la autorización del responsable del proyecto.
+
 ## 13. Próximo paso
 
-B2.6 aprobó 13 requisitos en versión 1.0 (DEC-GOB-031) y conservó 26 candidatos, con sus dependencias técnicas agrupadas para el diseño.
+B2.6 aprobó 13 requisitos en versión 1.0 (DEC-GOB-031) y conservó 26 candidatos. El plan maestro B1–B38 está aprobado (DEC-GOB-032): B1 completado y B2 en curso.
 
-El próximo paso recomendado es **resolver las dependencias técnicas agrupadas de los 26 candidatos y los pendientes de los 13 aprobados durante el diseño y la verificación, antes de establecer una línea base de requisitos del primer incremento**. No se inicia automáticamente; requiere instrucciones del responsable del proyecto.
+El próximo paso recomendado es **continuar B2 resolviendo las dependencias G1–G9 y los pendientes de los 13 aprobados, y preparar B3 — Arquitectura general cuando sus dependencias lo permitan**. No se inicia automáticamente; requiere instrucciones del responsable del proyecto.
 
 Deberán resolverse o registrarse los datos de la sección 9.3 y de `docs/06-decisiones/pendientes.md`: límites eléctricos, térmicos y mecánicos; rangos de velocidad y rampas; umbrales y tiempos de protección; ganancias y límites PI; filtros y tiempos de comunicación; métricas de estabilidad y desempeño; matriz de criticidad de parámetros; escala y criterios de aceptación de riesgos; y autorización de pruebas físicas.
 
-La aprobación de necesidades, actores, escenarios, decisiones y 13 requisitos no autoriza la implementación. La arquitectura continúa no definida y la implementación de hardware, firmware y software continúa no autorizada. B2.6 no declara conformidad industrial ni autoriza energización o pruebas físicas.
+La aprobación del plan y de los 13 requisitos no autoriza la implementación. La arquitectura continúa no definida y la implementación de hardware, firmware y software continúa no autorizada. B2.6 no declara conformidad industrial ni autoriza energización o pruebas físicas.
 
-Al iniciar el próximo bloque deberán consultarse `docs/01-requisitos/necesidades-producto.md`, `docs/01-requisitos/actores-uso.md`, `docs/01-requisitos/escenarios-uso.md`, `docs/01-requisitos/requisitos-funcionales.md`, `docs/01-requisitos/requisitos-no-funcionales.md`, `docs/01-requisitos/restricciones-sistema.md`, `docs/03-seguridad-industrial/analisis-riesgos.md`, `docs/06-decisiones/consolidacion-decisiones-B2.4.md`, `docs/06-decisiones/consolidacion-decisiones-B2.5.md`, el registro de decisiones, el registro de asuntos pendientes y esta bitácora.
+Al iniciar el próximo bloque deberán consultarse `docs/07-roadmap/plan-maestro.md`, `docs/01-requisitos/necesidades-producto.md`, `docs/01-requisitos/actores-uso.md`, `docs/01-requisitos/escenarios-uso.md`, `docs/01-requisitos/requisitos-funcionales.md`, `docs/01-requisitos/requisitos-no-funcionales.md`, `docs/01-requisitos/restricciones-sistema.md`, `docs/03-seguridad-industrial/analisis-riesgos.md`, `docs/06-decisiones/consolidacion-decisiones-B2.4.md`, `docs/06-decisiones/consolidacion-decisiones-B2.5.md`, el registro de decisiones, el registro de asuntos pendientes y esta bitácora.
 
 Las respuestas a los datos pendientes deberán registrarse como decisiones aprobadas; no deberán asumirse.
 

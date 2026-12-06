@@ -3,8 +3,8 @@
 **Proyecto:** ControlCore  
 **Empresa:** makeAutomatic  
 **Documento:** Registro formal de decisiones  
-**Versión del documento:** 0.6
-**Estado:** Registro de decisiones de gobierno, gestión de requisitos, alcance conceptual, aprobación de requisitos y comportamiento conceptual — decisiones DEC-GOB hasta 031; decisiones B2.4 y B2.5 en consolidaciones separadas
+**Versión del documento:** 0.7
+**Estado:** Registro de decisiones de gobierno, gestión de requisitos, alcance conceptual, aprobación de requisitos, planificación y comportamiento conceptual — decisiones DEC-GOB hasta 032; decisiones B2.4 y B2.5 en consolidaciones separadas
 **Fase:** Gobierno documental e ingeniería de requisitos
 **Fecha de incorporación:** 2026-10-19  
 **Fecha de actualización:** 2026-12-06
@@ -15,7 +15,7 @@
 
 Este documento constituye el registro formal de las decisiones de gobierno, de gestión de requisitos, de alcance conceptual y de comportamiento conceptual del producto de ControlCore.
 
-Las decisiones aquí registradas provienen de reglas confirmadas o de decisiones aprobadas por el responsable del proyecto. Su incorporación no crea decisiones nuevas ni modifica su contenido. La aprobación de los documentos sustantivos de gobierno se registra en DEC-GOB-009. Las decisiones DEC-GOB-010 a DEC-GOB-015 aprueban la línea base de gestión de requisitos. DEC-GOB-016 aprueba las necesidades, actores y escenarios del producto. DEC-GOB-017 a DEC-GOB-021 formalizan las respuestas a las preguntas `PREG-P-01` a `PREG-P-15`. DEC-GOB-022 a DEC-GOB-030 consolidan las decisiones conceptuales `D01` a `D63` adoptadas en B2.3, conservando su identificador de origen y sin convertirlas en requisitos, arquitectura o autorización de implementación. DEC-GOB-031 registra la aprobación expresa de 13 requisitos en B2.6.
+Las decisiones aquí registradas provienen de reglas confirmadas o de decisiones aprobadas por el responsable del proyecto. Su incorporación no crea decisiones nuevas ni modifica su contenido. La aprobación de los documentos sustantivos de gobierno se registra en DEC-GOB-009. Las decisiones DEC-GOB-010 a DEC-GOB-015 aprueban la línea base de gestión de requisitos. DEC-GOB-016 aprueba las necesidades, actores y escenarios del producto. DEC-GOB-017 a DEC-GOB-021 formalizan las respuestas a las preguntas `PREG-P-01` a `PREG-P-15`. DEC-GOB-022 a DEC-GOB-030 consolidan las decisiones conceptuales `D01` a `D63` adoptadas en B2.3, conservando su identificador de origen y sin convertirlas en requisitos, arquitectura o autorización de implementación. DEC-GOB-031 registra la aprobación expresa de 13 requisitos en B2.6. DEC-GOB-032 registra la aprobación del plan maestro de desarrollo B1–B38.
 
 ## 2. Convenciones y alcance
 
@@ -72,6 +72,7 @@ Las decisiones DEC-GOB-022 a DEC-GOB-030 se registran con fecha de formalizació
 | DEC-GOB-029 | Verificación, evidencia y cierre de incrementos | Aprobada — alcance conceptual |
 | DEC-GOB-030 | Cierre de las decisiones conceptuales | Aprobada |
 | DEC-GOB-031 | Aprobación de requisitos B2.6 | Aprobada |
+| DEC-GOB-032 | Plan maestro de desarrollo | Aprobada |
 
 ## 4. Decisiones registradas
 
@@ -538,6 +539,24 @@ Las decisiones DEC-GOB-022 a DEC-GOB-030 consolidan decisiones conceptuales. No 
 - **Origen:** Aprobación expresa durante B2.6; consolidación previa en `docs/06-decisiones/consolidacion-decisiones-B2.5.md`.
 - **Referencias:** `docs/01-requisitos/requisitos-funcionales.md` (v0.4); `docs/01-requisitos/restricciones-sistema.md` (v0.4); `docs/06-decisiones/consolidacion-decisiones-B2.5.md`; `docs/06-decisiones/pendientes.md`.
 - **Condiciones y límites:** La aprobación conserva los pendientes técnicos y la prioridad pendiente. No declara conformidad industrial, no acepta riesgos y no autoriza energización, pruebas físicas ni implementación de hardware, firmware o software.
+
+### DEC-GOB-032 — Plan maestro de desarrollo
+
+- **Asunto:** Plan maestro de desarrollo de ControlCore.
+- **Contenido aprobado:**
+  - Se aprueban las seis fases y los 38 bloques B1–B38 definidos en `docs/07-roadmap/plan-maestro.md`, con objetivo, dependencias, entregable y criterio de cierre.
+  - Se aprueba el desarrollo virtual primero, con emulación física determinista, parametrizable y reproducible.
+  - Se aprueban la separación entre controlador, drivers, transportes y dispositivos, y la reutilización de lógica y drivers compatibles en la transición física.
+  - La seguridad, la trazabilidad y la verificación son transversales.
+  - Los parámetros virtuales no constituyen límites industriales aprobados y la validación virtual no sustituye la validación física.
+  - B1 queda completado; B2 continúa en curso con 13 requisitos aprobados y 26 candidatos.
+- **Justificación documentada:** El plan ordena el desarrollo incremental, permite concurrencia según dependencias y conserva los pendientes técnicos agrupados G1–G9.
+- **Estado:** Aprobada.
+- **Fecha de aprobación:** 2026-12-06.
+- **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic.
+- **Origen:** Aprobación expresa del plan maestro durante B2.6/planificación.
+- **Referencias:** `docs/07-roadmap/plan-maestro.md`; `docs/07-roadmap/fases.md`; `docs/06-decisiones/pendientes.md`.
+- **Condiciones y límites:** No selecciona tecnologías, componentes, protocolos ni plataformas. No autoriza implementación, energización ni pruebas físicas. No declara conformidad industrial.
 
 ## 5. Estado de los documentos de gobierno
 

@@ -1,0 +1,186 @@
+# Plan maestro de desarrollo — ControlCore
+
+**Proyecto:** ControlCore
+**Empresa:** makeAutomatic
+**Tipo de proyecto:** Desarrollo de producto industrial comercial
+**Documento:** Plan maestro de desarrollo
+**Versión:** 0.1
+**Estado:** Aprobado
+**Fase:** Planificación transversal
+**Fecha de aprobación:** 2026-12-06
+**Autoridad:** Responsable del proyecto ControlCore — makeAutomatic
+
+---
+
+## 1. Propósito
+
+Este documento formaliza el plan maestro de desarrollo aprobado por el responsable del proyecto. Define las fases, los bloques B1–B38, su objetivo, dependencias, entregable y criterio de cierre.
+
+El plan ordena el trabajo sin seleccionar tecnologías ni autorizar implementación o pruebas físicas.
+
+## 2. Alcance y límites
+
+El plan comprende:
+
+1. Las seis fases y los 38 bloques de desarrollo.
+2. Las reglas de dependencia y concurrencia.
+3. La integración de las dependencias técnicas G1–G9 de B2–B5.
+4. El estado de avance de B1 y B2.
+
+El plan no sustituye los requisitos, la arquitectura, el análisis de riesgos, la estrategia de validación ni las decisiones técnicas. No selecciona componentes, protocolos, herramientas ni plataformas. No autoriza energización, pruebas físicas ni implementación.
+
+## 3. Decisiones aprobadas
+
+1. Desarrollo virtual primero, comenzando con motores DC con escobillas.
+2. Emulación física determinista, parametrizable y reproducible.
+3. Modelos eléctricos, mecánicos y térmicos.
+4. Separación entre controlador, drivers, transportes y dispositivos.
+5. Interfaces y protocolos representativos del hardware real, incluyendo temporización, registros, errores y fallas.
+6. Reutilización de lógica y drivers compatibles durante la transición física.
+7. Seguridad, trazabilidad y verificación transversales.
+8. Desarrollo incremental, agrupando bloques compatibles y evitando aprobaciones administrativas fragmentadas.
+9. Los parámetros virtuales no constituyen límites industriales aprobados.
+10. La validación virtual no sustituye la validación física.
+
+## 4. Fases y bloques
+
+### 4.1. Fase I — Ingeniería
+
+| Bloque | Objetivo | Dependencias | Entregable | Criterio de cierre | Estado |
+|---|---|---|---|---|---|
+| B1 | Gobierno y metodología. | — | Línea base documental y convenciones. | Documentos de gobierno y gestión de requisitos aprobados. | Completado |
+| B2 | Ingeniería de requisitos. | B1 | Requisitos trazados y clasificados. | 39 requisitos resueltos y línea base de requisitos aprobada. | En curso |
+| B3 | Arquitectura general. | B2 | Arquitectura general e interfaces. | Arquitectura aprobada; responsabilidades y límites definidos. | Pendiente |
+| B4 | Diseño técnico y selección tecnológica. | B3 | Diseño técnico y decisiones de selección. | Diseño aprobado; selecciones justificadas y registradas. | Pendiente |
+| B5 | Seguridad industrial y estrategia de validación. | B2; B3 | Análisis de riesgos, requisitos de seguridad y plan de validación. | Escala y criterios de riesgo aprobados; estrategia de validación aprobada. | Pendiente |
+
+B3, B4 y B5 pueden solaparse parcialmente, pero B4 requiere B3 y B5 requiere B2 y B3.
+
+### 4.2. Fase II — Laboratorio virtual
+
+| Bloque | Objetivo | Dependencias | Entregable | Criterio de cierre | Estado |
+|---|---|---|---|---|---|
+| B6 | Motor de simulación determinista. | B2 | Motor de simulación y pruebas. | Reproducibilidad y determinismo verificados. | Pendiente |
+| B7 | Biblioteca de motores emulados. | B6 | Modelos de motor DC con escobillas. | Modelos validados con casos de referencia definidos. | Pendiente |
+| B8 | Alimentación y electrónica de potencia emuladas. | B6 | Modelos de alimentación y etapa de potencia. | Comportamiento eléctrico y fallas reproducibles. | Pendiente |
+| B9 | Sensores, cargas y actuadores emulados. | B6 | Modelos de sensores, cargas y actuadores. | Comportamiento y fallas validados. | Pendiente |
+| B10 | Periféricos, buses e interfaces virtuales. | B6 | Periféricos e interfaces virtuales. | Temporización, registros y errores verificados. | Pendiente |
+| B11 | Drivers y protocolos reales sobre dispositivos emulados. | B7–B10 | Drivers y protocolos ejecutables. | Pruebas de interfaz superadas. | Pendiente |
+| B12 | Inyección de fallas y escenarios de prueba. | B7–B11 | Biblioteca de escenarios y evidencias. | Cobertura de fallas documentada y escenarios reproducibles. | Pendiente |
+
+B6 puede ejecutarse en paralelo con B3–B5. B7–B10 pueden ejecutarse en paralelo entre sí tras B6.
+
+### 4.3. Fase III — Construcción de ControlCore
+
+| Bloque | Objetivo | Dependencias | Entregable | Criterio de cierre | Estado |
+|---|---|---|---|---|---|
+| B13 | Núcleo de control y abstracción de hardware. | B3; B4; B5 | Núcleo y capa de abstracción. | Pruebas unitarias e integración superadas. | Pendiente |
+| B14 | Control de movimiento y regulación. | B13; B7 | Control de movimiento y lazo de regulación. | Criterios de control y regulación verificados. | Pendiente |
+| B15 | Supervisión y funciones de protección. | B13; B5 | Supervisión y protecciones. | Funciones verificadas en simulación. | Pendiente |
+| B16 | Gestión de estados y comandos. | B13 | Gestión de estados y comandos. | Pruebas de estados y comandos superadas. | Pendiente |
+| B17 | Configuración, persistencia y acceso. | B13 | Configuración, persistencia y control de acceso. | Pruebas de integridad, recuperación y acceso superadas. | Pendiente |
+| B18 | Diagnóstico, eventos y alarmas. | B13; B15 | Diagnóstico y registro de eventos. | Pruebas de eventos y alarmas superadas. | Pendiente |
+| B19 | Comunicaciones e integración industrial. | B13; B10; B11 | Comunicaciones e integración. | Pruebas de protocolo e integración superadas. | Pendiente |
+| B20 | Aplicación e interfaz gráfica. | B13 | Aplicación e interfaz. | Pruebas funcionales de interfaz superadas. | Pendiente |
+| B21 | Validación integral virtual. | B14–B20 | Evidencia de validación virtual. | Validación integral aprobada; anomalías registradas. | Pendiente |
+
+B14–B20 pueden ejecutarse en paralelo cuando sus dependencias estén satisfechas. B21 requiere el cierre de todos.
+
+### 4.4. Fase IV — Integración física
+
+| Bloque | Objetivo | Dependencias | Entregable | Criterio de cierre | Estado |
+|---|---|---|---|---|---|
+| B22 | Selección definitiva de componentes. | B21 | Decisiones de selección. | Selecciones justificadas y aprobadas. | Pendiente |
+| B23 | Diseño electrónico y banco físico. | B22 | Diseño electrónico y banco documentado. | Diseño verificado; banco documentado. | Pendiente |
+| B24 | Firmware y adaptación de drivers físicos. | B23 | Firmware y drivers adaptados. | Pruebas no energizadas y de adaptación superadas. | Pendiente |
+| B25 | Integración hardware-software. | B23; B24 | Integración hardware-software. | Pruebas de integración superadas en condiciones autorizadas. | Pendiente |
+| B26 | Verificación y validación física. | B25 | Evidencia de verificación y validación. | Evidencia aprobada; riesgos actualizados. | Pendiente |
+| B27 | Robustez, rendimiento y confiabilidad. | B26 | Informe de robustez y confiabilidad. | Pruebas y límites documentados. | Pendiente |
+
+Toda energización o prueba física requiere autorización expresa e independiente conforme a RES-003.
+
+### 4.5. Fase V — Industrialización
+
+| Bloque | Objetivo | Dependencias | Entregable | Criterio de cierre | Estado |
+|---|---|---|---|---|---|
+| B28 | Diseño del producto industrial. | B26; B27 | Diseño industrial del producto. | Diseño aprobado. | Pendiente |
+| B29 | Evaluación normativa y conformidad aplicable. | B2; B5; B28 | Evaluación normativa y proceso de conformidad. | Normas aplicables identificadas y proceso definido; sin declaración sin evidencia. | Pendiente |
+| B30 | Instalación piloto industrial. | B27; B29 | Piloto instalado. | Instalación autorizada y riesgos evaluados. | Pendiente |
+| B31 | Validación operativa. | B30 | Evidencia de validación operativa. | Validación aprobada. | Pendiente |
+| B32 | Documentación y liberación comercial. | B31 | Documentación y decisión de liberación. | Documentación completa y liberación aprobada. | Pendiente |
+
+B29 puede iniciarse en paralelo con B28 cuando B2 y B5 estén suficientemente definidos.
+
+### 4.6. Fase VI — Evolución tecnológica
+
+| Bloque | Objetivo | Dependencias | Entregable | Criterio de cierre | Estado |
+|---|---|---|---|---|---|
+| B33 | Motores paso a paso. | B32 | Soporte de motores paso a paso. | Familia integrada y validada con los criterios del producto. | Pendiente |
+| B34 | Motores BLDC. | B32 | Soporte de motores BLDC. | Familia integrada y validada con los criterios del producto. | Pendiente |
+| B35 | Servomotores. | B32 | Soporte de servomotores. | Familia integrada y validada con los criterios del producto. | Pendiente |
+| B36 | Motores AC. | B32 | Soporte de motores AC. | Familia integrada y validada con los criterios del producto. | Pendiente |
+| B37 | Control multieje. | B33–B36 | Control coordinado multieje. | Control multieje validado. | Pendiente |
+| B38 | Ampliación de interfaces e integración industrial. | B32 | Interfaces e integraciones adicionales. | Interfaces integradas y validadas. | Pendiente |
+
+B33–B36 pueden ejecutarse en paralelo. B37 requiere las familias que coordine.
+
+## 5. Ejecución y concurrencia
+
+1. Cada bloque se inicia cuando sus dependencias están cerradas o suficientemente definidas.
+2. Los bloques sin dependencia mutua pueden ejecutarse en paralelo.
+3. La numeración no impone una secuencia estricta.
+4. Todo cierre requiere entregable verificable y evidencia registrada.
+5. Las aprobaciones se agrupan por hitos compatibles; no se fragmentan innecesariamente.
+6. Un bloque no se cierra por la existencia de código o documentos, sino por el cumplimiento de su criterio.
+7. La validación virtual no sustituye la validación física.
+8. Los parámetros virtuales no constituyen límites industriales aprobados.
+
+## 6. Integración de las dependencias G1–G9
+
+Las dependencias técnicas agrupadas en `docs/06-decisiones/pendientes.md` (sección 6.3) se abordan durante B2–B5:
+
+| Grupo | Contenido | Bloques de tratamiento |
+|---|---|---|
+| G1 | Límites eléctricos, térmicos y mecánicos. | B2; B4; B5 |
+| G2 | Parámetros y prestaciones de control y medición. | B2; B4; B5 |
+| G3 | Umbrales, histéresis, tiempos y ventanas de detección. | B2; B4; B5 |
+| G4 | Estados seguros, prioridades de parada y criterios de riesgo. | B3; B5 |
+| G5 | Arquitectura e independencia de protecciones. | B3; B4; B5 |
+| G6 | Comunicaciones, timeouts y criticidad. | B3; B4; B5 |
+| G7 | Criticidad, permisos, autenticación, integridad y retención. | B3; B4; B5 |
+| G8 | Recuperación tras pérdida de alimentación. | B3; B4; B5 |
+| G9 | Matriz y criterios de prueba. | B5; B21; B26 |
+
+La resolución de cada grupo se registra como decisión aprobada antes de cerrar los requisitos dependientes, conforme a B2.5-76 y B2.5-77.
+
+## 7. Estado de avance
+
+- **B1 — Completado:** gobierno documental y metodología aprobados (DEC-GOB-009); gestión de requisitos aprobada (DEC-GOB-010 a DEC-GOB-015); necesidades, actores y escenarios aprobados (DEC-GOB-016).
+- **B2 — En curso:** 13 requisitos aprobados en v1.0 (DEC-GOB-031) y 26 candidatos. Dependencias G1–G9 agrupadas para B2–B5.
+- **B3–B38 — Pendientes:** se inician según dependencias y autorización del responsable del proyecto.
+
+## 8. Seguridad y trazabilidad transversales
+
+La seguridad, la trazabilidad y la verificación se aplican en todos los bloques. Ningún bloque declara conformidad industrial, aceptación de riesgos ni aptitud para uso industrial sin evaluación y evidencia.
+
+Las pruebas virtuales se registran como evidencia de simulación; las pruebas físicas requieren autorización independiente y expresa.
+
+## 9. Referencias
+
+- `README.md`
+- `AGENTS.md`
+- `docs/00-gobierno/ESTADO-ACTUAL.md`
+- `docs/00-gobierno/metodologia-diseno.md`
+- `docs/01-requisitos/README.md`
+- `docs/01-requisitos/requisitos-funcionales.md`
+- `docs/01-requisitos/requisitos-no-funcionales.md`
+- `docs/01-requisitos/restricciones-sistema.md`
+- `docs/03-seguridad-industrial/analisis-riesgos.md`
+- `docs/06-decisiones/consolidacion-decisiones-B2.5.md`
+- `docs/06-decisiones/pendientes.md`
+- `docs/06-decisiones/registro-decisiones.md`
+- `docs/07-roadmap/fases.md`
+
+## 10. Historial de cambios
+
+- **0.1 — 2026-12-06 — Plan maestro:** formalización de seis fases y 38 bloques, dependencias, entregables, criterios de cierre, concurrencia y tratamiento de G1–G9. Plan aprobado; no selecciona tecnologías ni autoriza implementación o pruebas físicas.
