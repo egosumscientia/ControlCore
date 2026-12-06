@@ -80,3 +80,53 @@ def test_commissioning_protocol_structure_and_physical_rejection(client):
     no_evidence["evidence_required"] = []
     rejected = client.post("/api/v1/engineering/commissioning/preview", json={"protocol": protocol(), "preconditions": [], "cases": [no_evidence]}, headers=headers(technician))
     assert rejected.status_code == 422
+
+
+def test_commissioning_execution_evidence_and_reproducibility(client):
+    technician = seed_project(client)
+    admin = login(client, "admin")
+    payload = {"protocol": protocol(), "preconditions": [{"kind": "project", "record_id": "prj-line-1"}], "cases": [case()]}
+    created = client.post("/api/v1/engineering/commissioning", json=payload, headers=headers(technician))
+    assert created.status_code == 201, created.text
+    early = client.post("/api/v1/engineering/commissioning/prt-001/run", json={"seed": 7}, headers=headers(technician))
+    assert early.status_code == 409
+    client.post("/api/v1/engineering/commissioning/prt-001/status", json={"status": "en_revision"}, headers=headers(technician))
+    approved = client.post("/api/v1/engineering/commissioning/prt-001/status", json={"status": "aprobado"}, headers=headers(admin))
+    assert approved.status_code == 200, approved.text
+    first = client.post("/api/v1/engineering/commissioning/prt-001/run", json={"seed": 7}, headers=headers(technician))
+    second = client.post("/api/v1/engineering/commissioning/prt-001/run", json={"seed": 7}, headers=headers(technician))
+    assert first.status_code == 200, first.text
+    assert first.json()["verdict"]["status"] == "pass"
+    result = first.json()["results"][0]
+    assert result["status"] == "pass"
+    assert result["evidence"]["sha256"].startswith("sha256:")
+    assert result["evidence"]["bytes"] > 0
+    assert result["trace_samples"] > 0
+    assert first.json()["results"][0]["evidence"]["sha256"] == second.json()["results"][0]["evidence"]["sha256"]
+    runs = client.get("/api/v1/engineering/commissioning/runs", headers=headers(technician))
+    assert runs.status_code == 200
+    assert len(runs.json()) == 2
+    run_id = first.json()["run_id"]
+    fetched = client.get(f"/api/v1/engineering/commissioning/runs/{run_id}", headers=headers(technician))
+    assert fetched.status_code == 200
+    assert fetched.json()["verdict"]["status"] == "pass"
+
+
+def test_commissioning_precondition_failure_is_not_run(client):
+    technician = seed_project(client)
+    admin = login(client, "admin")
+    payload = {
+        "protocol": protocol(),
+        "preconditions": [{"kind": "record_approved", "record_type": "sequence", "record_id": "seq-missing"}],
+        "cases": [case()],
+    }
+    payload["protocol"]["protocol_id"] = "prt-002"
+    created = client.post("/api/v1/engineering/commissioning", json=payload, headers=headers(technician))
+    assert created.status_code == 201, created.text
+    client.post("/api/v1/engineering/commissioning/prt-002/status", json={"status": "en_revision"}, headers=headers(technician))
+    client.post("/api/v1/engineering/commissioning/prt-002/status", json={"status": "aprobado"}, headers=headers(admin))
+    run = client.post("/api/v1/engineering/commissioning/prt-002/run", json={"seed": 7}, headers=headers(technician))
+    assert run.status_code == 200, run.text
+    assert run.json()["verdict"]["status"] == "inconclusive"
+    assert run.json()["results"][0]["status"] == "not_run"
+    assert run.json()["coverage"]["run"] == 0

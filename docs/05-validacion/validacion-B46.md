@@ -15,3 +15,15 @@
 **Pruebas:** `api/tests/test_engineering_commissioning.py` — 1 prueba superada (estructura, rechazo físico, tolerancia ausente y evidencia ausente).
 
 **Límites:** sin PostgreSQL real; sin UI; sin actividades físicas; sin aceptación industrial.
+
+## B46.2 — Ejecución automatizada, evidencia y resultados
+
+- Ejecución virtual determinista con semilla y dominio de reloj `simulated`.
+- Resultados por caso con valor observado, esperado, desviación, referencia de evidencia y estado.
+- Evidencia de traza canónica con SHA-256, tamaño y número de muestras; almacenada de forma inmutable.
+- Las mismas entradas y semilla producen el mismo hash de evidencia.
+- Una precondición no cumplida deja el caso en `not_run` y el veredicto en `inconclusive`; no se convierte en `pass`.
+
+**Pruebas:** 2 pruebas nuevas (3 acumuladas) — ejecución conforme, evidencia reproducible, historial de ejecuciones y precondición fallida.
+
+**Límites:** la ejecución usa un doble de prueba de primer orden, no B7/B9; sin PostgreSQL real; sin UI.
