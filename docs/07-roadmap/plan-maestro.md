@@ -4,9 +4,9 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Plan maestro de desarrollo
-**Versión:** 0.6
-**Estado:** Aprobado — B2–B5 cerrados, B6–B8 completados
-**Fase:** Planificación transversal; B8 implementado
+**Versión:** 0.7
+**Estado:** Aprobado — B2–B5 cerrados, B6–B9 completados
+**Fase:** Planificación transversal; B9 implementado
 **Fecha de aprobación:** 2026-12-06
 **Fecha de actualización:** 2026-12-06
 **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic
@@ -64,7 +64,7 @@ B3, B4 y B5 pueden solaparse parcialmente, pero B4 requiere B3 y B5 requiere B2 
 | B6 | Motor de simulación determinista. | B2 | Motor de simulación y pruebas. | Reproducibilidad y determinismo verificados. | Completado — implementado y pruebas superadas |
 | B7 | Biblioteca multifamilia de modelos de motores. | B6 | Modelos electromecánicos de siete familias y sus variantes. | Modelos implementados y pruebas matemáticas superadas; validación física en B26. | Completado — 2026-12-06 |
 | B8 | Alimentación y electrónica de potencia emuladas. | B6 | Modelos de alimentación y etapa de potencia. | Comportamiento eléctrico y fallas reproducibles. | Completado — 2026-12-06; 29 pruebas y 177 comprobaciones superadas; validación física pendiente |
-| B9 | Sensores, cargas y actuadores emulados. | B6 | Modelos de sensores, cargas y actuadores. | Comportamiento y fallas validados. | Pendiente |
+| B9 | Sensores, cargas y actuadores emulados. | B6 | Modelos de sensores, cargas y actuadores. | Comportamiento y fallas validados. | Completado — 2026-12-06; 15 pruebas y 110 comprobaciones superadas; validación física pendiente |
 | B10 | Periféricos, buses e interfaces virtuales. | B6 | Periféricos e interfaces virtuales. | Temporización, registros y errores verificados. | Pendiente |
 | B11 | Drivers y protocolos reales sobre dispositivos emulados. | B7–B10 | Drivers y protocolos ejecutables. | Pruebas de interfaz superadas. | Pendiente |
 | B12 | Inyección de fallas y escenarios de prueba. | B7–B11 | Biblioteca de escenarios y evidencias. | Cobertura de fallas documentada y escenarios reproducibles. | Pendiente |
@@ -164,7 +164,8 @@ La resolución de cada grupo se registra como decisión aprobada antes de cerrar
 - **B6 — Completado:** motor de simulación determinista implementado; 13 pruebas y 53 comprobaciones superadas; contrato en `docs/04-modulos/motor-simulacion-B6.md`.
 - **B7 — Completado:** biblioteca multifamilia implementada; 16 pruebas y 117 comprobaciones superadas; especificación en `docs/04-modulos/modelos-motores-B7.md`. Sin validación física ni datos de fabricante.
 - **B8 — Completado:** fuentes, rectificadores, enlaces DC, convertidores, puentes, inversores, frenado, semiconductores y fallas implementados; 29 pruebas y 177 comprobaciones superadas; integración con las siete familias B7; especificación en `docs/04-modulos/electronica-potencia-B8.md`. Sin validación física ni datos de fabricante; pérdida de fase y controladores B14/B15 conservados como pendientes.
-- **B9–B38 — Pendientes:** se inician según dependencias y autorización del responsable del proyecto.
+- **B9 — Completado:** sensores analógicos y encoder, cargas eléctricas y mecánicas, freno y actuador lineal implementados; 15 pruebas y 110 comprobaciones superadas; integración con B6/B7/B8; especificación en `docs/04-modulos/emulacion-B9.md`. Sin validación física ni datos de fabricante; periféricos, diagnóstico y protecciones conservados para B10/B12/B15.
+- **B10–B38 — Pendientes:** se inician según dependencias y autorización del responsable del proyecto.
 
 El cierre de B2–B5 es documental. No autoriza implementación, energización ni pruebas físicas. Se conservan pendientes de hardware (B22), cobertura diagnóstica, PL/SIL, evaluación de riesgos y validación física.
 
@@ -203,3 +204,4 @@ Las pruebas virtuales se registran como evidencia de simulación; las pruebas f�
 - **0.4 — 2026-12-06 — B6:** motor de simulación determinista implementado; pruebas unitarias de RK4, reloj, multirritmo, eventos, reinicio y determinismo superadas; sin pruebas físicas.
 - **0.5 — 2026-12-06 — B7:** biblioteca de siete familias y variantes implementada; pruebas matemáticas superadas; B33–B36 conservados para integración, control y validación, sin duplicar modelos físicos.
 - **0.6 — 2026-12-06 — B8:** alimentación y electrónica de potencia implementadas; modelos promediados y explícitos, fallas reproducibles, balances energéticos e integración con B6/B7; validación física y controladores conservados como pendientes.
+- **0.7 — 2026-12-06 — B9:** sensores, cargas y actuadores emulados implementados; fallas reproducibles e integración con B6/B7/B8; B10/B12/B15 y validación física conservados como pendientes.

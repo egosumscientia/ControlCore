@@ -17,7 +17,12 @@ add_executable(test_power tests/test_power.cpp)
 target_link_libraries(test_power PRIVATE controlcore_sim)
 target_compile_options(test_power PRIVATE -Wall -Wextra -Wpedantic)
 
+add_executable(test_emulation tests/test_emulation.cpp)
+target_link_libraries(test_emulation PRIVATE controlcore_sim)
+target_compile_options(test_emulation PRIVATE -Wall -Wextra -Wpedantic)
+
 enable_testing()
 add_test(NAME b6_simulation COMMAND test_simulation)
 add_test(NAME b7_motors COMMAND test_motors)
 add_test(NAME b8_power COMMAND test_power)
+add_test(NAME b9_emulation COMMAND test_emulation)

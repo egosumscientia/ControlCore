@@ -5,7 +5,7 @@ HEADERS := $(shell find include -name '*.hpp')
 
 .PHONY: all test clean
 
-all: build/test_simulation build/test_motors build/test_power
+all: build/test_simulation build/test_motors build/test_power build/test_emulation
 
 build/test_simulation: tests/test_simulation.cpp $(HEADERS)
 	@mkdir -p build
@@ -19,10 +19,15 @@ build/test_power: tests/test_power.cpp $(HEADERS)
 	@mkdir -p build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< -o $@
 
+build/test_emulation: tests/test_emulation.cpp $(HEADERS)
+	@mkdir -p build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< -o $@
+
 test: all
 	./build/test_simulation
 	./build/test_motors
 	./build/test_power
+	./build/test_emulation
 
 clean:
 	rm -rf build
