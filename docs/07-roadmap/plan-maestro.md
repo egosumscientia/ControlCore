@@ -239,7 +239,7 @@ La Fase IX incorpora la ingeniería integral de máquinas y accionamientos: proy
 | B45.2 | Validación estática y compilación. | B45.1 | Alcanzabilidad, conflictos, bloqueos y artefacto. | **Completado técnicamente — pendiente de aceptación formal** |
 | B45.3 | Ejecución determinista y supervisión. | B45.2; B13; B15; B16; B18 | Scan, transiciones, watchdog, B16/B15 y observabilidad. | **Completado técnicamente — pendiente de aceptación formal** |
 | B45.4 | Temporización, paralelismo, integración y validación B45. | B45.1–B45.3; B37 | Temporizadores, sincronización, multieje y matriz. | **Completado técnicamente — pendiente de aceptación formal** |
-| B46.1 | Protocolos y catálogo de casos. | B41; B42; B43; B44; B45; B12/B21 | Precondiciones, criterios, aborto y roles. | No iniciado |
+| B46.1 | Protocolos y catálogo de casos. | B41; B42; B43; B44; B45; B12/B21 | Precondiciones, criterios, aborto y roles. | **Completado técnicamente — pendiente de aceptación formal** |
 | B46.2 | Ejecución automatizada y evidencia. | B46.1; B39; B40 | Reproducibilidad, captura, hash y resultados. | No iniciado |
 | B46.3 | Inyección de fallas y criterios cuantitativos. | B46.1; B46.2; B12 | Fallas, tolerancias, veredicto y cobertura. | No iniciado |
 | B46.4 | Informes, trazabilidad y validación integral de Fase IX. | B41–B46; B40 | Informe B40, matriz completa, regresión, seguridad y aceptación. | No iniciado |

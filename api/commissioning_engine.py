@@ -1,0 +1,290 @@
+"""Deterministic virtual commissioning for B46.
+
+Protocols and cases are data. The runner executes a declared first-order test
+double, injects faults only in that virtual model and emits immutable evidence.
+No physical execution, hardware access or industrial acceptance is implied.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import random
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+from engineering_contract import EngineeringError, SCHEMA_COMMISSIONING, canonical_json, now_iso, seal_document, verify_document
+
+MODES = {"virtual"}
+METRICS = {"final_output", "peak_output", "mean_output", "rms_output"}
+VERDICTS = {"pass", "fail", "inconclusive", "not_run"}
+
+
+def _error(code: str, message: str, path: str = "") -> None:
+    raise EngineeringError(code, message, path=path)
+
+
+def _dec(value: Any, path: str = "") -> Decimal:
+    try:
+        number = Decimal(str(value))
+    except (InvalidOperation, ValueError) as error:
+        raise EngineeringError("COMMISSIONING_CASE_INVALID", "Decimal inválido", path=path) from error
+    if not number.is_finite():
+        _error("COMMISSIONING_CASE_INVALID", "Decimal no finito", path)
+    return number
+
+
+def _fmt(value: Decimal | float, places: int = 6) -> str:
+    number = value if isinstance(value, Decimal) else Decimal(str(value))
+    text = format(number.quantize(Decimal(1).scaleb(-places)), "f")
+    return text.rstrip("0").rstrip(".") if "." in text else (text or "0")
+
+
+def validate_protocol(document: dict[str, Any], *, validate_integrity: bool = True) -> None:
+    if not isinstance(document, dict) or document.get("schema_version") != SCHEMA_COMMISSIONING:
+        _error("COMMISSIONING_SCHEMA_UNSUPPORTED", "Contrato de puesta en marcha no admitido", "/schema_version")
+    if validate_integrity:
+        for key in ("record_id", "revision", "status", "created_by", "created_at", "provenance"):
+            if key not in document:
+                _error("COMMISSIONING_CASE_INVALID", f"Campo requerido: {key}", f"/{key}")
+        if not verify_document(document):
+            _error("COMMISSIONING_EVIDENCE_MISSING", "El hash del protocolo no coincide", "/content_hash")
+    protocol = document.get("protocol")
+    if not isinstance(protocol, dict):
+        _error("COMMISSIONING_CASE_INVALID", "Bloque protocol requerido", "/protocol")
+    if protocol.get("protocol_id") != document.get("record_id"):
+        _error("COMMISSIONING_CASE_INVALID", "protocol_id debe coincidir con record_id", "/protocol/protocol_id")
+    if protocol.get("mode") != "virtual":
+        _error("COMMISSIONING_PHYSICAL_UNAUTHORIZED", "Solo se autoriza ejecución virtual", "/protocol/mode")
+    if protocol.get("safety") != "sin_energizacion":
+        _error("COMMISSIONING_PHYSICAL_UNAUTHORIZED", "Debe declararse sin energización", "/protocol/safety")
+    for key in ("project_id", "installation_id", "objective"):
+        if not isinstance(protocol.get(key), str) or not protocol.get(key):
+            _error("COMMISSIONING_CASE_INVALID", f"protocol.{key} requerido", f"/protocol/{key}")
+    if not isinstance(protocol.get("scope"), dict):
+        _error("COMMISSIONING_CASE_INVALID", "Alcance requerido", "/protocol/scope")
+    if not isinstance(protocol.get("roles"), list) or not protocol.get("roles"):
+        _error("COMMISSIONING_CASE_INVALID", "Roles requeridos", "/protocol/roles")
+    preconditions = document.get("preconditions")
+    if not isinstance(preconditions, list):
+        _error("COMMISSIONING_CASE_INVALID", "preconditions debe ser lista", "/preconditions")
+    for index, item in enumerate(preconditions):
+        if item.get("kind") not in {"record_approved", "project"}:
+            _error("COMMISSIONING_CASE_INVALID", "Precondición no admitida", f"/preconditions/{index}/kind")
+        if item.get("kind") == "record_approved" and (not item.get("record_type") or not item.get("record_id")):
+            _error("COMMISSIONING_CASE_INVALID", "Precondición sin referencia", f"/preconditions/{index}")
+    cases = document.get("cases")
+    if not isinstance(cases, list) or not cases:
+        _error("COMMISSIONING_CASE_INVALID", "Se requiere al menos un caso", "/cases")
+    case_ids = set()
+    for index, case in enumerate(cases):
+        case_id = case.get("case_id")
+        if not isinstance(case_id, str) or not case_id or case_id in case_ids:
+            _error("COMMISSIONING_CASE_INVALID", "case_id duplicado o inválido", f"/cases/{index}/case_id")
+        case_ids.add(case_id)
+        if not isinstance(case.get("scenario_ref"), dict) or not case["scenario_ref"].get("id"):
+            _error("COMMISSIONING_CASE_INVALID", "Escenario requerido", f"/cases/{index}/scenario_ref")
+        expected = case.get("expected")
+        if not isinstance(expected, dict) or "value" not in expected or not expected.get("unit") or "tolerance" not in expected:
+            _error("COMMISSIONING_CASE_INVALID", "Expectativa o tolerancia ausente", f"/cases/{index}/expected")
+        try:
+            tolerance = _dec(expected["tolerance"], f"/cases/{index}/expected/tolerance")
+            if tolerance < 0:
+                raise ValueError
+        except (InvalidOperation, ValueError, EngineeringError):
+            _error("COMMISSIONING_CASE_INVALID", "Tolerancia inválida", f"/cases/{index}/expected/tolerance")
+        if expected.get("metric") not in METRICS:
+            _error("COMMISSIONING_CASE_INVALID", "Métrica no admitida", f"/cases/{index}/expected/metric")
+        if not isinstance(case.get("abort_conditions"), list) or not case.get("abort_conditions"):
+            _error("COMMISSIONING_CASE_INVALID", "Condiciones de aborto requeridas", f"/cases/{index}/abort_conditions")
+        if not isinstance(case.get("evidence_required"), list) or not case.get("evidence_required"):
+            _error("COMMISSIONING_CASE_INVALID", "Evidencia mínima requerida", f"/cases/{index}/evidence_required")
+        simulation = case.get("simulation")
+        if not isinstance(simulation, dict):
+            _error("COMMISSIONING_CASE_INVALID", "Simulación declarada requerida", f"/cases/{index}/simulation")
+        for key in ("gain", "tau_s", "duration_ms", "sample_period_ms"):
+            if key not in simulation:
+                _error("COMMISSIONING_CASE_INVALID", f"Simulación sin {key}", f"/cases/{index}/simulation/{key}")
+        if _dec(simulation["tau_s"], f"/cases/{index}/simulation/tau_s") <= 0:
+            _error("COMMISSIONING_CASE_INVALID", "tau_s debe ser positivo", f"/cases/{index}/simulation/tau_s")
+        if int(simulation["duration_ms"]) <= 0 or int(simulation["sample_period_ms"]) <= 0:
+            _error("COMMISSIONING_CASE_INVALID", "Tiempos positivos requeridos", f"/cases/{index}/simulation")
+        for fault_index, fault in enumerate(simulation.get("faults", [])):
+            if fault.get("fault") not in {"sensor_loss", "actuator_loss", "output_bias"}:
+                _error("COMMISSIONING_CASE_INVALID", "Falla no admitida", f"/cases/{index}/simulation/faults/{fault_index}/fault")
+
+
+def _run_case(case: dict[str, Any], seed: int) -> dict[str, Any]:
+    simulation = case["simulation"]
+    gain = _dec(simulation["gain"])
+    tau = _dec(simulation["tau_s"])
+    dt_ms = int(simulation["sample_period_ms"])
+    duration_ms = int(simulation["duration_ms"])
+    output = _dec(simulation.get("initial_output", "0"))
+    inputs = sorted(simulation.get("inputs", []), key=lambda item: int(item.get("at_ms", 0)))
+    faults = sorted(simulation.get("faults", []), key=lambda item: int(item.get("at_ms", 0)))
+    noise_sigma = float(simulation.get("noise_sigma", "0") or 0)
+    rng = random.Random(seed)
+    trace = []
+    observed = []
+    input_value = Decimal(0)
+    input_index = 0
+    fault_active = {"sensor_loss": False, "actuator_loss": False, "output_bias": Decimal(0)}
+    fault_index = 0
+    abort = ""
+    for step in range(0, duration_ms + 1, dt_ms):
+        while input_index < len(inputs) and int(inputs[input_index].get("at_ms", 0)) <= step:
+            input_value = _dec(inputs[input_index].get("value", "0"))
+            input_index += 1
+        while fault_index < len(faults) and int(faults[fault_index].get("at_ms", 0)) <= step:
+            fault = faults[fault_index]
+            active = bool(fault.get("active", True))
+            if fault["fault"] == "sensor_loss":
+                fault_active["sensor_loss"] = active
+            elif fault["fault"] == "actuator_loss":
+                fault_active["actuator_loss"] = active
+            elif fault["fault"] == "output_bias":
+                fault_active["output_bias"] = _dec(fault.get("bias", "0")) if active else Decimal(0)
+            fault_index += 1
+        effective_input = Decimal(0) if fault_active["actuator_loss"] else input_value
+        output += Decimal(dt_ms) / Decimal(1000) / tau * (gain * effective_input - output)
+        measured = output
+        if fault_active["sensor_loss"]:
+            measured = Decimal(0)
+        measured += fault_active["output_bias"]
+        if noise_sigma:
+            measured += Decimal(str(rng.gauss(0, noise_sigma)))
+        trace.append({"t_ms": step, "input": _fmt(effective_input), "output": _fmt(measured)})
+        observed.append(measured)
+        for condition in case.get("abort_conditions", []):
+            if condition.get("op") == "gt" and measured > _dec(condition.get("value", "0")):
+                abort = f"abort: output > {condition.get('value')}"
+    expected = case["expected"]
+    metric = expected.get("metric", "final_output")
+    if metric == "final_output":
+        value = observed[-1]
+    elif metric == "peak_output":
+        value = max(observed)
+    elif metric == "mean_output":
+        value = sum(observed) / len(observed)
+    else:
+        value = (sum(item * item for item in observed) / len(observed)).sqrt()
+    evidence_bytes = canonical_json({"case_id": case["case_id"], "seed": seed, "trace": trace}).encode("utf-8")
+    digest = hashlib.sha256(evidence_bytes).hexdigest()
+    evidence = {
+        "evidence_id": f"ev-{case['case_id']}-{digest[:12]}",
+        "kind": "trace",
+        "ref": f"artifact:sha256:{digest}",
+        "sha256": f"sha256:{digest}",
+        "bytes": len(evidence_bytes),
+        "captured_at": now_iso(),
+        "source": "B46 virtual runner",
+        "immutable": True,
+    }
+    expected_value = _dec(expected["value"])
+    tolerance = _dec(expected["tolerance"])
+    deviation = value - expected_value
+    if abort:
+        status = "inconclusive"
+    elif abs(deviation) <= tolerance:
+        status = "pass"
+    else:
+        status = "fail"
+    return {
+        "case_id": case["case_id"],
+        "status": status,
+        "observed": {"value": _fmt(value), "unit": expected["unit"], "data_class": "simulado"},
+        "expected": {"value": _fmt(expected_value), "unit": expected["unit"], "tolerance": _fmt(tolerance)},
+        "deviation": _fmt(deviation),
+        "evidence_refs": [evidence["evidence_id"]],
+        "evidence": evidence,
+        "abort": abort,
+        "data_mode": "simulado",
+        "trace_samples": len(trace),
+    }
+
+
+def execute_protocol(document: dict[str, Any], *, seed: int, precondition_status: dict[str, bool], run_id: str) -> dict[str, Any]:
+    validate_protocol(document)
+    if not all(precondition_status.values()):
+        failed = [key for key, value in precondition_status.items() if not value]
+        results = [{
+            "case_id": case["case_id"], "status": "not_run", "reason": f"precondición no cumplida: {failed[0]}",
+            "observed": None, "expected": case["expected"], "deviation": None, "evidence_refs": [],
+        } for case in document["cases"]]
+        return {
+            "run_id": run_id,
+            "protocol_id": document["record_id"],
+            "status": "not_run",
+            "seed": seed,
+            "clock_domain": "simulated",
+            "data_mode": "simulado",
+            "results": results,
+            "verdict": {"status": "inconclusive", "reason": "precondiciones no cumplidas", "cases": len(results)},
+            "evidence": [],
+            "coverage": {"total": len(results), "run": 0, "pass": 0, "fail": 0},
+        }
+    results = [_run_case(case, seed) for case in document["cases"]]
+    evidence = [result["evidence"] for result in results if result.get("evidence")]
+    statuses = {result["status"] for result in results}
+    if statuses == {"pass"}:
+        verdict = "pass"
+    elif "fail" in statuses:
+        verdict = "fail"
+    else:
+        verdict = "inconclusive"
+    return {
+        "run_id": run_id,
+        "protocol_id": document["record_id"],
+        "status": verdict,
+        "seed": seed,
+        "clock_domain": "simulated",
+        "data_mode": "simulado",
+        "started_at": now_iso(),
+        "ended_at": now_iso(),
+        "results": results,
+        "verdict": {"status": verdict, "reason": "", "cases": len(results)},
+        "evidence": evidence,
+        "coverage": {
+            "total": len(results),
+            "run": sum(1 for result in results if result["status"] != "not_run"),
+            "pass": sum(1 for result in results if result["status"] == "pass"),
+            "fail": sum(1 for result in results if result["status"] == "fail"),
+        },
+    }
+
+
+def new_protocol_document(*, protocol: dict[str, Any], preconditions: list[dict[str, Any]], cases: list[dict[str, Any]], actor: str) -> dict[str, Any]:
+    if protocol.get("mode") not in {None, "virtual"}:
+        _error("COMMISSIONING_PHYSICAL_UNAUTHORIZED", "Ejecución física no autorizada", "/protocol/mode")
+    if protocol.get("safety") not in {None, "sin_energizacion"}:
+        _error("COMMISSIONING_PHYSICAL_UNAUTHORIZED", "Debe declararse sin energización", "/protocol/safety")
+    protocol_id = protocol.get("protocol_id") or f"prt-{protocol.get('project_id', 'project')}"
+    document = {
+        "schema_version": SCHEMA_COMMISSIONING,
+        "record_id": protocol_id,
+        "revision": 1,
+        "content_hash": "",
+        "previous_revision": None,
+        "status": "borrador",
+        "created_at": now_iso(),
+        "created_by": actor,
+        "approved_by": None,
+        "approved_at": None,
+        "protocol": {
+            **protocol,
+            "protocol_id": protocol_id,
+            "mode": "virtual",
+            "safety": "sin_energizacion",
+            "status": "borrador",
+        },
+        "preconditions": preconditions,
+        "cases": cases,
+        "execution": {},
+        "results": [],
+        "verdict": {},
+        "evidence": [],
+        "provenance": {"origin": "humano", "tool": None, "source_refs": []},
+        "integrity": {"algorithm": "SHA-256", "digest": ""},
+    }
+    return seal_document(document)

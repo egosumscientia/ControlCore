@@ -35,6 +35,11 @@ from application_engine import (
     simulate as application_simulate,
     validate_application,
 )
+from commissioning_engine import (
+    execute_protocol,
+    new_protocol_document,
+    validate_protocol,
+)
 from sequence_engine import (
     SequenceRuntime,
     compile_sequence,
@@ -886,6 +891,203 @@ class EngineeringService:
         self._authorize(role, "project.read")
         rows = self.store.list("sequence_execution")[:limit]
         return [{"run_id": row["record_id"], "status": row["status"], "scans": row["payload"].get("scans", 0), "created_at": row["created_at"]} for row in rows]
+
+    # ---- B46: puesta en marcha virtual ----------------------------------
+    def preview_commissioning(self, payload: dict[str, Any], *, actor: str, role: str) -> dict[str, Any]:
+        self._authorize(role, "commissioning.run")
+        project = self._project_document(payload.get("protocol", {}).get("project_id", ""))
+        document = new_protocol_document(
+            protocol=payload.get("protocol", {}), preconditions=payload.get("preconditions", []),
+            cases=payload.get("cases", []), actor=actor,
+        )
+        validate_protocol(document)
+        if document["protocol"]["project_id"] != project.get("record_id"):
+            raise EngineeringError("COMMISSIONING_CASE_INVALID", "El protocolo no pertenece al proyecto", path="/protocol/project_id")
+        return self._artifact_view({"record_id": document["record_id"], "revision": 1, "digest": document["integrity"]["digest"], "content_hash": document["content_hash"], "status": document["status"], "actor": actor, "created_at": document["created_at"], "payload": document})
+
+    def create_commissioning(self, payload: dict[str, Any], *, actor: str, role: str) -> dict[str, Any]:
+        self._authorize(role, "commissioning.run")
+        project = self._project_document(payload.get("protocol", {}).get("project_id", ""))
+        document = new_protocol_document(
+            protocol=payload.get("protocol", {}), preconditions=payload.get("preconditions", []),
+            cases=payload.get("cases", []), actor=actor,
+        )
+        validate_protocol(document)
+        if document["protocol"]["project_id"] != project.get("record_id"):
+            raise EngineeringError("COMMISSIONING_CASE_INVALID", "El protocolo no pertenece al proyecto", path="/protocol/project_id")
+        if self.store.get("commissioning", document["record_id"]) is not None:
+            raise EngineeringConflict("COMMISSIONING_REFERENCE_DUPLICATE", "El protocolo ya existe")
+        return self._artifact_view(self.store.create("commissioning", document, actor))
+
+    def list_commissioning(self, *, role: str, project_id: str | None = None) -> list[dict[str, Any]]:
+        self._authorize(role, "project.read")
+        return [self._artifact_view(record, include_payload=False) for record in self.store.list("commissioning") if project_id is None or record["payload"].get("protocol", {}).get("project_id") == project_id]
+
+    def get_commissioning(self, protocol_id: str, *, role: str) -> dict[str, Any]:
+        self._authorize(role, "project.read")
+        record = self.store.get("commissioning", protocol_id)
+        if record is None:
+            raise EngineeringError("COMMISSIONING_REFERENCE_MISSING", "Protocolo inexistente", status_code=404)
+        return self._artifact_view(record)
+
+    def save_commissioning(self, protocol_id: str, document: dict[str, Any], *, expected_revision: int, actor: str, role: str) -> dict[str, Any]:
+        head = self.store.get("commissioning", protocol_id)
+        if head is None:
+            raise EngineeringError("COMMISSIONING_REFERENCE_MISSING", "Protocolo inexistente", status_code=404)
+        self._authorize(role, "commissioning.run")
+        if head["status"] in {"aprobado", "archivado", "en_revision"}:
+            raise EngineeringConflict("PROJECT_IMMUTABLE", "El protocolo está congelado o aprobado")
+        project = self._project_document(document.get("protocol", {}).get("project_id", ""))
+        updated = json.loads(json.dumps(document, ensure_ascii=False))
+        updated["record_id"] = protocol_id
+        updated["protocol"]["protocol_id"] = protocol_id
+        updated["protocol"]["mode"] = "virtual"
+        updated["protocol"]["safety"] = "sin_energizacion"
+        updated["revision"] = expected_revision + 1
+        updated["previous_revision"] = expected_revision
+        updated["status"] = head["status"]
+        updated["protocol"]["status"] = head["status"]
+        updated["created_at"] = head["payload"].get("created_at", updated["created_at"])
+        updated["created_by"] = head["payload"].get("created_by", actor)
+        updated["approved_by"] = None
+        updated["approved_at"] = None
+        updated["integrity"] = {"algorithm": "SHA-256", "digest": ""}
+        updated = seal_document(updated)
+        validate_protocol(updated)
+        if updated["protocol"]["project_id"] != project.get("record_id"):
+            raise EngineeringError("COMMISSIONING_CASE_INVALID", "El protocolo no pertenece al proyecto", path="/protocol/project_id")
+        return self._artifact_view(self.store.save("commissioning", updated, expected_revision, actor))
+
+    def commissioning_status(self, protocol_id: str, target: str, *, actor: str, role: str) -> dict[str, Any]:
+        head = self.store.get("commissioning", protocol_id)
+        if head is None:
+            raise EngineeringError("COMMISSIONING_REFERENCE_MISSING", "Protocolo inexistente", status_code=404)
+        required = "commissioning.approve" if target in {"aprobado", "archivado", "obsoleto"} else "commissioning.run"
+        self._authorize(role, required)
+        updated = apply_status(head["payload"], target, actor)
+        updated["protocol"]["status"] = target
+        updated["integrity"] = {"algorithm": "SHA-256", "digest": ""}
+        updated = seal_document(updated)
+        return self._artifact_view(self.store.status("commissioning", protocol_id, updated, actor, f"status:{target}"))
+
+    def _preconditions(self, document: dict[str, Any]) -> dict[str, bool]:
+        result: dict[str, bool] = {}
+        for index, item in enumerate(document.get("preconditions", [])):
+            if item.get("kind") == "project":
+                result[f"precondition-{index}"] = self.store.get("project", item.get("record_id", document["protocol"]["project_id"])) is not None
+            else:
+                record = self.store.get(item.get("record_type", ""), item.get("record_id", ""))
+                result[f"precondition-{index}"] = record is not None and record.get("status") == "aprobado"
+        return result
+
+    def run_commissioning(self, protocol_id: str, *, seed: int, actor: str, role: str) -> dict[str, Any]:
+        record = self.store.get("commissioning", protocol_id)
+        if record is None:
+            raise EngineeringError("COMMISSIONING_REFERENCE_MISSING", "Protocolo inexistente", status_code=404)
+        self._authorize(role, "commissioning.run")
+        if record["status"] != "aprobado":
+            raise EngineeringError("COMMISSIONING_CASE_INVALID", "El protocolo debe estar aprobado", status_code=409)
+        if record["payload"]["protocol"]["mode"] != "virtual":
+            raise EngineeringError("COMMISSIONING_PHYSICAL_UNAUTHORIZED", "Ejecución física no autorizada", status_code=403)
+        run_id = f"run-{protocol_id}-{len(self.store.list('commissioning_run')) + 1}"
+        preconditions = self._preconditions(record["payload"])
+        execution = execute_protocol(record["payload"], seed=seed, precondition_status=preconditions, run_id=run_id)
+        execution["created_at"] = now_iso()
+        execution["created_by"] = actor
+        execution["provenance"] = {"origin": "virtual", "tool": "controlcore.b46/1", "source_refs": []}
+        execution["record_id"] = run_id
+        execution["revision"] = 1
+        execution["status"] = execution["verdict"]["status"]
+        self.store.create("commissioning_run", execution, actor)
+        for evidence in execution.get("evidence", []):
+            if self.store.get("commissioning_evidence", evidence["evidence_id"]) is None:
+                self.store.create("commissioning_evidence", {
+                    "record_id": evidence["evidence_id"], "revision": 1, "status": "inmutable",
+                    "created_at": evidence["captured_at"], "created_by": actor, "provenance": {},
+                    "evidence": evidence, "run_id": run_id,
+                }, actor)
+        return execution
+
+    def list_commissioning_runs(self, protocol_id: str | None = None, *, role: str, limit: int = 50) -> list[dict[str, Any]]:
+        self._authorize(role, "project.read")
+        rows = self.store.list("commissioning_run")[:limit]
+        return [{"run_id": row["record_id"], "status": row["status"], "seed": row["payload"].get("seed"), "coverage": row["payload"].get("coverage"), "created_at": row["created_at"]} for row in rows if protocol_id is None or row["payload"].get("protocol_id") == protocol_id]
+
+    def get_commissioning_run(self, run_id: str, *, role: str) -> dict[str, Any]:
+        self._authorize(role, "project.read")
+        row = self.store.get("commissioning_run", run_id)
+        if row is None:
+            raise EngineeringError("COMMISSIONING_REFERENCE_MISSING", "Ejecución inexistente", status_code=404)
+        return row["payload"]
+
+    def commissioning_traceability(self, protocol_id: str, *, role: str) -> dict[str, Any]:
+        self._authorize(role, "project.read")
+        protocol = self.store.get("commissioning", protocol_id)
+        if protocol is None:
+            raise EngineeringError("COMMISSIONING_REFERENCE_MISSING", "Protocolo inexistente", status_code=404)
+        runs = self.list_commissioning_runs(protocol_id, role=role, limit=100)
+        return {
+            "protocol_id": protocol_id,
+            "revision": protocol["revision"],
+            "cases": [case["case_id"] for case in protocol["payload"].get("cases", [])],
+            "runs": runs,
+            "latest_verdict": runs[0]["status"] if runs else None,
+        }
+
+    def commissioning_report(self, run_id: str, *, actor: str, role: str) -> dict[str, Any]:
+        self._authorize(role, "project.read")
+        row = self.store.get("commissioning_run", run_id)
+        if row is None:
+            raise EngineeringError("COMMISSIONING_REFERENCE_MISSING", "Ejecución inexistente", status_code=404)
+        run = row["payload"]
+        from report_contract import (
+            content_hash as report_hash,
+            normalize_template,
+            report_identity,
+            validate_report,
+        )
+        from datetime import datetime, timezone
+        now = datetime.now(timezone.utc).isoformat()
+        start = run.get("started_at", now)
+        end = run.get("ended_at", now)
+        template = normalize_template("escenario")
+        scope = {"installation_id": run.get("installation_id", "virtual")}
+        period = {"start": start, "end": end, "timezone": "UTC", "semi_open": True, "granularity": "none", "dst_fold": None}
+        options = {"include_simulated": True}
+        metrics = [
+            {"metric_id": "commissioning_cases", "label": "Casos", "magnitude": "count", "value": str(run["coverage"]["total"]), "unit": "1", "aggregation": "count", "coverage": "1", "quality": "valida", "data_mode": "simulado", "sources": ["B46"]},
+            {"metric_id": "commissioning_pass", "label": "Casos conformes", "magnitude": "count", "value": str(run["coverage"]["pass"]), "unit": "1", "aggregation": "count", "coverage": "1", "quality": "valida", "data_mode": "simulado", "sources": ["B46"]},
+        ]
+        section = {
+            "section_id": "b46-commissioning", "family": "R-SIM-01", "title": "Puesta en marcha virtual",
+            "status": "completo" if run["verdict"]["status"] == "pass" else "parcial",
+            "period": period, "scope": scope, "metrics": metrics,
+            "quality": "valida", "provenance": {"sources": ["B46"], "data_modes": ["simulado"]},
+        }
+        document = {
+            "schema_version": "controlcore.report/1", "report_id": "", "revision": 1,
+            "content_hash": "", "generated_at": now,
+            "generator": {"name": "ControlCore", "version": "0.46.0"},
+            "template": template, "families": ["R-SIM-01"], "scope": scope, "period": period, "options": options,
+            "summary": {
+                "status": section["status"], "metrics": metrics, "findings_count": 0,
+                "coverage": "1", "data_modes": {"fisico": 0, "simulado": 1, "desconocido": 0},
+            },
+            "sections": [section], "data_quality": {"status": "valida"},
+            "provenance": {"run_id": run_id, "seed": run.get("seed"), "evidence": len(run.get("evidence", []))},
+            "limitations": ["Resultados de simulación; no acreditan aptitud industrial ni validación física."],
+        }
+        document["report_id"] = report_identity(
+            families=document["families"], scope=scope,
+            period={key: period[key] for key in ("start", "end", "timezone", "semi_open", "granularity", "dst_fold")},
+            options=options, template_ref=f"{template['template_id']}@{template['version']}",
+        )
+        document["content_hash"] = report_hash(document)
+        validate_report(document)
+        saved = None
+        if self.runtime is not None and getattr(self.runtime, "history_store", None) is not None:
+            saved = self.runtime.history_store.save_report(document, actor=actor, reason="B46 commissioning")
+        return {"report": document, "saved": saved}
 
     def _project_artifacts(self, project_id: str) -> list[dict[str, Any]]:
         result = []

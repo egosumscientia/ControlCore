@@ -1,0 +1,82 @@
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from engineering_store import InMemoryEngineeringStore
+from main import create_app
+from security import access_log, session_store, user_directory
+from service import RuntimeService
+from test_engineering_projects import headers, login, project_document, references
+
+
+def protocol() -> dict:
+    return {
+        "protocol_id": "prt-001", "project_id": "prj-line-1", "installation_id": "inst-01",
+        "objective": "aceptacion_virtual_linea_1",
+        "scope": {"asset_ids": ["asset-0000"], "axis_ids": ["axis-0000"]},
+        "mode": "virtual", "safety": "sin_energizacion", "roles": ["tecnico", "administrador"],
+        "status": "borrador",
+    }
+
+
+def case() -> dict:
+    return {
+        "case_id": "c1", "scenario_ref": {"kind": "scenario", "id": "scn-001", "revision": "2"},
+        "setup": {"initial_output": "0"}, "steps": [{"at_ms": 0, "input": "1"}],
+        "expected": {"metric": "final_output", "value": "1.0", "unit": "1", "tolerance": "0.01"},
+        "abort_conditions": [{"op": "gt", "value": "10"}],
+        "evidence_required": ["trace"],
+        "simulation": {
+            "model": "first_order", "gain": "1", "tau_s": "0.5", "initial_output": "0",
+            "sample_period_ms": 10, "duration_ms": 4000,
+            "inputs": [{"at_ms": 0, "value": "1"}], "faults": [], "noise_sigma": "0",
+        },
+    }
+
+
+@pytest.fixture()
+def app():
+    user_directory.reset(); session_store.clear(); access_log.clear()
+    service = RuntimeService(autostep=False)
+    service.engineering.store = InMemoryEngineeringStore()
+    service.engineering.persistent = False
+    return create_app(service)
+
+
+@pytest.fixture()
+def client(app):
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def seed_project(client):
+    technician = login(client, "technician")
+    response = client.post("/api/v1/engineering/projects", json={"document": project_document(), "references": references()}, headers=headers(technician))
+    assert response.status_code == 201, response.text
+    return technician
+
+
+def test_commissioning_protocol_structure_and_physical_rejection(client):
+    technician = seed_project(client)
+    payload = {"protocol": protocol(), "preconditions": [{"kind": "project", "record_id": "prj-line-1"}], "cases": [case()]}
+    preview = client.post("/api/v1/engineering/commissioning/preview", json=payload, headers=headers(technician))
+    assert preview.status_code == 200, preview.text
+    assert preview.json()["document"]["protocol"]["mode"] == "virtual"
+
+    physical = protocol()
+    physical["mode"] = "fisico"
+    rejected = client.post("/api/v1/engineering/commissioning/preview", json={"protocol": physical, "preconditions": [], "cases": [case()]}, headers=headers(technician))
+    assert rejected.status_code == 422
+    assert rejected.json()["error"]["code"] == "COMMISSIONING_PHYSICAL_UNAUTHORIZED"
+
+    invalid = case()
+    del invalid["expected"]["tolerance"]
+    rejected = client.post("/api/v1/engineering/commissioning/preview", json={"protocol": protocol(), "preconditions": [], "cases": [invalid]}, headers=headers(technician))
+    assert rejected.status_code == 422
+    assert rejected.json()["error"]["code"] == "COMMISSIONING_CASE_INVALID"
+
+    no_evidence = case()
+    no_evidence["evidence_required"] = []
+    rejected = client.post("/api/v1/engineering/commissioning/preview", json={"protocol": protocol(), "preconditions": [], "cases": [no_evidence]}, headers=headers(technician))
+    assert rejected.status_code == 422

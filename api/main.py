@@ -276,6 +276,21 @@ class EngineeringSequenceScanRequest(BaseModel):
     command_channel_enabled: bool = True
 
 
+class EngineeringCommissioningRequest(BaseModel):
+    protocol: dict[str, Any]
+    preconditions: list[dict[str, Any]]
+    cases: list[dict[str, Any]]
+
+
+class EngineeringCommissioningSaveRequest(BaseModel):
+    document: dict[str, Any]
+    expected_revision: int = Field(ge=1)
+
+
+class EngineeringCommissioningRunRequest(BaseModel):
+    seed: int = Field(ge=0, default=0)
+
+
 class EngineeringCloneRequest(BaseModel):
     project_id: str
     code: str
@@ -1227,6 +1242,106 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         return current_service(request).engineering.start_sequence(
             sequence_id, actor=session["username"], role=session["role"]
         )
+
+    # ---- B46: puesta en marcha virtual ----------------------------------
+    @app.post("/api/v1/engineering/commissioning/preview")
+    def engineering_commissioning_preview(
+        payload: EngineeringCommissioningRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.preview_commissioning(payload.model_dump(), actor=session["username"], role=session["role"])
+
+    @app.get("/api/v1/engineering/commissioning")
+    def engineering_commissioning_list(
+        request: Request,
+        project_id: str | None = Query(default=None),
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> list[dict[str, Any]]:
+        return current_service(request).engineering.list_commissioning(role=session["role"], project_id=project_id)
+
+    @app.post("/api/v1/engineering/commissioning", status_code=201)
+    def engineering_commissioning_create(
+        payload: EngineeringCommissioningRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.create_commissioning(payload.model_dump(), actor=session["username"], role=session["role"])
+
+    @app.get("/api/v1/engineering/commissioning/runs")
+    def engineering_commissioning_runs(
+        request: Request,
+        protocol_id: str | None = Query(default=None),
+        limit: int = 50,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> list[dict[str, Any]]:
+        return current_service(request).engineering.list_commissioning_runs(protocol_id, role=session["role"], limit=limit)
+
+    @app.get("/api/v1/engineering/commissioning/runs/{run_id}")
+    def engineering_commissioning_run_get(
+        run_id: str,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.get_commissioning_run(run_id, role=session["role"])
+
+    @app.post("/api/v1/engineering/commissioning/runs/{run_id}/report")
+    def engineering_commissioning_report(
+        run_id: str,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.commissioning_report(run_id, actor=session["username"], role=session["role"])
+
+    @app.get("/api/v1/engineering/commissioning/{protocol_id}")
+    def engineering_commissioning_get(
+        protocol_id: str,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.get_commissioning(protocol_id, role=session["role"])
+
+    @app.put("/api/v1/engineering/commissioning/{protocol_id}")
+    def engineering_commissioning_save(
+        protocol_id: str,
+        payload: EngineeringCommissioningSaveRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.save_commissioning(
+            protocol_id, payload.document, expected_revision=payload.expected_revision,
+            actor=session["username"], role=session["role"],
+        )
+
+    @app.post("/api/v1/engineering/commissioning/{protocol_id}/status")
+    def engineering_commissioning_status(
+        protocol_id: str,
+        payload: EngineeringStatusRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.commissioning_status(
+            protocol_id, payload.status, actor=session["username"], role=session["role"]
+        )
+
+    @app.post("/api/v1/engineering/commissioning/{protocol_id}/run")
+    def engineering_commissioning_execute(
+        protocol_id: str,
+        payload: EngineeringCommissioningRunRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.run_commissioning(
+            protocol_id, seed=payload.seed, actor=session["username"], role=session["role"]
+        )
+
+    @app.get("/api/v1/engineering/commissioning/{protocol_id}/traceability")
+    def engineering_commissioning_traceability(
+        protocol_id: str,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.commissioning_traceability(protocol_id, role=session["role"])
 
     @app.get("/api/v1/engineering/audit")
     def engineering_audit_all(
