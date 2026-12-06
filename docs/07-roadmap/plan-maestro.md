@@ -4,9 +4,9 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Plan maestro de desarrollo
-**Versión:** 0.4
-**Estado:** Aprobado — B2–B5 cerrados y B6 completado
-**Fase:** Planificación transversal; B6 implementado
+**Versión:** 0.5
+**Estado:** Aprobado — B2–B5 cerrados, B6 y B7 completados
+**Fase:** Planificación transversal; B7 implementado
 **Fecha de aprobación:** 2026-12-06
 **Fecha de actualización:** 2026-12-06
 **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic
@@ -62,7 +62,7 @@ B3, B4 y B5 pueden solaparse parcialmente, pero B4 requiere B3 y B5 requiere B2 
 | Bloque | Objetivo | Dependencias | Entregable | Criterio de cierre | Estado |
 |---|---|---|---|---|---|
 | B6 | Motor de simulación determinista. | B2 | Motor de simulación y pruebas. | Reproducibilidad y determinismo verificados. | Completado — implementado y pruebas superadas |
-| B7 | Biblioteca de motores emulados. | B6 | Modelos de motor DC con escobillas. | Modelos validados con casos de referencia definidos. | Pendiente |
+| B7 | Biblioteca multifamilia de modelos de motores. | B6 | Modelos electromecánicos de siete familias y sus variantes. | Modelos implementados y pruebas matemáticas superadas; validación física en B26. | Completado — 2026-12-06 |
 | B8 | Alimentación y electrónica de potencia emuladas. | B6 | Modelos de alimentación y etapa de potencia. | Comportamiento eléctrico y fallas reproducibles. | Pendiente |
 | B9 | Sensores, cargas y actuadores emulados. | B6 | Modelos de sensores, cargas y actuadores. | Comportamiento y fallas validados. | Pendiente |
 | B10 | Periféricos, buses e interfaces virtuales. | B6 | Periféricos e interfaces virtuales. | Temporización, registros y errores verificados. | Pendiente |
@@ -116,10 +116,10 @@ B29 puede iniciarse en paralelo con B28 cuando B2 y B5 estén suficientemente de
 
 | Bloque | Objetivo | Dependencias | Entregable | Criterio de cierre | Estado |
 |---|---|---|---|---|---|
-| B33 | Motores paso a paso. | B32 | Soporte de motores paso a paso. | Familia integrada y validada con los criterios del producto. | Pendiente |
-| B34 | Motores BLDC. | B32 | Soporte de motores BLDC. | Familia integrada y validada con los criterios del producto. | Pendiente |
-| B35 | Servomotores. | B32 | Soporte de servomotores. | Familia integrada y validada con los criterios del producto. | Pendiente |
-| B36 | Motores AC. | B32 | Soporte de motores AC. | Familia integrada y validada con los criterios del producto. | Pendiente |
+| B33 | Integración de paso a paso. | B32 | Control, integración y validación de paso a paso sobre modelos B7. | Familia integrada y validada con los criterios del producto. | Pendiente |
+| B34 | Integración de BLDC. | B32 | Control, integración y validación de BLDC sobre modelos B7. | Familia integrada y validada con los criterios del producto. | Pendiente |
+| B35 | Servomotores. | B32 | Integración de servomotores a partir de PMSM/BLDC de B7, sensores y controladores. | Conjunto de accionamiento integrado y validado. | Pendiente |
+| B36 | Integración de motores AC. | B32 | Control, integración y validación de inducción y síncronos sobre modelos B7. | Familias integradas y validadas con los criterios del producto. | Pendiente |
 | B37 | Control multieje. | B33–B36 | Control coordinado multieje. | Control multieje validado. | Pendiente |
 | B38 | Ampliación de interfaces e integración industrial. | B32 | Interfaces e integraciones adicionales. | Interfaces integradas y validadas. | Pendiente |
 
@@ -162,7 +162,8 @@ La resolución de cada grupo se registra como decisión aprobada antes de cerrar
 - **B4 — Completado:** diseño técnico y P-B35-01 a P-B35-23 aprobados; hardware físico difiere a B22.
 - **B5 — Completado:** escala, criterios de riesgo, SR-001 a SR-014 y estrategia de validación aprobados; evaluación inicial/residual y validación física pendientes.
 - **B6 — Completado:** motor de simulación determinista implementado; 13 pruebas y 53 comprobaciones superadas; contrato en `docs/04-modulos/motor-simulacion-B6.md`.
-- **B7–B38 — Pendientes:** se inician según dependencias y autorización del responsable del proyecto.
+- **B7 — Completado:** biblioteca multifamilia implementada; 16 pruebas y 117 comprobaciones superadas; especificación en `docs/04-modulos/modelos-motores-B7.md`. Sin validación física ni datos de fabricante.
+- **B8–B38 — Pendientes:** se inician según dependencias y autorización del responsable del proyecto.
 
 El cierre de B2–B5 es documental. No autoriza implementación, energización ni pruebas físicas. Se conservan pendientes de hardware (B22), cobertura diagnóstica, PL/SIL, evaluación de riesgos y validación física.
 
@@ -199,3 +200,4 @@ Las pruebas virtuales se registran como evidencia de simulación; las pruebas f�
 - **0.2 — 2026-12-06 — B2–B5:** actualización del avance real: B2 en curso con propuestas de cierre; B3–B5 en curso con arquitectura, diseño, riesgos y validación propuestos. Ningún bloque declarado completado; sin autorización de implementación ni pruebas.
 - **0.3 — 2026-12-06 — Cierre B2–B5:** B2–B5 completados documentalmente por DEC-GOB-033; B6 preparado y no autorizado; pendientes físicos y de validación conservados.
 - **0.4 — 2026-12-06 — B6:** motor de simulación determinista implementado; pruebas unitarias de RK4, reloj, multirritmo, eventos, reinicio y determinismo superadas; sin pruebas físicas.
+- **0.5 — 2026-12-06 — B7:** biblioteca de siete familias y variantes implementada; pruebas matemáticas superadas; B33–B36 conservados para integración, control y validación, sin duplicar modelos físicos.

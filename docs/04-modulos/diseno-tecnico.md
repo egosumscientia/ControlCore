@@ -163,7 +163,7 @@ Modelo/potencia: RF-005–RF-018. PI: RF-009/010; RNF-001. Medición: RF-011–0
 
 ## 9. Pendientes
 
-P-B35-01 a P-B35-23 están aprobadas. Persisten: selección y confirmación de hardware (B22), SOA del puente, C_bus, absorbedor de frenado, base temporal del encoder, cobertura diagnóstica, PL/SIL y validación física. B6 está implementado y probado (`motor-simulacion-B6.md`); no hay implementación de control ni pruebas físicas.
+P-B35-01 a P-B35-23 están aprobadas. Persisten: selección y confirmación de hardware (B22), SOA del puente, C_bus, absorbedor de frenado, base temporal del encoder, cobertura diagnóstica, PL/SIL y validación física. B6 y B7 están implementados y probados (`motor-simulacion-B6.md`, `modelos-motores-B7.md`); no hay implementación de control ni pruebas físicas.
 
 ## 10. Historial
 

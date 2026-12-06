@@ -1,0 +1,81 @@
+#pragma once
+
+#include "../common/parameter_source.hpp"
+#include "../common/validation.hpp"
+
+#include <cmath>
+
+namespace controlcore::motors {
+
+// Common mechanical load for every motor family. Dry friction and speed-
+// dependent load are regularized with tanh(omega / stiction_epsilon) so the
+// model remains a smooth ODE; stiction_epsilon is a numerical parameter, not
+// a physical claim. Position and external torque terms are signed.
+struct MechanicalParameters {
+    double rotor_inertia = 0.0;              // kg m^2
+    double load_inertia = 0.0;               // kg m^2
+    double gear_ratio = 1.0;                 // motor rad / load rad
+    double viscous_friction = 0.0;           // N m s/rad
+    double dry_friction = 0.0;               // N m
+    double stiction_epsilon = 1.0e-3;        // rad/s
+    double constant_load_torque = 0.0;       // N m (motor side after gear)
+    double linear_load_coefficient = 0.0;    // N m s/rad
+    double quadratic_load_coefficient = 0.0; // N m s^2/rad^2
+    double position_load_amplitude = 0.0;    // N m
+    double position_load_frequency = 1.0;    // rad/rad
+    double position_load_phase = 0.0;        // rad
+    double external_torque = 0.0;            // N m (motor side)
+    ParameterMetadata metadata;
+
+    void validate() const {
+        require_positive(rotor_inertia, "rotor_inertia");
+        require_nonnegative(load_inertia, "load_inertia");
+        require_positive(gear_ratio, "gear_ratio");
+        require_nonnegative(viscous_friction, "viscous_friction");
+        require_nonnegative(dry_friction, "dry_friction");
+        require_positive(stiction_epsilon, "stiction_epsilon");
+        require_nonnegative(constant_load_torque, "constant_load_torque");
+        require_nonnegative(linear_load_coefficient, "linear_load_coefficient");
+        require_nonnegative(quadratic_load_coefficient,
+                            "quadratic_load_coefficient");
+        require_nonnegative(position_load_amplitude, "position_load_amplitude");
+        require_finite(position_load_frequency, "position_load_frequency");
+        require_finite(position_load_phase, "position_load_phase");
+        require_finite(external_torque, "external_torque");
+    }
+
+    [[nodiscard]] double equivalent_inertia() const {
+        const double reflected = load_inertia / (gear_ratio * gear_ratio);
+        return rotor_inertia + reflected;
+    }
+
+    // Resisting torque referred to the motor shaft, positive opposing motion.
+    [[nodiscard]] double resisting_torque(double omega_rotor,
+                                          double theta_rotor) const {
+        const double omega_load = omega_rotor / gear_ratio;
+        const double theta_load = theta_rotor / gear_ratio;
+        const double motion = std::tanh(omega_rotor / stiction_epsilon);
+        const double speed_dependent =
+            constant_load_torque +
+            linear_load_coefficient * std::abs(omega_load) +
+            quadratic_load_coefficient * omega_load * omega_load;
+        const double position_dependent =
+            position_load_amplitude *
+            std::sin(position_load_frequency * theta_load + position_load_phase);
+        return (speed_dependent * motion + position_dependent + external_torque) /
+               gear_ratio;
+    }
+
+    void derivative(double torque_electromagnetic, double omega_rotor,
+                    double theta_rotor, double& domega, double& dtheta) const {
+        const double friction =
+            viscous_friction * omega_rotor +
+            dry_friction * std::tanh(omega_rotor / stiction_epsilon);
+        const double load = resisting_torque(omega_rotor, theta_rotor);
+        domega = (torque_electromagnetic - load - friction) /
+                 equivalent_inertia();
+        dtheta = omega_rotor;
+    }
+};
+
+}  // namespace controlcore::motors

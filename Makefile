@@ -1,17 +1,23 @@
 CXX ?= clang++
 CXXFLAGS ?= -std=c++20 -O2 -Wall -Wextra -Wpedantic
 CPPFLAGS ?= -Iinclude
+HEADERS := $(shell find include -name '*.hpp')
 
 .PHONY: all test clean
 
-all: build/test_simulation
+all: build/test_simulation build/test_motors
 
-build/test_simulation: tests/test_simulation.cpp $(wildcard include/controlcore/sim/*.hpp)
+build/test_simulation: tests/test_simulation.cpp $(HEADERS)
 	@mkdir -p build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< -o $@
 
-test: build/test_simulation
+build/test_motors: tests/test_motors.cpp $(HEADERS)
+	@mkdir -p build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< -o $@
+
+test: all
 	./build/test_simulation
+	./build/test_motors
 
 clean:
 	rm -rf build
