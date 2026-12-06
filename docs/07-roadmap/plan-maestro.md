@@ -4,9 +4,9 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Plan maestro de desarrollo
-**Versión:** 0.12
-**Estado:** Aprobado — B2–B5 cerrados, B6–B13 completados; Fase III en curso
-**Fase:** Planificación transversal; Fase II completada en simulación; Fase III iniciada con B13
+**Versión:** 0.13
+**Estado:** Aprobado — B2–B5 cerrados, B6–B14 completados; Fase III en curso
+**Fase:** Planificación transversal; Fase II completada en simulación; Fase III en curso con B14
 **Fecha de aprobación:** 2026-12-06
 **Fecha de actualización:** 2026-12-06
 **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic
@@ -78,7 +78,7 @@ B6 puede ejecutarse en paralelo con B3–B5. B7–B10 pueden ejecutarse en paral
 | Bloque | Objetivo | Dependencias | Entregable | Criterio de cierre | Estado |
 |---|---|---|---|---|---|
 | B13 | Núcleo de control y abstracción de hardware. | B3; B4; B5 | Núcleo y capa de abstracción. | Pruebas unitarias e integración superadas. | Completado — 2026-12-06; 6 pruebas y 57 comprobaciones superadas; validación física pendiente |
-| B14 | Control de movimiento y regulación. | B13; B7 | Control de movimiento y lazo de regulación. | Criterios de control y regulación verificados. | Pendiente |
+| B14 | Control de movimiento y regulación. | B13; B7 | Control de movimiento y lazo de regulación. | Criterios de control y regulación verificados. | Completado — 2026-12-06; 7 pruebas y 61 comprobaciones superadas; MF 61,6°; MG 11,3 dB; validación física pendiente |
 | B15 | Supervisión y funciones de protección. | B13; B5 | Supervisión y protecciones. | Funciones verificadas en simulación. | Pendiente |
 | B16 | Gestión de estados y comandos. | B13 | Gestión de estados y comandos. | Pruebas de estados y comandos superadas. | Pendiente |
 | B17 | Configuración, persistencia y acceso. | B13 | Configuración, persistencia y control de acceso. | Pruebas de integridad, recuperación y acceso superadas. | Pendiente |
@@ -171,8 +171,9 @@ La resolución de cada grupo se registra como decisión aprobada antes de cerrar
 - **B11 — Completado:** Modbus RTU maestro/esclavo sobre UART/RS-485, mapa de registros, drivers de etapa de potencia, encoder, sensor analógico y dispositivo SPI/I2C, con adaptadores B10 desacoplados de simulación; 13 pruebas y 145 comprobaciones superadas; especificación en `docs/04-modulos/drivers-B11.md`. Sin hardware, control B13/B14, protecciones B15 ni validación física; escenarios reproducibles en B12.
 - **B12 — Completado:** plan determinista de fallas B8–B10, ejecutor B6 con evidencias SHA-256, ejecutor Modbus/UART B10–B11, ejecutor de periféricos B10 y 35 escenarios nominales y de falla; 11 pruebas y 272 comprobaciones superadas; cobertura de sistema 50/50 con criterios observables y digest reproducible; especificación en `docs/04-modulos/escenarios-B12.md`. Sin control B13/B14, protecciones B15, B21, hardware ni validación física.
 - **B13 — Completado:** contratos HAL de reloj, adquisición, encoder, actuación y comunicación; ejecutor determinista y kernel portable; adaptadores B10/B11 y enganche a B6; integración con escenarios B12; 6 pruebas y 57 comprobaciones superadas; especificación en `docs/04-modulos/nucleo-B13.md`. Sin control B14, protección B15, estados/comandos B16, configuración B17, diagnóstico B18, comunicaciones B19, hardware ni validación física.
+- **B14 — Completado:** PI de velocidad, filtro Butterworth 20 Hz, anti-windup, rampas e inversión, envolvente electromecánica, medición M/T, política de frenado y tarea de 1 ms sobre B13; 7 pruebas y 61 comprobaciones superadas; MF 61,6°, MG 11,3 dB, sobreimpulso ≤5,1 %, establecimiento ≤0,531 s y error ≤0,01 % en las condiciones ensayadas; especificación en `docs/04-modulos/control-movimiento-B14.md`. Sin protecciones B15, estados/comandos B16, configuración B17, diagnóstico B18, comunicaciones B19, hardware ni validación física.
 - **Fase II — Completada en simulación:** B6–B12 satisfacen sus criterios de cierre en alcance virtual.
-- **Fase III — Iniciada:** B13 completa el núcleo y HAL; B14–B38 permanecen pendientes y requieren autorización.
+- **Fase III — En curso:** B13 y B14 completados; B15–B38 permanecen pendientes y requieren autorización.
 
 El cierre de B2–B5 es documental. No autoriza implementación, energización ni pruebas físicas. Se conservan pendientes de hardware (B22), cobertura diagnóstica, PL/SIL, evaluación de riesgos y validación física.
 
@@ -217,3 +218,4 @@ Las pruebas virtuales se registran como evidencia de simulación; las pruebas f�
 - **0.10 — 2026-12-06 — B12:** inyección de fallas y escenarios reproducibles implementados; cobertura de 50 tipos documentada; Fase II completada en simulación; B13–B38, hardware y validación física conservados como pendientes.
 - **0.11 — 2026-12-06 — B12 cobertura completa:** 35 escenarios y 50/50 tipos de falla con activación, efecto observable y digest reproducible; 11 pruebas y 272 comprobaciones; sin cambio de alcance ni inicio de B13.
 - **0.12 — 2026-12-06 — B13:** núcleo portable y contratos HAL implementados; ejecutor determinista, kernel, adaptadores B10/B11 y enganche B6; integración con B12 verificada; Fase III iniciada; B14–B38, hardware y validación física conservados como pendientes.
+- **0.13 — 2026-12-06 — B14:** regulación PI, filtro, rampas, inversión, envolvente, medición M/T, frenado y tarea de 1 ms implementados; métricas aprobadas verificadas en simulación; B15–B38, hardware y validación física conservados como pendientes.
