@@ -49,26 +49,6 @@ namespace detail {
     return config;
 }
 
-inline void add_criterion(EvidenceRecord& record, std::string name,
-                          double actual, double expected,
-                          double tolerance = 0.0) {
-    CriterionResult result;
-    result.name = std::move(name);
-    result.actual = actual;
-    result.expected = expected;
-    result.tolerance = tolerance;
-    result.comparison = Comparison::Near;
-    result.satisfied = actual >= expected - tolerance &&
-                       actual <= expected + tolerance;
-    record.criteria.push_back(std::move(result));
-}
-
-inline void add_sample(EvidenceRecord& record, sim::TimeNs time_ns) {
-    EvidenceSample sample;
-    sample.time_ns = time_ns;
-    record.samples.push_back(std::move(sample));
-}
-
 }  // namespace detail
 
 [[nodiscard]] inline EvidenceRecord run_communication_scenario(
@@ -98,13 +78,19 @@ inline void add_sample(EvidenceRecord& record, sim::TimeNs time_ns) {
         throw std::invalid_argument("Modbus scenario request rejected");
     }
 
-    EvidenceRecord record;
-    record.scenario_id = spec.id;
-    record.category = ScenarioCategory::Communication;
-    record.seed = 0;
-    record.step_ns = 100'000;
-    record.requirements = spec.requirements;
-    record.hazards = spec.hazards;
+    EvidenceBuilder builder(spec.id, ScenarioCategory::Communication, 0,
+                             100'000);
+    builder.set_requirements(spec.requirements);
+    builder.set_hazards(spec.hazards);
+    const auto sample = [&builder](sim::TimeNs time_ns,
+                                   modbus::TransactionState state,
+                                   int attempts,
+                                   modbus::ModbusError error) {
+        builder.sample(time_ns, {"master_state", "attempts", "error"},
+                       {static_cast<double>(state),
+                        static_cast<double>(attempts),
+                        static_cast<double>(error)});
+    };
 
     sim::TimeNs now_ns = 0;
     bool captured_zero = false;
@@ -113,47 +99,40 @@ inline void add_sample(EvidenceRecord& record, sim::TimeNs time_ns) {
         slave.poll(slave_channel, now_ns);
         master.poll(master_channel, now_ns);
         if (!captured_zero) {
-            detail::add_sample(record, now_ns);
+            sample(now_ns, master.state(), master.attempts(), master.error());
             captured_zero = true;
         }
         if (master.state() == modbus::TransactionState::Complete ||
             master.state() == modbus::TransactionState::Failed) {
             break;
         }
-        now_ns += record.step_ns;
+        now_ns += 100'000;
     }
-    detail::add_sample(record, now_ns);
+    sample(now_ns, master.state(), master.attempts(), master.error());
 
     const bool complete =
         master.state() == modbus::TransactionState::Complete;
-    detail::add_criterion(record, "final_state",
-                          static_cast<double>(master.state()),
-                          spec.expect_complete
-                              ? static_cast<double>(
-                                    modbus::TransactionState::Complete)
-                              : static_cast<double>(
-                                    modbus::TransactionState::Failed));
-    detail::add_criterion(record, "attempts",
-                          static_cast<double>(master.attempts()),
-                          static_cast<double>(spec.expected_attempts));
+    builder.criterion(
+        "final_state", static_cast<double>(master.state()),
+        spec.expect_complete
+            ? static_cast<double>(modbus::TransactionState::Complete)
+            : static_cast<double>(modbus::TransactionState::Failed));
+    builder.criterion("attempts", static_cast<double>(master.attempts()),
+                      static_cast<double>(spec.expected_attempts));
     if (spec.expect_complete) {
         const std::uint16_t speed =
             master.registers().size() > 2 ? master.registers()[2] : 0;
-        detail::add_criterion(record, "speed_register",
-                              static_cast<double>(speed),
-                              static_cast<double>(spec.expected_speed));
-        detail::add_criterion(record, "error_none",
-                              static_cast<double>(master.error()),
-                              static_cast<double>(modbus::ModbusError::None));
+        builder.criterion("speed_register", static_cast<double>(speed),
+                          static_cast<double>(spec.expected_speed));
+        builder.criterion("error_none", static_cast<double>(master.error()),
+                          static_cast<double>(modbus::ModbusError::None));
     } else {
-        detail::add_criterion(record, "error_code",
-                              static_cast<double>(master.error()),
-                              static_cast<double>(spec.expected_error));
+        builder.criterion("error_code", static_cast<double>(master.error()),
+                          static_cast<double>(spec.expected_error));
     }
-    detail::add_criterion(record, "complete_flag", complete ? 1.0 : 0.0,
-                          spec.expect_complete ? 1.0 : 0.0);
-    finalize_evidence(record);
-    return record;
+    builder.criterion("complete_flag", complete ? 1.0 : 0.0,
+                      spec.expect_complete ? 1.0 : 0.0);
+    return builder.finish();
 }
 
 [[nodiscard]] inline CommunicationScenarioSpec comm_modbus_nominal() {

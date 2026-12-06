@@ -4,7 +4,7 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Plan maestro de desarrollo
-**Versión:** 0.10
+**Versión:** 0.11
 **Estado:** Aprobado — B2–B5 cerrados, B6–B12 completados; Fase II completada
 **Fase:** Planificación transversal; Fase II completada en simulación; Fase III pendiente de autorización
 **Fecha de aprobación:** 2026-12-06
@@ -67,7 +67,7 @@ B3, B4 y B5 pueden solaparse parcialmente, pero B4 requiere B3 y B5 requiere B2 
 | B9 | Sensores, cargas y actuadores emulados. | B6 | Modelos de sensores, cargas y actuadores. | Comportamiento y fallas validados. | Completado — 2026-12-06; 15 pruebas y 110 comprobaciones superadas; validación física pendiente |
 | B10 | Periféricos, buses e interfaces virtuales. | B6 | Periféricos e interfaces virtuales. | Temporización, registros y errores verificados. | Completado — 2026-12-06; 13 pruebas y 108 comprobaciones superadas; validación física pendiente |
 | B11 | Drivers y protocolos reales sobre dispositivos emulados. | B7–B10 | Drivers y protocolos ejecutables. | Pruebas de interfaz superadas. | Completado — 2026-12-06; 13 pruebas y 145 comprobaciones superadas; validación física pendiente |
-| B12 | Inyección de fallas y escenarios de prueba. | B7–B11 | Biblioteca de escenarios y evidencias. | Cobertura de fallas documentada y escenarios reproducibles. | Completado — 2026-12-06; 8 pruebas y 141 comprobaciones superadas; 13/50 fallas con escenario; validación física pendiente |
+| B12 | Inyección de fallas y escenarios de prueba. | B7–B11 | Biblioteca de escenarios y evidencias. | Cobertura de fallas documentada y escenarios reproducibles. | Completado — 2026-12-06; 11 pruebas y 272 comprobaciones superadas; 35 escenarios y cobertura 50/50; validación física pendiente |
 
 B6 puede ejecutarse en paralelo con B3–B5. B7–B10 pueden ejecutarse en paralelo entre sí tras B6.
 
@@ -169,7 +169,7 @@ La resolución de cada grupo se registra como decisión aprobada antes de cerrar
 - **B9 — Completado:** sensores analógicos y encoder, cargas eléctricas y mecánicas, freno y actuador lineal implementados; 15 pruebas y 110 comprobaciones superadas; integración con B6/B7/B8; especificación en `docs/04-modulos/emulacion-B9.md`. Sin validación física ni datos de fabricante; periféricos, diagnóstico y protecciones conservados para B10/B12/B15.
 - **B10 — Completado:** GPIO, ADC, PWM, decoder de cuadratura, watchdog, UART/RS-485, SPI e I2C implementados; registros, temporización, transacciones y errores verificados; 13 pruebas y 108 comprobaciones superadas; especificación en `docs/04-modulos/perifericos-B10.md`. Sin B11, hardware ni validación física.
 - **B11 — Completado:** Modbus RTU maestro/esclavo sobre UART/RS-485, mapa de registros, drivers de etapa de potencia, encoder, sensor analógico y dispositivo SPI/I2C, con adaptadores B10 desacoplados de simulación; 13 pruebas y 145 comprobaciones superadas; especificación en `docs/04-modulos/drivers-B11.md`. Sin hardware, control B13/B14, protecciones B15 ni validación física; escenarios reproducibles en B12.
-- **B12 — Completado:** plan determinista de fallas B8–B10, ejecutor B6 con evidencias SHA-256, ejecutor Modbus/UART B10–B11 y 17 escenarios nominales y de falla; 8 pruebas y 141 comprobaciones superadas; cobertura documentada de 50 tipos (13 con escenario, 37 solo mecanismo); especificación en `docs/04-modulos/escenarios-B12.md`. Sin control B13/B14, protecciones B15, B21, hardware ni validación física.
+- **B12 — Completado:** plan determinista de fallas B8–B10, ejecutor B6 con evidencias SHA-256, ejecutor Modbus/UART B10–B11, ejecutor de periféricos B10 y 35 escenarios nominales y de falla; 11 pruebas y 272 comprobaciones superadas; cobertura de sistema 50/50 con criterios observables y digest reproducible; especificación en `docs/04-modulos/escenarios-B12.md`. Sin control B13/B14, protecciones B15, B21, hardware ni validación física.
 - **Fase II — Completada en simulación:** B6–B12 satisfacen sus criterios de cierre en alcance virtual. B13–B38 permanecen pendientes y requieren autorización.
 
 El cierre de B2–B5 es documental. No autoriza implementación, energización ni pruebas físicas. Se conservan pendientes de hardware (B22), cobertura diagnóstica, PL/SIL, evaluación de riesgos y validación física.
@@ -213,3 +213,4 @@ Las pruebas virtuales se registran como evidencia de simulación; las pruebas f�
 - **0.8 — 2026-12-06 — B10:** periféricos, buses e interfaces virtuales implementados; registros, temporización, transacciones y errores verificados; B11, hardware y validación física conservados como pendientes.
 - **0.9 — 2026-12-06 — B11:** Modbus RTU y drivers sobre dispositivos emulados implementados; CRC, tramas, transacciones, timeout, reintentos, excepciones, estado seguro y determinismo verificados; B12, hardware y validación física conservados como pendientes.
 - **0.10 — 2026-12-06 — B12:** inyección de fallas y escenarios reproducibles implementados; cobertura de 50 tipos documentada; Fase II completada en simulación; B13–B38, hardware y validación física conservados como pendientes.
+- **0.11 — 2026-12-06 — B12 cobertura completa:** 35 escenarios y 50/50 tipos de falla con activación, efecto observable y digest reproducible; 11 pruebas y 272 comprobaciones; sin cambio de alcance ni inicio de B13.

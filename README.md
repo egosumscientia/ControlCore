@@ -3,8 +3,8 @@
 **Plataforma modular de control y supervisión industrial**
 
 **Empresa:** makeAutomatic  
-**Estado:** Ingeniería; B1–B5 documentados, B6–B12 implementados; Fase II completada en simulación<br>
-**Versión de documentación:** 0.6
+**Estado:** Ingeniería; B1–B5 documentados, B6–B12 implementados; Fase II completada en simulación; cobertura B12 50/50<br>
+**Versión de documentación:** 0.7
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 
 ---

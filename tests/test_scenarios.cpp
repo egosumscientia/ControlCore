@@ -1,11 +1,15 @@
 #include "controlcore/scenarios/communication.hpp"
+#include "controlcore/scenarios/fault_library.hpp"
 #include "controlcore/scenarios/fault_plan.hpp"
 #include "controlcore/scenarios/library.hpp"
+#include "controlcore/scenarios/peripherals.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <functional>
 #include <iostream>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -107,6 +111,20 @@ void check_reproducible(const ScenarioSpec& spec) {
     CHECK(!first.summary().empty());
 }
 
+bool criterion_ok(const EvidenceRecord& evidence, const std::string& name) {
+    const CriterionResult* result = find_result(evidence, name);
+    return result != nullptr && result->satisfied;
+}
+
+void check_peripheral_reproducible(EvidenceRecord (*scenario)()) {
+    const EvidenceRecord first = scenario();
+    const EvidenceRecord second = scenario();
+    CHECK_PASS(first);
+    CHECK_PASS(second);
+    CHECK(first.digest == second.digest);
+    CHECK(first.digest.size() == 64);
+}
+
 void check_communication_reproducible(const CommunicationScenarioSpec& spec) {
     const EvidenceRecord first = run_communication_scenario(spec);
     const EvidenceRecord second = run_communication_scenario(spec);
@@ -153,26 +171,19 @@ TEST(fault_plan_groups_families_and_preserves_activation) {
 TEST(coverage_catalog_reports_scenarios_and_gaps) {
     const CoverageSummary summary = coverage_summary();
     CHECK_NEAR(summary.total, 50, 0);
-    CHECK_NEAR(summary.with_scenario, 13, 0);
-    CHECK_NEAR(summary.mechanism_only, 37, 0);
-    CHECK_NEAR(summary.by_category[1], 7, 0);   // Electrical
-    CHECK_NEAR(summary.by_category[2], 13, 0);  // Mechanical
+    CHECK_NEAR(summary.with_scenario, 50, 0);
+    CHECK_NEAR(summary.mechanism_only, 0, 0);
+    CHECK_NEAR(summary.by_category[1], 9, 0);   // Electrical
+    CHECK_NEAR(summary.by_category[2], 11, 0);  // Mechanical
     CHECK_NEAR(summary.by_category[3], 0, 0);   // Thermal (condition-based)
     CHECK_NEAR(summary.by_category[4], 18, 0);  // Sensory
     CHECK_NEAR(summary.by_category[5], 12, 0);  // Communication
 
-    bool shorted_covered = false;
-    bool open_gap = false;
+    bool all_covered = true;
     for (const FaultCoverageEntry& entry : coverage_catalog()) {
-        if (entry.fault == "ShortedSwitch") {
-            shorted_covered = !entry.scenarios.empty();
-        }
-        if (entry.fault == "OpenSwitch") {
-            open_gap = entry.scenarios.empty();
-        }
+        if (entry.scenarios.empty()) all_covered = false;
     }
-    CHECK(shorted_covered);
-    CHECK(open_gap);
+    CHECK(all_covered);
 }
 
 TEST(nominal_and_electrical_scenarios_are_reproducible) {
@@ -264,6 +275,149 @@ TEST(communication_scenarios_cover_nominal_retries_and_failure) {
         find_result(persistent, "attempts");
     CHECK(failed_attempts != nullptr);
     if (failed_attempts != nullptr) CHECK_NEAR(failed_attempts->actual, 3.0, 0.0);
+}
+
+TEST(coverage_entries_reference_known_scenarios) {
+    const std::vector<std::string> known = {
+        "nominal_dc_motor",
+        "electrical_switch_short_transient",
+        "electrical_power_loss_persistent",
+        "mechanical_load_jam_transient",
+        "mechanical_load_loss_persistent",
+        "mechanical_brake_stuck",
+        "mechanical_actuator_stuck",
+        "thermal_overload_high_ambient",
+        "thermal_cooling_degraded",
+        "sensory_encoder_disconnect",
+        "sensory_sensor_stuck_and_out_of_range",
+        "sensory_sensor_disconnected",
+        "comm_modbus_nominal",
+        "comm_uart_disconnect_transient",
+        "comm_uart_disconnect_persistent",
+        "comm_uart_parity_transient",
+        "comm_uart_framing_transient",
+        "electrical_open_switch_diode",
+        "electrical_phase_loss_branch_short",
+        "sensory_analog_faults",
+        "sensory_encoder_signal_faults",
+        "sensory_brake_faults",
+        "sensory_load_stuck",
+        "sensory_load_open_short",
+        "mechanical_actuator_open",
+        "mechanical_actuator_short",
+        "mechanical_actuator_degraded",
+        "b10_uart_faults",
+        "b10_spi_faults",
+        "b10_i2c_faults",
+        "b10_gpio_faults",
+        "b10_adc_faults",
+        "b10_pwm_fault",
+        "b10_encoder_glitch",
+        "b10_watchdog_timeout"};
+    std::set<std::string> faults;
+    bool references_known = true;
+    bool unique_faults = true;
+    for (const FaultCoverageEntry& entry : coverage_catalog()) {
+        if (!faults.insert(entry.fault).second) unique_faults = false;
+        for (const std::string& scenario : entry.scenarios) {
+            if (std::find(known.begin(), known.end(), scenario) ==
+                known.end()) {
+                references_known = false;
+            }
+        }
+    }
+    CHECK(references_known);
+    CHECK(unique_faults);
+    CHECK_NEAR(faults.size(), 50, 0);
+}
+
+TEST(remaining_power_and_emulation_scenarios_are_reproducible) {
+    check_reproducible(electrical_open_switch_diode());
+    check_reproducible(electrical_phase_loss_branch_short());
+    check_reproducible(sensory_analog_faults());
+    check_reproducible(sensory_encoder_signal_faults());
+    check_reproducible(sensory_brake_faults());
+    check_reproducible(sensory_load_stuck());
+    check_reproducible(sensory_load_open_short());
+    check_reproducible(mechanical_actuator_open());
+    check_reproducible(mechanical_actuator_short());
+    check_reproducible(mechanical_actuator_degraded());
+
+    const EvidenceRecord diode = run_scenario(electrical_open_switch_diode());
+    CHECK(criterion_ok(diode, "open_diode_voltage"));
+    const EvidenceRecord shorted =
+        run_scenario(electrical_phase_loss_branch_short());
+    CHECK(criterion_ok(shorted, "branch_short_current"));
+    CHECK(criterion_ok(shorted, "branch_short_bus_recovery"));
+
+    const EvidenceRecord analog = run_scenario(sensory_analog_faults());
+    const CriterionResult* gain = find_result(analog, "gain_error_value");
+    CHECK(gain != nullptr);
+    if (gain != nullptr) CHECK_NEAR(gain->actual, 3.0, 1e-12);
+
+    const EvidenceRecord encoder =
+        run_scenario(sensory_encoder_signal_faults());
+    CHECK(criterion_ok(encoder, "stuck_flag"));
+    CHECK(criterion_ok(encoder, "loss_a_channel"));
+    CHECK(criterion_ok(encoder, "loss_b_channel"));
+
+    const EvidenceRecord brake = run_scenario(sensory_brake_faults());
+    CHECK(criterion_ok(brake, "stuck_released_flag"));
+    CHECK(criterion_ok(brake, "coil_open_engaged"));
+    CHECK(criterion_ok(brake, "coil_short_fault"));
+
+    const EvidenceRecord load = run_scenario(sensory_load_open_short());
+    CHECK(criterion_ok(load, "load_open_flag"));
+    CHECK(criterion_ok(load, "load_short_flag"));
+
+    const EvidenceRecord actuator_short =
+        run_scenario(mechanical_actuator_short());
+    CHECK(criterion_ok(actuator_short, "short_at_maximum"));
+}
+
+TEST(peripheral_scenarios_are_reproducible_and_observable) {
+    check_peripheral_reproducible(b10_uart_faults);
+    check_peripheral_reproducible(b10_spi_faults);
+    check_peripheral_reproducible(b10_i2c_faults);
+    check_peripheral_reproducible(b10_gpio_faults);
+    check_peripheral_reproducible(b10_adc_faults);
+    check_peripheral_reproducible(b10_pwm_fault);
+    check_peripheral_reproducible(b10_encoder_glitch);
+    check_peripheral_reproducible(b10_watchdog_timeout);
+
+    const EvidenceRecord uart = b10_uart_faults();
+    CHECK(criterion_ok(uart, "uart_tx_overrun"));
+    CHECK(criterion_ok(uart, "uart_overrun_dropped"));
+    CHECK(criterion_ok(uart, "uart_collision_a"));
+    CHECK(criterion_ok(uart, "uart_collision_recovery"));
+
+    const EvidenceRecord spi = b10_spi_faults();
+    CHECK(criterion_ok(spi, "spi_busy"));
+    CHECK(criterion_ok(spi, "spi_mode_mismatch"));
+    CHECK(criterion_ok(spi, "spi_chip_select"));
+    CHECK(criterion_ok(spi, "spi_overrun"));
+    CHECK(criterion_ok(spi, "spi_mode_recovery_value"));
+
+    const EvidenceRecord i2c = b10_i2c_faults();
+    CHECK(criterion_ok(i2c, "i2c_nack"));
+    CHECK(criterion_ok(i2c, "i2c_busy"));
+    CHECK(criterion_ok(i2c, "i2c_timeout"));
+    CHECK(criterion_ok(i2c, "i2c_recovery_value"));
+
+    const EvidenceRecord gpio = b10_gpio_faults();
+    CHECK(criterion_ok(gpio, "gpio_stuck_high"));
+    CHECK(criterion_ok(gpio, "gpio_stuck_low"));
+    CHECK(criterion_ok(gpio, "gpio_short"));
+    CHECK(criterion_ok(gpio, "gpio_recovery"));
+
+    const EvidenceRecord adc = b10_adc_faults();
+    CHECK(criterion_ok(adc, "adc_overrange"));
+    CHECK(criterion_ok(adc, "adc_overrun"));
+    CHECK(criterion_ok(adc, "adc_recovery"));
+
+    CHECK(criterion_ok(b10_pwm_fault(), "pwm_fault"));
+    CHECK(criterion_ok(b10_encoder_glitch(), "encoder_glitch"));
+    CHECK(criterion_ok(b10_watchdog_timeout(), "watchdog_timeout"));
 }
 
 TEST(scenario_validation_rejects_invalid_definitions) {

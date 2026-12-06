@@ -202,4 +202,71 @@ inline void finalize_evidence(EvidenceRecord& record) {
     record.digest = evidence_digest(record);
 }
 
+// Shared deterministic evidence recorder for operation-based scenarios (B10
+// peripherals and communication) that do not run a B6 simulation model.
+class EvidenceBuilder {
+public:
+    EvidenceBuilder(std::string id, ScenarioCategory category,
+                    std::uint64_t seed = 0, sim::TimeNs step_ns = 0) {
+        record_.scenario_id = std::move(id);
+        record_.category = category;
+        record_.seed = seed;
+        record_.step_ns = step_ns;
+    }
+
+    void set_requirements(std::vector<std::string> requirements) {
+        record_.requirements = std::move(requirements);
+    }
+
+    void set_hazards(std::vector<std::string> hazards) {
+        record_.hazards = std::move(hazards);
+    }
+
+    void sample(sim::TimeNs time_ns, std::vector<std::string> labels,
+                std::vector<double> values) {
+        if (labels.size() != values.size()) {
+            throw std::invalid_argument(
+                "evidence labels and values must have equal size");
+        }
+        EvidenceSample evidence;
+        evidence.time_ns = time_ns;
+        evidence.labels = std::move(labels);
+        evidence.values = std::move(values);
+        evidence.sha256 = sample_digest(evidence.time_ns, evidence.values);
+        record_.samples.push_back(std::move(evidence));
+    }
+
+    void criterion(std::string name, double actual, double expected,
+                   double tolerance = 0.0,
+                   Comparison comparison = Comparison::Near) {
+        CriterionResult result;
+        result.name = std::move(name);
+        result.actual = actual;
+        result.expected = expected;
+        result.tolerance = tolerance;
+        result.comparison = comparison;
+        switch (comparison) {
+            case Comparison::AtLeast:
+                result.satisfied = actual >= expected;
+                break;
+            case Comparison::AtMost:
+                result.satisfied = actual <= expected;
+                break;
+            case Comparison::Near:
+                result.satisfied = actual >= expected - tolerance &&
+                                   actual <= expected + tolerance;
+                break;
+        }
+        record_.criteria.push_back(std::move(result));
+    }
+
+    [[nodiscard]] EvidenceRecord finish() {
+        finalize_evidence(record_);
+        return std::move(record_);
+    }
+
+private:
+    EvidenceRecord record_;
+};
+
 }  // namespace controlcore::scenarios
