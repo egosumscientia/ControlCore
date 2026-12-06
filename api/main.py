@@ -254,6 +254,28 @@ class EngineeringTuningRollbackRequest(BaseModel):
     authorization_id: str
 
 
+class EngineeringSequenceRequest(BaseModel):
+    sequence: dict[str, Any]
+    interface: dict[str, Any]
+    steps: list[dict[str, Any]]
+    transitions: list[dict[str, Any]]
+    timing: dict[str, Any]
+    semantics: dict[str, Any]
+    branches: list[dict[str, Any]] | None = None
+
+
+class EngineeringSequenceSaveRequest(BaseModel):
+    document: dict[str, Any]
+    expected_revision: int = Field(ge=1)
+
+
+class EngineeringSequenceScanRequest(BaseModel):
+    inputs: dict[str, Any] = Field(default_factory=dict)
+    now_ms: int = Field(default=0, ge=0)
+    protection_trip: bool = False
+    command_channel_enabled: bool = True
+
+
 class EngineeringCloneRequest(BaseModel):
     project_id: str
     code: str
@@ -1102,6 +1124,108 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         return current_service(request).engineering.rollback_tuning(
             tuning_id, payload.previous, authorization_id=payload.authorization_id,
             actor=session["username"], role=session["role"],
+        )
+
+    # ---- B45: secuencias SFC/GRAFCET -------------------------------------
+    @app.post("/api/v1/engineering/sequences/preview")
+    def engineering_sequence_preview(
+        payload: EngineeringSequenceRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.preview_sequence(payload.model_dump(), actor=session["username"], role=session["role"])
+
+    @app.get("/api/v1/engineering/sequences")
+    def engineering_sequence_list(
+        request: Request,
+        project_id: str | None = Query(default=None),
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> list[dict[str, Any]]:
+        return current_service(request).engineering.list_sequences(role=session["role"], project_id=project_id)
+
+    @app.post("/api/v1/engineering/sequences", status_code=201)
+    def engineering_sequence_create(
+        payload: EngineeringSequenceRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.create_sequence(payload.model_dump(), actor=session["username"], role=session["role"])
+
+    @app.post("/api/v1/engineering/sequences/runtime/{run_id}/scan")
+    def engineering_sequence_scan(
+        run_id: str,
+        payload: EngineeringSequenceScanRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.scan_sequence(run_id, payload.model_dump(), role=session["role"])
+
+    @app.post("/api/v1/engineering/sequences/runtime/{run_id}/stop")
+    def engineering_sequence_stop(
+        run_id: str,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.stop_sequence(run_id, actor=session["username"], role=session["role"])
+
+    @app.get("/api/v1/engineering/sequences/executions")
+    def engineering_sequence_executions(
+        request: Request,
+        sequence_id: str | None = Query(default=None),
+        limit: int = 50,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> list[dict[str, Any]]:
+        return current_service(request).engineering.sequence_executions(sequence_id, role=session["role"], limit=limit)
+
+    @app.get("/api/v1/engineering/sequences/{sequence_id}")
+    def engineering_sequence_get(
+        sequence_id: str,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.get_sequence(sequence_id, role=session["role"])
+
+    @app.put("/api/v1/engineering/sequences/{sequence_id}")
+    def engineering_sequence_save(
+        sequence_id: str,
+        payload: EngineeringSequenceSaveRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.save_sequence(
+            sequence_id, payload.document, expected_revision=payload.expected_revision,
+            actor=session["username"], role=session["role"],
+        )
+
+    @app.post("/api/v1/engineering/sequences/{sequence_id}/status")
+    def engineering_sequence_status(
+        sequence_id: str,
+        payload: EngineeringStatusRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.sequence_status(
+            sequence_id, payload.status, actor=session["username"], role=session["role"]
+        )
+
+    @app.post("/api/v1/engineering/sequences/{sequence_id}/compile")
+    def engineering_sequence_compile(
+        sequence_id: str,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.compile_sequence_document(
+            sequence_id, role=session["role"], actor=session["username"]
+        )
+
+    @app.post("/api/v1/engineering/sequences/{sequence_id}/runtime/start")
+    def engineering_sequence_start(
+        sequence_id: str,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.start_sequence(
+            sequence_id, actor=session["username"], role=session["role"]
         )
 
     @app.get("/api/v1/engineering/audit")

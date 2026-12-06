@@ -235,7 +235,7 @@ La Fase IX incorpora la ingeniería integral de máquinas y accionamientos: proy
 | B44.2 | Ajuste determinista de controladores. | B44.1; B14; B15 | PI/PID, restricciones, convergencia y repetibilidad. | **Completado técnicamente — pendiente de aceptación formal** |
 | B44.3 | Estabilidad, transitorios y perturbaciones. | B44.1; B44.2 | Márgenes, sobreimpulso, asentamiento y rechazo. | **Completado técnicamente — pendiente de aceptación formal** |
 | B44.4 | Comparación, aplicación controlada y validación B44. | B44.1–B44.3; B17 | Comparación, propuesta B17, reversión y matriz. | **Completado técnicamente — pendiente de aceptación formal** |
-| B45.1 | Lenguaje, modelo y editor SFC/GRAFCET. | B41.1; B13; B16; B20 | Documento, editor y validación estructural. | No iniciado |
+| B45.1 | Lenguaje, modelo y editor SFC/GRAFCET. | B41.1; B13; B16; B20 | Documento, editor y validación estructural. | **Completado técnicamente — pendiente de aceptación formal** |
 | B45.2 | Validación estática y compilación. | B45.1 | Alcanzabilidad, conflictos, bloqueos y artefacto. | No iniciado |
 | B45.3 | Ejecución determinista y supervisión. | B45.2; B13; B15; B16; B18 | Scan, transiciones, watchdog, B16/B15 y observabilidad. | No iniciado |
 | B45.4 | Temporización, paralelismo, integración y validación B45. | B45.1–B45.3; B37 | Temporizadores, sincronización, multieje y matriz. | No iniciado |

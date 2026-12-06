@@ -7,6 +7,7 @@ and consumed by the authorized B17/B45 paths.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import time
 from decimal import Decimal
@@ -32,6 +33,12 @@ from application_engine import (
     recompute as application_recompute,
     simulate as application_simulate,
     validate_application,
+)
+from sequence_engine import (
+    SequenceRuntime,
+    compile_sequence,
+    new_sequence_document,
+    validate_sequence,
 )
 from tuning_engine import (
     identify as tuning_identify,
@@ -706,6 +713,175 @@ class EngineeringService:
         if not result.get("accepted"):
             raise EngineeringError("TUNING_APPLY_DENIED", f"B17 rechazó la reversión: {result.get('rejection', '')}", status_code=409)
         return {"tuning_id": tuning_id, "rolled_back": True, "configuration_version": result.get("version"), "configuration_hash": result.get("hash")}
+
+    # ---- B45: secuencias SFC/GRAFCET -------------------------------------
+    def _runtimes(self) -> dict[str, SequenceRuntime]:
+        if not hasattr(self, "_sequence_runtimes"):
+            self._sequence_runtimes: dict[str, SequenceRuntime] = {}
+        return self._sequence_runtimes
+
+    def preview_sequence(self, payload: dict[str, Any], *, actor: str, role: str) -> dict[str, Any]:
+        self._authorize(role, "sequence.write")
+        project = self._project_document(payload.get("sequence", {}).get("project_id", ""))
+        document = new_sequence_document(
+            sequence=payload.get("sequence", {}), interface=payload.get("interface", {}),
+            steps=payload.get("steps", []), transitions=payload.get("transitions", []),
+            timing=payload.get("timing", {}), semantics=payload.get("semantics", {}),
+            branches=payload.get("branches"), actor=actor,
+        )
+        validate_sequence(document)
+        if document["sequence"]["project_id"] != project.get("record_id"):
+            raise EngineeringError("SEQUENCE_PROJECT_MISMATCH", "La secuencia no pertenece al proyecto", path="/sequence/project_id")
+        return self._artifact_view({"record_id": document["record_id"], "revision": 1, "digest": document["integrity"]["digest"], "content_hash": document["content_hash"], "status": document["status"], "actor": actor, "created_at": document["created_at"], "payload": document})
+
+    def create_sequence(self, payload: dict[str, Any], *, actor: str, role: str) -> dict[str, Any]:
+        self._authorize(role, "sequence.write")
+        project = self._project_document(payload.get("sequence", {}).get("project_id", ""))
+        document = new_sequence_document(
+            sequence=payload.get("sequence", {}), interface=payload.get("interface", {}),
+            steps=payload.get("steps", []), transitions=payload.get("transitions", []),
+            timing=payload.get("timing", {}), semantics=payload.get("semantics", {}),
+            branches=payload.get("branches"), actor=actor,
+        )
+        validate_sequence(document)
+        if document["sequence"]["project_id"] != project.get("record_id"):
+            raise EngineeringError("SEQUENCE_PROJECT_MISMATCH", "La secuencia no pertenece al proyecto", path="/sequence/project_id")
+        if self.store.get("sequence", document["record_id"]) is not None:
+            raise EngineeringConflict("SEQUENCE_REFERENCE_DUPLICATE", "La secuencia ya existe")
+        return self._artifact_view(self.store.create("sequence", document, actor))
+
+    def list_sequences(self, *, role: str, project_id: str | None = None) -> list[dict[str, Any]]:
+        self._authorize(role, "project.read")
+        return [self._artifact_view(record, include_payload=False) for record in self.store.list("sequence") if project_id is None or record["payload"].get("sequence", {}).get("project_id") == project_id]
+
+    def get_sequence(self, sequence_id: str, *, role: str) -> dict[str, Any]:
+        self._authorize(role, "project.read")
+        record = self.store.get("sequence", sequence_id)
+        if record is None:
+            raise EngineeringError("SEQUENCE_REFERENCE_MISSING", "Secuencia inexistente", status_code=404)
+        return self._artifact_view(record)
+
+    def save_sequence(self, sequence_id: str, document: dict[str, Any], *, expected_revision: int, actor: str, role: str) -> dict[str, Any]:
+        head = self.store.get("sequence", sequence_id)
+        if head is None:
+            raise EngineeringError("SEQUENCE_REFERENCE_MISSING", "Secuencia inexistente", status_code=404)
+        self._authorize(role, "sequence.write")
+        if head["status"] in {"aprobado", "archivado", "en_revision"}:
+            raise EngineeringConflict("PROJECT_IMMUTABLE", "La secuencia está congelada o aprobada")
+        project = self._project_document(document.get("sequence", {}).get("project_id", ""))
+        updated = json.loads(json.dumps(document, ensure_ascii=False))
+        updated["record_id"] = sequence_id
+        updated["sequence"]["sequence_id"] = sequence_id
+        updated["revision"] = expected_revision + 1
+        updated["previous_revision"] = expected_revision
+        updated["status"] = head["status"]
+        updated["sequence"]["status"] = head["status"]
+        updated["created_at"] = head["payload"].get("created_at", updated["created_at"])
+        updated["created_by"] = head["payload"].get("created_by", actor)
+        updated["approved_by"] = None
+        updated["approved_at"] = None
+        updated["compiled"] = {}
+        updated["integrity"] = {"algorithm": "SHA-256", "digest": ""}
+        updated = seal_document(updated)
+        validate_sequence(updated)
+        if updated["sequence"]["project_id"] != project.get("record_id"):
+            raise EngineeringError("SEQUENCE_PROJECT_MISMATCH", "La secuencia no pertenece al proyecto", path="/sequence/project_id")
+        return self._artifact_view(self.store.save("sequence", updated, expected_revision, actor))
+
+    def sequence_status(self, sequence_id: str, target: str, *, actor: str, role: str) -> dict[str, Any]:
+        head = self.store.get("sequence", sequence_id)
+        if head is None:
+            raise EngineeringError("SEQUENCE_REFERENCE_MISSING", "Secuencia inexistente", status_code=404)
+        required = "sequence.approve" if target in {"aprobado", "archivado", "obsoleto"} else "sequence.review"
+        self._authorize(role, required)
+        updated = apply_status(head["payload"], target, actor)
+        updated["sequence"]["status"] = target
+        updated["integrity"] = {"algorithm": "SHA-256", "digest": ""}
+        updated = seal_document(updated)
+        return self._artifact_view(self.store.status("sequence", sequence_id, updated, actor, f"status:{target}"))
+
+    def compile_sequence_document(self, sequence_id: str, *, role: str, actor: str) -> dict[str, Any]:
+        record = self.store.get("sequence", sequence_id)
+        if record is None:
+            raise EngineeringError("SEQUENCE_REFERENCE_MISSING", "Secuencia inexistente", status_code=404)
+        self._authorize(role, "sequence.write")
+        compiled, artifact = compile_sequence(record["payload"])
+        revision = record["revision"]
+        record_id = f"{sequence_id}:r{revision}"
+        stored = {
+            "record_id": record_id,
+            "sequence_id": sequence_id,
+            "sequence_revision": revision,
+            "compiled": compiled,
+            "artifact": artifact,
+            "sha256": compiled["sha256"],
+        }
+        if self.store.get("sequence_compiled", record_id) is None:
+            self.store.create("sequence_compiled", {**stored, "revision": 1, "status": "validado", "created_at": now_iso(), "created_by": actor, "provenance": {}}, actor)
+        return {"sequence_id": sequence_id, "revision": revision, "compiled": compiled, "artifact": artifact}
+
+    def _compiled_for(self, sequence_id: str, revision: int) -> dict[str, Any]:
+        record = self.store.get("sequence_compiled", f"{sequence_id}:r{revision}")
+        if record is None:
+            raise EngineeringError("SEQUENCE_ARTIFACT_MISMATCH", "Artefacto compilado inexistente", status_code=409)
+        payload = record["payload"]
+        artifact = payload.get("artifact", {})
+        digest = hashlib.sha256(canonical_json({key: value for key, value in artifact.items() if key != "sha256"}).encode()).hexdigest()
+        if f"sha256:{digest}" != payload.get("compiled", {}).get("sha256"):
+            raise EngineeringError("SEQUENCE_ARTIFACT_MISMATCH", "El artefacto no coincide con su hash", status_code=409)
+        return payload
+
+    def start_sequence(self, sequence_id: str, *, actor: str, role: str) -> dict[str, Any]:
+        record = self.store.get("sequence", sequence_id)
+        if record is None:
+            raise EngineeringError("SEQUENCE_REFERENCE_MISSING", "Secuencia inexistente", status_code=404)
+        self._authorize(role, "sequence.execute")
+        if record["status"] != "aprobado":
+            raise EngineeringError("SEQUENCE_NOT_APPROVED", "La secuencia debe estar aprobada", status_code=409)
+        payload = self._compiled_for(sequence_id, record["revision"])
+        run_id = f"run-{sequence_id}-{len(self._runtimes()) + 1}"
+        runtime = SequenceRuntime(payload["artifact"], run_id=run_id)
+        self._runtimes()[run_id] = runtime
+        return {"run_id": run_id, "status": "listo", "active_steps": sorted(runtime.active), "artifact_sha256": payload["compiled"]["sha256"], "scan_period_ms": runtime.timing["scan_period_ms"], "watchdog_ms": runtime.timing["watchdog_ms"]}
+
+    def scan_sequence(self, run_id: str, payload: dict[str, Any], *, role: str) -> dict[str, Any]:
+        runtime = self._runtimes().get(run_id)
+        if runtime is None:
+            raise EngineeringError("SEQUENCE_RUN_MISSING", "Ejecución inexistente", status_code=404)
+        self._authorize(role, "sequence.execute")
+        result = runtime.scan(
+            payload.get("inputs", {}), int(payload.get("now_ms", 0)),
+            protection_trip=bool(payload.get("protection_trip", False)),
+            command_channel_enabled=bool(payload.get("command_channel_enabled", True)),
+        )
+        return result
+
+    def stop_sequence(self, run_id: str, *, actor: str, role: str) -> dict[str, Any]:
+        runtime = self._runtimes().get(run_id)
+        if runtime is None:
+            raise EngineeringError("SEQUENCE_RUN_MISSING", "Ejecución inexistente", status_code=404)
+        self._authorize(role, "sequence.execute")
+        result = runtime.stop()
+        execution = {
+            "record_id": run_id,
+            "revision": 1,
+            "status": "detenido",
+            "created_at": now_iso(),
+            "created_by": actor,
+            "provenance": {},
+            "sequence_id": runtime.artifact.get("source_hash", ""),
+            "artifact_sha256": runtime.artifact.get("sha256", ""),
+            "scans": len(runtime.history),
+            "trace": runtime.history[-1000:],
+        }
+        if self.store.get("sequence_execution", run_id) is None:
+            self.store.create("sequence_execution", execution, actor)
+        return {**result, "scans": len(runtime.history), "execution_id": run_id}
+
+    def sequence_executions(self, sequence_id: str | None = None, *, role: str, limit: int = 50) -> list[dict[str, Any]]:
+        self._authorize(role, "project.read")
+        rows = self.store.list("sequence_execution")[:limit]
+        return [{"run_id": row["record_id"], "status": row["status"], "scans": row["payload"].get("scans", 0), "created_at": row["created_at"]} for row in rows]
 
     def _project_artifacts(self, project_id: str) -> list[dict[str, Any]]:
         result = []
