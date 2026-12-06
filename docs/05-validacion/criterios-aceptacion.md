@@ -29,16 +29,16 @@ Propuestas, no aprobadas. Un requisito solo se aprueba por acto expreso. Los val
 
 | Requisito | Criterio propuesto | Verificación |
 |---|---|---|
-| RF-003 | Tres paradas distinguibles; tiempo = ω0/α + confirmación; protección > controlada > normal | Prueba/inspección |
-| RF-004 | <30 rpm y potencia deshabilitada; 500/200 ms de confirmación, no de parada (1,44–2,97 s según estrategia) | Prueba |
-| RF-005 | Desaceleración 100–6000 rpm/s con la envolvente disponible; desviación ≤10 %; bus ≤27,6 V solo con absorbedor | Registro |
+| RF-003 | Tres paradas distinguibles; tiempo = ω0/α + confirmación; sin confirmación temporal sin realimentación; protección > controlada > normal | Prueba/inspección |
+| RF-004 | <30 rpm y potencia deshabilitada; 500/200 ms solo con realimentación válida; sin ella parada no confirmada (1,44–2,97 s) | Prueba |
+| RF-005 | Desaceleración 100–6000 rpm/s; 1000 rpm/s motórica (T_em +0,063); 6000 devuelve 7,55 J y exige absorbedor; desviación ≤10 % | Registro |
 | RF-006 | Aceleración 100–6000 rpm/s (6000 solo hasta ~2540 rpm); desviación ≤10 %; corriente ≤7,5 A | Registro |
 | RF-007 | ±3000 rpm; 1 rpm; fuera de rango rechazada; rampa | Prueba |
 | RF-008 | Transición solo con realimentación válida; salto ≤0,05 duty/ciclo | Prueba |
-| RF-009 | Kp 0,10; Ki 0,53; MF 51,8°; MG 9,2 dB; sobreimpulso ≤10 %; recálculo si cambian R, Kt, Ke o B | Análisis/prueba |
+| RF-009 | Kp 0,0194; Ki 0,1015; ωc 42,7 rad/s; MF 52,0°; MG 8,65 dB; sobreimpulso 16,8 % a escalón (≤10 % pendiente); recálculo si cambian R, Kt, Ke o B | Análisis/prueba |
 | RF-010 | Salida ±1 con signo; anti-windup; saturación reportada a 200 ms | Prueba |
-| RF-011 | Error ≤0,01 %·n (0,3 rpm a 3000; 1 rpm exige base ≥10 MHz); filtro 20 Hz; obsoleto 20 ms; ±3300 rpm | Prueba |
-| RF-012 | Pérdida detectada en 20 ms; deshabilitación y verificación temporal (SS-01) | Simulación/prueba |
+| RF-011 | Error ≤0,01 %·n; estados sin flancos/bajo resolución/obsoleto/falla; 0 rpm solo con evidencia eléctrica; filtro 20 Hz; ±3300 rpm | Prueba |
+| RF-012 | Pérdida detectada en 20 ms; deshabilitación; velocidad desconocida y parada no confirmada (SS-01) | Simulación/prueba |
 | RF-013 | Desconexión, rango, incoherencia y obsolescencia detectados | Prueba |
 | RF-014 | Timeout 50 ms; 3 intentos (150 ms); obsoleto 200 ms; respuesta por criticidad | Prueba |
 | RF-015 | OC 7,5 A/100 ms e instantánea 10 A/5 ms; OV 27,6 V/10 ms; UV 20,4 V/50 ms; histéresis 2 %; tiempos justificados por SOA del puente (B22) | Análisis/prueba |
@@ -50,13 +50,13 @@ Propuestas, no aprobadas. Un requisito solo se aprueba por acto expreso. Los val
 | RF-021 | Pérdida detectada en 10 ms; recuperación con 500 ms estable; sin reanudación | Simulación/prueba |
 | RF-025 | Matriz C1/C2/C3; C1/C2 sin cambio en operación; C3 autorizado | Inspección/prueba |
 | RF-027 | Campos completos y reconstruibles; retención definida | Inspección |
-| RNF-001 | MF ≥45°; MG ≥6 dB; sobreimpulso ≤10 %; error ≤1 %; establecimiento ≤2 s; sin oscilación | Análisis/prueba |
+| RNF-001 | MF ≥45°; MG ≥6 dB (calculado 52,0°/8,65 dB); sobreimpulso ≤10 % (16,8 % a escalón, pendiente); error ≤1 % en régimen; establecimiento ≤2 s | Análisis/prueba |
 | RNF-002 | Corrupción detectada; recuperación ≤5 s; sin habilitación sin condiciones | Prueba |
 | RNF-003 | Registros completos, ordenados, atribuibles e íntegros | Inspección |
 | RNF-004 | Solo roles autorizados cambian parámetros críticos; rechazos registrados | Prueba |
 | RNF-005 | Fallas internas detectadas; watchdog 10 ms; protección disponible o estado seguro | Análisis/simulación |
 
-La cota de error ≤1 % se interpreta en régimen permanente; en rampa el error es a/ω_c (23 rpm a 1000 rpm/s). La interpretación requiere aprobación.
+La cota de error ≤1 % se interpreta en régimen permanente; en rampa el error es a/ω_c (23 rpm a 1000 rpm/s). La interpretación requiere aprobación. El sobreimpulso de 16,8 % se calculó para escalón; con referencia en rampa difiere y el criterio debe fijar la excitación.
 
 ## 4. Estado
 
