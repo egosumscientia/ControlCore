@@ -183,3 +183,25 @@ def test_selection_margins_alternatives_and_study_comparison(client):
     assert comparison.status_code == 200, comparison.text
     assert comparison.json()["same_inputs"] is False
     assert any(item["field"] == "required_torque_nm" for item in comparison.json()["differences"])
+
+
+def test_sensitivity_uncertainty_and_repeatability(client):
+    from engineering_contract import canonical_json
+    from sizing_engine import calculate
+    technician = seed_project(client)
+    uncertain = inputs()
+    uncertain["load"]["static_torque_nm"]["uncertainty"] = {
+        "status": "cuantificada", "value": "0.01", "unit": "N*m", "method_ref": "declared",
+    }
+    uncertain["load"]["inertia_kg_m2"]["uncertainty"] = {
+        "status": "cuantificada", "value": "0.00005", "unit": "kg*m2", "method_ref": "declared",
+    }
+    created = client.post("/api/v1/engineering/sizing", json={"study": study(), "inputs": uncertain}, headers=headers(technician))
+    assert created.status_code == 201, created.text
+    sensitivity = client.post("/api/v1/engineering/sizing/siz-001/sensitivity", headers=headers(technician))
+    assert sensitivity.status_code == 200, sensitivity.text
+    assert float(sensitivity.json()["combined_uncertainty"]["required_torque_nm"]) > 0
+    first = canonical_json(calculate(uncertain))
+    second = canonical_json(calculate(uncertain))
+    assert first == second
+    assert created.json()["document"]["results"]["required_torque_nm"]["value"] == calculate(uncertain)["results"]["required_torque_nm"]["value"]

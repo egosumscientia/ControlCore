@@ -408,6 +408,19 @@ export class ApiClient {
   }
 
 
+
+  engineeringSizingPreview(body: unknown) {
+    return this.request<Record<string, any>>("/api/v1/engineering/sizing/preview", { method: "POST", token: this.token, body });
+  }
+
+  engineeringSizingCreate(body: unknown) {
+    return this.request<Record<string, any>>("/api/v1/engineering/sizing", { method: "POST", token: this.token, body });
+  }
+
+  engineeringSizingSensitivity(sizingId: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/sizing/${encodeURIComponent(sizingId)}/sensitivity`, { method: "POST", token: this.token, body: {} });
+  }
+
   engineeringProjects() {
     return this.request<Array<Record<string, any>>>("/api/v1/engineering/projects", {
       token: this.token,

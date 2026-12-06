@@ -226,7 +226,7 @@ La Fase IX incorpora la ingeniería integral de máquinas y accionamientos: proy
 | B42.1 | Fundamentos y cálculo electromecánico. | B41.1; B7; B8; B9; B22 | Fórmulas, unidades, validez, potencia, par, inercia y aceleración. | **Completado técnicamente — pendiente de aceptación formal** |
 | B42.2 | Frenado, régimen térmico y ciclo de trabajo. | B42.1 | Energía de frenado, `T_rms`, ciclo y elevación térmica. | **Completado técnicamente — pendiente de aceptación formal** |
 | B42.3 | Selección y comparación de componentes. | B42.1; B42.2; B22 | Selección B22, márgenes, alternativas y trazabilidad. | **Completado técnicamente — pendiente de aceptación formal** |
-| B42.4 | Sensibilidad, incertidumbre y validación B42. | B42.1–B42.3 | Propagación, dominio, repetibilidad y matriz. | No iniciado |
+| B42.4 | Sensibilidad, incertidumbre y validación B42. | B42.1–B42.3 | Propagación, dominio, repetibilidad y matriz. | **Completado técnicamente — pendiente de aceptación formal** |
 | B43.1 | Catálogo y contratos de aplicaciones. | B41.1; B7; B9 | Esquemas por tipo, leyes de carga y validación. | No iniciado |
 | B43.2 | Transportadores, bombas y ventiladores. | B43.1; B42.1 | Modelos, envolventes y pruebas. | No iniciado |
 | B43.3 | Compresores, elevación y posicionamiento. | B43.1; B42.1 | Modelos, restricciones y pruebas. | No iniciado |

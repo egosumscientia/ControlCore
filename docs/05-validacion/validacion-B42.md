@@ -37,3 +37,15 @@
 - Comparación de estudios con diferencias numéricas y declaración de si las entradas son idénticas.
 
 **Pruebas:** 1 prueba nueva (5 acumuladas) — comprobaciones, márgenes, ausencia justificada de alternativas, `no_cumple` y comparación.
+
+## B42.4 — Sensibilidad, incertidumbre, dominio y validación B42
+
+- Sensibilidad local por diferencias finitas centradas sobre entradas declaradas.
+- Propagación de incertidumbre declarada por suma cuadrática para par y potencia.
+- Repetibilidad bit a bit del cálculo con las mismas entradas y versión de método.
+- Dominio explícito; un resultado fuera de dominio no se usa para selección.
+- UI de dimensionamiento integrada en la pestaña «Ingeniería», con cálculo previo, guardado, tabla de resultados, comprobaciones, alternativas y sensibilidad.
+
+**Pruebas:** 1 prueba nueva de API (6 acumuladas), prueba de componente/build y comparación de referencia. Sensibilidad y repetibilidad verificadas.
+
+**Límites:** incertidumbre solo cuando se declara; sin PostgreSQL real; sin UI de edición de equipos; sin actividades físicas. B42 queda completado técnicamente y pendiente de aceptación formal.

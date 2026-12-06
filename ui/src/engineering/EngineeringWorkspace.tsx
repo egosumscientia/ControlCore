@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError, api } from "../api";
 import { Badge, Banner } from "../components";
+import { SizingPanel } from "./SizingPanel";
 
 type ProjectView = {
   project_id: string;
@@ -45,9 +46,17 @@ function newProject(form: typeof EMPTY_FORM) {
       timezone: form.timezone,
       description: "",
     },
-    scope: { installation_ids: [], asset_ids: [], axis_ids: [] },
-    installations: [],
-    assets: [],
+    scope: { installation_ids: ["inst-01"], asset_ids: ["motor-01"], axis_ids: ["axis-01"] },
+    installations: [{
+      installation_id: "inst-01", name: "Instalación principal", site: null, spatial_id: null,
+      timezone: form.timezone, asset_ids: ["motor-01"], status: "activa",
+    }],
+    assets: [{
+      asset_id: "motor-01", name: "Motor principal", asset_kind: "motor",
+      family: "dc", variant: "pm",
+      catalog_ref: { kind: "catalog_component", id: "b22-motor-dc-gr63x55", revision: "3" },
+      configuration_ref: null, axis_ids: ["axis-01"], parent_asset_id: null, status: "activo",
+    }],
     configurations: [],
     scenarios: [],
     documents: [],
@@ -303,6 +312,7 @@ export function EngineeringWorkspace() {
           )}
         </article>
       </div>
+      {selected ? <SizingPanel project={selected} /> : null}
     </section>
   );
 }
