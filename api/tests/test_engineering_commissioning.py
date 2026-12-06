@@ -186,3 +186,26 @@ def test_commissioning_hundred_cases_budget(client):
     assert run.status_code == 200, run.text
     assert run.json()["coverage"]["total"] == 100
     assert elapsed < 600
+
+
+def test_commissioning_report_is_b40_valid_and_fast(client):
+    import time
+    from report_contract import validate_report
+    technician = seed_project(client)
+    admin = login(client, "admin")
+    payload = {"protocol": protocol(), "preconditions": [{"kind": "project", "record_id": "prj-line-1"}], "cases": [case()]}
+    payload["protocol"]["protocol_id"] = "prt-report"
+    client.post("/api/v1/engineering/commissioning", json=payload, headers=headers(technician))
+    client.post("/api/v1/engineering/commissioning/prt-report/status", json={"status": "en_revision"}, headers=headers(technician))
+    client.post("/api/v1/engineering/commissioning/prt-report/status", json={"status": "aprobado"}, headers=headers(admin))
+    run = client.post("/api/v1/engineering/commissioning/prt-report/run", json={"seed": 3}, headers=headers(technician)).json()
+    start = time.perf_counter()
+    report = client.post(f"/api/v1/engineering/commissioning/runs/{run['run_id']}/report", headers=headers(technician))
+    elapsed = time.perf_counter() - start
+    assert report.status_code == 200, report.text
+    document = report.json()["report"]
+    validate_report(document)
+    assert document["families"] == ["R-SIM-01"]
+    assert document["scope"]["installation_id"] == "virtual"
+    assert report.json()["saved"]["content_hash"] == document["content_hash"]
+    assert elapsed < 30

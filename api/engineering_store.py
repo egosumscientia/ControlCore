@@ -364,7 +364,7 @@ class PostgresEngineeringStore:
                             ON CONFLICT (project_id) DO UPDATE SET code=EXCLUDED.code, name=EXCLUDED.name, timezone=EXCLUDED.timezone, status=EXCLUDED.status, updated_at=now()""",
                             (payload["record_id"], project["code"], project["name"], project["timezone"], payload["status"], payload["created_by"]),
                         )
-                    cursor.execute("SELECT previous_entry_hash FROM engineering_audit ORDER BY id DESC LIMIT 1")
+                    cursor.execute("SELECT entry_hash FROM engineering_audit ORDER BY id DESC LIMIT 1")
                     previous = cursor.fetchone()
                     previous_hash = previous[0] if previous else ""
                     body = {"record_type": record_type, "record_id": payload["record_id"], "revision": payload["revision"], "actor": actor, "operation": operation, "result": "accepted", "digest": digest, "detail": {}, "previous_entry_hash": previous_hash}

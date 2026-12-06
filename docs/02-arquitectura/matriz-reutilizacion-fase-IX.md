@@ -3,8 +3,8 @@
 **Proyecto:** ControlCore
 **Empresa:** makeAutomatic
 **Documento:** Matriz interna de reutilización y procedencia para la Fase IX
-**Versión:** 1.0
-**Estado:** B41.0 aceptado formalmente; corrección de procedencia SimEnergy registrada
+**Versión:** 1.1
+**Estado:** B41.0 aceptado; B41.1–B46.4 implementados; Fase IX cerrada técnicamente
 **Fase:** Fase IX
 **Bloque:** B41.0 — exclusivamente documental
 **Fecha:** 2026-12-06

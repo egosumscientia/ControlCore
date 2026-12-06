@@ -1,6 +1,6 @@
 # Arquitectura de software — ControlCore
 
-**Versión:** 1.7 · **Estado:** Aprobado — línea base de arquitectura; B39.0 aceptado y B39.1–B39.7 completados técnicamente, pendientes de aceptación formal; B40.0–B40.6 completados técnicamente, pendientes de aceptación formal; Fase VIII cerrada técnicamente; B41.0 aceptado formalmente; Fase IX abierta · **Fase:** B3; Fase VII (B39.0–B39.7); Fase VIII (B40.0–B40.6); Fase IX (B41.0–B46.4) · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033; DEC-B39-001 (B39.0 aceptado; B39.1–B39.7 pendientes); DEC-B40-001 (B40.0–B40.6 pendientes); DEC-B41-001 (B41.0 aceptado; B41.1–B46.4 autorizados)
+**Versión:** 1.8 · **Estado:** Aprobado — línea base de arquitectura; B39.0 aceptado y B39.1–B39.7 completados técnicamente, pendientes de aceptación formal; B40.0–B40.6 completados técnicamente, pendientes de aceptación formal; Fase VIII cerrada técnicamente; B41.0 aceptado formalmente; B41.1–B46.4 completados técnicamente, pendientes de aceptación formal; Fase IX cerrada técnicamente · **Fase:** B3; Fase VII (B39.0–B39.7); Fase VIII (B40.0–B40.6); Fase IX (B41.0–B46.4) · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033; DEC-B39-001 (B39.0 aceptado; B39.1–B39.7 pendientes); DEC-B40-001 (B40.0–B40.6 pendientes); DEC-B41-001 (B41.0 aceptado; B41.1–B46.4 completados técnicamente); DEC-B46-001
 **Decisiones:** ADR-001; ADR-002; ADR-006; ADR-007; P-B35-14 a P-B35-20; DEC-B40-001; DEC-B41-001
 
 ## 1. Procesos
@@ -77,7 +77,7 @@ La Fase IX añade los procesos previstos `api/engineering`, `ui/engineering` y `
 
 **Diseño y ejecución separados.** B41–B44 y B46 son servicios de L3/L4 que producen artefactos versionados y evidencia; no forman parte del lazo determinista. B45 compila fuera de línea y ejecuta en L2 un artefacto aprobado; sus comandos pasan exclusivamente por B16 y B15 conserva prioridad. La sintonización propone y aplica solo por B17. La puesta en marcha es virtual; la física requiere autorización separada.
 
-**B41.0 aceptado formalmente; B41.1–B46.4 autorizados.** El núcleo C++20 permanece independiente de PostgreSQL, red, UI, proyectos y secuencias fuente.
+**B41.1–B46.4 y la Fase IX completados técnicamente, pendientes de aceptación formal; B41.0 aceptado.** El núcleo C++20 permanece independiente de PostgreSQL, red, UI, proyectos y secuencias fuente.
 
 ## 10. Historial
 
@@ -93,4 +93,5 @@ La Fase IX añade los procesos previstos `api/engineering`, `ui/engineering` y `
 - 0.9 — 2026-12-06 — B39.1: núcleo adaptado, constructor de escena, componente React/TypeScript, demostrador aislado, pruebas y presupuestos S1/S2; B39.0 aceptado; B39.1 pendiente de aceptación formal.
 - 1.5 — 2026-12-06 — B40.0: procesos `api/reporting` y `ui/reports`; adquisición desacoplada; consultas, indicadores, informes y exportaciones; cuatro contratos; tablas aditivas y retención; el núcleo no depende del módulo. Completado técnicamente, pendiente de aceptación formal.
 - 1.6 — 2026-12-06 — B40.1–B40.6 implementados: adquisición y PostgreSQL, 16 informes, UI operativa, CSV/PDF, alcance espacial y validación integral; Fase VIII cerrada técnicamente. Pendiente de aceptación formal.
+- 1.8 — 2026-12-06 — Fase IX implementada: procesos de ingeniería, UI, runtime de secuencia, persistencia normalizada y pruebas integradas; pendiente de aceptación formal.
 - 1.7 — 2026-12-06 — B41.0: Fase IX con `api/engineering`, `ui/engineering` y `core/sequence` previstos; contratos propios, tablas aditivas, capacidades y separación diseño/ejecución; runtime de secuencia por B16/B15; sintonización por B17; puesta en marcha virtual. Completado técnicamente, pendiente de aceptación formal.

@@ -412,6 +412,28 @@ export class ApiClient {
 
 
 
+
+  engineeringCommissioningList(projectId: string) {
+    const query = new URLSearchParams({ project_id: projectId });
+    return this.request<Array<Record<string, any>>>(`/api/v1/engineering/commissioning?${query}`, { token: this.token });
+  }
+
+  engineeringCommissioningCreate(body: unknown) {
+    return this.request<Record<string, any>>("/api/v1/engineering/commissioning", { method: "POST", token: this.token, body });
+  }
+
+  engineeringCommissioningStatus(protocolId: string, status: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/commissioning/${encodeURIComponent(protocolId)}/status`, { method: "POST", token: this.token, body: { status } });
+  }
+
+  engineeringCommissioningRun(protocolId: string, seed: number) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/commissioning/${encodeURIComponent(protocolId)}/run`, { method: "POST", token: this.token, body: { seed } });
+  }
+
+  engineeringCommissioningReport(runId: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/commissioning/runs/${encodeURIComponent(runId)}/report`, { method: "POST", token: this.token, body: {} });
+  }
+
   engineeringSequences(projectId: string) {
     const query = new URLSearchParams({ project_id: projectId });
     return this.request<Array<Record<string, any>>>(`/api/v1/engineering/sequences?${query}`, { token: this.token });

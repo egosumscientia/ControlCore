@@ -1094,7 +1094,7 @@ class EngineeringService:
         for record_type in ("sizing", "application", "tuning", "sequence", "commissioning"):
             for record in self.store.list(record_type):
                 payload = record.get("payload", {})
-                block = payload.get("study") or payload.get("application") or payload.get("protocol") or {}
+                block = payload.get("study") or payload.get("application") or payload.get("sequence") or payload.get("protocol") or {}
                 if block.get("project_id") == project_id:
                     result.append(record)
         return result

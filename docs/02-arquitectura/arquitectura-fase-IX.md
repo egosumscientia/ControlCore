@@ -3,8 +3,8 @@
 **Proyecto:** ControlCore
 **Empresa:** makeAutomatic
 **Documento:** Arquitectura integral de la Fase IX — Ingeniería integral de máquinas y accionamientos industriales
-**Versión:** 1.0
-**Estado:** Completado técnicamente — B41.0; Fase IX abierta; B41.1–B46.4 no iniciados; pendiente de aceptación formal
+**Versión:** 1.1
+**Estado:** B41.0 aceptado; B41.1–B46.4 implementados; Fase IX cerrada técnicamente y pendiente de aceptación formal
 **Fase:** Fase IX
 **Bloque:** B41.0 — exclusivamente documental y arquitectónico
 **Fecha:** 2026-12-06
@@ -575,5 +575,7 @@ Verificación documental realizada el 2026-12-06:
 - `docs/03-seguridad-industrial/normas-aplicables.md`.
 
 ## 20. Historial
+
+- **1.1 — 2026-12-06 — Fase IX implementada:** B41.1–B46.4, seis contratos, servicios, UI, runtime de secuencia, puesta en marcha virtual y validación integrada. Pendiente de aceptación formal.
 
 - **1.0 — 2026-12-06 — B41.0:** arquitectura integral de la Fase IX; seis bloques, cinco planos, separación diseño/ejecución/supervisión/protección; identidades, revisiones, clases de datos, unidades e incertidumbre; seis contratos; persistencia, permisos y flujo de ingeniería; fundamentos científicos y referencias; reutilización efectiva; presupuestos; descomposición en 25 etapas; riesgos, decisiones abiertas y criterios de aceptación. Documento sin código funcional ni actividades físicas.

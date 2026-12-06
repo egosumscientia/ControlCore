@@ -62,7 +62,7 @@ def project_document(*, assets: int = 1, spatial_id: str = "sp:line-1") -> dict:
         }],
         "assets": asset_list,
         "configurations": [{"kind": "b17_configuration", "id": "cfg-001", "revision": "12"}],
-        "scenarios": [{"kind": "scenario", "id": "scn-001", "revision": "2"}],
+        "scenarios": [{"kind": "scenario", "id": "scn-001", "revision": "2", "content_hash": "sha256:" + "c" * 64}],
         "documents": [{
             "document_id": "doc-001", "name": "Memoria", "sha256": "a" * 64,
             "bytes": 1024, "revision": 1, "media_type": "application/pdf",

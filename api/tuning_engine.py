@@ -85,10 +85,17 @@ def identify(samples: list[dict[str, Any]], *, sample_period_s: str, seed: int |
     residuals = [float(y[i] - predicted[i]) for i in range(len(y))]
     rmse = math.sqrt(sum(value * value for value in residuals) / len(residuals))
     span = float(max(y) - min(y)) or 1.0
-    quality = "nominal" if rmse / span <= 0.05 else "condicional"
     split = max(5, int(len(samples) * 0.7))
     train = samples[:split]
     test = samples[split:]
+    test_start = split
+    test_predicted = y[test_start]
+    test_residuals = []
+    for index in range(test_start + 1, len(samples)):
+        test_predicted = y0 + a * (test_predicted - y0) + b * (u[index - 1] - u0)
+        test_residuals.append(float(y[index] - test_predicted))
+    test_rmse = math.sqrt(sum(value * value for value in test_residuals) / len(test_residuals)) if test_residuals else rmse
+    quality = "nominal" if test_rmse / span <= 0.05 else "condicional"
     return {
         "structure": "first_order",
         "order": 1,
@@ -101,7 +108,7 @@ def identify(samples: list[dict[str, Any]], *, sample_period_s: str, seed: int |
             "domain": quality,
             "input_min": _fmt(min(u)), "input_max": _fmt(max(u)),
             "output_min": _fmt(min(y)), "output_max": _fmt(max(y)),
-            "train_samples": len(train), "test_samples": len(test), "rmse": _fmt(rmse),
+            "train_samples": len(train), "test_samples": len(test), "rmse": _fmt(rmse), "test_rmse": _fmt(test_rmse),
             "note": "Válido solo en la región excitada; no es un modelo físico validado.",
         },
         "seed": seed,

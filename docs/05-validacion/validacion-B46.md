@@ -39,3 +39,17 @@
 **Pruebas:** 2 pruebas nuevas (5 acumuladas) — pérdida de sensor con veredicto `fail`, aborto por sesgo con `inconclusive` y cobertura; 100 casos virtuales en 0,19 s (límite ≤ 10 min).
 
 **Límites:** fallas simuladas, no físicas; sin PostgreSQL real; sin UI.
+
+## B46.4 — Informe B40, trazabilidad y validación integral de la Fase IX
+
+- Informe canónico `controlcore.report/1` generado desde la ejecución, con familias, métricas, cobertura, procedencia y limitaciones; almacenado por el motor B40.
+- Trazabilidad del protocolo a casos, ejecuciones, evidencia y último veredicto.
+- Recorrido integrado proyecto → dimensionamiento → aplicación → sintonización → secuencia → puesta en marcha → informe, en una sola prueba.
+- PostgreSQL 18.7 real aislado: revisiones, cabeza, auditoría encadenada, artefactos compilados, ejecuciones, evidencias e informe; aplicación y reversión de sintonización por B17 real.
+- UI de puesta en marcha integrada en «Ingeniería».
+
+**Pruebas:** 2 pruebas nuevas (6 acumuladas) — informe B40 validado y ejecución rápida; 1 prueba integrada de extremo a extremo; 1 prueba PostgreSQL real. Total Fase IX: 39 pruebas de API/dominio y 1 prueba de componente UI.
+
+**Presupuestos:** B41 bundle 50 MB 0,16 s; B42 10.000 puntos 0,045 s; B43 validación <100 ms y 10.000 pasos <1 s; B44 identificación de 10.000 muestras 0,024 s y ajuste de 26 iteraciones 0,105 s; B45 compilación 500/1.000 0,03 s y scan <1 ms; B46 100 casos 0,19 s e informe <30 s.
+
+**Límites:** resultados virtuales; sin validación física; sin declaración de PL/SIL, conformidad normativa ni aptitud industrial. **B46 y la Fase IX quedan completados técnicamente, pendientes de aceptación formal.**

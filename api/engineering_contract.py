@@ -340,6 +340,8 @@ def validate_project(
         _validate_ref(item, f"/configurations/{index}")
     for index, item in enumerate(scenarios):
         _validate_ref(item, f"/scenarios/{index}")
+        if not item.get("revision") or not item.get("content_hash"):
+            _fail("PROJECT_SCHEMA_INVALID", "El escenario requiere revisión y hash", f"/scenarios/{index}")
         if item.get("data_mode") == "simulado":
             seed = item.get("seed")
             if not isinstance(seed, int) or isinstance(seed, bool) or seed < 0:

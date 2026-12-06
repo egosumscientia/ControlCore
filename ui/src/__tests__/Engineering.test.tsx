@@ -43,5 +43,6 @@ describe("EngineeringWorkspace", () => {
     expect(screen.getByText("Dimensionamiento B42")).toBeInTheDocument();
     expect(screen.getByText("Sintonización automática B44")).toBeInTheDocument();
     expect(screen.getByText("Secuencias SFC/GRAFCET B45")).toBeInTheDocument();
+    expect(screen.getByText("Puesta en marcha virtual B46")).toBeInTheDocument();
   });
 });

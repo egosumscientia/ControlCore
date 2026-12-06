@@ -217,6 +217,10 @@ def validate_sequence(document: dict[str, Any], *, validate_integrity: bool = Tr
     if reachable != step_set:
         missing = sorted(step_set - reachable)
         _error("SEQUENCE_INVALID", f"Etapas inalcanzables: {missing[0]}", "/steps")
+    outgoing = {source for sources, _targets in edges for source in sources}
+    for index, step in enumerate(steps):
+        if step["step_id"] not in outgoing and step.get("terminal") is not True:
+            _error("SEQUENCE_INVALID", f"Etapa sin salida y sin marca terminal: {step['step_id']}", f"/steps/{index}")
     branches = document.get("branches", [])
     if not isinstance(branches, list):
         _error("SEQUENCE_INVALID", "branches debe ser lista", "/branches")
@@ -397,7 +401,7 @@ class SequenceRuntime:
         self.status = "seguro"
         self.commands = {name: False for name in self.output_names}
         self.last_scan_ms = now_ms
-        return {"run_id": self.run_id, "status": "seguro", "reason": reason, "active_steps": [], "outputs": self.commands, "transitions": [], "time_ms": now_ms}
+        return {"run_id": self.run_id, "status": "seguro", "reason": reason, "active_steps": [], "outputs": self.commands, "transitions": [], "alarms": [reason], "time_ms": now_ms}
 
     def scan(self, inputs: dict[str, Any], now_ms: int, *, protection_trip: bool = False, command_channel_enabled: bool = True) -> dict[str, Any]:
         if protection_trip or not command_channel_enabled:
@@ -470,6 +474,7 @@ class SequenceRuntime:
             "active_steps": sorted(self.active),
             "outputs": commands,
             "transitions": fired,
+            "alarms": [],
             "time_ms": now_ms,
             "scan_period_ms": self.timing["scan_period_ms"],
         }

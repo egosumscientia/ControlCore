@@ -1,6 +1,6 @@
 # Arquitectura general — ControlCore
 
-**Versión:** 1.3 · **Estado:** Aprobado — línea base de arquitectura; B39.0 aceptado y B39.1–B39.7 completados técnicamente, pendientes de aceptación formal; B40.0–B40.6 completados técnicamente, pendientes de aceptación formal; Fase VIII cerrada técnicamente; B41.0 aceptado formalmente; Fase IX abierta · **Fase:** B3; Fase VII; Fase VIII; Fase IX · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033; DEC-B39-001; DEC-B40-001; DEC-B41-001
+**Versión:** 1.4 · **Estado:** Aprobado — línea base de arquitectura; B39.0 aceptado y B39.1–B39.7 completados técnicamente, pendientes de aceptación formal; B40.0–B40.6 completados técnicamente, pendientes de aceptación formal; Fase VIII cerrada técnicamente; B41.0 aceptado formalmente; B41.1–B46.4 completados técnicamente, pendientes de aceptación formal; Fase IX cerrada técnicamente · **Fase:** B3; Fase VII; Fase VIII; Fase IX · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033; DEC-B39-001; DEC-B40-001; DEC-B41-001
 **Decisiones:** ADR-001 a ADR-008; P-B35-01 a P-B35-23; DEC-B39-001; DEC-B40-001; DEC-B41-001
 
 ## 1. Alcance
@@ -19,7 +19,7 @@ Arquitectura de referencia aprobada del primer incremento. Núcleo portable, ind
 
 Dependencias: L4→L3→L2→L1→L0. El núcleo no depende de L3/L4; el emulador no depende del controlador. La UI de ingeniería → API de ingeniería → PostgreSQL; el artefacto de secuencia aprobado → runtime L2 → B16/B15, sin acceso a PostgreSQL ni a la UI.
 
-PostgreSQL es responsabilidad de L3. El núcleo no accede a la base de datos ni a la red y opera sin ella. El módulo B40 (adquisición, históricos, informes y exportaciones) es un consumidor de solo lectura del runtime y propiedad de L3/L4; no forma parte del lazo determinista ni del núcleo. La Fase IX (proyectos, dimensionamiento, aplicaciones, sintonización, compilación de secuencias y puesta en marcha) es diseño y servicios de L3/L4; no forma parte del lazo determinista. Solo el runtime de secuencia aprobado se ejecuta en L2, por la vía B16/B15.
+PostgreSQL es responsabilidad de L3. El núcleo no accede a la base de datos ni a la red y opera sin ella. El módulo B40 (adquisición, históricos, informes y exportaciones) es un consumidor de solo lectura del runtime y propiedad de L3/L4; no forma parte del lazo determinista ni del núcleo. La Fase IX (proyectos, dimensionamiento, aplicaciones, sintonización, compilación de secuencias y puesta en marcha) se implementó como servicios de L3/L4 y no forma parte del lazo determinista. Solo el runtime de secuencia aprobado se ejecuta en L2, por la vía B16/B15.
 
 ## 3. Componentes
 
@@ -106,7 +106,7 @@ La Fase IX se formaliza en `docs/02-arquitectura/arquitectura-fase-IX.md`, `docs
 
 Comprende seis bloques: B41 gestión de proyectos, B42 dimensionamiento, B43 aplicaciones industriales, B44 sintonización automática, B45 secuencias SFC/GRAFCET y B46 puesta en marcha virtual. Los servicios de ingeniería residen en L3/L4 y no forman parte del lazo determinista. El runtime de secuencia (B45) es la única incorporación prevista a L2 y se ejecuta por la vía B16/B15. La sintonización no aplica parámetros directamente: propone y sigue B17. La puesta en marcha es virtual; la validación física requiere autorización separada.
 
-**B41.0 queda aceptado formalmente; B41.1–B46.4 autorizados.** La Fase IX no modifica las aceptaciones de B1–B40 ni declara seguridad, PL/SIL o aptitud industrial.
+**B41.1–B46.4 y la Fase IX quedan completados técnicamente, pendientes de aceptación formal; B41.0 aceptado.** La Fase IX no modifica las aceptaciones de B1–B40 ni declara seguridad, PL/SIL o aptitud industrial.
 
 ## 10. Historial
 
@@ -114,4 +114,5 @@ Comprende seis bloques: B41 gestión de proyectos, B42 dimensionamiento, B43 apl
 - 0.2 — 2026-12-06 — Persistencia central PostgreSQL; independencia del núcleo.
 - 1.1 — 2026-12-06 — B40.0: adquisición histórica desacoplada, motor de consultas e indicadores, informes y exportaciones; capas L3/L4 y cuatro contratos propios; el núcleo no depende del módulo. Completado técnicamente, pendiente de aceptación formal.
 - 1.2 — 2026-12-06 — B40.1–B40.6 implementados y Fase VIII cerrada técnicamente: adquisición, PostgreSQL, indicadores, UI, CSV/PDF, integración espacial y validación; el núcleo permanece independiente. Pendiente de aceptación formal.
+- 1.4 — 2026-12-06 — Fase IX implementada y cerrada técnicamente: B41.1–B46.4, seis contratos, UI y PostgreSQL real aislado; pendiente de aceptación formal.
 - 1.3 — 2026-12-06 — B41.0: Fase IX con seis bloques; capas L3/L4 para servicios de ingeniería, runtime de secuencia previsto en L2; seis contratos propios; vía única de mando y separación de sintonización/puesta en marcha; el núcleo permanece independiente. Completado técnicamente, pendiente de aceptación formal.

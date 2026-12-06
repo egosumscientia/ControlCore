@@ -1,0 +1,101 @@
+from __future__ import annotations
+
+import os
+
+import pytest
+
+psycopg = pytest.importorskip("psycopg")
+
+from fastapi.testclient import TestClient
+
+from main import create_app
+from security import access_log, session_store, user_directory
+from service import RuntimeService
+from test_engineering_projects import headers, login, project_document, references
+from test_engineering_sizing import inputs as sizing_inputs, study as sizing_study
+from test_engineering_applications import payload as application_payload
+from test_engineering_tuning import algorithm, experiment, plant, study as tuning_study
+from test_engineering_sequences import payload as sequence_payload
+from test_engineering_commissioning import case, protocol
+
+PG_URI = os.environ.get("CONTROLCORE_PG_URI", "")
+pytestmark = pytest.mark.skipif(not PG_URI, reason="CONTROLCORE_PG_URI is required for PostgreSQL tests")
+
+
+def test_engineering_real_postgres_b41_to_b46_and_b17_apply():
+    user_directory.reset(); session_store.clear(); access_log.clear()
+    service = RuntimeService(autostep=False)
+    assert service.db_available
+    assert service.engineering.persistent
+    app = create_app(service)
+    with TestClient(app) as client:
+        technician = login(client, "technician")
+        admin = login(client, "admin")
+        project = client.post("/api/v1/engineering/projects", json={"document": project_document(), "references": references()}, headers=headers(technician))
+        assert project.status_code == 201, project.text
+        updated = project_document()
+        updated["project"]["name"] = "Persistido"
+        saved = client.put("/api/v1/engineering/projects/prj-line-1", json={"document": updated, "expected_revision": 1, "references": references()}, headers=headers(technician))
+        assert saved.status_code == 200, saved.text
+        conflict = client.put("/api/v1/engineering/projects/prj-line-1", json={"document": updated, "expected_revision": 1, "references": references()}, headers=headers(technician))
+        assert conflict.status_code == 409
+
+        with psycopg.connect(PG_URI) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT count(*) FROM engineering_project")
+                assert cursor.fetchone()[0] == 1
+                cursor.execute("SELECT count(*) FROM engineering_revision WHERE record_type='project'")
+                assert cursor.fetchone()[0] == 2
+                cursor.execute("SELECT count(*) FROM engineering_audit")
+                assert cursor.fetchone()[0] >= 2
+        verified = client.get("/api/v1/engineering/audit/verify", headers=headers(admin))
+        assert verified.status_code == 200
+        assert verified.json()["valid"] is True
+
+        sizing = client.post("/api/v1/engineering/sizing", json={"study": sizing_study(), "inputs": sizing_inputs()}, headers=headers(technician))
+        assert sizing.status_code == 201, sizing.text
+        application = client.post("/api/v1/engineering/applications", json=application_payload("conveyor"), headers=headers(technician))
+        assert application.status_code == 201, application.text
+        tuning = client.post("/api/v1/engineering/tuning", json={"study": tuning_study(), "plant_model": plant(), "experiment": experiment(), "algorithm": algorithm()}, headers=headers(technician))
+        assert tuning.status_code == 201, tuning.text
+        sequence = client.post("/api/v1/engineering/sequences", json=sequence_payload(), headers=headers(technician))
+        assert sequence.status_code == 201, sequence.text
+        client.post("/api/v1/engineering/sequences/seq-001/status", json={"status": "en_revision"}, headers=headers(technician))
+        client.post("/api/v1/engineering/sequences/seq-001/status", json={"status": "aprobado"}, headers=headers(admin))
+        run = client.post("/api/v1/engineering/sequences/seq-001/runtime/start", headers=headers(admin))
+        assert run.status_code == 200, run.text
+        scan = client.post(f"/api/v1/engineering/sequences/runtime/{run.json()['run_id']}/scan", json={"inputs": {"start": {"value": True, "valid": True}}, "now_ms": 0}, headers=headers(admin))
+        assert scan.status_code == 200
+        assert scan.json()["active_steps"] == ["s1"]
+
+        client.post("/api/v1/engineering/tuning/tun-001/status", json={"status": "en_revision"}, headers=headers(technician))
+        client.post("/api/v1/engineering/tuning/tun-001/status", json={"status": "aprobado"}, headers=headers(admin))
+        applied = client.post("/api/v1/engineering/tuning/tun-001/apply", json={"authorization_id": "AUTH-B44-PG"}, headers=headers(admin))
+        assert applied.status_code == 200, applied.text
+        assert applied.json()["accepted"] is True
+        rolled = client.post("/api/v1/engineering/tuning/tun-001/rollback", json={"previous": applied.json()["previous"], "authorization_id": "AUTH-B44-PG-RB"}, headers=headers(admin))
+        assert rolled.status_code == 200, rolled.text
+        assert rolled.json()["rolled_back"] is True
+
+        commissioning = protocol()
+        commissioning["protocol_id"] = "prt-pg"
+        payload = {"protocol": commissioning, "preconditions": [{"kind": "record_approved", "record_type": "sequence", "record_id": "seq-001"}], "cases": [case()]}
+        created = client.post("/api/v1/engineering/commissioning", json=payload, headers=headers(technician))
+        assert created.status_code == 201, created.text
+        client.post("/api/v1/engineering/commissioning/prt-pg/status", json={"status": "en_revision"}, headers=headers(technician))
+        client.post("/api/v1/engineering/commissioning/prt-pg/status", json={"status": "aprobado"}, headers=headers(admin))
+        executed = client.post("/api/v1/engineering/commissioning/prt-pg/run", json={"seed": 9}, headers=headers(technician))
+        assert executed.status_code == 200, executed.text
+        assert executed.json()["verdict"]["status"] == "pass"
+        report = client.post(f"/api/v1/engineering/commissioning/runs/{executed.json()['run_id']}/report", headers=headers(technician))
+        assert report.status_code == 200, report.text
+
+        with psycopg.connect(PG_URI) as connection:
+            with connection.cursor() as cursor:
+                for record_type in ("sizing", "application", "tuning", "sequence", "commissioning"):
+                    cursor.execute("SELECT count(*) FROM engineering_revision WHERE record_type=%s", (record_type,))
+                    assert cursor.fetchone()[0] >= 1, record_type
+                cursor.execute("SELECT count(*) FROM engineering_revision WHERE record_type='sequence_compiled'")
+                assert cursor.fetchone()[0] >= 1
+                cursor.execute("SELECT count(*) FROM engineering_revision WHERE record_type='commissioning_run'")
+                assert cursor.fetchone()[0] >= 1

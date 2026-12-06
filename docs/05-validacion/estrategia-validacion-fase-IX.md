@@ -3,8 +3,8 @@
 **Proyecto:** ControlCore
 **Empresa:** makeAutomatic
 **Documento:** Estrategia de validación, presupuestos y aceptación de la Fase IX
-**Versión:** 1.0
-**Estado:** B41.0 aceptado formalmente; B41.1–B46.4 autorizados y en ejecución
+**Versión:** 1.1
+**Estado:** B41.0 aceptado; B41.1–B46.4 implementados; Fase IX cerrada técnicamente y pendiente de aceptación formal
 **Fase:** Fase IX
 **Bloque:** B41.0 — exclusivamente documental y arquitectónico
 **Fecha:** 2026-12-06

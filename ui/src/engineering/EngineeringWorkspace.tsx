@@ -5,6 +5,7 @@ import { SizingPanel } from "./SizingPanel";
 import { ApplicationPanel } from "./ApplicationPanel";
 import { TuningPanel } from "./TuningPanel";
 import { SequencePanel } from "./SequencePanel";
+import { CommissioningPanel } from "./CommissioningPanel";
 
 type ProjectView = {
   project_id: string;
@@ -319,6 +320,7 @@ export function EngineeringWorkspace() {
       {selected ? <ApplicationPanel project={selected} /> : null}
       {selected ? <TuningPanel project={selected} /> : null}
       {selected ? <SequencePanel project={selected} /> : null}
+      {selected ? <CommissioningPanel project={selected} /> : null}
     </section>
   );
 }
