@@ -238,7 +238,7 @@ La Fase IX incorpora la ingeniería integral de máquinas y accionamientos: proy
 | B45.1 | Lenguaje, modelo y editor SFC/GRAFCET. | B41.1; B13; B16; B20 | Documento, editor y validación estructural. | **Completado técnicamente — pendiente de aceptación formal** |
 | B45.2 | Validación estática y compilación. | B45.1 | Alcanzabilidad, conflictos, bloqueos y artefacto. | **Completado técnicamente — pendiente de aceptación formal** |
 | B45.3 | Ejecución determinista y supervisión. | B45.2; B13; B15; B16; B18 | Scan, transiciones, watchdog, B16/B15 y observabilidad. | **Completado técnicamente — pendiente de aceptación formal** |
-| B45.4 | Temporización, paralelismo, integración y validación B45. | B45.1–B45.3; B37 | Temporizadores, sincronización, multieje y matriz. | No iniciado |
+| B45.4 | Temporización, paralelismo, integración y validación B45. | B45.1–B45.3; B37 | Temporizadores, sincronización, multieje y matriz. | **Completado técnicamente — pendiente de aceptación formal** |
 | B46.1 | Protocolos y catálogo de casos. | B41; B42; B43; B44; B45; B12/B21 | Precondiciones, criterios, aborto y roles. | No iniciado |
 | B46.2 | Ejecución automatizada y evidencia. | B46.1; B39; B40 | Reproducibilidad, captura, hash y resultados. | No iniciado |
 | B46.3 | Inyección de fallas y criterios cuantitativos. | B46.1; B46.2; B12 | Fallas, tolerancias, veredicto y cobertura. | No iniciado |

@@ -40,3 +40,15 @@
 **Pruebas:** 1 prueba nueva (4 acumuladas) — transición s0→s1→s0, salida simbólica, protección, watchdog, ejecución registrada y 1.000 scans por debajo de 1 ms/scan.
 
 **Límites:** el runtime no accede a hardware; no sustituye B15 ni B16; sin UI todavía.
+
+## B45.4 — Temporización, paralelismo, sincronización, multieje y validación B45
+
+- Temporizadores declarativos evaluados sobre tiempo virtual del scan, sin reloj de pared.
+- Transiciones con múltiples orígenes y destinos: arranque paralelo y sincronización `all` por conjunto de etapas activas.
+- Referencias de ejes B37/B39 declaradas en la interfaz; no hay acceso directo a ejes ni a hardware.
+- Editor gráfico SVG integrado en «Ingeniería»: etapas arrastrables, transiciones, condiciones, creación, guardado, revisión, aprobación, compilación, runtime, scan y detención.
+- Estados de etapa activa y salidas simbólicas visibles; el runtime se detiene y limpia ante protección o watchdog.
+
+**Pruebas:** 1 prueba nueva (5 acumuladas) — temporizador de 100 ms, paralelo s0→{s1,s2}, sincronización {s1,s2}→s3, ejes declarados; prueba de componente/build.
+
+**Límites:** el editor no sustituye una herramienta certificada; sin conformidad IEC; sin PostgreSQL real; sin actividades físicas. B45 completado técnicamente y pendiente de aceptación formal.

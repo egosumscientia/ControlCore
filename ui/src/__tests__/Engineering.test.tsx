@@ -42,5 +42,6 @@ describe("EngineeringWorkspace", () => {
     expect(await screen.findByText("Aplicaciones industriales B43")).toBeInTheDocument();
     expect(screen.getByText("Dimensionamiento B42")).toBeInTheDocument();
     expect(screen.getByText("Sintonización automática B44")).toBeInTheDocument();
+    expect(screen.getByText("Secuencias SFC/GRAFCET B45")).toBeInTheDocument();
   });
 });

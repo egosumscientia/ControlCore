@@ -411,6 +411,40 @@ export class ApiClient {
 
 
 
+
+  engineeringSequences(projectId: string) {
+    const query = new URLSearchParams({ project_id: projectId });
+    return this.request<Array<Record<string, any>>>(`/api/v1/engineering/sequences?${query}`, { token: this.token });
+  }
+
+  engineeringSequenceCreate(body: unknown) {
+    return this.request<Record<string, any>>("/api/v1/engineering/sequences", { method: "POST", token: this.token, body });
+  }
+
+  engineeringSequenceSave(sequenceId: string, document: unknown, expectedRevision: number) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/sequences/${encodeURIComponent(sequenceId)}`, { method: "PUT", token: this.token, body: { document, expected_revision: expectedRevision } });
+  }
+
+  engineeringSequenceStatus(sequenceId: string, status: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/sequences/${encodeURIComponent(sequenceId)}/status`, { method: "POST", token: this.token, body: { status } });
+  }
+
+  engineeringSequenceCompile(sequenceId: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/sequences/${encodeURIComponent(sequenceId)}/compile`, { method: "POST", token: this.token, body: {} });
+  }
+
+  engineeringSequenceStart(sequenceId: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/sequences/${encodeURIComponent(sequenceId)}/runtime/start`, { method: "POST", token: this.token, body: {} });
+  }
+
+  engineeringSequenceScan(runId: string, inputs: Record<string, unknown>, nowMs: number) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/sequences/runtime/${encodeURIComponent(runId)}/scan`, { method: "POST", token: this.token, body: { inputs, now_ms: nowMs } });
+  }
+
+  engineeringSequenceStop(runId: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/sequences/runtime/${encodeURIComponent(runId)}/stop`, { method: "POST", token: this.token, body: {} });
+  }
+
   engineeringTuningIdentify(samples: unknown[], samplePeriodS: string, seed: number) {
     return this.request<Record<string, any>>("/api/v1/engineering/tuning/identify", { method: "POST", token: this.token, body: { samples, sample_period_s: samplePeriodS, seed } });
   }

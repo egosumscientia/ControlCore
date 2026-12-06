@@ -4,6 +4,7 @@ import { Badge, Banner } from "../components";
 import { SizingPanel } from "./SizingPanel";
 import { ApplicationPanel } from "./ApplicationPanel";
 import { TuningPanel } from "./TuningPanel";
+import { SequencePanel } from "./SequencePanel";
 
 type ProjectView = {
   project_id: string;
@@ -317,6 +318,7 @@ export function EngineeringWorkspace() {
       {selected ? <SizingPanel project={selected} /> : null}
       {selected ? <ApplicationPanel project={selected} /> : null}
       {selected ? <TuningPanel project={selected} /> : null}
+      {selected ? <SequencePanel project={selected} /> : null}
     </section>
   );
 }

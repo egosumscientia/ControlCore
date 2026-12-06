@@ -209,3 +209,48 @@ def test_sequence_runtime_transitions_watchdog_protection_and_execution(client):
         runtime.scan({}, index)
     elapsed = time.perf_counter() - start
     assert elapsed / 1000 < 0.001
+
+
+def test_sequence_timers_parallel_synchronization_and_axis_refs(client):
+    technician = seed_project(client)
+    admin = login(client, "admin")
+    timed = payload()
+    timed["sequence"]["sequence_id"] = "seq-timed"
+    timed["timing"]["watchdog_ms"] = 1000
+    timed["transitions"][0]["condition"]["expression"] = {"op": "timer", "step_id": "s0", "ms": 100}
+    created = client.post("/api/v1/engineering/sequences", json=timed, headers=headers(technician))
+    assert created.status_code == 201, created.text
+    client.post("/api/v1/engineering/sequences/seq-timed/status", json={"status": "en_revision"}, headers=headers(technician))
+    client.post("/api/v1/engineering/sequences/seq-timed/status", json={"status": "aprobado"}, headers=headers(admin))
+    run = client.post("/api/v1/engineering/sequences/seq-timed/runtime/start", headers=headers(admin)).json()
+    first = client.post(f"/api/v1/engineering/sequences/runtime/{run['run_id']}/scan", json={"inputs": {}, "now_ms": 0}, headers=headers(admin))
+    assert first.json()["active_steps"] == ["s0"]
+    before = client.post(f"/api/v1/engineering/sequences/runtime/{run['run_id']}/scan", json={"inputs": {}, "now_ms": 50}, headers=headers(admin))
+    assert before.json()["active_steps"] == ["s0"]
+    after = client.post(f"/api/v1/engineering/sequences/runtime/{run['run_id']}/scan", json={"inputs": {}, "now_ms": 100}, headers=headers(admin))
+    assert after.json()["active_steps"] == ["s1"]
+
+    parallel = payload()
+    parallel["sequence"]["sequence_id"] = "seq-par"
+    parallel["interface"]["axis_refs"] = [{"axis_id": "axis-x", "source_ref": "B37:axis-x"}, {"axis_id": "axis-y", "source_ref": "B37:axis-y"}]
+    parallel["steps"] = [
+        {"step_id": "s0", "name": "Inicio", "initial": True, "actions": [{"qualifier": "N", "action_ref": "cmd-run"}], "position": {"x": 0, "y": 0}},
+        {"step_id": "s1", "name": "Rama X", "initial": False, "actions": [{"qualifier": "N", "action_ref": "cmd-run"}], "position": {"x": 100, "y": 0}},
+        {"step_id": "s2", "name": "Rama Y", "initial": False, "actions": [{"qualifier": "N", "action_ref": "cmd-run"}], "position": {"x": 100, "y": 100}},
+        {"step_id": "s3", "name": "Sincronización", "initial": False, "actions": [{"qualifier": "N", "action_ref": "cmd-run"}], "position": {"x": 200, "y": 50}},
+    ]
+    expression = {"op": "eq", "left": {"const": 1}, "right": {"const": 1}}
+    parallel["transitions"] = [
+        {"transition_id": "t0", "source_step_ids": ["s0"], "target_step_ids": ["s1", "s2"], "condition": {"expression_ref": "e0", "expression": expression}},
+        {"transition_id": "t1", "source_step_ids": ["s1", "s2"], "target_step_ids": ["s3"], "condition": {"expression_ref": "e1", "expression": expression}},
+        {"transition_id": "t2", "source_step_ids": ["s3"], "target_step_ids": ["s0"], "condition": {"expression_ref": "e2", "expression": expression}},
+    ]
+    created = client.post("/api/v1/engineering/sequences", json=parallel, headers=headers(technician))
+    assert created.status_code == 201, created.text
+    client.post("/api/v1/engineering/sequences/seq-par/status", json={"status": "en_revision"}, headers=headers(technician))
+    client.post("/api/v1/engineering/sequences/seq-par/status", json={"status": "aprobado"}, headers=headers(admin))
+    run = client.post("/api/v1/engineering/sequences/seq-par/runtime/start", headers=headers(admin)).json()
+    one = client.post(f"/api/v1/engineering/sequences/runtime/{run['run_id']}/scan", json={"inputs": {}, "now_ms": 0}, headers=headers(admin))
+    assert one.json()["active_steps"] == ["s1", "s2"]
+    two = client.post(f"/api/v1/engineering/sequences/runtime/{run['run_id']}/scan", json={"inputs": {}, "now_ms": 1}, headers=headers(admin))
+    assert two.json()["active_steps"] == ["s3"]
