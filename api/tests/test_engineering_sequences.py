@@ -254,3 +254,25 @@ def test_sequence_timers_parallel_synchronization_and_axis_refs(client):
     assert one.json()["active_steps"] == ["s1", "s2"]
     two = client.post(f"/api/v1/engineering/sequences/runtime/{run['run_id']}/scan", json={"inputs": {}, "now_ms": 1}, headers=headers(admin))
     assert two.json()["active_steps"] == ["s3"]
+
+
+def test_sequence_cannot_ignore_real_b15_protection(client, app):
+    technician = seed_project(client)
+    admin = login(client, "admin")
+    created = client.post("/api/v1/engineering/sequences", json=payload(), headers=headers(technician))
+    assert created.status_code == 201
+    client.post("/api/v1/engineering/sequences/seq-001/status", json={"status": "en_revision"}, headers=headers(technician))
+    client.post("/api/v1/engineering/sequences/seq-001/status", json={"status": "aprobado"}, headers=headers(admin))
+    started = client.post("/api/v1/engineering/sequences/seq-001/runtime/start", headers=headers(admin))
+    assert started.status_code == 200, started.text
+    run_id = started.json()["run_id"]
+    fault = client.post("/api/v1/lab/fault", json={"fault": "overcurrent", "active": True}, headers=headers(admin))
+    assert fault.status_code == 200, fault.text
+    app.state.service.advance(500)
+    state = client.get("/api/v1/state", headers=headers(admin)).json()
+    assert state["protections_clear"] is False, state
+    app.state.service.engineering.runtime = app.state.service
+    safe = client.post(f"/api/v1/engineering/sequences/runtime/{run_id}/scan", json={"inputs": {}, "now_ms": 0}, headers=headers(admin))
+    assert safe.status_code == 200, safe.text
+    assert safe.json()["status"] == "seguro"
+    assert safe.json()["protection_source"] == "B15"

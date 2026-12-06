@@ -13,6 +13,7 @@ const initialSteps = (): Step[] => [
 
 const initialTransitions = (): Transition[] => [
   { transition_id: "t0", source_step_ids: ["s0"], target_step_ids: ["s1"], condition: { expression_ref: "e0", expression: { op: "eq", left: { var: "start" }, right: { const: true } } } },
+  { transition_id: "t1", source_step_ids: ["s1"], target_step_ids: ["s0"], condition: { expression_ref: "e1", expression: { op: "not", arg: { op: "eq", left: { var: "start" }, right: { const: true } } } } },
 ];
 
 function payload(project: Project, sequenceId: string, steps: Step[], transitions: Transition[]) {
@@ -93,7 +94,7 @@ export function SequencePanel({ project }: { project: Project }) {
 
   const mutate = async (operation: () => Promise<unknown>, success: string) => {
     setBusy(true); setError(""); setMessage("");
-    try { await operation(); setMessage(success); await load(); }
+    try { await operation(); if (success) setMessage(success); await load(); }
     catch (failure) { setError(failure instanceof Error ? failure.message : "Operación rechazada"); }
     finally { setBusy(false); }
   };
@@ -152,7 +153,7 @@ export function SequencePanel({ project }: { project: Project }) {
   };
 
   return (
-    <section className="panel" style={{ marginTop: 16 }}>
+    <section className="panel" aria-label="Secuencias SFC GRAFCET B45" style={{ marginTop: 16 }}>
       <header className="panel-header">
         <div><h3>Secuencias SFC/GRAFCET B45</h3><p className="muted">Editor gráfico · compilación · runtime determinista</p></div>
         {selected ? <Badge tone={selected.status === "aprobado" ? "good" : "neutral"}>{selected.status}</Badge> : null}
