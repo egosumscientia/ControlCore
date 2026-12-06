@@ -27,3 +27,14 @@
 **Presupuesto:** validación de aplicación por debajo de 100 ms; 10.000 pasos por debajo de 1 s, equivalente a menos de 100 µs por paso en la prueba local.
 
 **Límites:** no se modela termodinámica ni pérdidas no declaradas; sin PostgreSQL real; sin UI.
+
+## B43.3 — Compresores, elevación y posicionamiento
+
+- Compresor: modelo funcional declarado `P = Q·Δp/η`; no se implementa termodinámica no aprobada. Tipos funcionales declarados.
+- Elevación: par gravitatorio con masa, contrapeso, gravedad y radio; freno declarado y validado como parámetro.
+- Posicionamiento: perfil declarado con inercia, aceleración, fricción, carrera, precisión y dwell.
+- Rechazo de presión de descarga inferior a aspiración.
+
+**Pruebas:** 1 prueba nueva (5 acumuladas) — compresor 2.857,14 W / 28,5714 N·m, elevación 39,2266 N·m / 196,133 W, posicionamiento 0,22 N·m / 1,1 W y rechazo de presión inválida.
+
+**Límites:** modelos funcionales declarados, no modelos termodinámicos ni mecánicos validados.

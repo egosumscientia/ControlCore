@@ -76,7 +76,7 @@ def payload(kind: str = "conveyor") -> dict:
         "parameters": parameters,
         "operating_envelope": {
             "max_speed_rad_s": val("200", "rad/s"),
-            "max_torque_nm": val({"pump": "20", "compressor": "50"}.get(kind, "10"), "N*m"),
+            "max_torque_nm": val({"pump": "20", "compressor": "50", "hoist": "50"}.get(kind, "10"), "N*m"),
             "max_power_w": val({"pump": "3000", "fan": "1000", "compressor": "10000"}.get(kind, "2000"), "W"),
             "max_acceleration_rad_s2": val("100", "rad/s2"),
             "temperature_range_c": {"min": val("0", "C"), "max": val("40", "C")},
@@ -195,3 +195,32 @@ def test_application_simulation_budget_and_determinism(client):
         json={"steps": 10000, "dt_s": "0.0001", "motor_torque_nm": "3"}, headers=headers(technician),
     )
     assert first.json()["trace_sha256"] == second.json()["trace_sha256"]
+
+
+def test_compressor_hoist_and_positioning_models(client):
+    technician = seed_project(client)
+    compressor = client.post("/api/v1/engineering/applications", json=payload("compressor"), headers=headers(technician))
+    assert compressor.status_code == 201, compressor.text
+    point = compressor.json()["document"]["load_model"]["operating_point"]
+    assert abs(float(point["load_power_w"]["value"]) - 2857.142857) < 0.01
+    assert abs(float(point["load_torque_nm"]["value"]) - 28.571429) < 1e-5
+    assert compressor.json()["document"]["load_model"]["law"] == "declared_pressure_flow"
+
+    hoist = client.post("/api/v1/engineering/applications", json=payload("hoist"), headers=headers(technician))
+    assert hoist.status_code == 201, hoist.text
+    point = hoist.json()["document"]["load_model"]["operating_point"]
+    assert abs(float(point["load_torque_nm"]["value"]) - 39.2266) < 1e-4
+    assert abs(float(point["load_power_w"]["value"]) - 196.133) < 1e-3
+
+    positioning = client.post("/api/v1/engineering/applications", json=payload("positioning"), headers=headers(technician))
+    assert positioning.status_code == 201, positioning.text
+    evaluated = client.post("/api/v1/engineering/applications/app-positioning/evaluate", json={"speed_rad_s": "5"}, headers=headers(technician))
+    assert evaluated.status_code == 200
+    assert abs(float(evaluated.json()["load_torque_nm"]["value"]) - 0.22) < 1e-9
+    assert abs(float(evaluated.json()["load_power_w"]["value"]) - 1.1) < 1e-9
+
+    invalid = payload("compressor")
+    invalid["parameters"]["discharge_pressure_pa"]["value"] = "50000"
+    rejected = client.post("/api/v1/engineering/applications/preview", json=invalid, headers=headers(technician))
+    assert rejected.status_code == 422
+    assert rejected.json()["error"]["code"] == "APPLICATION_PARAMETER_INVALID"
