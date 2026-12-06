@@ -17,6 +17,23 @@ namespace controlcore::integration {
 // Virtual-bench sensor map. Channels are indexes of the HAL AnalogInput; the
 // scaling turns a sample voltage into engineering units. Component selection
 // and final signal conditioning belong to B22.
+// Read-only engineering values produced by the B14/B15 cycle. B19 publishes
+// them to the communication layer; this snapshot has no control authority.
+struct MeasurementSnapshot {
+    double speed_rpm = 0.0;
+    bool speed_valid = false;
+    double reference_rpm = 0.0;
+    double duty = 0.0;
+    double bus_voltage_v = 0.0;
+    bool bus_valid = false;
+    double current_a = 0.0;
+    bool current_valid = false;
+    double motor_temperature_c = 0.0;
+    bool motor_temperature_valid = false;
+    double power_temperature_c = 0.0;
+    bool power_temperature_valid = false;
+};
+
 struct SupervisionSensorConfig {
     int bus_voltage_channel = 0;
     double bus_voltage_scale = 1.0;
@@ -196,6 +213,9 @@ public:
     [[nodiscard]] const motion::SpeedMeasurement& measurement() const noexcept {
         return motion_.measurement();
     }
+    [[nodiscard]] const MeasurementSnapshot& measurements() const noexcept {
+        return measurements_;
+    }
     [[nodiscard]] const motion::SpeedLoopOutput& output() const noexcept {
         return motion_.output();
     }
@@ -349,6 +369,22 @@ private:
         inputs.power_enabled_feedback =
             readback == drivers::DriverError::None && enable_high;
         inputs.external_stop_request = external_stop_request_;
+
+        measurements_.speed_rpm = inputs.speed_rpm;
+        measurements_.speed_valid = inputs.speed_valid;
+        measurements_.reference_rpm = inputs.reference_rpm;
+        measurements_.duty = duty;
+        measurements_.bus_voltage_v = inputs.bus_voltage_v;
+        measurements_.bus_valid = inputs.bus_valid;
+        measurements_.current_a = inputs.current_a;
+        measurements_.current_valid = inputs.current_valid;
+        measurements_.motor_temperature_c = inputs.motor_temperature_c;
+        measurements_.motor_temperature_valid =
+            inputs.motor_temperature_valid;
+        measurements_.power_temperature_c = inputs.power_temperature_c;
+        measurements_.power_temperature_valid =
+            inputs.power_temperature_valid;
+
         start_sampling();
         return inputs;
     }
@@ -390,6 +426,7 @@ private:
     protection::SensorHealthMonitor health_;
     hal::TimeNs period_ns_;
     protection::ProtectionOutput status_{};
+    MeasurementSnapshot measurements_{};
 
     bool initialized_ = false;
     hal::TimeNs last_update_ns_ = 0;

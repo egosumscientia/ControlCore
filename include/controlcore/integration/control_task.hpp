@@ -139,6 +139,9 @@ public:
         const noexcept {
         return supervised_.health();
     }
+    [[nodiscard]] const MeasurementSnapshot& measurements() const noexcept {
+        return supervised_.measurements();
+    }
     [[nodiscard]] const state::StateMachine& state_machine() const noexcept {
         return state_;
     }

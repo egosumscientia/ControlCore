@@ -3,8 +3,8 @@
 **Plataforma modular de control y supervisión industrial**
 
 **Empresa:** makeAutomatic  
-**Estado:** Ingeniería; B1–B5 documentados, B6–B16 implementados; Fase II completada y Fase III en curso<br>
-**Versión de documentación:** 0.11
+**Estado:** Ingeniería; B1–B5 documentados, B6–B19 implementados; Fase II completada y Fase III en curso<br>
+**Versión de documentación:** 0.12
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 
 ---
@@ -144,7 +144,7 @@ Las decisiones no documentadas no deberán considerarse automáticamente aprobad
 
 ## 9. Estado actual
 
-**Fase:** Ingeniería de requisitos, arquitectura, diseño técnico y seguridad; Fase II completada en simulación (B6–B12) y Fase III en curso con B13–B16.
+**Fase:** Ingeniería de requisitos, arquitectura, diseño técnico y seguridad; Fase II completada en simulación (B6–B12) y Fase III en curso con B13–B19.
 
 En esta etapa:
 
@@ -152,7 +152,7 @@ En esta etapa:
 - Hay 13 requisitos aprobados y 26 candidatos; no existe línea base de requisitos concretos.
 - La arquitectura de referencia está propuesta y sus decisiones ADR-001 a ADR-008 están aprobadas.
 - El diseño técnico, la escala de riesgos y la estrategia de validación están aprobados.
-- B6, B7, B8, B9, B10, B11, B12, B13, B14, B15 y B16 están implementados y probados en simulación; la Fase II está completada y la Fase III en curso con núcleo/HAL, regulación, protección y estados/comandos; no hay validación física ni autorización de energización.
+- B6, B7, B8, B9, B10, B11, B12, B13, B14, B15, B16, B17, B18 y B19 están implementados y probados en simulación; la Fase II está completada y la Fase III en curso con núcleo/HAL, regulación, protección, estados/comandos, configuración, diagnóstico y comunicaciones; no hay validación física ni autorización de energización.
 - Las especificaciones técnicas se desarrollan mediante rondas de decisiones documentadas.
 
 El estado actualizado debe consultarse en `docs/07-roadmap/plan-maestro.md`.

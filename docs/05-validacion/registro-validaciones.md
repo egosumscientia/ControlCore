@@ -1,10 +1,10 @@
 # Registro de validaciones — ControlCore
 
-**Versión:** 0.10 · **Estado:** Evidencia de simulación B8–B10, B15–B18 y PostgreSQL 18.7 real aislado; sin validación física · **Fase:** B18 · **Fecha:** 2026-12-06
+**Versión:** 0.11 · **Estado:** Evidencia de simulación B8–B10, B15–B19 y PostgreSQL 18.7 real aislado; sin validación física · **Fase:** B19 · **Fecha:** 2026-12-06
 
 ## 1. Estado
 
-No se ha ejecutado ninguna validación física. B6–B18 disponen de pruebas de simulación reproducibles y B17/B18 de integración PostgreSQL real aislada. No existe banco físico autorizado ni declaración de aptitud industrial.
+No se ha ejecutado ninguna validación física. B6–B19 disponen de pruebas de simulación reproducibles y B17/B18 de integración PostgreSQL real aislada. No existe banco físico autorizado ni declaración de aptitud industrial.
 
 ## 2. Formato
 
@@ -21,6 +21,7 @@ No se ha ejecutado ninguna validación física. B6–B18 disponen de pruebas de 
 | T-B16-001 | 2026-12-06 | Unitaria e integración con HAL simulado | RF-001–RF-004, RF-022; SR-001–SR-004 | Superado: 12 casos, 133 comprobaciones, 0 fallos; estados, comandos, habilitación efectiva, atascada baja/alta, prioridad B15 y reset condicionado; suite B6–B16 154 casos, 1563 comprobaciones | `tests/test_state.cpp`; `make test`; `docs/04-modulos/estados-comandos-B16.md` |
 | T-B17-001 | 2026-12-06 | Unitaria, integración B13–B16 y persistencia simulada | RF-023–RF-026; RNF-002–RNF-004 | Superado: 17 casos, 178 comprobaciones, 0 fallos; SHA-256, doble ranura, recuperación y escritura parcial, matriz C1/C2/C3, roles, auditoría anual, reversión, degradación central y adaptador PostgreSQL simulado; suite completa sin regresiones | `tests/test_config.cpp`; `make test`; `docs/04-modulos/configuracion-B17.md` |
 | T-B18-001 | 2026-12-06 | Unitaria e integración B13–B17 | RF-027; RNF-003 | Superado: 4 casos, 85 comprobaciones, 0 fallos; eventos, fallas, alarmas, transiciones, retención, integridad, acceso, reconocimiento sin anulación de protecciones e indisponibilidad/reconexión | `tests/test_diagnostics.cpp`; `make test`; `docs/04-modulos/diagnostico-B18.md` |
+| T-B19-001 | 2026-12-06 | Unitaria, integración virtual y reutilización B12 | RF-014; SR-007; SS-06; RF-002; RF-023–RF-027 | Superado: 15 casos, 127 comprobaciones, 0 fallos; integridad de mensajes, pérdida, inválidos, duplicados, obsoletos, fuera de secuencia, reconexión y resincronización, comandos B16, configuración B17, alarmas B18, respuesta segura sin reanudación y Modbus RTU con escenarios B12 | `tests/test_communication.cpp`; `make test`; `docs/04-modulos/comunicaciones-B19.md` |
 | T-PG-001 | 2026-12-06 | Integración PostgreSQL real aislada | RF-023–RF-027; RNF-002–RNF-004 | Superado: 42 comprobaciones en PostgreSQL 18.7; migraciones 1/2, transacciones y rollback, append-only, configuración/auditoría/eventos/alarmas, desconexión y reconexión idempotente | `tests/test_postgres.cpp`; `tests/run_postgres_test.sh`; `make test-postgres` |
 
 ## 4. Reglas
@@ -39,3 +40,4 @@ Toda falla se registra y gestiona. Sin evidencia no hay prueba superada. La simu
 - 0.8 — 2026-12-06 — B15 diagnóstico y B16: frescura, coherencia y plausibilidad; estados y comandos; habilitación efectiva y atascada baja/alta; B15 19 casos y 330 comprobaciones; B16 12 casos y 133 comprobaciones; sin validación física ni aceptación de riesgos.
 - 0.9 — 2026-12-06 — B17: configuración, persistencia, recuperación, criticidad, acceso y auditoría en simulación; 17 casos y 178 comprobaciones; sin PostgreSQL real ni validación física.
 - 0.10 — 2026-12-06 — B18 y PostgreSQL real: eventos, fallas, alarmas, retención e integridad; integración B13–B17; PostgreSQL 18.7 aislado con migraciones, transacciones, append-only y reconexión; 4 casos/85 comprobaciones de núcleo y 42 comprobaciones de integración; sin validación física.
+- 0.11 — 2026-12-06 — B19: comunicaciones e integración industrial; integridad de mensajes, supervisión de enlace, pérdida, duplicados, obsoletos, fuera de secuencia, reconexión y resincronización, comandos B16, configuración B17, alarmas B18, respuesta segura sin reanudación y Modbus RTU con escenarios B12; 15 casos y 127 comprobaciones; sin validación física.
