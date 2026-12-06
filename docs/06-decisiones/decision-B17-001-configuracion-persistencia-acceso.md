@@ -20,9 +20,9 @@ RF-023–RF-026 y RNF-002–RNF-004 exigen configuración validada y versionada,
 
 ## 3. Consecuencias
 
-- `tests/test_config.cpp`: 17 casos y 178 comprobaciones, 0 fallos. `make test` conserva B6–B16 sin regresiones.
+- `tests/test_config.cpp`: 17 casos y 178 comprobaciones, 0 fallos. `make test` conserva B6–B16 sin regresiones. B18 completa la verificación PostgreSQL real (18.7 aislado, 42 comprobaciones).
 - Se cubren RF-023–RF-026 y RNF-002–RNF-004 en simulación. Persisten la validación física del almacenamiento (B22), la autenticación de API (B20) y la ejecución contra PostgreSQL real.
-- No se seleccionó versión de PostgreSQL ni se ejecutó una instancia real; el adaptador se verificó con una sesión simulada.
+- B18 fija PostgreSQL 18.7 y verifica el adaptador contra una instancia real aislada; el despliegue de producción sigue pendiente.
 - Sin B18–B38, hardware, validación física, PL/SIL, evaluación o aceptación de riesgos. No se declara aptitud industrial.
 
 ## 4. Referencias

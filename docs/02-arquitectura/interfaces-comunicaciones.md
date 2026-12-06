@@ -37,7 +37,7 @@ Holding (0x03/0x06/0x10): 0 comando; 1 referencia rpm; 2 aceleración rpm/s; 3 d
 
 ## 5. Persistencia
 
-PostgreSQL central: `config_version`, `config_audit`, `event_log`, `test_run`; SHA-256 canónico; migración versionada; auditoría append-only. Retención propuesta: eventos 90 días; fallas y auditoría 1 año. La configuración vigente se guarda en dos ranuras del controlador con escritura atómica; PostgreSQL conserva versiones, auditoría y evidencia, y no está en el camino de control.
+PostgreSQL central 18.7 (verificado en B18): `config_version`, `config_audit`, `event_log`, `alarm_state`, `test_run`; SHA-256 canónico; migraciones 1/2; auditoría y eventos append-only. Retención: eventos operativos 90 días; fallas, alarmas y auditoría 1 año. La configuración vigente se guarda en dos ranuras del controlador con escritura atómica; PostgreSQL conserva versiones, auditoría y evidencia, y no está en el camino de control.
 
 ## 6. Pendientes
 

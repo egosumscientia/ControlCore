@@ -151,7 +151,7 @@ Configuración: SHA-256; dos ranuras en almacenamiento no volátil del controlad
 
 Registro: identificador, tiempo, tipo, severidad, origen, código, contexto, correlación e integridad. Retención aprobada: operativos 90 días; fallas y auditoría 1 año.
 
-Persistencia central en PostgreSQL (P-B35-19), propiedad de la API. El núcleo no la usa: sin base de datos opera con la configuración validada y se impide aplicar cambios; la versión vigente reside en las ranuras del controlador.
+Persistencia central en PostgreSQL 18.7 (P-B35-19), propiedad de la API. El núcleo no la usa: sin base de datos opera con la configuración validada y se impide aplicar cambios; la versión vigente reside en las ranuras del controlador. B18 verificó el esquema, las transacciones, la auditoría/eventos append-only y la reconexión sobre una instancia real aislada.
 
 ## 7. Fallas
 

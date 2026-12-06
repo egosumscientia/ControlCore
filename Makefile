@@ -2,10 +2,12 @@ CXX ?= clang++
 CXXFLAGS ?= -std=c++20 -O2 -Wall -Wextra -Wpedantic
 CPPFLAGS ?= -Iinclude
 HEADERS := $(shell find include -name '*.hpp')
+PG_INCLUDEDIR := $(shell pg_config --includedir 2>/dev/null)
+PG_LIBDIR := $(shell pg_config --libdir 2>/dev/null)
 
-.PHONY: all test clean
+.PHONY: all test test-postgres clean
 
-all: build/test_simulation build/test_motors build/test_power build/test_emulation build/test_peripherals build/test_drivers build/test_scenarios build/test_core build/test_motion build/test_protection build/test_state build/test_config
+all: build/test_simulation build/test_motors build/test_power build/test_emulation build/test_peripherals build/test_drivers build/test_scenarios build/test_core build/test_motion build/test_protection build/test_state build/test_config build/test_diagnostics
 
 build/test_simulation: tests/test_simulation.cpp $(HEADERS)
 	@mkdir -p build
@@ -51,9 +53,20 @@ build/test_state: tests/test_state.cpp $(HEADERS)
 	@mkdir -p build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< -o $@
 
-build/test_config: tests/test_config.cpp $(HEADERS)
+build/test_config: tests/test_config.cpp $(HEADERS) tests/support/control_rig.hpp
 	@mkdir -p build
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< -o $@
+	$(CXX) $(CPPFLAGS) -Itests $(CXXFLAGS) $< -o $@
+
+build/test_diagnostics: tests/test_diagnostics.cpp $(HEADERS) tests/support/control_rig.hpp
+	@mkdir -p build
+	$(CXX) $(CPPFLAGS) -Itests $(CXXFLAGS) $< -o $@
+
+build/test_postgres: tests/test_postgres.cpp $(HEADERS) tests/support/libpq_session.hpp
+	@mkdir -p build
+	$(CXX) $(CPPFLAGS) -Itests -I$(PG_INCLUDEDIR) $(CXXFLAGS) $< -o $@ -L$(PG_LIBDIR) -lpq
+
+test-postgres: build/test_postgres
+	./tests/run_postgres_test.sh
 
 test: all
 	./build/test_simulation
@@ -68,6 +81,8 @@ test: all
 	./build/test_protection
 	./build/test_state
 	./build/test_config
+	./build/test_diagnostics
+	@if command -v pg_config >/dev/null 2>&1; then $(MAKE) test-postgres; else echo "test-postgres skipped: pg_config not found"; fi
 
 clean:
 	rm -rf build

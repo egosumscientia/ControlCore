@@ -2,7 +2,7 @@
 
 **Bloque:** B17 · **Fecha:** 2026-12-06 · **Estado:** Implementado y verificado en simulación; sujeto a aprobación formal del responsable.
 **Decisiones:** DEC-B17-001; P-B35-14 a P-B35-16; P-B35-19.
-**Límites:** Configuración, almacenamiento, acceso y auditoría sobre B13–B16. Sin B18–B38, hardware, PostgreSQL real, validación física, PL/SIL ni aceptación de riesgos.
+**Límites:** Configuración, almacenamiento, acceso y auditoría sobre B13–B16. Verificación PostgreSQL real completada en B18. Sin B19–B38, hardware, validación física, PL/SIL ni aceptación de riesgos.
 
 ## 1. Alcance
 
@@ -17,7 +17,7 @@ B17 implementa RF-023–RF-026 y RNF-002–RNF-004:
 - frontera de persistencia central PostgreSQL propiedad de la API, sin dependencia del núcleo;
 - bloqueo de cambios ante indisponibilidad central, conservando la operación con la configuración validada.
 
-No implementa autenticación de red, API REST/WS, comunicaciones, diagnóstico de eventos, interfaz gráfica ni almacenamiento físico. Esos límites pertenecen a B18–B22.
+No implementa autenticación de red, API REST/WS, comunicaciones, diagnóstico de eventos, interfaz gráfica ni almacenamiento físico. Esos límites pertenecen a B18–B22. La ejecución contra PostgreSQL real se completó en B18 (18.7, instancia aislada).
 
 ## 2. Matriz de parámetros
 
@@ -105,14 +105,14 @@ Si el repositorio no está disponible, `ConfigurationManager` rechaza todo cambi
 - transacciones y esquema PostgreSQL sobre sesión simulada;
 - integración real con B13–B16: habilitación bloqueada sin configuración y parámetros aplicados en caliente.
 
-La suite completa `make test` conserva B6–B16 sin regresiones.
+La suite completa `make test` conserva B6–B16 sin regresiones. La verificación real de PostgreSQL se completó en B18 con 42 comprobaciones adicionales.
 
 ## 10. Limitaciones
 
-- No se ejecutó PostgreSQL real ni se seleccionó su versión; el adaptador se verificó con una sesión simulada. El despliegue pertenece a la API/B20.
+- La verificación PostgreSQL real se completó en B18 sobre 18.7 aislado; el despliegue de producción y el respaldo operativo pertenecen a la API/B20.
 - El almacenamiento físico, su resistencia a cortes y su vida útil pertenecen a B22/B24.
 - La autenticación se modela como identidad, rol y expiración de sesión; credenciales, tokens y bloqueo por intentos corresponden a la API (P-B35-16/B20).
-- No se implementan B18–B38, hardware ni validación física.
+- No se implementan B19–B38, hardware ni validación física.
 - La evidencia es de simulación; no declara conformidad industrial, PL/SIL ni aptitud para uso industrial.
 
 ## 11. Trazabilidad
@@ -130,3 +130,4 @@ La suite completa `make test` conserva B6–B16 sin regresiones.
 ## 12. Historial
 
 - 1.0 — 2026-12-06 — Implementación B17: configuración versionada, doble ranura, SHA-256, criticidad, acceso por roles, auditoría append-only, frontera PostgreSQL, integración B13–B16 y 17 casos/178 comprobaciones.
+- 1.1 — 2026-12-06 — B18 completa la verificación PostgreSQL real (18.7 aislado, 42 comprobaciones).

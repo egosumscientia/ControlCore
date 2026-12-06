@@ -5,6 +5,7 @@
 #include "controlcore/config/manager.hpp"
 #include "controlcore/config/storage.hpp"
 #include "controlcore/integration/configuration_task.hpp"
+#include "support/control_rig.hpp"
 
 #include <cmath>
 #include <cstdint>
@@ -131,137 +132,7 @@ public:
     std::vector<std::string> last_parameters;
 };
 
-// Minimal HAL doubles for the B13-B16 integration test.
-class FakePwm final : public drivers::PwmOutput {
-public:
-    drivers::DriverError set_duty_permille(std::uint16_t duty) override {
-        duty_permille = duty;
-        return drivers::DriverError::None;
-    }
-    drivers::DriverError set_enabled(bool value) override {
-        enabled = value;
-        return drivers::DriverError::None;
-    }
-    [[nodiscard]] drivers::DriverError status() const override {
-        return drivers::DriverError::None;
-    }
-    std::uint16_t duty_permille = 500;
-    bool enabled = false;
-};
-
-class FakeLine final : public drivers::DigitalLine {
-public:
-    explicit FakeLine(bool initial) : value(initial) {}
-    drivers::DriverError write(bool high) override {
-        value = high;
-        return drivers::DriverError::None;
-    }
-    drivers::DriverError read(bool& high) override {
-        high = value;
-        return drivers::DriverError::None;
-    }
-    bool value;
-};
-
-class FakeActuation final : public hal::Actuation {
-public:
-    FakeActuation() : enable(false), fault(false) {}
-    drivers::PwmOutput& pwm() override { return pwm_output; }
-    drivers::DigitalLine& enable_line() override { return enable; }
-    drivers::DigitalLine& fault_line() override { return fault; }
-    FakePwm pwm_output;
-    FakeLine enable;
-    FakeLine fault;
-};
-
-class FakeAnalog final : public hal::AnalogInput {
-public:
-    drivers::DriverError start_conversion(int) override {
-        return drivers::DriverError::None;
-    }
-    drivers::DriverError read(int channel, hal::AnalogSample& sample) override {
-        sample = hal::AnalogSample{};
-        sample.valid = true;
-        switch (channel) {
-            case 0: sample.voltage = 24.0; break;
-            case 1: sample.voltage = 2.0; break;
-            case 2: sample.voltage = 25.0; break;
-            case 3: sample.voltage = 35.0; break;
-            default: sample.valid = false; break;
-        }
-        return drivers::DriverError::None;
-    }
-};
-
-class FakeEncoder final : public hal::EncoderInput {
-public:
-    drivers::DriverError read(hal::EncoderSample& sample) override {
-        sample = hal::EncoderSample{};
-        sample.count = count;
-        sample.delta = count - last_count;
-        last_count = count;
-        sample.direction = sample.delta > 0 ? 1 : (sample.delta < 0 ? -1 : 0);
-        sample.valid = true;
-        return drivers::DriverError::None;
-    }
-    void advance(double dt_s) {
-        time_s += dt_s;
-        count = static_cast<std::int32_t>(
-            std::llround(20.0 / 60.0 * 4000.0 * time_s));
-    }
-    double time_s = 0.0;
-    std::int32_t count = 0;
-    std::int32_t last_count = 0;
-};
-
-integration::SupervisionSensorConfig sensor_config() {
-    integration::SupervisionSensorConfig sensors;
-    sensors.bus_voltage_channel = 0;
-    sensors.current_channel = 1;
-    sensors.motor_temperature_channel = 2;
-    sensors.power_temperature_channel = 3;
-    return sensors;
-}
-
-protection::SensorHealthConfig health_config() {
-    protection::SensorHealthConfig health;
-    health.enable_current_coherence = false;
-    return health;
-}
-
-struct ControlRig {
-    ControlRig()
-        : task(encoder, actuation, analog, motion::SpeedLoopConfig{},
-               motion::MtConfig{}, {}, sensor_config(), health_config(), {},
-               1'000'000) {}
-
-    void step(int milliseconds) {
-        for (int i = 0; i < milliseconds; ++i) {
-            encoder.advance(0.001);
-            now += 1'000'000;
-            (void)task.update(now);
-        }
-    }
-
-    state::CommandOutcome submit(state::CommandType type,
-                                 std::uint32_t sequence,
-                                 double reference_rpm = 0.0) {
-        state::Command command;
-        command.type = type;
-        command.source = state::CommandSource::Local;
-        command.authorized = true;
-        command.sequence = sequence;
-        command.timestamp_ns = now;
-        command.reference_rpm = reference_rpm;
-        return task.submit_command(command, now);
-    }
-
-    FakeEncoder encoder;
-    FakeActuation actuation;
-    FakeAnalog analog;
-    integration::ControlTask task;
-    state::TimeNs now = 0;
-};
+using controlcore_test::ControlRig;
 
 config::ChangeRequest change_request(config::ParameterId parameter,
                                      double value, config::Role role,

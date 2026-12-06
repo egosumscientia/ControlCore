@@ -27,7 +27,13 @@ target_compile_options(test_peripherals PRIVATE -Wall -Wextra -Wpedantic)
 
 add_executable(test_config tests/test_config.cpp)
 target_link_libraries(test_config PRIVATE controlcore_sim)
+target_include_directories(test_config PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 target_compile_options(test_config PRIVATE -Wall -Wextra -Wpedantic)
+
+add_executable(test_diagnostics tests/test_diagnostics.cpp)
+target_link_libraries(test_diagnostics PRIVATE controlcore_sim)
+target_include_directories(test_diagnostics PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+target_compile_options(test_diagnostics PRIVATE -Wall -Wextra -Wpedantic)
 
 enable_testing()
 add_test(NAME b6_simulation COMMAND test_simulation)
@@ -36,3 +42,4 @@ add_test(NAME b8_power COMMAND test_power)
 add_test(NAME b9_emulation COMMAND test_emulation)
 add_test(NAME b10_peripherals COMMAND test_peripherals)
 add_test(NAME b17_config COMMAND test_config)
+add_test(NAME b18_diagnostics COMMAND test_diagnostics)

@@ -1,29 +1,18 @@
 #pragma once
 
+#include "controlcore/api/postgres_schema.hpp"
+#include "controlcore/api/postgres_session.hpp"
 #include "controlcore/config/central.hpp"
 
 #include <cstdint>
 #include <iomanip>
 #include <locale>
+#include <cstddef>
 #include <sstream>
 #include <string>
 #include <vector>
 
 namespace controlcore::api {
-
-// API-owned PostgreSQL session. The production API supplies a libpq/psycopg
-// implementation; the core never includes or links a database client.
-class PostgresSession {
-public:
-    virtual ~PostgresSession() = default;
-    [[nodiscard]] virtual bool ping() = 0;
-    virtual bool begin() = 0;
-    virtual bool execute(const std::string& sql,
-                         const std::vector<std::string>& parameters) = 0;
-    virtual bool commit() = 0;
-    virtual void rollback() = 0;
-    virtual bool query_latest_configuration(std::string& payload) = 0;
-};
 
 // P-B35-19 repository. Configuration mirrors and audit rows are written in a
 // single transaction; a failed transaction leaves the controller slots as the
@@ -81,7 +70,9 @@ public:
         return config::Configuration::parse_frame(frame, output, error);
     }
 
-    [[nodiscard]] static const char* schema_sql() noexcept { return kSchema; }
+    [[nodiscard]] static const char* schema_sql() noexcept {
+        return postgres_schema_sql();
+    }
 
 private:
     static std::string number(double value) {
@@ -136,72 +127,6 @@ private:
         "$14::bigint, $15::bigint, $16::char(64), $17::smallint, "
         "$18::smallint, $19::smallint, $20::text, $21::char(64), "
         "$22::char(64))";
-
-    static constexpr const char* kSchema =
-        "CREATE TABLE IF NOT EXISTS schema_migration ("
-        " version integer PRIMARY KEY,"
-        " applied_at timestamptz NOT NULL DEFAULT now());"
-        "INSERT INTO schema_migration (version) VALUES (1)"
-        " ON CONFLICT (version) DO NOTHING;"
-        "CREATE TABLE IF NOT EXISTS config_version ("
-        " version bigint PRIMARY KEY,"
-        " schema_version integer NOT NULL,"
-        " created_ns bigint NOT NULL,"
-        " sha256 char(64) NOT NULL,"
-        " payload text NOT NULL,"
-        " recorded_at timestamptz NOT NULL DEFAULT now());"
-        "CREATE TABLE IF NOT EXISTS config_audit ("
-        " sequence bigint PRIMARY KEY,"
-        " kind smallint NOT NULL,"
-        " occurred_ns bigint NOT NULL,"
-        " change_id bigint NOT NULL,"
-        " actor text NOT NULL,"
-        " role smallint NOT NULL,"
-        " authorization_id text NOT NULL,"
-        " reason text NOT NULL,"
-        " parameter text NOT NULL,"
-        " criticality smallint NOT NULL,"
-        " has_values boolean NOT NULL,"
-        " previous_value double precision NOT NULL,"
-        " new_value double precision NOT NULL,"
-        " previous_version bigint NOT NULL,"
-        " new_version bigint NOT NULL,"
-        " config_sha256 char(64) NOT NULL,"
-        " validation smallint NOT NULL,"
-        " application smallint NOT NULL,"
-        " result smallint NOT NULL,"
-        " rejection text NOT NULL,"
-        " previous_hash char(64) NOT NULL,"
-        " entry_hash char(64) NOT NULL,"
-        " recorded_at timestamptz NOT NULL DEFAULT now());"
-        "CREATE INDEX IF NOT EXISTS config_audit_time_idx"
-        " ON config_audit (occurred_ns);"
-        "CREATE TABLE IF NOT EXISTS event_log ("
-        " id bigserial PRIMARY KEY,"
-        " occurred_ns bigint NOT NULL,"
-        " severity smallint NOT NULL,"
-        " kind text NOT NULL,"
-        " source text NOT NULL,"
-        " code text NOT NULL,"
-        " context text NOT NULL,"
-        " correlation text NOT NULL);"
-        "CREATE TABLE IF NOT EXISTS test_run ("
-        " id bigserial PRIMARY KEY,"
-        " started_ns bigint NOT NULL,"
-        " finished_ns bigint NOT NULL,"
-        " scenario text NOT NULL,"
-        " configuration_sha256 char(64) NOT NULL,"
-        " result text NOT NULL,"
-        " evidence_sha256 char(64) NOT NULL);"
-        "CREATE OR REPLACE FUNCTION controlcore_reject_audit_mutation()"
-        " RETURNS trigger AS $$ BEGIN"
-        " RAISE EXCEPTION 'config_audit is append-only';"
-        " END; $$ LANGUAGE plpgsql;"
-        "DROP TRIGGER IF EXISTS config_audit_append_only ON config_audit;"
-        "CREATE TRIGGER config_audit_append_only"
-        " BEFORE UPDATE OR DELETE ON config_audit"
-        " FOR EACH ROW EXECUTE FUNCTION"
-        " controlcore_reject_audit_mutation();";
 
     PostgresSession& session_;
 };

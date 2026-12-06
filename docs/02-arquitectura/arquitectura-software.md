@@ -29,18 +29,19 @@ Roles: Operador; Técnico; Administrador técnico. Matriz: P-B35-15/16.
 
 ## 4. Persistencia y despliegue
 
-PostgreSQL local (versión y despliegue pendientes de la API); transacciones; esquema versionado con migraciones; auditoría append-only; consultas paginadas; respaldo documentado. B17 define el esquema `config_version`/`config_audit` y el adaptador de la API; el núcleo usa solo el puerto `CentralPersistence`. La configuración vigente reside en dos ranuras del controlador, no en la base: sin PostgreSQL el núcleo opera con la configuración validada, la API informa degradación y no se aplican cambios. macOS ARM64 y Debian ARM64/x86-64; configuración local; rutas relativas; versión y hash en telemetría.
+PostgreSQL local 18.7 (línea verificada en B18); transacciones; esquema versionado con migraciones 1/2; auditoría y eventos append-only; alarmas con estado persistido; consultas paginadas; respaldo documentado. B17/B18 definen el esquema `config_version`, `config_audit`, `event_log` y `alarm_state`, y los adaptadores de la API; el núcleo usa solo los puertos `CentralPersistence` y `DiagnosticsPersistence`. La configuración vigente reside en dos ranuras del controlador, no en la base: sin PostgreSQL el núcleo opera con la configuración validada, la API informa degradación y no se aplican cambios. macOS ARM64 y Debian ARM64/x86-64; configuración local; rutas relativas; versión y hash en telemetría.
 
 ## 5. Pruebas
 
-Unidad, contrato, integración, determinismo, UI y extremo a extremo; GoogleTest, pytest, Vitest y Playwright. Detalle en `docs/05-validacion/estrategia-pruebas.md`. B6–B17 disponen de pruebas de simulación; UI, extremo a extremo y validación física siguen pendientes.
+Unidad, contrato, integración, determinismo, UI y extremo a extremo; GoogleTest, pytest, Vitest y Playwright. Detalle en `docs/05-validacion/estrategia-pruebas.md`. B6–B18 disponen de pruebas de simulación; B17/B18 se verifican además contra PostgreSQL 18.7 real aislado. UI, extremo a extremo, despliegue de producción y validación física siguen pendientes.
 
 ## 6. Pendientes
 
-Integración por defecto, autenticación (P-B35-16), retención (P-B35-15), ejecución contra PostgreSQL real (P-B35-19), latencias (P-B35-18).
+Integración por defecto, autenticación (P-B35-16), política de retención de la API (P-B35-15), despliegue y respaldo de PostgreSQL de producción (P-B35-19), latencias (P-B35-18).
 
 ## 7. Historial
 
 - 0.1 — 2026-12-06 — B3.
 - 0.2 — 2026-12-06 — PostgreSQL; configuración en ranuras del controlador.
 - 0.3 — 2026-12-06 — B17: esquema y adaptador PostgreSQL de la API; puerto del núcleo; pruebas de simulación B6–B17.
+- 0.4 — 2026-12-06 — B18: eventos y alarmas, PostgreSQL 18.7 real aislado, migraciones 1/2 y reconexión; puertos de persistencia separados del núcleo.
