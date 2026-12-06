@@ -1,0 +1,431 @@
+"""Parametric industrial applications for B43.
+
+Applications describe load laws and operating envelopes over existing models.
+They do not duplicate physical simulation models, geometry or protection logic.
+All parameters are declared with unit, source and data class.
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import math
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+from engineering_contract import EngineeringError, SCHEMA_APPLICATION, canonical_json, now_iso, seal_document, verify_document
+
+MODEL_VERSION = "controlcore.application.model/1"
+KINDS = ("conveyor", "pump", "fan", "compressor", "hoist", "positioning", "winding", "multi_axis")
+SCHEMAS: dict[str, dict[str, str]] = {
+    "conveyor": {
+        "mass_kg": "kg", "belt_speed_m_s": "m/s", "friction_coefficient": "1",
+        "incline_deg": "deg", "pulley_radius_m": "m", "gear_ratio": "1",
+        "gear_efficiency": "1",
+    },
+    "pump": {
+        "flow_m3_s": "m3/s", "head_m": "m", "density_kg_m3": "kg/m3",
+        "efficiency": "1", "static_head_m": "m", "rated_speed_rad_s": "rad/s",
+    },
+    "fan": {
+        "flow_m3_s": "m3/s", "pressure_pa": "Pa", "density_kg_m3": "kg/m3",
+        "efficiency": "1", "rated_speed_rad_s": "rad/s",
+    },
+    "compressor": {
+        "flow_m3_s": "m3/s", "suction_pressure_pa": "Pa", "discharge_pressure_pa": "Pa",
+        "efficiency": "1", "rated_speed_rad_s": "rad/s",
+    },
+    "hoist": {
+        "mass_kg": "kg", "gravity_m_s2": "m/s2", "radius_m": "m",
+        "counterweight_kg": "kg", "brake_torque_nm": "N*m", "speed_m_s": "m/s",
+    },
+    "positioning": {
+        "mass_kg": "kg", "inertia_kg_m2": "kg*m2", "stroke_m": "m",
+        "acceleration_m_s2": "m/s2", "deceleration_m_s2": "m/s2",
+        "dwell_s": "s", "precision_m": "m", "friction_nm": "N*m",
+    },
+    "winding": {
+        "tension_n": "N", "radius_min_m": "m", "radius_max_m": "m",
+        "width_m": "m", "line_speed_m_s": "m/s", "inertia_kg_m2": "kg*m2",
+        "taper": "1",
+    },
+    "multi_axis": {
+        "sync_tolerance_rad": "rad", "coupling_stiffness_nm_rad": "N*m/rad",
+        "max_speed_rad_s": "rad/s",
+    },
+}
+LAWS = {
+    "conveyor": "constant_plus_gravity",
+    "pump": "affinity_law",
+    "fan": "affinity_law",
+    "compressor": "declared_pressure_flow",
+    "hoist": "gravity",
+    "positioning": "motion_profile",
+    "winding": "variable_radius_tension",
+    "multi_axis": "coordinated_axes",
+}
+ENVELOPE_KEYS = {"max_speed_rad_s": "rad/s", "max_torque_nm": "N*m", "max_power_w": "W", "max_acceleration_rad_s2": "rad/s2"}
+
+
+def _error(code: str, message: str, path: str = "") -> None:
+    raise EngineeringError(code, message, path=path)
+
+
+def _text(value: Any, path: str) -> str:
+    if not isinstance(value, str) or not value:
+        _error("APPLICATION_PARAMETER_INVALID", "Texto requerido", path)
+    return value
+
+
+def _decimal(value: Any, path: str) -> Decimal:
+    if not isinstance(value, str):
+        _error("APPLICATION_PARAMETER_INVALID", "Cadena decimal requerida", path)
+    try:
+        result = Decimal(value)
+    except InvalidOperation as error:
+        raise EngineeringError("APPLICATION_PARAMETER_INVALID", "Decimal inválido", path=path) from error
+    if not result.is_finite():
+        _error("APPLICATION_PARAMETER_INVALID", "Decimal no finito", path)
+    return result
+
+
+def _number(obj: Any, path: str, expected_unit: str | None = None) -> Decimal:
+    if not isinstance(obj, dict):
+        _error("APPLICATION_PARAMETER_INVALID", "Objeto de valor requerido", path)
+    if not obj.get("unit"):
+        _error("APPLICATION_PARAMETER_INVALID", "Unidad requerida", path)
+    if expected_unit and obj["unit"] != expected_unit:
+        _error("APPLICATION_PARAMETER_INVALID", f"Unidad esperada {expected_unit}", f"{path}/unit")
+    if not obj.get("source_ref"):
+        _error("APPLICATION_PARAMETER_INVALID", "Fuente requerida", f"{path}/source_ref")
+    if obj.get("data_class") not in {"declarado", "calculado", "simulado", "estimado", "medido", "seleccionado"}:
+        _error("APPLICATION_PARAMETER_INVALID", "Clase de dato inválida", f"{path}/data_class")
+    return _decimal(obj.get("value"), f"{path}/value")
+
+
+def _fmt(value: Decimal, places: int = 6) -> str:
+    text = format(value.quantize(Decimal(1).scaleb(-places)), "f")
+    return text.rstrip("0").rstrip(".") if "." in text else (text or "0")
+
+
+def _result(value: Decimal, unit: str, *, validity: str = "nominal") -> dict[str, Any]:
+    return {"value": _fmt(value), "unit": unit, "data_class": "calculado", "validity": validity}
+
+
+def validate_application(document: dict[str, Any], *, project: dict[str, Any] | None = None, validate_integrity: bool = True) -> None:
+    if not isinstance(document, dict) or document.get("schema_version") != SCHEMA_APPLICATION:
+        _error("APPLICATION_SCHEMA_UNSUPPORTED", "Contrato de aplicación no admitido", "/schema_version")
+    if validate_integrity:
+        for key in ("record_id", "revision", "status", "created_by", "created_at", "provenance"):
+            if key not in document:
+                _error("APPLICATION_SCHEMA_INVALID", f"Campo requerido: {key}", f"/{key}")
+        if not verify_document(document):
+            _error("APPLICATION_INTEGRITY_MISMATCH", "El hash de la aplicación no coincide", "/content_hash")
+    application = document.get("application")
+    if not isinstance(application, dict):
+        _error("APPLICATION_SCHEMA_INVALID", "Bloque application requerido", "/application")
+    kind = application.get("kind")
+    if kind not in KINDS:
+        _error("APPLICATION_KIND_UNSUPPORTED", "Tipo de aplicación no admitido", "/application/kind")
+    if application.get("application_id") != document.get("record_id"):
+        _error("APPLICATION_SCHEMA_INVALID", "application_id debe coincidir con record_id", "/application/application_id")
+    for key in ("project_id", "installation_id", "asset_id", "model_version", "status"):
+        _text(application.get(key), f"/application/{key}")
+    if application["model_version"] != f"controlcore.application.{kind}/1":
+        _error("APPLICATION_MODEL_UNSUPPORTED", "Versión de modelo no admitida", "/application/model_version")
+    if kind == "compressor" and application.get("compressor_type") not in {"reciprocating", "screw", "scroll", "centrifugal"}:
+        _error("APPLICATION_PARAMETER_INVALID", "Tipo funcional de compresor no declarado", "/application/compressor_type")
+    parameters = document.get("parameters")
+    if not isinstance(parameters, dict):
+        _error("APPLICATION_SCHEMA_INVALID", "parameters requerido", "/parameters")
+    for name, unit in SCHEMAS[kind].items():
+        if name not in parameters:
+            _error("APPLICATION_PARAMETER_INVALID", f"Parámetro requerido: {name}", f"/parameters/{name}")
+        _number(parameters[name], f"/parameters/{name}", unit)
+    ratio = Decimal(1)
+    if "gear_ratio" in parameters:
+        ratio = _number(parameters["gear_ratio"], "/parameters/gear_ratio", "1")
+        if ratio <= 0:
+            _error("APPLICATION_PARAMETER_INVALID", "Relación positiva requerida", "/parameters/gear_ratio")
+    if "gear_efficiency" in parameters:
+        efficiency = _number(parameters["gear_efficiency"], "/parameters/gear_efficiency", "1")
+        if not Decimal(0) < efficiency <= Decimal(1):
+            _error("APPLICATION_PARAMETER_INVALID", "Eficiencia fuera de (0,1]", "/parameters/gear_efficiency")
+    if "efficiency" in parameters:
+        efficiency = _number(parameters["efficiency"], "/parameters/efficiency", "1")
+        if not Decimal(0) < efficiency <= Decimal(1):
+            _error("APPLICATION_PARAMETER_INVALID", "Eficiencia fuera de (0,1]", "/parameters/efficiency")
+    if kind == "winding":
+        if _number(parameters["radius_min_m"], "/parameters/radius_min_m", "m") >= _number(parameters["radius_max_m"], "/parameters/radius_max_m", "m"):
+            _error("APPLICATION_PARAMETER_INVALID", "Rango de radio inválido", "/parameters/radius_max_m")
+    if kind == "multi_axis":
+        axes = application.get("axes")
+        if not isinstance(axes, list) or len(axes) < 2:
+            _error("APPLICATION_PARAMETER_INVALID", "Multieje requiere al menos dos ejes", "/application/axes")
+        for index, axis in enumerate(axes):
+            _text(axis.get("axis_id"), f"/application/axes/{index}/axis_id")
+            _number(axis.get("inertia_kg_m2"), f"/application/axes/{index}/inertia_kg_m2", "kg*m2")
+            _number(axis.get("max_speed_rad_s"), f"/application/axes/{index}/max_speed_rad_s", "rad/s")
+            _number(axis.get("max_torque_nm"), f"/application/axes/{index}/max_torque_nm", "N*m")
+    envelope = document.get("operating_envelope")
+    if not isinstance(envelope, dict):
+        _error("APPLICATION_SCHEMA_INVALID", "operating_envelope requerido", "/operating_envelope")
+    for key, unit in ENVELOPE_KEYS.items():
+        if key not in envelope:
+            _error("APPLICATION_PARAMETER_INVALID", f"Envolvente requiere {key}", f"/operating_envelope/{key}")
+        _number(envelope[key], f"/operating_envelope/{key}", unit)
+    binding = document.get("simulation_binding")
+    if not isinstance(binding, dict):
+        _error("APPLICATION_SCHEMA_INVALID", "simulation_binding requerido", "/simulation_binding")
+    if not isinstance(binding.get("model_ref"), dict) or not binding["model_ref"].get("id"):
+        _error("APPLICATION_MODEL_MISSING", "Vínculo de modelo ausente", "/simulation_binding/model_ref")
+    if not isinstance(binding.get("scenario_ref"), dict) or not binding["scenario_ref"].get("id"):
+        _error("APPLICATION_SCENARIO_MISSING", "Vínculo de escenario ausente", "/simulation_binding/scenario_ref")
+    if binding.get("data_mode") not in {"simulado", "fisico", "declarado"}:
+        _error("APPLICATION_PARAMETER_INVALID", "Modo de dato inválido", "/simulation_binding/data_mode")
+    if binding.get("data_mode") == "simulado" and not isinstance(binding.get("seed"), int):
+        _error("APPLICATION_PARAMETER_INVALID", "Escenario simulado sin semilla", "/simulation_binding/seed")
+    if binding.get("clock_domain") not in {"simulated", "real", "accelerated", "paused"}:
+        _error("APPLICATION_PARAMETER_INVALID", "Dominio de reloj inválido", "/simulation_binding/clock_domain")
+    constraints = document.get("constraints", {})
+    if not isinstance(constraints, dict):
+        _error("APPLICATION_SCHEMA_INVALID", "constraints debe ser objeto", "/constraints")
+    if project is not None:
+        if application["project_id"] != project.get("record_id"):
+            _error("APPLICATION_PROJECT_MISMATCH", "La aplicación no pertenece al proyecto", "/application/project_id")
+        if application["installation_id"] not in {item["installation_id"] for item in project.get("installations", [])}:
+            _error("APPLICATION_REFERENCE_MISSING", "Instalación inexistente", "/application/installation_id")
+        if application["asset_id"] not in {item["asset_id"] for item in project.get("assets", [])}:
+            _error("APPLICATION_REFERENCE_MISSING", "Equipo inexistente", "/application/asset_id")
+
+
+def _param(document: dict[str, Any], name: str) -> Decimal:
+    return _number(document["parameters"][name], f"/parameters/{name}")
+
+
+def _rated_speed(document: dict[str, Any]) -> Decimal:
+    kind = document["application"]["kind"]
+    if "rated_speed_rad_s" in document["parameters"]:
+        return _param(document, "rated_speed_rad_s")
+    if kind == "conveyor":
+        radius = _param(document, "pulley_radius_m")
+        return _param(document, "belt_speed_m_s") / radius if radius else Decimal(0)
+    if kind == "hoist":
+        radius = _param(document, "radius_m")
+        return _param(document, "speed_m_s") / radius if radius else Decimal(0)
+    if kind == "winding":
+        radius = (_param(document, "radius_min_m") + _param(document, "radius_max_m")) / 2
+        return _param(document, "line_speed_m_s") / radius if radius else Decimal(0)
+    return Decimal(0)
+
+
+def load_torque(document: dict[str, Any], speed_rad_s: Decimal) -> tuple[Decimal, Decimal, list[str]]:
+    kind = document["application"]["kind"]
+    warnings: list[str] = []
+    ratio = _param(document, "gear_ratio") if "gear_ratio" in document["parameters"] else Decimal(1)
+    efficiency = _param(document, "gear_efficiency") if "gear_efficiency" in document["parameters"] else Decimal(1)
+    if kind == "conveyor":
+        mass = _param(document, "mass_kg")
+        radius = _param(document, "pulley_radius_m")
+        friction = _param(document, "friction_coefficient")
+        angle = _param(document, "incline_deg") * Decimal(str(math.pi / 180.0))
+        gravity = Decimal("9.80665")
+        force = mass * gravity * (friction * Decimal(str(math.cos(float(angle)))) + Decimal(str(math.sin(float(angle)))))
+        torque = force * radius / (ratio * efficiency)
+        return torque, torque * speed_rad_s * ratio, warnings
+    if kind in {"pump", "fan"}:
+        rated = _param(document, "rated_speed_rad_s")
+        if rated <= 0:
+            _error("APPLICATION_PARAMETER_INVALID", "Velocidad nominal requerida", "/parameters/rated_speed_rad_s")
+        speed_ratio = speed_rad_s / rated
+        if kind == "pump":
+            flow = _param(document, "flow_m3_s") * speed_ratio
+            head = _param(document, "head_m") * speed_ratio * speed_ratio
+            hydraulic = _param(document, "density_kg_m3") * Decimal("9.80665") * flow * head
+        else:
+            flow = _param(document, "flow_m3_s") * speed_ratio
+            pressure = _param(document, "pressure_pa") * speed_ratio * speed_ratio
+            hydraulic = flow * pressure
+        efficiency_pump = _param(document, "efficiency")
+        power = hydraulic / efficiency_pump
+        torque = power / speed_rad_s if speed_rad_s else Decimal(0)
+        return torque, power, warnings
+    if kind == "compressor":
+        flow = _param(document, "flow_m3_s")
+        delta = _param(document, "discharge_pressure_pa") - _param(document, "suction_pressure_pa")
+        if delta < 0:
+            _error("APPLICATION_PARAMETER_INVALID", "Presión de descarga menor que aspiración", "/parameters/discharge_pressure_pa")
+        power = flow * delta / _param(document, "efficiency")
+        torque = power / speed_rad_s if speed_rad_s else Decimal(0)
+        return torque, power, warnings
+    if kind == "hoist":
+        mass = _param(document, "mass_kg") - _param(document, "counterweight_kg")
+        torque = mass * _param(document, "gravity_m_s2") * _param(document, "radius_m") / (ratio * efficiency)
+        return torque, torque * speed_rad_s * ratio, warnings
+    if kind == "positioning":
+        inertia = _param(document, "inertia_kg_m2")
+        acceleration = _param(document, "acceleration_m_s2")
+        torque = inertia * acceleration + _param(document, "friction_nm")
+        return torque, torque * speed_rad_s, warnings
+    if kind == "winding":
+        radius = max(_param(document, "radius_min_m"), min(_param(document, "radius_max_m"), _param(document, "radius_min_m")))
+        if speed_rad_s > 0:
+            radius = max(_param(document, "radius_min_m"), min(_param(document, "radius_max_m"), _param(document, "line_speed_m_s") / speed_rad_s))
+        torque = _param(document, "tension_n") * radius
+        return torque, torque * speed_rad_s, warnings
+    if kind == "multi_axis":
+        total_torque = Decimal(0)
+        total_power = Decimal(0)
+        for axis in document["application"]["axes"]:
+            torque = _number(axis["max_torque_nm"], "/axes/max_torque_nm")
+            total_torque += torque
+            total_power += torque * speed_rad_s
+        return total_torque, total_power, warnings
+    _error("APPLICATION_KIND_UNSUPPORTED", "Tipo sin ley de carga", "/application/kind")
+    return Decimal(0), Decimal(0), warnings
+
+
+def evaluate(document: dict[str, Any], speed_rad_s: Decimal | str | float) -> dict[str, Any]:
+    speed = speed_rad_s if isinstance(speed_rad_s, Decimal) else Decimal(str(speed_rad_s))
+    if speed < 0:
+        _error("APPLICATION_PARAMETER_INVALID", "Velocidad negativa fuera del modelo", "/speed_rad_s")
+    torque, power, warnings = load_torque(document, speed)
+    envelope = document["operating_envelope"]
+    max_speed = _number(envelope["max_speed_rad_s"], "/operating_envelope/max_speed_rad_s")
+    max_torque = _number(envelope["max_torque_nm"], "/operating_envelope/max_torque_nm")
+    max_power = _number(envelope["max_power_w"], "/operating_envelope/max_power_w")
+    validity = "nominal"
+    if speed > max_speed:
+        validity = "fuera_de_dominio"; warnings.append("velocidad fuera de envolvente")
+    if abs(torque) > max_torque:
+        validity = "fuera_de_dominio"; warnings.append("par fuera de envolvente")
+    if abs(power) > max_power:
+        validity = "fuera_de_dominio"; warnings.append("potencia fuera de envolvente")
+    return {
+        "speed_rad_s": _result(speed, "rad/s", validity=validity),
+        "load_torque_nm": _result(torque, "N*m", validity=validity),
+        "load_power_w": _result(power, "W", validity=validity),
+        "validity": {"domain": validity, "warnings": warnings},
+        "law": LAWS[document["application"]["kind"]],
+        "formula_ref": f"controlcore.application.load/{document['application']['kind']}@1",
+    }
+
+
+def simulate(document: dict[str, Any], *, speed_rad_s: str = "0", steps: int = 10000, dt_s: str = "0.0001", motor_torque_nm: str | None = None) -> dict[str, Any]:
+    """Deterministic first-order mechanical integration of the load model."""
+    if steps < 0 or steps > 1_000_000:
+        _error("APPLICATION_PARAMETER_INVALID", "Número de pasos fuera de rango", "/steps")
+    dt = Decimal(dt_s)
+    if dt <= 0:
+        _error("APPLICATION_PARAMETER_INVALID", "Paso temporal positivo requerido", "/dt_s")
+    speed = Decimal(speed_rad_s)
+    inertia = _param(document, "inertia_kg_m2") if "inertia_kg_m2" in document["parameters"] else (
+        _param(document, "mass_kg") * _param(document, "pulley_radius_m") ** 2 if "pulley_radius_m" in document["parameters"] else Decimal("0.001")
+    )
+    motor_torque = Decimal(motor_torque_nm) if motor_torque_nm is not None else Decimal(0)
+    peak_speed = speed
+    peak_torque = Decimal(0)
+    energy = Decimal(0)
+    for _ in range(steps):
+        torque, power, _warnings = load_torque(document, speed)
+        peak_torque = max(peak_torque, abs(torque))
+        energy += abs(power) * dt
+        speed += dt * (motor_torque - torque) / inertia
+        if speed < 0:
+            speed = Decimal(0)
+        peak_speed = max(peak_speed, speed)
+    digest = hashlib.sha256(canonical_json({
+        "steps": steps, "dt_s": _fmt(dt), "motor_torque_nm": _fmt(motor_torque),
+        "final_speed": _fmt(speed), "peak_speed": _fmt(peak_speed),
+        "peak_torque": _fmt(peak_torque), "energy": _fmt(energy),
+    }).encode()).hexdigest()
+    return {
+        "data_class": "simulado",
+        "steps": steps,
+        "dt_s": _fmt(dt),
+        "final_speed_rad_s": _fmt(speed),
+        "peak_speed_rad_s": _fmt(peak_speed),
+        "peak_load_torque_nm": _fmt(peak_torque),
+        "integrated_energy_j": _fmt(energy),
+        "trace_sha256": digest,
+        "validity": "nominal",
+    }
+
+
+def compute_load_model(document: dict[str, Any]) -> dict[str, Any]:
+    speed = _rated_speed(document)
+    operating = evaluate(document, speed)
+    kind = document["application"]["kind"]
+    coefficients: list[dict[str, Any]] = []
+    if kind == "conveyor":
+        torque = Decimal(operating["load_torque_nm"]["value"])
+        coefficients = [{"name": "constant_torque_nm", "value": _fmt(torque), "unit": "N*m", "data_class": "calculado"}]
+    elif kind in {"pump", "fan"}:
+        coefficients = [
+            {"name": "flow_exponent", "value": "1", "unit": "1", "data_class": "calculado"},
+            {"name": "pressure_exponent", "value": "2", "unit": "1", "data_class": "calculado"},
+            {"name": "power_exponent", "value": "3", "unit": "1", "data_class": "calculado"},
+        ]
+    elif kind == "winding":
+        coefficients = [{"name": "variable_radius", "value": _fmt(_param(document, "radius_min_m")), "unit": "m", "data_class": "calculado"}]
+    return {
+        "law": LAWS[kind],
+        "coefficients": coefficients,
+        "operating_point": operating,
+        "speed_range_rad_s": {"min": "0", "max": _fmt(_number(document["operating_envelope"]["max_speed_rad_s"], "/operating_envelope/max_speed_rad_s"))},
+        "direction": "bidireccional" if kind in {"conveyor", "pump", "fan", "winding"} else "unidireccional",
+        "validity": operating["validity"]["domain"],
+    }
+
+
+def new_application_document(
+    *, application: dict[str, Any], parameters: dict[str, Any], envelope: dict[str, Any],
+    simulation_binding: dict[str, Any], actor: str, constraints: dict[str, Any] | None = None,
+    axes: list[dict[str, Any]] | None = None, interface: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    application_id = application.get("application_id") or f"app-{application.get('project_id', 'project')}"
+    kind = application.get("kind")
+    if kind not in KINDS:
+        _error("APPLICATION_KIND_UNSUPPORTED", "Tipo de aplicación no admitido", "/application/kind")
+    document = {
+        "schema_version": SCHEMA_APPLICATION,
+        "record_id": application_id,
+        "revision": 1,
+        "content_hash": "",
+        "previous_revision": None,
+        "status": "borrador",
+        "created_at": now_iso(),
+        "created_by": actor,
+        "approved_by": None,
+        "approved_at": None,
+        "application": {
+            **application,
+            "application_id": application_id,
+            "model_version": f"controlcore.application.{kind}/1",
+            "status": "borrador",
+        },
+        "parameters": copy.deepcopy(parameters),
+        "load_model": {},
+        "operating_envelope": copy.deepcopy(envelope),
+        "constraints": constraints or {},
+        "simulation_binding": copy.deepcopy(simulation_binding),
+        "interface": interface or {"inputs": [], "outputs": [], "axis_refs": []},
+        "validity": {},
+        "provenance": {"origin": "humano", "tool": None, "source_refs": []},
+        "integrity": {"algorithm": "SHA-256", "digest": ""},
+    }
+    for name, unit in SCHEMAS[kind].items():
+        if name not in parameters:
+            _error("APPLICATION_PARAMETER_INVALID", f"Parámetro requerido: {name}", f"/parameters/{name}")
+        _number(parameters[name], f"/parameters/{name}", unit)
+    document["load_model"] = compute_load_model(document)
+    document["validity"] = document["load_model"]["operating_point"]["validity"]
+    return seal_document(document)
+
+
+def recompute(document: dict[str, Any]) -> dict[str, Any]:
+    updated = copy.deepcopy(document)
+    updated["load_model"] = compute_load_model(updated)
+    updated["validity"] = updated["load_model"]["operating_point"]["validity"]
+    updated["integrity"] = {"algorithm": "SHA-256", "digest": ""}
+    return seal_document(updated)

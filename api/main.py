@@ -198,6 +198,30 @@ class EngineeringSizingCompareRequest(BaseModel):
     right: str
 
 
+class EngineeringApplicationRequest(BaseModel):
+    application: dict[str, Any]
+    parameters: dict[str, Any]
+    operating_envelope: dict[str, Any]
+    simulation_binding: dict[str, Any]
+    constraints: dict[str, Any] | None = None
+    interface: dict[str, Any] | None = None
+
+
+class EngineeringApplicationSaveRequest(BaseModel):
+    document: dict[str, Any]
+    expected_revision: int = Field(ge=1)
+
+
+class EngineeringApplicationEvaluateRequest(BaseModel):
+    speed_rad_s: str
+
+
+class EngineeringApplicationSimulateRequest(BaseModel):
+    steps: int = Field(default=10000, ge=0, le=1_000_000)
+    dt_s: str = "0.0001"
+    motor_torque_nm: str | None = None
+
+
 class EngineeringCloneRequest(BaseModel):
     project_id: str
     code: str
@@ -872,6 +896,83 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         session: dict[str, Any] = Depends(require_role("operator")),
     ) -> dict[str, Any]:
         return current_service(request).engineering.sizing_sensitivity(sizing_id, role=session["role"])
+
+    # ---- B43: aplicaciones industriales ---------------------------------
+    @app.post("/api/v1/engineering/applications/preview")
+    def engineering_application_preview(
+        payload: EngineeringApplicationRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.preview_application(payload.model_dump(), actor=session["username"], role=session["role"])
+
+    @app.get("/api/v1/engineering/applications")
+    def engineering_application_list(
+        request: Request,
+        project_id: str | None = Query(default=None),
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> list[dict[str, Any]]:
+        return current_service(request).engineering.list_applications(role=session["role"], project_id=project_id)
+
+    @app.post("/api/v1/engineering/applications", status_code=201)
+    def engineering_application_create(
+        payload: EngineeringApplicationRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.create_application(payload.model_dump(), actor=session["username"], role=session["role"])
+
+    @app.get("/api/v1/engineering/applications/{application_id}")
+    def engineering_application_get(
+        application_id: str,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.get_application(application_id, role=session["role"])
+
+    @app.put("/api/v1/engineering/applications/{application_id}")
+    def engineering_application_save(
+        application_id: str,
+        payload: EngineeringApplicationSaveRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.save_application(
+            application_id, payload.document, expected_revision=payload.expected_revision,
+            actor=session["username"], role=session["role"],
+        )
+
+    @app.post("/api/v1/engineering/applications/{application_id}/status")
+    def engineering_application_status(
+        application_id: str,
+        payload: EngineeringStatusRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.application_status(
+            application_id, payload.status, actor=session["username"], role=session["role"]
+        )
+
+    @app.post("/api/v1/engineering/applications/{application_id}/evaluate")
+    def engineering_application_evaluate(
+        application_id: str,
+        payload: EngineeringApplicationEvaluateRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.evaluate_application(application_id, payload.speed_rad_s, role=session["role"])
+
+    @app.post("/api/v1/engineering/applications/{application_id}/simulate")
+    def engineering_application_simulate(
+        application_id: str,
+        payload: EngineeringApplicationSimulateRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.simulate_application(
+            application_id, steps=payload.steps, dt_s=payload.dt_s,
+            motor_torque_nm=payload.motor_torque_nm, role=session["role"],
+        )
 
     @app.get("/api/v1/engineering/audit")
     def engineering_audit_all(

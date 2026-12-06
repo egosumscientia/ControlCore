@@ -25,6 +25,13 @@ from engineering_contract import (
     validate_project,
 )
 from engineering_store import InMemoryEngineeringStore, PostgresEngineeringStore
+from application_engine import (
+    evaluate as application_evaluate,
+    new_application_document,
+    recompute as application_recompute,
+    simulate as application_simulate,
+    validate_application,
+)
 from sizing_engine import (
     calculate as sizing_calculate,
     new_sizing_document,
@@ -457,6 +464,95 @@ class EngineeringService:
         if include_payload:
             view["document"] = record["payload"]
         return view
+
+    # ---- B43: aplicaciones industriales ---------------------------------
+    def preview_application(self, payload: dict[str, Any], *, actor: str, role: str) -> dict[str, Any]:
+        self._authorize(role, "application.write")
+        project = self._project_document(payload.get("application", {}).get("project_id", ""))
+        document = new_application_document(
+            application=payload.get("application", {}), parameters=payload.get("parameters", {}),
+            envelope=payload.get("operating_envelope", {}), simulation_binding=payload.get("simulation_binding", {}),
+            constraints=payload.get("constraints"), axes=payload.get("application", {}).get("axes"),
+            interface=payload.get("interface"), actor=actor,
+        )
+        validate_application(document, project=project)
+        return self._artifact_view({"record_id": document["record_id"], "revision": 1, "digest": document["integrity"]["digest"], "content_hash": document["content_hash"], "status": document["status"], "actor": actor, "created_at": document["created_at"], "payload": document})
+
+    def create_application(self, payload: dict[str, Any], *, actor: str, role: str) -> dict[str, Any]:
+        self._authorize(role, "application.write")
+        project = self._project_document(payload.get("application", {}).get("project_id", ""))
+        document = new_application_document(
+            application=payload.get("application", {}), parameters=payload.get("parameters", {}),
+            envelope=payload.get("operating_envelope", {}), simulation_binding=payload.get("simulation_binding", {}),
+            constraints=payload.get("constraints"), axes=payload.get("application", {}).get("axes"),
+            interface=payload.get("interface"), actor=actor,
+        )
+        validate_application(document, project=project)
+        if self.store.get("application", document["record_id"]) is not None:
+            raise EngineeringConflict("APPLICATION_REFERENCE_DUPLICATE", "La aplicación ya existe")
+        return self._artifact_view(self.store.create("application", document, actor))
+
+    def list_applications(self, *, role: str, project_id: str | None = None) -> list[dict[str, Any]]:
+        self._authorize(role, "project.read")
+        return [self._artifact_view(record, include_payload=False) for record in self.store.list("application") if project_id is None or record["payload"].get("application", {}).get("project_id") == project_id]
+
+    def get_application(self, application_id: str, *, role: str) -> dict[str, Any]:
+        self._authorize(role, "project.read")
+        record = self.store.get("application", application_id)
+        if record is None:
+            raise EngineeringError("APPLICATION_REFERENCE_MISSING", "Aplicación inexistente", status_code=404)
+        return self._artifact_view(record)
+
+    def save_application(self, application_id: str, payload: dict[str, Any], *, expected_revision: int, actor: str, role: str) -> dict[str, Any]:
+        head = self.store.get("application", application_id)
+        if head is None:
+            raise EngineeringError("APPLICATION_REFERENCE_MISSING", "Aplicación inexistente", status_code=404)
+        self._authorize(role, "application.write")
+        if head["status"] in {"aprobado", "archivado", "en_revision"}:
+            raise EngineeringConflict("PROJECT_IMMUTABLE", "La aplicación está congelada o aprobada")
+        project = self._project_document(payload.get("application", {}).get("project_id", ""))
+        document = json.loads(json.dumps(payload, ensure_ascii=False))
+        document["record_id"] = application_id
+        document["application"]["application_id"] = application_id
+        document["application"]["model_version"] = f"controlcore.application.{document['application']['kind']}/1"
+        document = application_recompute(document)
+        document["revision"] = expected_revision + 1
+        document["previous_revision"] = expected_revision
+        document["status"] = head["status"]
+        document["application"]["status"] = head["status"]
+        document["created_at"] = head["payload"].get("created_at", document["created_at"])
+        document["created_by"] = head["payload"].get("created_by", actor)
+        document["approved_by"] = None
+        document["approved_at"] = None
+        document = seal_document(document)
+        validate_application(document, project=project)
+        return self._artifact_view(self.store.save("application", document, expected_revision, actor))
+
+    def application_status(self, application_id: str, target: str, *, actor: str, role: str) -> dict[str, Any]:
+        head = self.store.get("application", application_id)
+        if head is None:
+            raise EngineeringError("APPLICATION_REFERENCE_MISSING", "Aplicación inexistente", status_code=404)
+        required = "application.approve" if target in {"aprobado", "archivado", "obsoleto"} else "application.write"
+        self._authorize(role, required)
+        updated = apply_status(head["payload"], target, actor)
+        updated["application"]["status"] = target
+        updated["integrity"] = {"algorithm": "SHA-256", "digest": ""}
+        updated = seal_document(updated)
+        return self._artifact_view(self.store.status("application", application_id, updated, actor, f"status:{target}"))
+
+    def evaluate_application(self, application_id: str, speed_rad_s: str, *, role: str) -> dict[str, Any]:
+        record = self.store.get("application", application_id)
+        if record is None:
+            raise EngineeringError("APPLICATION_REFERENCE_MISSING", "Aplicación inexistente", status_code=404)
+        self._authorize(role, "project.read")
+        return application_evaluate(record["payload"], speed_rad_s)
+
+    def simulate_application(self, application_id: str, *, steps: int, dt_s: str, motor_torque_nm: str | None, role: str) -> dict[str, Any]:
+        record = self.store.get("application", application_id)
+        if record is None:
+            raise EngineeringError("APPLICATION_REFERENCE_MISSING", "Aplicación inexistente", status_code=404)
+        self._authorize(role, "project.read")
+        return application_simulate(record["payload"], steps=steps, dt_s=dt_s, motor_torque_nm=motor_torque_nm)
 
     def _project_artifacts(self, project_id: str) -> list[dict[str, Any]]:
         result = []
