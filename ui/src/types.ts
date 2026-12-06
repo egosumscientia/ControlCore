@@ -208,3 +208,165 @@ export interface FamilyCommandResult {
   reason: string;
   state: string;
 }
+
+export interface ReportCatalogEntry {
+  family: string;
+  title: string;
+  audiences: string[];
+  periods: string[];
+  status: "disponible" | "parcial" | "no_disponible";
+  limitations: string[];
+}
+
+export interface ReportTemplate {
+  template_id: string;
+  title: string;
+  version: string;
+  families: string[];
+  audience: string;
+}
+
+export interface ReportMetric {
+  metric_id: string;
+  label: string;
+  magnitude: string;
+  unit: string;
+  aggregation: string;
+  value: string | null;
+  coverage: string | null;
+  quality: "valida" | "parcial" | "no_valida" | "no_calculable";
+  data_mode: "fisico" | "simulado" | "desconocido";
+  denominator: string | null;
+  support: { start: string; end: string };
+  sources: Array<Record<string, string>>;
+  limitations: string[];
+}
+
+export interface ReportSeriesPoint {
+  start: string;
+  end: string;
+  value: string | null;
+  count: number;
+  coverage: string | null;
+  quality: string;
+}
+
+export interface ReportSeries {
+  series_id: string;
+  metric_id: string;
+  unit: string;
+  granularity: string;
+  method: string;
+  points: ReportSeriesPoint[];
+  truncated: boolean;
+}
+
+export interface ReportColumn {
+  key: string;
+  label: string;
+  type: string;
+  unit: string | null;
+}
+
+export interface ReportTable {
+  table_id: string;
+  title: string;
+  columns: ReportColumn[];
+  rows: Array<Record<string, string | number | null>>;
+  truncated: boolean;
+  row_count: number;
+}
+
+export interface ReportFinding {
+  finding_id: string;
+  kind: string;
+  severity: string | null;
+  state: string;
+  start: string | null;
+  end: string | null;
+  title: string;
+  description: string;
+  evidence_refs: string[];
+  limitations: string[];
+}
+
+export interface ReportSection {
+  section_id: string;
+  family: string;
+  title: string;
+  status: "completo" | "parcial" | "vacio" | "no_disponible" | "invalido";
+  period: ReportPeriod;
+  scope: Record<string, unknown>;
+  metrics: ReportMetric[];
+  series: ReportSeries[];
+  tables: ReportTable[];
+  findings: ReportFinding[];
+  quality: Record<string, unknown>;
+  limitations: string[];
+}
+
+export interface ReportPeriod {
+  start: string;
+  end: string;
+  timezone: string;
+  semi_open: boolean;
+  granularity: string;
+  dst_fold: string | null;
+  shift_id?: string;
+}
+
+export interface ReportDocument {
+  schema_version: "controlcore.report/1";
+  report_id: string;
+  revision: number;
+  content_hash: string;
+  generated_at: string;
+  families: string[];
+  scope: Record<string, unknown>;
+  period: ReportPeriod;
+  options: Record<string, unknown>;
+  summary: {
+    status: string;
+    metrics: Array<{
+      metric_id: string;
+      label: string;
+      value: string | null;
+      unit: string;
+      coverage: string | null;
+      quality: string;
+    }>;
+    findings_count: number;
+    coverage: string | null;
+    data_modes: Record<string, number>;
+  };
+  sections: ReportSection[];
+  data_quality: Record<string, unknown>;
+  provenance: Record<string, unknown>;
+  limitations: string[];
+}
+
+export interface ReportRequest {
+  families: string[];
+  scope: {
+    installation_id?: string;
+    asset_ids?: string[];
+    axis_ids?: string[];
+    spatial_id?: string;
+    scenario_ref?: string;
+  };
+  period: {
+    start: string;
+    end: string;
+    timezone: string;
+    granularity: string;
+    dst_fold?: string | null;
+  };
+  options?: {
+    include_simulated?: boolean;
+    detail?: boolean;
+    correction_state?: string;
+    reference_scenario_ref?: string;
+    evaluation_scenario_ref?: string;
+  };
+  template?: string | { template_id: string; version?: string };
+}

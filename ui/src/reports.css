@@ -1,0 +1,238 @@
+.reports-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.reports-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.reports-heading h2 {
+  margin: 0 0 4px;
+}
+
+.report-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-1);
+}
+
+.report-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.report-filters .report-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  align-self: end;
+  min-height: 38px;
+}
+
+.report-filters .report-check input {
+  width: auto;
+}
+
+.report-filters button {
+  align-self: end;
+  min-height: 38px;
+}
+
+.report-note {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.report-document {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.report-document-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-1);
+}
+
+.report-document-head h3 {
+  margin: 2px 0 4px;
+}
+
+.report-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.report-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.report-kpi strong {
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-kpi-quality {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.quality-valida {
+  color: var(--good);
+}
+
+.quality-parcial {
+  color: var(--warning);
+}
+
+.quality-no_valida,
+.quality-no_calculable {
+  color: var(--critical);
+}
+
+.report-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-1);
+}
+
+.report-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.report-section-head h4 {
+  margin: 0;
+}
+
+.report-table-wrap {
+  overflow-x: auto;
+}
+
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.report-table caption {
+  text-align: left;
+  font-weight: 600;
+  padding: 4px 0 8px;
+  color: var(--text-secondary);
+}
+
+.report-table th,
+.report-table td {
+  border-bottom: 1px solid var(--border);
+  padding: 7px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.report-table thead th {
+  color: var(--text-secondary);
+  font-weight: 600;
+  background: var(--surface-2);
+}
+
+.report-table tbody th {
+  font-weight: 500;
+}
+
+.report-chart {
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-0);
+}
+
+.report-chart figcaption {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  margin-bottom: 4px;
+}
+
+.report-chart svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.report-chart-axis {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.report-chart-line {
+  stroke: var(--accent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.report-chart-label {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+.report-findings ul,
+.report-limitations ul {
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+
+.report-findings li,
+.report-limitations li {
+  margin-bottom: 4px;
+}
+
+.report-limitations {
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--warning);
+  border-radius: var(--radius);
+  background: var(--surface-1);
+  font-size: 0.88rem;
+}
+
+@media (max-width: 720px) {
+  .report-document-head {
+    flex-direction: column;
+  }
+  .report-filters {
+    grid-template-columns: 1fr;
+  }
+}

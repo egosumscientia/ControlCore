@@ -15,10 +15,11 @@ import {
   UsersPanel,
   type History,
 } from "./panels";
+import { ReportsPanel, type ReportContext } from "./reports";
 import { SpatialWorkspace } from "./spatial/SpatialWorkspace";
 import { INDUSTRIAL_CATALOG } from "./spatial/catalog";
 import { createDemoDocument } from "./spatial/demo/scenes";
-import type { SpatialMode } from "./spatial/types";
+import type { SpatialMode, SpatialSelection } from "./spatial/types";
 import { SpatialTelemetryAdapter, executeCommandIntent, frameFromState, type CommandIntent } from "./spatial/dynamics";
 import type {
   AccessEntry,
@@ -43,7 +44,8 @@ type Tab =
   | "users"
   | "family"
   | "lab"
-  | "spatial";
+  | "spatial"
+  | "reports";
 
 const ROLE_LEVEL: Record<string, number> = {
   operator: 1,
@@ -114,6 +116,8 @@ export default function App() {
   const [spatialCommand, setSpatialCommand] = useState<string>("");
   const [spatialRevision, setSpatialRevision] = useState(1);
   const [spatialPersist, setSpatialPersist] = useState("");
+  const [spatialSelection, setSpatialSelection] = useState<SpatialSelection[]>([]);
+  const [reportsContext, setReportsContext] = useState<ReportContext | null>(null);
   const spatialAdapter = useMemo(() => {
     const adapter = new SpatialTelemetryAdapter(spatialDocument);
     telemetryRef.current = adapter;
@@ -343,6 +347,7 @@ export default function App() {
     { id: "users", label: "Usuarios", minimum: 3 },
     { id: "family", label: "Multifamilia", minimum: 2 },
     { id: "spatial", label: "Estación 2D", minimum: 1 },
+    { id: "reports", label: "Reportes", minimum: 1 },
     { id: "lab", label: "Laboratorio", minimum: 3 },
   ];
   const visibleTabs = tabs.filter((item) => roleLevel >= item.minimum);
@@ -493,6 +498,22 @@ export default function App() {
                 <button type="button" onClick={() => void saveSpatial()} disabled={!user || ROLE_LEVEL[user.role] < 2}>Guardar revisión</button>
                 <button type="button" onClick={() => void loadSpatial()}>Cargar</button>
                 <button type="button" onClick={() => void exportSpatial()}>Exportar bundle</button>
+                <button
+                  type="button"
+                  disabled={!spatialSelection.some((item) => item.kind === "equipment")}
+                  onClick={() => {
+                    const selectedEquipment = spatialSelection.find((item) => item.kind === "equipment");
+                    const binding = spatialDocument.bindings.equipment.find((item) => item.spatial_id === selectedEquipment?.item_id);
+                    setReportsContext({
+                      spatialId: spatialDocument.spatial_id,
+                      assetId: binding?.functional_id,
+                      label: selectedEquipment?.label,
+                    });
+                    setTab("reports");
+                  }}
+                >
+                  Ver históricos del equipo
+                </button>
                 <span className="muted">{spatialPersist}</span>
               </div>
               {spatialCommand ? <div className="empty-state">{spatialCommand}</div> : null}
@@ -508,9 +529,13 @@ export default function App() {
                 alarms={alarms.map((alarm) => ({ alarm_id: alarm.id, source: alarm.source, state: alarm.state, severity: alarm.severity }))}
                 role={(user?.role as "operator" | "technician" | "admin") || "none"}
                 onCommandIntent={(intent) => void onSpatialCommand(intent)}
+                onSelectionChange={setSpatialSelection}
                 allowedModes={roleLevel >= 2 ? ["view", "edit", "operate", "simulate"] : ["view", "operate"]}
               />
               </>
+            ) : null}
+            {tab === "reports" ? (
+              <ReportsPanel role={user.role} context={reportsContext} />
             ) : null}
             {tab === "lab" ? (
               <section className="panel">

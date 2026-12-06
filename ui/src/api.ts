@@ -11,6 +11,10 @@ import type {
   FamilyCommandResult,
   FamilySnapshot,
   Health,
+  ReportCatalogEntry,
+  ReportDocument,
+  ReportRequest,
+  ReportTemplate,
   StateSnapshot,
   User,
 } from "./types";
@@ -307,6 +311,26 @@ export class ApiClient {
     return this.request<{ spatial_id: string; revision: number; digest: string; bundle_id: string }>(
       "/api/v1/spatial/import", { method: "POST", token: this.token, body: { bundle_base64: bundleBase64 } },
     );
+  }
+
+  reportCatalog() {
+    return this.request<ReportCatalogEntry[]>("/api/v1/reports/catalog", {
+      token: this.token,
+    });
+  }
+
+  reportTemplates() {
+    return this.request<ReportTemplate[]>("/api/v1/reports/templates", {
+      token: this.token,
+    });
+  }
+
+  reportPreview(request: ReportRequest) {
+    return this.request<ReportDocument>("/api/v1/reports/preview", {
+      method: "POST",
+      token: this.token,
+      body: request,
+    });
   }
 
   telemetryUrl() {
