@@ -112,6 +112,8 @@ export default function App() {
   const telemetrySeq = useRef(0);
   const [telemetryTick, setTelemetryTick] = useState(0);
   const [spatialCommand, setSpatialCommand] = useState<string>("");
+  const [spatialRevision, setSpatialRevision] = useState(1);
+  const [spatialPersist, setSpatialPersist] = useState("");
   const spatialAdapter = useMemo(() => {
     const adapter = new SpatialTelemetryAdapter(spatialDocument);
     telemetryRef.current = adapter;
@@ -125,6 +127,56 @@ export default function App() {
     telemetryRef.current.ingest(frameFromState(state, motor.functional_id, telemetrySeq.current));
     setTelemetryTick((value) => value + 1);
   }, [state, spatialDocument]);
+  const saveSpatial = useCallback(async () => {
+    if (!user || ROLE_LEVEL[user.role] < 2) { setSpatialPersist("Se requiere rol técnico para guardar."); return; }
+    try {
+      const result = await api.spatialSave(spatialDocument.spatial_id, spatialDocument, spatialCatalog, spatialRevision);
+      setSpatialRevision(result.revision);
+      setSpatialDocument(result.document);
+      setSpatialPersist(`Guardado: revisión ${result.revision} · ${result.digest.slice(0, 12)}…`);
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 404) {
+        try {
+          const created = await api.spatialCreate(spatialDocument, spatialCatalog);
+          setSpatialRevision(created.revision);
+          setSpatialPersist(`Creado: revisión ${created.revision}`);
+          return;
+        } catch (creation) {
+          setSpatialPersist(creation instanceof Error ? creation.message : "No se pudo crear.");
+          return;
+        }
+      }
+      setSpatialPersist(failure instanceof Error ? failure.message : "No se pudo guardar.");
+    }
+  }, [spatialCatalog, spatialDocument, spatialRevision, user]);
+
+  const loadSpatial = useCallback(async () => {
+    try {
+      const record = await api.spatialGet(spatialDocument.spatial_id);
+      setSpatialDocument(record.document);
+      setSpatialRevision(record.revision);
+      setSpatialPersist(`Cargado: revisión ${record.revision} · ${record.digest.slice(0, 12)}…`);
+    } catch (failure) {
+      setSpatialPersist(failure instanceof Error ? failure.message : "No se pudo cargar.");
+    }
+  }, [spatialDocument.spatial_id]);
+
+  const exportSpatial = useCallback(async () => {
+    try {
+      const bundle = await api.spatialExport(spatialDocument.spatial_id);
+      const bytes = Uint8Array.from(atob(bundle.bundle_base64), (char) => char.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: "application/zip" }));
+      const link = window.document.createElement("a");
+      link.href = url;
+      link.download = `${spatialDocument.spatial_id}.ccspatial.zip`;
+      link.click();
+      URL.revokeObjectURL(url);
+      setSpatialPersist(`Exportado: ${bundle.bytes} B · SHA-256 ${bundle.sha256.slice(0, 12)}…`);
+    } catch (failure) {
+      setSpatialPersist(failure instanceof Error ? failure.message : "No se pudo exportar.");
+    }
+  }, [spatialDocument.spatial_id]);
+
   const onSpatialCommand = useCallback(async (intent: CommandIntent) => {
     const result = await executeCommandIntent(intent, (type, reference) => api.command(type, reference));
     setSpatialCommand(result.accepted ? `${intent.command}: ${result.stages.join(" → ")}` : `Rechazado: ${result.reason}`);
@@ -437,6 +489,12 @@ export default function App() {
             {tab === "family" ? <FamilyPanel /> : null}
             {tab === "spatial" ? (
               <>
+              <div className="row-actions" style={{ marginBottom: 8 }}>
+                <button type="button" onClick={() => void saveSpatial()} disabled={!user || ROLE_LEVEL[user.role] < 2}>Guardar revisión</button>
+                <button type="button" onClick={() => void loadSpatial()}>Cargar</button>
+                <button type="button" onClick={() => void exportSpatial()}>Exportar bundle</button>
+                <span className="muted">{spatialPersist}</span>
+              </div>
               {spatialCommand ? <div className="empty-state">{spatialCommand}</div> : null}
               <SpatialWorkspace
                 document={spatialDocument}

@@ -1,3 +1,4 @@
+import type { SpatialDocument, SymbolCatalog } from "./spatial/types";
 import type {
   AccessEntry,
   Alarm,
@@ -269,6 +270,43 @@ export class ApiClient {
       method: "POST",
       token: this.token,
     });
+  }
+
+  spatialList() {
+    return this.request<Array<{ spatial_id: string; title: string; revision: number; digest: string; updated_at: string }>>(
+      "/api/v1/spatial", { token: this.token },
+    );
+  }
+
+  spatialGet(spatialId: string) {
+    return this.request<{ spatial_id: string; revision: number; digest: string; document: SpatialDocument; catalog: SymbolCatalog }>(
+      `/api/v1/spatial/${encodeURIComponent(spatialId)}`, { token: this.token },
+    );
+  }
+
+  spatialCreate(document: SpatialDocument, catalog: SymbolCatalog) {
+    return this.request<{ spatial_id: string; revision: number; digest: string; document: SpatialDocument }>(
+      "/api/v1/spatial", { method: "POST", token: this.token, body: { document, catalog } },
+    );
+  }
+
+  spatialSave(spatialId: string, document: SpatialDocument, catalog: SymbolCatalog, expectedRevision: number) {
+    return this.request<{ spatial_id: string; revision: number; digest: string; document: SpatialDocument }>(
+      `/api/v1/spatial/${encodeURIComponent(spatialId)}`,
+      { method: "PUT", token: this.token, body: { document, catalog, expected_revision: expectedRevision } },
+    );
+  }
+
+  spatialExport(spatialId: string) {
+    return this.request<{ spatial_id: string; revision: number; bundle_base64: string; sha256: string; bytes: number }>(
+      `/api/v1/spatial/${encodeURIComponent(spatialId)}/export`, { token: this.token },
+    );
+  }
+
+  spatialImport(bundleBase64: string) {
+    return this.request<{ spatial_id: string; revision: number; digest: string; bundle_id: string }>(
+      "/api/v1/spatial/import", { method: "POST", token: this.token, body: { bundle_base64: bundleBase64 } },
+    );
   }
 
   telemetryUrl() {

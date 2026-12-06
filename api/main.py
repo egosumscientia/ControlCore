@@ -38,6 +38,7 @@ from security import (
     user_directory,
 )
 from service import RuntimeService
+from spatial_contract import SpatialConflict, SpatialValidationError
 
 
 class LoginRequest(BaseModel):
@@ -108,6 +109,21 @@ class FamilyFaultRequest(BaseModel):
         "encoder_loss",
     ]
     active: bool
+
+
+class SpatialCreateRequest(BaseModel):
+    document: dict[str, Any]
+    catalog: dict[str, Any]
+
+
+class SpatialSaveRequest(BaseModel):
+    document: dict[str, Any]
+    catalog: dict[str, Any]
+    expected_revision: int = Field(ge=1)
+
+
+class SpatialImportRequest(BaseModel):
+    bundle_base64: str
 
 
 class LabFaultRequest(BaseModel):
@@ -191,7 +207,7 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
                 "correlation_id": getattr(
                     request.state, "correlation_id", ""
                 ),
-                "details": detail.get("details", {}),
+                "details": detail.get("details", {key: value for key, value in detail.items() if key not in ("code", "message")}),
             }
         else:
             body = {
@@ -555,6 +571,131 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         session: dict[str, Any] = Depends(require_role("admin")),
     ) -> dict[str, Any]:
         return current_service(request).family_clear_faults()
+
+    @app.get("/api/v1/spatial")
+    def spatial_list(
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> list[dict[str, Any]]:
+        try:
+            return current_service(request).spatial_list()
+        except RuntimeError as error:
+            raise HTTPException(status_code=503, detail={"code": "SPATIAL_UNAVAILABLE", "message": str(error)}) from error
+
+    @app.get("/api/v1/spatial/{spatial_id}")
+    def spatial_get(
+        spatial_id: str,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        try:
+            record = current_service(request).spatial_get(spatial_id)
+        except RuntimeError as error:
+            raise HTTPException(status_code=503, detail={"code": "SPATIAL_UNAVAILABLE", "message": str(error)}) from error
+        if record is None:
+            raise HTTPException(status_code=404, detail={"code": "SPATIAL_NOT_FOUND", "message": spatial_id})
+        return record
+
+    @app.post("/api/v1/spatial", status_code=201)
+    def spatial_create(
+        payload: SpatialCreateRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("technician")),
+    ) -> dict[str, Any]:
+        try:
+            return current_service(request).spatial_create(payload.document, payload.catalog, session["username"])
+        except SpatialValidationError as error:
+            raise HTTPException(status_code=422, detail={"code": "SPATIAL_INVALID", "message": str(error), "issues": error.issues}) from error
+        except SpatialConflict as error:
+            raise HTTPException(status_code=409, detail={"code": "SPATIAL_CONFLICT", "message": str(error)}) from error
+        except RuntimeError as error:
+            raise HTTPException(status_code=503, detail={"code": "SPATIAL_UNAVAILABLE", "message": str(error)}) from error
+
+    @app.put("/api/v1/spatial/{spatial_id}")
+    def spatial_save(
+        spatial_id: str,
+        payload: SpatialSaveRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("technician")),
+    ) -> dict[str, Any]:
+        try:
+            return current_service(request).spatial_save(
+                spatial_id, payload.document, payload.catalog,
+                payload.expected_revision, session["username"],
+            )
+        except SpatialValidationError as error:
+            raise HTTPException(status_code=422, detail={"code": "SPATIAL_INVALID", "message": str(error), "issues": error.issues}) from error
+        except SpatialConflict as error:
+            raise HTTPException(status_code=409, detail={"code": "SPATIAL_CONFLICT", "message": str(error)}) from error
+        except RuntimeError as error:
+            raise HTTPException(status_code=503, detail={"code": "SPATIAL_UNAVAILABLE", "message": str(error)}) from error
+
+    @app.get("/api/v1/spatial/{spatial_id}/revisions")
+    def spatial_revisions(
+        spatial_id: str,
+        request: Request,
+        limit: int = 50,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> list[dict[str, Any]]:
+        try:
+            return current_service(request).spatial_revisions(spatial_id, limit)
+        except RuntimeError as error:
+            raise HTTPException(status_code=503, detail={"code": "SPATIAL_UNAVAILABLE", "message": str(error)}) from error
+
+    @app.get("/api/v1/spatial/{spatial_id}/revisions/{revision}")
+    def spatial_revision(
+        spatial_id: str,
+        revision: int,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        try:
+            record = current_service(request).spatial_revision(spatial_id, revision)
+        except RuntimeError as error:
+            raise HTTPException(status_code=503, detail={"code": "SPATIAL_UNAVAILABLE", "message": str(error)}) from error
+        if record is None:
+            raise HTTPException(status_code=404, detail={"code": "SPATIAL_NOT_FOUND", "message": spatial_id})
+        return record
+
+    @app.post("/api/v1/spatial/import")
+    def spatial_import(
+        payload: SpatialImportRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("technician")),
+    ) -> dict[str, Any]:
+        try:
+            return current_service(request).spatial_import(payload.bundle_base64, session["username"])
+        except SpatialValidationError as error:
+            raise HTTPException(status_code=422, detail={"code": "SPATIAL_INVALID", "message": str(error), "issues": error.issues}) from error
+        except SpatialConflict as error:
+            raise HTTPException(status_code=409, detail={"code": "SPATIAL_CONFLICT", "message": str(error)}) from error
+        except RuntimeError as error:
+            raise HTTPException(status_code=503, detail={"code": "SPATIAL_UNAVAILABLE", "message": str(error)}) from error
+
+    @app.get("/api/v1/spatial/{spatial_id}/export")
+    def spatial_export(
+        spatial_id: str,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        try:
+            return current_service(request).spatial_export(spatial_id, session["username"])
+        except KeyError as error:
+            raise HTTPException(status_code=404, detail={"code": "SPATIAL_NOT_FOUND", "message": spatial_id}) from error
+        except RuntimeError as error:
+            raise HTTPException(status_code=503, detail={"code": "SPATIAL_UNAVAILABLE", "message": str(error)}) from error
+
+    @app.get("/api/v1/spatial/{spatial_id}/audit")
+    def spatial_audit(
+        spatial_id: str,
+        request: Request,
+        limit: int = 100,
+        session: dict[str, Any] = Depends(require_role("technician")),
+    ) -> list[dict[str, Any]]:
+        try:
+            return current_service(request).spatial_audit(spatial_id, limit)
+        except RuntimeError as error:
+            raise HTTPException(status_code=503, detail={"code": "SPATIAL_UNAVAILABLE", "message": str(error)}) from error
 
     @app.websocket("/ws/v1/telemetry")
     async def telemetry_socket(websocket: WebSocket, token: str = "") -> None:

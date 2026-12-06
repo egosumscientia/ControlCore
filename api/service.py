@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import os
 import threading
 import time
@@ -10,6 +12,14 @@ from typing import Any
 import controlcore_core
 
 from persistence import PostgresStore
+from spatial_contract import (
+    SpatialValidationError,
+    export_bundle,
+    import_bundle,
+    require_valid,
+    validate_document,
+)
+from spatial_store import InMemorySpatialStore, PostgresSpatialStore
 
 BOOL_KEYS = {
     "configuration_valid",
@@ -172,6 +182,12 @@ class RuntimeService:
                         self.runtime.import_configuration(frame)
                     except Exception as error:  # pragma: no cover - migration
                         self.restore_error = str(error)
+        if self.db_available:
+            spatial_store = PostgresSpatialStore(self.store.uri)
+            self.spatial_store = spatial_store if spatial_store.initialize() else InMemorySpatialStore()
+        else:
+            self.spatial_store = InMemorySpatialStore()
+        self.spatial_available = bool(self.db_available)
         self.last_sync_error = ""
         self._synced_events = 0
         self._synced_audit = 0
@@ -239,6 +255,73 @@ class RuntimeService:
             "schema_version": 2,
             "server": "18.7",
         }
+
+    # ---- B39.6: persistencia espacial -------------------------------------
+    def _spatial_store(self):
+        if not getattr(self, "spatial_available", False):
+            raise RuntimeError("persistencia espacial no disponible")
+        return self.spatial_store
+
+    def spatial_list(self) -> list[dict[str, Any]]:
+        return self._spatial_store().list()
+
+    def spatial_get(self, spatial_id: str) -> dict[str, Any] | None:
+        record = self._spatial_store().get(spatial_id)
+        if record is None:
+            return None
+        return {
+            "spatial_id": spatial_id,
+            "revision": record["revision"],
+            "digest": record["digest"],
+            "document": record["payload"],
+            "catalog": record["catalog"],
+            "actor": record.get("actor", ""),
+            "operation": record.get("operation", ""),
+        }
+
+    def spatial_create(self, document: dict[str, Any], catalog: dict[str, Any], actor: str) -> dict[str, Any]:
+        sealed = require_valid(document, catalog)
+        sealed["revision"] = 1
+        record = self._spatial_store().create(sealed, catalog, actor)
+        return {"spatial_id": sealed["spatial_id"], "revision": record["revision"], "digest": record["digest"], "document": record["payload"]}
+
+    def spatial_save(self, spatial_id: str, document: dict[str, Any], catalog: dict[str, Any], expected_revision: int, actor: str) -> dict[str, Any]:
+        if document.get("spatial_id") != spatial_id:
+            raise SpatialValidationError([{"code": "SPATIAL_DOCUMENT", "severity": "error", "message": "spatial_id no coincide con la ruta.", "path": "/spatial_id"}])
+        sealed = require_valid(document, catalog)
+        record = self._spatial_store().save(sealed, catalog, expected_revision, actor)
+        return {"spatial_id": spatial_id, "revision": record["revision"], "digest": record["digest"], "document": record["payload"]}
+
+    def spatial_revisions(self, spatial_id: str, limit: int = 50) -> list[dict[str, Any]]:
+        return self._spatial_store().revisions(spatial_id, max(1, min(limit, 1000)))
+
+    def spatial_revision(self, spatial_id: str, revision: int) -> dict[str, Any] | None:
+        record = self._spatial_store().get_revision(spatial_id, revision)
+        if record is None:
+            return None
+        return {"spatial_id": spatial_id, "revision": record["revision"], "digest": record["digest"], "document": record["payload"], "catalog": record["catalog"], "actor": record.get("actor", ""), "operation": record.get("operation", "")}
+
+    def spatial_import(self, bundle_b64: str, actor: str) -> dict[str, Any]:
+        try:
+            data = base64.b64decode(bundle_b64.encode("ascii"), validate=True)
+        except Exception as error:
+            raise SpatialValidationError([{"code": "SPATIAL_BUNDLE", "severity": "error", "message": "base64 inválido.", "path": "/bundle"}]) from error
+        document, catalog, manifest = import_bundle(data)
+        record = self._spatial_store().import_revision(document, catalog, actor, {"bundle_id": manifest.get("bundle_id", ""), "entries": len(manifest.get("entries", []))})
+        return {"spatial_id": document["spatial_id"], "revision": record["revision"], "digest": record["digest"], "document": record["payload"], "bundle_id": manifest.get("bundle_id", "")}
+
+    def spatial_export(self, spatial_id: str, actor: str = "api") -> dict[str, Any]:
+        record = self._spatial_store().get(spatial_id)
+        if record is None:
+            raise KeyError(spatial_id)
+        data = export_bundle(record["payload"], record["catalog"], f"bnd-{spatial_id}-{record['revision']}", actor)
+        return {"spatial_id": spatial_id, "revision": record["revision"], "bundle_base64": base64.b64encode(data).decode("ascii"), "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)}
+
+    def spatial_audit(self, spatial_id: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
+        return self._spatial_store().audit_entries(spatial_id, max(1, min(limit, 1000)))
+
+    def spatial_validate(self, document: dict[str, Any], catalog: dict[str, Any]) -> list[dict[str, Any]]:
+        return validate_document(document, catalog)
 
     def family_catalog(self) -> list[dict[str, Any]]:
         with self.lock:
