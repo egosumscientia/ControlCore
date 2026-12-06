@@ -39,6 +39,7 @@ from security import (
     require_role,
     user_directory,
 )
+from engineering_contract import EngineeringError
 from report_contract import ReportValidationError, validate_report
 from service import RuntimeService
 from spatial_contract import SpatialConflict, SpatialValidationError
@@ -163,6 +164,39 @@ class ReportExportRequest(ReportPreviewRequest):
     format: Literal["csv", "pdf"] = "csv"
 
 
+class EngineeringProjectCreateRequest(BaseModel):
+    document: dict[str, Any]
+    references: dict[str, Any] | None = None
+
+
+class EngineeringProjectSaveRequest(BaseModel):
+    document: dict[str, Any]
+    expected_revision: int = Field(ge=1)
+    references: dict[str, Any] | None = None
+
+
+class EngineeringStatusRequest(BaseModel):
+    status: Literal["en_revision", "borrador", "aprobado", "obsoleto", "archivado"]
+
+
+class EngineeringCloneRequest(BaseModel):
+    project_id: str
+    code: str
+    name: str
+
+
+class EngineeringImportRequest(BaseModel):
+    bundle_base64: str
+
+
+class EngineeringDocumentRequest(BaseModel):
+    document: dict[str, Any]
+
+
+class EngineeringPermissionRequest(BaseModel):
+    permissions: list[dict[str, Any]]
+
+
 @asynccontextmanager
 async def _lifespan(app: FastAPI):
     app.state.service.history_start()
@@ -182,7 +216,7 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
     app.state.auth_store.cleanup_expired()
 
     app.state.rate_window = {}
-    max_body_bytes = 1_000_000
+    max_body_bytes = 80_000_000
     max_requests_per_second = 200
 
     @app.middleware("http")
@@ -230,6 +264,18 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         response = await call_next(request)
         response.headers["X-Correlation-ID"] = request.state.correlation_id
         return response
+
+    @app.exception_handler(EngineeringError)
+    async def engineering_error(request: Request, exc: EngineeringError):
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"error": {
+                "code": exc.code,
+                "message": str(exc),
+                "correlation_id": getattr(request.state, "correlation_id", ""),
+                "details": {"path": exc.path} if exc.path else {},
+            }},
+        )
 
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException):
@@ -730,6 +776,189 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
             return current_service(request).spatial_audit(spatial_id, limit)
         except RuntimeError as error:
             raise HTTPException(status_code=503, detail={"code": "SPATIAL_UNAVAILABLE", "message": str(error)}) from error
+
+    # ---- Fase IX: ingeniería de proyectos (B41) -------------------------
+    @app.get("/api/v1/engineering/options")
+    def engineering_options(
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.project_options()
+
+    @app.get("/api/v1/engineering/projects")
+    def engineering_projects(
+        request: Request,
+        status_filter: str | None = Query(default=None, alias="status"),
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> list[dict[str, Any]]:
+        return current_service(request).engineering.list_projects(role=session["role"], status=status_filter)
+
+    @app.post("/api/v1/engineering/projects", status_code=201)
+    def engineering_project_create(
+        payload: EngineeringProjectCreateRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("technician")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.create_project(
+            payload.document, actor=session["username"], role=session["role"], references=payload.references
+        )
+
+    @app.get("/api/v1/engineering/projects/{project_id}")
+    def engineering_project_get(
+        project_id: str,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.get_project(
+            project_id, role=session["role"], subject=session["username"]
+        )
+
+    @app.put("/api/v1/engineering/projects/{project_id}")
+    def engineering_project_save(
+        project_id: str,
+        payload: EngineeringProjectSaveRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("technician")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.save_project(
+            project_id, payload.document, expected_revision=payload.expected_revision,
+            actor=session["username"], role=session["role"], references=payload.references,
+        )
+
+    @app.get("/api/v1/engineering/projects/{project_id}/revisions")
+    def engineering_project_revisions(
+        project_id: str,
+        request: Request,
+        limit: int = 50,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> list[dict[str, Any]]:
+        return current_service(request).engineering.revisions(project_id, role=session["role"], limit=limit)
+
+    @app.get("/api/v1/engineering/projects/{project_id}/revisions/{revision}")
+    def engineering_project_revision(
+        project_id: str,
+        revision: int,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.revision(project_id, revision, role=session["role"])
+
+    @app.get("/api/v1/engineering/projects/{project_id}/compare")
+    def engineering_project_compare(
+        project_id: str,
+        request: Request,
+        from_revision: int = Query(ge=1),
+        to_revision: int = Query(ge=1),
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.compare(project_id, from_revision, to_revision, role=session["role"])
+
+    @app.post("/api/v1/engineering/projects/{project_id}/status")
+    def engineering_project_status(
+        project_id: str,
+        payload: EngineeringStatusRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("technician")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.change_status(
+            project_id, payload.status, actor=session["username"], role=session["role"]
+        )
+
+    @app.post("/api/v1/engineering/projects/{project_id}/branch")
+    def engineering_project_branch(
+        project_id: str,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("technician")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.branch_project(
+            project_id, actor=session["username"], role=session["role"]
+        )
+
+    @app.post("/api/v1/engineering/projects/{project_id}/clone", status_code=201)
+    def engineering_project_clone(
+        project_id: str,
+        payload: EngineeringCloneRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("technician")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.clone_project(
+            project_id, project_id_new=payload.project_id, code=payload.code, name=payload.name,
+            actor=session["username"], role=session["role"],
+        )
+
+    @app.post("/api/v1/engineering/projects/{project_id}/archive")
+    def engineering_project_archive(
+        project_id: str,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("admin")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.archive_project(
+            project_id, actor=session["username"], role=session["role"]
+        )
+
+    @app.get("/api/v1/engineering/projects/{project_id}/audit")
+    def engineering_project_audit(
+        project_id: str,
+        request: Request,
+        limit: int = 100,
+        session: dict[str, Any] = Depends(require_role("admin")),
+    ) -> list[dict[str, Any]]:
+        return current_service(request).engineering.audit(project_id, role=session["role"], limit=limit)
+
+    @app.get("/api/v1/engineering/projects/{project_id}/traceability")
+    def engineering_project_traceability(
+        project_id: str,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.traceability(project_id, role=session["role"])
+
+    @app.post("/api/v1/engineering/projects/{project_id}/documents")
+    def engineering_project_document(
+        project_id: str,
+        payload: EngineeringDocumentRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("technician")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.add_document(
+            project_id, payload.document, actor=session["username"], role=session["role"]
+        )
+
+    @app.put("/api/v1/engineering/projects/{project_id}/permissions")
+    def engineering_project_permissions(
+        project_id: str,
+        payload: EngineeringPermissionRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("admin")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.set_permissions(
+            project_id, payload.permissions, actor=session["username"], role=session["role"]
+        )
+
+    @app.get("/api/v1/engineering/projects/{project_id}/export")
+    def engineering_project_export(
+        project_id: str,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.export_bundle(
+            project_id, role=session["role"], subject=session["username"]
+        )
+
+    @app.post("/api/v1/engineering/projects/import", status_code=201)
+    def engineering_project_import(
+        payload: EngineeringImportRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("technician")),
+    ) -> dict[str, Any]:
+        import base64
+        try:
+            data = base64.b64decode(payload.bundle_base64, validate=True)
+        except Exception as error:
+            raise HTTPException(status_code=422, detail={"code": "PROJECT_BUNDLE_INVALID", "message": "Base64 inválido"}) from error
+        return current_service(request).engineering.import_bundle(
+            data, actor=session["username"], role=session["role"]
+        )
 
     # ---- B40.1: históricos ------------------------------------------------
     def _bounds(

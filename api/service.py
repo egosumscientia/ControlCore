@@ -11,6 +11,7 @@ from typing import Any
 
 import controlcore_core
 
+from engineering_service import EngineeringService
 from history_acquisition import HistoryAcquisition
 from history_store import InMemoryHistoryStore, PostgresHistoryStore
 from persistence import PostgresStore
@@ -220,6 +221,7 @@ class RuntimeService:
             else:
                 self.history_store = InMemoryHistoryStore()
         self.history = HistoryAcquisition(self, self.history_store)
+        self.engineering = EngineeringService(self)
         self.history_autostart = os.environ.get("CONTROLCORE_HISTORY_AUTOSTART", "1") != "0"
         self.last_sync_error = ""
         self._synced_events = 0

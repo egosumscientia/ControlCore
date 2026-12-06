@@ -1,0 +1,338 @@
+"""Engineering service boundary (Phase IX).
+
+The service owns validation, authorization, revisioning, bundles and evidence.
+It does not write commands or controller configuration: artifacts are published
+and consumed by the authorized B17/B45 paths.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from typing import Any
+
+from engineering_contract import (
+    B22_CATALOG,
+    EngineeringConflict,
+    EngineeringError,
+    apply_status,
+    clone_project,
+    compare_projects,
+    import_project_bundle,
+    now_iso,
+    project_bundle,
+    seal_document,
+    validate_project,
+)
+from engineering_store import InMemoryEngineeringStore, PostgresEngineeringStore
+
+ROLE_CAPABILITIES: dict[str, frozenset[str]] = {
+    "operator": frozenset({"project.read", "sequence.execute"}),
+    "technician": frozenset({
+        "project.read", "project.write", "project.review",
+        "sizing.run", "application.write", "tuning.run", "tuning.review",
+        "sequence.write", "sequence.review", "sequence.execute", "commissioning.run",
+    }),
+    "admin": frozenset({
+        "project.read", "project.write", "project.review", "project.approve", "project.archive",
+        "sizing.run", "sizing.approve", "application.write", "application.approve",
+        "tuning.run", "tuning.review", "tuning.apply", "sequence.write", "sequence.review",
+        "sequence.approve", "sequence.execute", "commissioning.run", "commissioning.approve",
+        "audit.read",
+    }),
+}
+
+
+def capabilities(role: str) -> list[str]:
+    return sorted(ROLE_CAPABILITIES.get(role, frozenset()))
+
+
+class EngineeringService:
+    def __init__(self, runtime_service: Any | None = None) -> None:
+        self.runtime = runtime_service
+        self.store = InMemoryEngineeringStore()
+        self.persistent = False
+        self.last_error = ""
+        if runtime_service is not None:
+            postgres = PostgresEngineeringStore(runtime_service.store.uri)
+            if postgres.initialize():
+                self.store = postgres
+                self.persistent = True
+            else:
+                self.last_error = postgres.last_error
+
+    def _authorize(self, role: str, capability: str, project: dict[str, Any] | None = None, subject: str = "") -> None:
+        if capability in ROLE_CAPABILITIES.get(role, frozenset()):
+            return
+        if project is not None and subject:
+            for entry in project.get("permissions", []):
+                if entry.get("subject") == subject and capability in entry.get("capabilities", []):
+                    return
+        raise EngineeringError("PROJECT_PERMISSION_DENIED", f"Capacidad requerida: {capability}", status_code=403)
+
+    def _reference_index(self, references: dict[str, Any] | None) -> dict[str, Any]:
+        index = {
+            "spatial_ids": set((references or {}).get("spatial_ids", [])),
+            "configuration_ids": {str(item) for item in (references or {}).get("configuration_ids", [])},
+            "scenario_ids": set((references or {}).get("scenario_ids", [])),
+            "catalog_ids": set(B22_CATALOG["components"]),
+        }
+        if self.runtime is not None and getattr(self.runtime, "spatial_available", False):
+            try:
+                index["spatial_ids"].update(item["spatial_id"] for item in self.runtime.spatial_list())
+            except Exception:
+                pass
+        return index
+
+    def _prepare_new(self, document: dict[str, Any], actor: str) -> dict[str, Any]:
+        prepared = json.loads(json.dumps(document, ensure_ascii=False))
+        project = prepared.get("project")
+        if not isinstance(project, dict) or not project.get("project_id"):
+            raise EngineeringError("PROJECT_SCHEMA_INVALID", "project.project_id requerido", path="/project/project_id")
+        prepared["schema_version"] = "controlcore.project/1"
+        prepared["record_id"] = project["project_id"]
+        prepared["revision"] = 1
+        prepared["previous_revision"] = None
+        prepared["status"] = prepared.get("status", "borrador")
+        if prepared["status"] != "borrador":
+            raise EngineeringError("PROJECT_SCHEMA_INVALID", "Un proyecto nuevo inicia en borrador", path="/status")
+        prepared["created_at"] = now_iso()
+        prepared["created_by"] = actor
+        prepared["approved_by"] = None
+        prepared["approved_at"] = None
+        prepared.setdefault("scope", {"installation_ids": [], "asset_ids": [], "axis_ids": []})
+        for key in ("installations", "assets", "configurations", "scenarios", "documents", "permissions", "traceability"):
+            prepared.setdefault(key, [])
+        prepared.setdefault("provenance", {"origin": "humano", "tool": None, "source_refs": []})
+        prepared["integrity"] = {"algorithm": "SHA-256", "digest": ""}
+        prepared = seal_document(prepared)
+        return prepared
+
+    def create_project(self, document: dict[str, Any], *, actor: str, role: str, references: dict[str, Any] | None = None) -> dict[str, Any]:
+        self._authorize(role, "project.write")
+        prepared = self._prepare_new(document, actor)
+        validate_project(prepared, reference_index=self._reference_index(references))
+        record = self.store.create("project", prepared, actor)
+        self._persist_project_children(prepared, actor)
+        return self._view(record)
+
+    def _persist_project_children(self, document: dict[str, Any], actor: str) -> None:
+        for item in document.get("documents", []):
+            self.store.add_document(document["record_id"], item)
+        if document.get("permissions"):
+            self.store.set_permissions(document["record_id"], document["permissions"], actor)
+
+    def list_projects(self, *, role: str, status: str | None = None) -> list[dict[str, Any]]:
+        self._authorize(role, "project.read")
+        return [self._view(record, include_payload=False) for record in self.store.list("project", status=status)]
+
+    def get_project(self, project_id: str, *, role: str, subject: str = "") -> dict[str, Any]:
+        record = self._require(project_id)
+        self._authorize(role, "project.read", record["payload"], subject)
+        return self._view(record)
+
+    def _require(self, project_id: str) -> dict[str, Any]:
+        record = self.store.get("project", project_id)
+        if record is None:
+            raise EngineeringError("PROJECT_REFERENCE_MISSING", f"Proyecto '{project_id}' inexistente", status_code=404)
+        return record
+
+    def save_project(
+        self, project_id: str, document: dict[str, Any], *, expected_revision: int, actor: str, role: str,
+        references: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        head = self._require(project_id)
+        self._authorize(role, "project.write", head["payload"], actor)
+        if head["status"] in {"aprobado", "archivado"}:
+            raise EngineeringConflict("PROJECT_IMMUTABLE", "La revisión aprobada o archivada es inmutable")
+        if document.get("record_id") not in {None, project_id} or document.get("project", {}).get("project_id") not in {None, project_id}:
+            raise EngineeringError("PROJECT_SCHEMA_INVALID", "La identidad del proyecto no puede cambiar", path="/record_id")
+        prepared = json.loads(json.dumps(document, ensure_ascii=False))
+        prepared["record_id"] = project_id
+        prepared["project"]["project_id"] = project_id
+        prepared["revision"] = expected_revision + 1
+        prepared["previous_revision"] = expected_revision
+        prepared.setdefault("created_at", head["payload"]["created_at"])
+        prepared.setdefault("created_by", head["payload"]["created_by"])
+        prepared["approved_by"] = None
+        prepared["approved_at"] = None
+        prepared["integrity"] = {"algorithm": "SHA-256", "digest": ""}
+        prepared = seal_document(prepared)
+        validate_project(prepared, reference_index=self._reference_index(references))
+        record = self.store.save("project", prepared, expected_revision, actor)
+        self._persist_project_children(prepared, actor)
+        return self._view(record)
+
+    def branch_project(self, project_id: str, *, actor: str, role: str) -> dict[str, Any]:
+        head = self._require(project_id)
+        self._authorize(role, "project.write", head["payload"], actor)
+        if head["status"] not in {"aprobado", "obsoleto"}:
+            raise EngineeringConflict("PROJECT_STATUS_TRANSITION", "Solo una revisión aprobada u obsoleta se ramifica")
+        draft = json.loads(json.dumps(head["payload"], ensure_ascii=False))
+        draft["status"] = "borrador"
+        draft["approved_by"] = None
+        draft["approved_at"] = None
+        draft["created_at"] = now_iso()
+        draft["created_by"] = actor
+        draft["provenance"] = {"origin": "humano", "tool": None, "source_refs": [{"kind": "project_revision", "id": project_id, "revision": str(head["revision"])}]}
+        draft["integrity"] = {"algorithm": "SHA-256", "digest": ""}
+        draft = seal_document(draft)
+        validate_project(draft, reference_index=self._reference_index(None))
+        record = self.store.branch("project", project_id, draft, actor)
+        return self._view(record)
+
+    def change_status(self, project_id: str, target: str, *, actor: str, role: str) -> dict[str, Any]:
+        head = self._require(project_id)
+        required = "project.approve" if target == "aprobado" else "project.archive" if target in {"archivado", "obsoleto"} else "project.review"
+        self._authorize(role, required, head["payload"], actor)
+        updated = apply_status(head["payload"], target, actor)
+        updated["integrity"] = {"algorithm": "SHA-256", "digest": ""}
+        updated = seal_document(updated)
+        record = self.store.status("project", project_id, updated, actor, f"status:{target}")
+        return self._view(record)
+
+    def clone_project(self, project_id: str, *, project_id_new: str, code: str, name: str, actor: str, role: str) -> dict[str, Any]:
+        head = self._require(project_id)
+        self._authorize(role, "project.write", head["payload"], actor)
+        clone = clone_project(head["payload"], project_id=project_id_new, code=code, name=name, actor=actor)
+        validate_project(clone, reference_index=self._reference_index(None))
+        record = self.store.create("project", clone, actor)
+        self._persist_project_children(clone, actor)
+        return self._view(record)
+
+    def archive_project(self, project_id: str, *, actor: str, role: str) -> dict[str, Any]:
+        return self.change_status(project_id, "archivado", actor=actor, role=role)
+
+    def revisions(self, project_id: str, *, role: str, limit: int = 50) -> list[dict[str, Any]]:
+        self._require(project_id)
+        self._authorize(role, "project.read")
+        return self.store.revisions("project", project_id, max(1, min(limit, 500)))
+
+    def revision(self, project_id: str, revision: int, *, role: str) -> dict[str, Any]:
+        self._authorize(role, "project.read")
+        record = self.store.get_revision("project", project_id, revision)
+        if record is None:
+            raise EngineeringError("PROJECT_REFERENCE_MISSING", "Revisión inexistente", status_code=404)
+        return self._view(record)
+
+    def compare(self, project_id: str, from_revision: int, to_revision: int, *, role: str) -> dict[str, Any]:
+        left = self.store.get_revision("project", project_id, from_revision)
+        right = self.store.get_revision("project", project_id, to_revision)
+        if left is None or right is None:
+            raise EngineeringError("PROJECT_REFERENCE_MISSING", "Revisión inexistente", status_code=404)
+        self._authorize(role, "project.read")
+        return compare_projects(left["payload"], right["payload"])
+
+    def audit(self, project_id: str | None, *, role: str, limit: int = 100) -> list[dict[str, Any]]:
+        self._authorize(role, "audit.read")
+        return self.store.audit_entries(project_id, max(1, min(limit, 1000)))
+
+    def export_bundle(self, project_id: str, *, role: str, subject: str = "") -> dict[str, Any]:
+        head = self._require(project_id)
+        self._authorize(role, "project.read", head["payload"], subject)
+        artifacts = self._project_artifacts(project_id)
+        data = project_bundle(head["payload"], artifacts)
+        from engineering_contract import sha256_hex
+        return {
+            "bundle_base64": __import__("base64").b64encode(data).decode("ascii"),
+            "sha256": sha256_hex(data),
+            "bytes": len(data),
+            "artifacts": len(artifacts),
+            "revision": head["revision"],
+        }
+
+    def import_bundle(self, data: bytes, *, actor: str, role: str) -> dict[str, Any]:
+        self._authorize(role, "project.write")
+        project, artifacts = import_project_bundle(data)
+        if self.store.get("project", project["record_id"]) is not None:
+            raise EngineeringConflict("PROJECT_REFERENCE_DUPLICATE", "El proyecto importado ya existe")
+        project["created_by"] = actor
+        project["created_at"] = now_iso()
+        project["status"] = "borrador"
+        project["approved_by"] = None
+        project["approved_at"] = None
+        project["revision"] = 1
+        project["previous_revision"] = None
+        project = seal_document(project)
+        validate_project(project, reference_index=self._reference_index(None))
+        record = self.store.create("project", project, actor)
+        for artifact in artifacts:
+            record_type = artifact.get("record_type", "")
+            payload = artifact.get("payload")
+            if record_type and isinstance(payload, dict) and self.store.get(record_type, payload.get("record_id", "")) is None:
+                self.store.create(record_type, payload, actor)
+        return self._view(record)
+
+    def add_document(self, project_id: str, document: dict[str, Any], *, actor: str, role: str) -> dict[str, Any]:
+        head = self._require(project_id)
+        self._authorize(role, "project.write", head["payload"], actor)
+        payload = json.loads(json.dumps(head["payload"], ensure_ascii=False))
+        docs = [item for item in payload.get("documents", []) if item.get("document_id") != document.get("document_id")]
+        docs.append(document)
+        payload["documents"] = docs
+        return self.save_project(project_id, payload, expected_revision=head["revision"], actor=actor, role=role)
+
+    def set_permissions(self, project_id: str, permissions: list[dict[str, Any]], *, actor: str, role: str) -> dict[str, Any]:
+        self._authorize(role, "project.approve")
+        head = self._require(project_id)
+        payload = json.loads(json.dumps(head["payload"], ensure_ascii=False))
+        payload["permissions"] = permissions
+        return self.save_project(project_id, payload, expected_revision=head["revision"], actor=actor, role=role)
+
+    def traceability(self, project_id: str, *, role: str) -> dict[str, Any]:
+        head = self._require(project_id)
+        self._authorize(role, "project.read", head["payload"])
+        project = head["payload"]
+        artifacts = self._project_artifacts(project_id)
+        covered = {(item.get("requirement_id"), item.get("artifact_ref", {}).get("id")) for item in project.get("traceability", [])}
+        gaps = []
+        for artifact in artifacts:
+            artifact_id = artifact["record_id"]
+            if not any(artifact_id == item[1] for item in covered):
+                gaps.append({"artifact_ref": {"kind": artifact["record_type"], "id": artifact_id}, "status": "sin_requisito"})
+        return {
+            "project_id": project_id,
+            "revision": head["revision"],
+            "requirements": project.get("traceability", []),
+            "artifacts": [{"kind": item["record_type"], "id": item["record_id"], "revision": item["revision"], "status": item["status"]} for item in artifacts],
+            "gaps": gaps,
+            "complete": not gaps,
+        }
+
+    def _project_artifacts(self, project_id: str) -> list[dict[str, Any]]:
+        result = []
+        for record_type in ("sizing", "application", "tuning", "sequence", "commissioning"):
+            for record in self.store.list(record_type):
+                payload = record.get("payload", {})
+                block = payload.get("study") or payload.get("application") or payload.get("protocol") or {}
+                if block.get("project_id") == project_id:
+                    result.append(record)
+        return result
+
+    def _view(self, record: dict[str, Any], *, include_payload: bool = True) -> dict[str, Any]:
+        payload = record["payload"]
+        view = {
+            "project_id": record["record_id"],
+            "revision": record["revision"],
+            "digest": record["digest"],
+            "content_hash": record["content_hash"],
+            "status": record["status"],
+            "code": payload.get("project", {}).get("code", ""),
+            "name": payload.get("project", {}).get("name", ""),
+            "created_by": record["actor"],
+            "created_at": record["created_at"],
+            "updated_at": record["created_at"],
+        }
+        if include_payload:
+            view["document"] = payload
+            view["warnings"] = []
+        return view
+
+    def project_options(self) -> dict[str, Any]:
+        return {"capabilities": sorted(ROLE_CAPABILITIES["admin"]), "catalog": B22_CATALOG}
+
+
+def timed(operation):
+    start = time.perf_counter()
+    value = operation()
+    return value, time.perf_counter() - start
