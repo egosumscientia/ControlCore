@@ -1,0 +1,207 @@
+import type {
+  AccessEntry,
+  Alarm,
+  AuditRecord,
+  CommandResult,
+  ConfigurationView,
+  ConfigChangeResult,
+  EventRecord,
+  Health,
+  StateSnapshot,
+  User,
+} from "./types";
+
+export class ApiError extends Error {
+  status: number;
+  code: string;
+  correlationId: string;
+
+  constructor(status: number, code: string, message: string, correlationId = "") {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.correlationId = correlationId;
+  }
+}
+
+type RequestOptions = {
+  method?: string;
+  body?: unknown;
+  token?: string | null;
+};
+
+export class ApiClient {
+  private token: string | null = null;
+
+  setToken(token: string | null) {
+    this.token = token;
+  }
+
+  getToken() {
+    return this.token;
+  }
+
+  private async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+    const headers: Record<string, string> = { Accept: "application/json" };
+    if (options.body !== undefined) headers["Content-Type"] = "application/json";
+    if (options.token) headers.Authorization = `Bearer ${options.token}`;
+    let response: Response;
+    try {
+      response = await fetch(path, {
+        method: options.method ?? "GET",
+        headers,
+        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      });
+    } catch {
+      throw new ApiError(0, "API_UNAVAILABLE", "API no disponible");
+    }
+    const text = await response.text();
+    const payload = text ? JSON.parse(text) : null;
+    if (!response.ok) {
+      const error = payload?.error;
+      throw new ApiError(
+        response.status,
+        error?.code ?? `HTTP_${response.status}`,
+        error?.message ?? response.statusText,
+        error?.correlation_id ?? "",
+      );
+    }
+    return payload as T;
+  }
+
+  login(username: string, password: string) {
+    return this.request<{ token: string; expires_in: number; user: User }>(
+      "/api/v1/auth/login",
+      { method: "POST", body: { username, password } },
+    );
+  }
+
+  logout() {
+    return this.request<{ ok: boolean }>("/api/v1/auth/logout", {
+      method: "POST",
+      token: this.token,
+    });
+  }
+
+  me() {
+    return this.request<{ username: string; role: string; role_level: number }>(
+      "/api/v1/auth/me",
+      { token: this.token },
+    );
+  }
+
+  health() {
+    return this.request<Health>("/api/v1/health");
+  }
+
+  state() {
+    return this.request<StateSnapshot>("/api/v1/state", { token: this.token });
+  }
+
+  command(type: string, referenceRpm: number) {
+    return this.request<CommandResult>("/api/v1/commands", {
+      method: "POST",
+      token: this.token,
+      body: { type, reference_rpm: referenceRpm },
+    });
+  }
+
+  configuration() {
+    return this.request<ConfigurationView>("/api/v1/config", {
+      token: this.token,
+    });
+  }
+
+  validateConfiguration(updates: Record<string, number>) {
+    return this.request<{ valid: boolean; issues: string }>(
+      "/api/v1/config/validate",
+      { method: "POST", token: this.token, body: { updates } },
+    );
+  }
+
+  changeConfiguration(
+    updates: Record<string, number>,
+    reason: string,
+    authorizationId: string,
+    operational: boolean,
+  ) {
+    return this.request<ConfigChangeResult>("/api/v1/config", {
+      method: "PUT",
+      token: this.token,
+      body: {
+        updates,
+        reason,
+        authorization_id: authorizationId,
+        operational,
+      },
+    });
+  }
+
+  events(limit = 200) {
+    return this.request<EventRecord[]>(`/api/v1/events?limit=${limit}`, {
+      token: this.token,
+    });
+  }
+
+  alarms() {
+    return this.request<Alarm[]>("/api/v1/alarms", { token: this.token });
+  }
+
+  acknowledgeAlarm(id: string) {
+    return this.request<{ acknowledged: boolean }>(
+      `/api/v1/alarms/${encodeURIComponent(id)}/ack`,
+      { method: "POST", token: this.token },
+    );
+  }
+
+  audit(limit = 200) {
+    return this.request<AuditRecord[]>(`/api/v1/audit?limit=${limit}`, {
+      token: this.token,
+    });
+  }
+
+  users() {
+    return this.request<User[]>("/api/v1/users", { token: this.token });
+  }
+
+  createUser(username: string, role: string, password: string) {
+    return this.request<User>("/api/v1/users", {
+      method: "POST",
+      token: this.token,
+      body: { username, role, password },
+    });
+  }
+
+  deactivateUser(username: string) {
+    return this.request<{ deactivated: boolean }>(
+      `/api/v1/users/${encodeURIComponent(username)}`,
+      { method: "DELETE", token: this.token },
+    );
+  }
+
+  access() {
+    return this.request<AccessEntry[]>("/api/v1/access", { token: this.token });
+  }
+
+  labCommunication(available: boolean) {
+    return this.request<StateSnapshot>("/api/v1/lab/communication", {
+      method: "POST",
+      token: this.token,
+      body: { available },
+    });
+  }
+
+  telemetryUrl() {
+    if (!this.token) return "";
+    const protocol = window.location.protocol === "https:" ? "wss" : "ws";
+    return `${protocol}://${window.location.host}/ws/v1/telemetry?token=${encodeURIComponent(this.token)}`;
+  }
+
+  eventsUrl() {
+    if (!this.token) return "";
+    const protocol = window.location.protocol === "https:" ? "wss" : "ws";
+    return `${protocol}://${window.location.host}/ws/v1/events?token=${encodeURIComponent(this.token)}`;
+  }
+}
+
+export const api = new ApiClient();

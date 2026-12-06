@@ -23,6 +23,7 @@ struct MeasurementSnapshot {
     double speed_rpm = 0.0;
     bool speed_valid = false;
     double reference_rpm = 0.0;
+    double target_rpm = 0.0;
     double duty = 0.0;
     double bus_voltage_v = 0.0;
     bool bus_valid = false;
@@ -373,6 +374,7 @@ private:
         measurements_.speed_rpm = inputs.speed_rpm;
         measurements_.speed_valid = inputs.speed_valid;
         measurements_.reference_rpm = inputs.reference_rpm;
+        measurements_.target_rpm = motion_.loop().target_rpm();
         measurements_.duty = duty;
         measurements_.bus_voltage_v = inputs.bus_voltage_v;
         measurements_.bus_valid = inputs.bus_valid;

@@ -1,0 +1,483 @@
+import { useCallback, useEffect, useState } from "react";
+import { ApiError, api } from "./api";
+import { Badge, Banner } from "./components";
+import type { TrendPoint } from "./components";
+import { stateTone } from "./format";
+import {
+  AlarmsPanel,
+  AuditPanel,
+  ConfigPanel,
+  ControlPanel,
+  EventsPanel,
+  SupervisionPanel,
+  TrendsPanel,
+  UsersPanel,
+  type History,
+} from "./panels";
+import type {
+  AccessEntry,
+  Alarm,
+  AuditRecord,
+  CommandResult,
+  ConfigurationView,
+  EventRecord,
+  Health,
+  StateSnapshot,
+  User,
+} from "./types";
+
+type Tab =
+  | "supervision"
+  | "control"
+  | "trends"
+  | "alarms"
+  | "events"
+  | "config"
+  | "audit"
+  | "users"
+  | "lab";
+
+const ROLE_LEVEL: Record<string, number> = {
+  operator: 1,
+  technician: 2,
+  admin: 3,
+};
+
+const EMPTY_HISTORY: History = {
+  speed: [],
+  current: [],
+  voltage: [],
+  motorTemperature: [],
+  powerTemperature: [],
+};
+
+function appendHistory(history: History, state: StateSnapshot): History {
+  const point = (value: number): TrendPoint => ({ value, time: state.time_ns });
+  const append = (points: TrendPoint[], value: number) => {
+    if (!Number.isFinite(value)) return points;
+    if (points.length && points[points.length - 1].time === state.time_ns) return points;
+    return [...points.slice(-299), point(value)];
+  };
+  return {
+    speed: append(history.speed, state.speed_rpm),
+    current: append(history.current, state.current_a),
+    voltage: append(history.voltage, state.bus_voltage_v),
+    motorTemperature: append(history.motorTemperature, state.motor_temperature_c),
+    powerTemperature: append(history.powerTemperature, state.power_temperature_c),
+  };
+}
+
+export default function App() {
+  const [token, setToken] = useState<string | null>(() => sessionStorage.getItem("cc_token"));
+  const [user, setUser] = useState<{ username: string; role: string } | null>(null);
+  const [state, setState] = useState<StateSnapshot | null>(null);
+  const [health, setHealth] = useState<Health | null>(null);
+  const [alarms, setAlarms] = useState<Alarm[]>([]);
+  const [events, setEvents] = useState<EventRecord[]>([]);
+  const [audit, setAudit] = useState<AuditRecord[]>([]);
+  const [access, setAccess] = useState<AccessEntry[]>([]);
+  const [configuration, setConfiguration] = useState<ConfigurationView | null>(null);
+  const [users, setUsers] = useState<User[]>([]);
+  const [history, setHistory] = useState<History>(EMPTY_HISTORY);
+  const [lastResult, setLastResult] = useState<CommandResult | null>(null);
+  const [tab, setTab] = useState<Tab>("supervision");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [loginError, setLoginError] = useState("");
+  const [wsOnline, setWsOnline] = useState(false);
+
+  const applyState = useCallback((next: StateSnapshot) => {
+    setState(next);
+    setHistory((current) => appendHistory(current, next));
+  }, []);
+
+  const logout = useCallback(async () => {
+    try {
+      if (token) await api.logout();
+    } catch {
+      // The local session is cleared even if the API is unreachable.
+    }
+    sessionStorage.removeItem("cc_token");
+    api.setToken(null);
+    setToken(null);
+    setUser(null);
+    setState(null);
+    setHealth(null);
+    setHistory(EMPTY_HISTORY);
+  }, [token]);
+
+  useEffect(() => {
+    api.setToken(token);
+    if (!token) {
+      setUser(null);
+      return;
+    }
+    api.me()
+      .then((me) => setUser({ username: me.username, role: me.role }))
+      .catch(() => {
+        sessionStorage.removeItem("cc_token");
+        api.setToken(null);
+        setToken(null);
+      });
+  }, [token]);
+
+  const refresh = useCallback(async () => {
+    if (!token) return;
+    try {
+      const [nextState, nextHealth, nextAlarms] = await Promise.all([
+        api.state(),
+        api.health(),
+        api.alarms(),
+      ]);
+      applyState(nextState);
+      setHealth(nextHealth);
+      setAlarms(nextAlarms);
+      setError("");
+    } catch (failure) {
+      setError(
+        failure instanceof ApiError
+          ? `${failure.code}: ${failure.message}`
+          : "API no disponible",
+      );
+    }
+  }, [applyState, token]);
+
+  useEffect(() => {
+    if (!token) return;
+    void refresh();
+    const poll = window.setInterval(() => void refresh(), 1000);
+    return () => window.clearInterval(poll);
+  }, [refresh, token]);
+
+  useEffect(() => {
+    if (!token) return;
+    let socket: WebSocket | null = null;
+    let retry = 0;
+    let stopped = false;
+    const connect = () => {
+      socket = new WebSocket(api.telemetryUrl());
+      socket.onopen = () => setWsOnline(true);
+      socket.onmessage = (message) => {
+        try {
+          applyState(JSON.parse(message.data) as StateSnapshot);
+        } catch {
+          // A malformed frame is ignored; the polling path remains active.
+        }
+      };
+      socket.onclose = () => {
+        setWsOnline(false);
+        if (!stopped) retry = window.setTimeout(connect, 2000);
+      };
+      socket.onerror = () => socket?.close();
+    };
+    connect();
+    return () => {
+      stopped = true;
+      window.clearTimeout(retry);
+      socket?.close();
+    };
+  }, [applyState, token]);
+
+  useEffect(() => {
+    if (!token || !user) return;
+    const load = async () => {
+      try {
+        if (tab === "config") setConfiguration(await api.configuration());
+        if (tab === "events") setEvents(await api.events(250));
+        if (tab === "audit") {
+          setAudit(await api.audit(250));
+          if (user.role === "admin") setAccess(await api.access());
+        }
+        if (tab === "users" && user.role === "admin") setUsers(await api.users());
+        if (tab === "alarms") setAlarms(await api.alarms());
+      } catch (failure) {
+        setError(failure instanceof Error ? failure.message : "Error de carga");
+      }
+    };
+    void load();
+    const poll = window.setInterval(() => void load(), 3000);
+    return () => window.clearInterval(poll);
+  }, [tab, token, user]);
+
+  const runCommand = async (type: string, reference: number) => {
+    setBusy(true);
+    try {
+      const result = await api.command(type, reference);
+      setLastResult(result);
+      await refresh();
+      if (!result.accepted) {
+        setError(`Orden rechazada por B16: ${result.reason}`);
+      } else {
+        setError("");
+      }
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Orden no enviada");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const login = async (username: string, password: string) => {
+    setLoginError("");
+    try {
+      const result = await api.login(username, password);
+      sessionStorage.setItem("cc_token", result.token);
+      api.setToken(result.token);
+      setToken(result.token);
+      setUser({ username: result.user.username, role: result.user.role });
+    } catch (failure) {
+      setLoginError(failure instanceof Error ? failure.message : "Acceso rechazado");
+    }
+  };
+
+  if (!token) {
+    return <LoginScreen onSubmit={login} error={loginError} />;
+  }
+
+  const roleLevel = user ? ROLE_LEVEL[user.role] ?? 0 : 0;
+  const tabs: Array<{ id: Tab; label: string; minimum: number }> = [
+    { id: "supervision", label: "Supervisión", minimum: 1 },
+    { id: "control", label: "Control", minimum: 1 },
+    { id: "trends", label: "Tendencias", minimum: 1 },
+    { id: "alarms", label: "Alarmas", minimum: 1 },
+    { id: "events", label: "Eventos", minimum: 2 },
+    { id: "config", label: "Configuración", minimum: 2 },
+    { id: "audit", label: "Auditoría", minimum: 2 },
+    { id: "users", label: "Usuarios", minimum: 3 },
+    { id: "lab", label: "Laboratorio", minimum: 3 },
+  ];
+  const visibleTabs = tabs.filter((item) => roleLevel >= item.minimum);
+
+  return (
+    <div className="app-shell">
+      <header className="topbar">
+        <div>
+          <div className="brand">ControlCore</div>
+          <div className="brand-sub">Supervisión industrial · makeAutomatic</div>
+        </div>
+        <div className="topbar-status">
+          <Badge tone={state ? stateTone(state.state) : "neutral"}>
+            {state?.state ?? "SIN ESTADO"}
+          </Badge>
+          <Badge tone={wsOnline ? "good" : "warning"}>
+            {wsOnline ? "Telemetría WS" : "Telemetría polling"}
+          </Badge>
+          <Badge tone={state?.communication_up ? "good" : "critical"}>
+            {state?.communication_up ? "Comunicación en línea" : "Comunicación perdida"}
+          </Badge>
+          <Badge tone={health?.postgres === "online" ? "good" : "warning"}>
+            PostgreSQL {health?.postgres ?? "desconocido"}
+          </Badge>
+        </div>
+        <div className="user-box">
+          <span>{user?.username}</span>
+          <span className="muted">{user?.role}</span>
+          <button type="button" className="ghost" onClick={() => void logout()}>
+            Salir
+          </button>
+        </div>
+      </header>
+
+      {error ? <Banner tone="critical" title="Error de operación" detail={error} /> : null}
+      {state && !state.communication_up ? (
+        <Banner
+          tone="warning"
+          title="Pérdida de comunicación B19"
+          detail="Órdenes remotas inhibidas. B15 conserva las protecciones."
+        />
+      ) : null}
+      {health && health.postgres !== "online" ? (
+        <Banner
+          tone="warning"
+          title="PostgreSQL no disponible"
+          detail="La API opera en modo degradado; B17 bloquea cambios de configuración."
+        />
+      ) : null}
+
+      {user ? (
+        <>
+          <nav className="tabs" aria-label="Secciones">
+            {visibleTabs.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={tab === item.id ? "tab active" : "tab"}
+                onClick={() => setTab(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+
+          <main>
+            {!state ? (
+              <div className="empty-state">Esperando estado del núcleo…</div>
+            ) : null}
+            {state && tab === "supervision" ? (
+              <SupervisionPanel state={state} alarms={alarms} />
+            ) : null}
+            {state && tab === "control" ? (
+              <ControlPanel
+                state={state}
+                role={user.role}
+                lastResult={lastResult}
+                busy={busy}
+                onCommand={(type, reference) => void runCommand(type, reference)}
+              />
+            ) : null}
+            {tab === "trends" ? (
+              <TrendsPanel
+                history={history}
+                statuses={{
+                  speed: state?.measurements.speed.status ?? "unknown",
+                  current: state?.measurements.current.status ?? "unknown",
+                  voltage: state?.measurements.bus_voltage.status ?? "unknown",
+                  motorTemperature: state?.measurements.motor_temperature.status ?? "unknown",
+                  powerTemperature: state?.measurements.power_temperature.status ?? "unknown",
+                }}
+              />
+            ) : null}
+            {tab === "alarms" ? (
+              <AlarmsPanel
+                alarms={alarms}
+                busy={busy}
+                onAcknowledge={async (id) => {
+                  setBusy(true);
+                  try {
+                    await api.acknowledgeAlarm(id);
+                    await refresh();
+                  } catch (failure) {
+                    setError(failure instanceof Error ? failure.message : "Error al reconocer");
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              />
+            ) : null}
+            {tab === "events" ? <EventsPanel events={events} /> : null}
+            {tab === "config" ? (
+              <ConfigPanel
+                configuration={configuration}
+                role={user.role}
+                onValidate={(updates) => api.validateConfiguration(updates).then((result) => ({
+                  valid: result.valid,
+                  issues: result.issues,
+                }))}
+                onApply={async (updates, reason, authorizationId, operational) => {
+                  await api.changeConfiguration(updates, reason, authorizationId, operational);
+                  setConfiguration(await api.configuration());
+                  await refresh();
+                }}
+              />
+            ) : null}
+            {tab === "audit" ? (
+              <AuditPanel audit={audit} access={access} role={user.role} />
+            ) : null}
+            {tab === "users" ? (
+              <UsersPanel
+                users={users}
+                busy={busy}
+                onCreate={async (username, role, password) => {
+                  await api.createUser(username, role, password);
+                  setUsers(await api.users());
+                }}
+                onDeactivate={async (username) => {
+                  await api.deactivateUser(username);
+                  setUsers(await api.users());
+                }}
+              />
+            ) : null}
+            {tab === "lab" ? (
+              <section className="panel">
+                <h2>Laboratorio B19</h2>
+                <p className="muted">
+                  El enlace virtual permite verificar la supervisión de comunicaciones,
+                  la respuesta segura y la resincronización de B19. No sustituye una
+                  prueba física.
+                </p>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const next = await api.labCommunication(!state?.communication_available);
+                      applyState(next);
+                    } catch (failure) {
+                      setError(failure instanceof Error ? failure.message : "Error de enlace");
+                    }
+                  }}
+                >
+                  {state?.communication_available ? "Simular pérdida de enlace" : "Reactivar enlace"}
+                </button>
+                <dl className="detail-grid">
+                  <div>
+                    <dt>Enlace</dt>
+                    <dd>{state?.communication_up ? "UP" : "DOWN"}</dd>
+                  </div>
+                  <div>
+                    <dt>Sincronizado</dt>
+                    <dd>{state?.communication_synchronized ? "sí" : "no"}</dd>
+                  </div>
+                  <div>
+                    <dt>Pérdidas</dt>
+                    <dd>{state?.communication_losses ?? 0}</dd>
+                  </div>
+                  <div>
+                    <dt>PostgreSQL</dt>
+                    <dd>{health?.postgres ?? "desconocido"}</dd>
+                  </div>
+                </dl>
+              </section>
+            ) : null}
+          </main>
+        </>
+      ) : (
+        <div className="empty-state">Autenticando…</div>
+      )}
+    </div>
+  );
+}
+
+function LoginScreen({
+  onSubmit,
+  error,
+}: {
+  onSubmit: (username: string, password: string) => Promise<void>;
+  error: string;
+}) {
+  const [username, setUsername] = useState("operator");
+  const [password, setPassword] = useState("");
+  return (
+    <main className="login-shell">
+      <section className="login-card">
+        <div className="brand">ControlCore</div>
+        <div className="brand-sub">Acceso local · makeAutomatic</div>
+        <p className="muted">
+          Usuarios locales: <code>admin</code>, <code>technician</code>,{" "}
+          <code>operator</code>. Las contraseñas se configuran en el servidor.
+        </p>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void onSubmit(username, password);
+          }}
+        >
+          <label>
+            Usuario
+            <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" />
+          </label>
+          <label>
+            Contraseña
+            <input
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete="current-password"
+            />
+          </label>
+          <button type="submit">Entrar</button>
+        </form>
+        {error ? <p className="form-message">{error}</p> : null}
+      </section>
+    </main>
+  );
+}

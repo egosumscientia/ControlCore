@@ -1,0 +1,401 @@
+"""B20 service boundary over the ControlCore pybind11 runtime."""
+
+from __future__ import annotations
+
+import os
+import threading
+import time
+from typing import Any
+
+import controlcore_core
+
+from persistence import PostgresStore
+
+BOOL_KEYS = {
+    "configuration_valid",
+    "protections_clear",
+    "latched",
+    "supervision_valid",
+    "enable_permitted",
+    "stop_confirmed",
+    "stop_not_confirmed",
+    "speed_known",
+    "speed_valid",
+    "current_valid",
+    "bus_valid",
+    "motor_temperature_valid",
+    "power_temperature_valid",
+    "communication_available",
+    "communication_up",
+    "communication_synchronized",
+    "central_available",
+    "repository_available",
+    "degraded",
+}
+INT_KEYS = {"state_code", "time_ns", "command_sequence", "communication_losses"}
+
+EVENT_TYPES = [
+    "state_transition",
+    "command",
+    "protection",
+    "fault",
+    "alarm_activation",
+    "alarm_acknowledged",
+    "alarm_resolved",
+    "configuration",
+    "self_test",
+    "recovery",
+]
+SEVERITIES = ["info", "warning", "trip", "critical"]
+EVENT_SOURCES = [
+    "core",
+    "state_machine",
+    "command_arbiter",
+    "protection",
+    "configuration",
+    "diagnostics",
+]
+EVENT_STATES = ["active", "acknowledged", "resolved", "recorded"]
+ALARM_STATES = ["active", "acknowledged", "resolved"]
+AUDIT_KINDS = ["change", "commissioning", "recovery", "integrity", "repository"]
+AUDIT_ROLES = ["none", "operator", "technician", "admin"]
+CRITICALITY = ["?", "C1", "C2", "C3"]
+VALIDATION = ["not_performed", "passed", "failed"]
+APPLICATION = ["not_attempted", "applied", "verified", "failed", "rolled_back"]
+AUDIT_RESULT = ["accepted", "rejected", "recorded"]
+
+
+def _parse(snapshot: dict[str, str]) -> dict[str, Any]:
+    parsed: dict[str, Any] = {}
+    for key, value in snapshot.items():
+        if key in BOOL_KEYS:
+            parsed[key] = value == "true"
+        elif key in INT_KEYS:
+            parsed[key] = int(value)
+        else:
+            try:
+                parsed[key] = float(value)
+            except ValueError:
+                parsed[key] = value
+    parsed["measurements"] = {
+        "speed": {
+            "value": parsed.get("speed_rpm"),
+            "unit": "rpm",
+            "valid": parsed.get("speed_valid", False),
+            "status": parsed.get("speed_status", "unknown"),
+        },
+        "reference": {
+            "value": parsed.get("reference_rpm"),
+            "unit": "rpm",
+            "valid": parsed.get("speed_valid", False),
+            "status": parsed.get("speed_status", "unknown"),
+        },
+        "current": {
+            "value": parsed.get("current_a"),
+            "unit": "A",
+            "valid": parsed.get("current_valid", False),
+            "status": parsed.get("current_status", "unknown"),
+        },
+        "bus_voltage": {
+            "value": parsed.get("bus_voltage_v"),
+            "unit": "V",
+            "valid": parsed.get("bus_valid", False),
+            "status": parsed.get("bus_status", "unknown"),
+        },
+        "motor_temperature": {
+            "value": parsed.get("motor_temperature_c"),
+            "unit": "°C",
+            "valid": parsed.get("motor_temperature_valid", False),
+            "status": parsed.get("motor_temperature_status", "unknown"),
+        },
+        "power_temperature": {
+            "value": parsed.get("power_temperature_c"),
+            "unit": "°C",
+            "valid": parsed.get("power_temperature_valid", False),
+            "status": parsed.get("power_temperature_status", "unknown"),
+        },
+        "duty": {
+            "value": parsed.get("duty"),
+            "unit": "",
+            "valid": parsed.get("speed_valid", False),
+            "status": parsed.get("speed_status", "unknown"),
+        },
+    }
+    return parsed
+
+
+class RuntimeService:
+    def __init__(self, autostep: bool | None = None) -> None:
+        self.runtime = controlcore_core.Runtime()
+        self.lock = threading.RLock()
+        self.store = PostgresStore()
+        self.schema_sql = controlcore_core.schema_sql()
+        self.autostep = (
+            os.environ.get("CONTROLCORE_API_AUTOSTEP", "1") != "0"
+            if autostep is None
+            else autostep
+        )
+        self.last_pump = time.monotonic()
+        self.db_available = self.store.initialize(self.schema_sql)
+        with self.lock:
+            self.runtime.set_central_available(self.db_available)
+        self.last_sync_error = ""
+        self._synced_events = 0
+        self._synced_audit = 0
+        self._synced_config = 0
+        self._alarm_signature: tuple[tuple[str, str, str], ...] = ()
+        if self.db_available:
+            self.sync_persistence()
+
+    def pump(self) -> None:
+        if not self.autostep:
+            return
+        now = time.monotonic()
+        elapsed_ms = int((now - self.last_pump) * 1000.0)
+        self.last_pump = now
+        if elapsed_ms <= 0:
+            return
+        self.runtime.advance_ms(min(elapsed_ms, 250))
+
+    def advance(self, milliseconds: int) -> None:
+        with self.lock:
+            self.runtime.advance_ms(milliseconds)
+
+    def state(self) -> dict[str, Any]:
+        with self.lock:
+            self.pump()
+            parsed = _parse(self.runtime.snapshot())
+            parsed["runtime"] = {
+                "api": "online",
+                "postgres": "online" if self.db_available else "degraded",
+                "communication": (
+                    "online" if parsed.get("communication_up") else "lost"
+                ),
+                "central": "online" if self.db_available else "unavailable",
+            }
+            parsed["authz"] = {
+                "state": parsed.get("state"),
+                "protections_clear": parsed.get("protections_clear"),
+                "supervision_valid": parsed.get("supervision_valid"),
+                "enable_permitted": parsed.get("enable_permitted"),
+                "stop_confirmed": parsed.get("stop_confirmed"),
+                "stop_not_confirmed": parsed.get("stop_not_confirmed"),
+            }
+            return parsed
+
+    def health(self) -> dict[str, Any]:
+        previous = self.db_available
+        self.db_available = self.store.available()
+        with self.lock:
+            if self.db_available != previous:
+                self.runtime.set_central_available(self.db_available)
+            if self.db_available:
+                self.sync_persistence()
+            snapshot = _parse(self.runtime.snapshot())
+        return {
+            "status": "ok" if self.db_available else "degraded",
+            "api": "online",
+            "postgres": "online" if self.db_available else "unavailable",
+            "postgres_error": self.store.last_error,
+            "control": "online",
+            "communication": (
+                "online" if snapshot.get("communication_up") else "lost"
+            ),
+            "configuration_valid": snapshot.get("configuration_valid"),
+            "degraded": not self.db_available or snapshot.get("degraded", False),
+            "schema_version": 2,
+            "server": "18.7",
+        }
+
+    def command(self, command_type: str, reference_rpm: float) -> dict[str, Any]:
+        with self.lock:
+            self.pump()
+            result = self.runtime.command(command_type, reference_rpm)
+            self.sync_persistence()
+            return {
+                "type": result["type"],
+                "requested": result["requested"] == "true",
+                "validated": result["validated"] == "true",
+                "accepted": result["accepted"] == "true",
+                "executed": result["executed"] == "true",
+                "verified": result["verified"] == "true",
+                "reason": result["reason"],
+                "sequence": int(result["sequence"]),
+            }
+
+    def parameters(self) -> dict[str, Any]:
+        with self.lock:
+            snapshot = _parse(self.runtime.snapshot())
+            return {
+                "version": snapshot.get("configuration_version"),
+                "hash": snapshot.get("configuration_hash"),
+                "valid": snapshot.get("configuration_valid"),
+                "degraded": snapshot.get("degraded"),
+                "repository_available": snapshot.get("repository_available"),
+                "parameters": self.runtime.parameters(),
+            }
+
+    def configuration_versions(self) -> list[dict[str, Any]]:
+        with self.lock:
+            if self.db_available:
+                versions = self.store.configuration_versions()
+                if versions:
+                    return versions
+            snapshot = _parse(self.runtime.snapshot())
+            return [
+                {
+                    "version": int(snapshot.get("configuration_version", 0)),
+                    "sha256": snapshot.get("configuration_hash", ""),
+                    "created_ns": int(snapshot.get("time_ns", 0)),
+                    "recorded_at": None,
+                }
+            ]
+
+    def validate_configuration(
+        self, updates: dict[str, float]
+    ) -> dict[str, Any]:
+        with self.lock:
+            result = self.runtime.validate_configuration(updates)
+            return {
+                "valid": result["valid"] == "true",
+                "issues": result["issues"],
+            }
+
+    def change_configuration(
+        self,
+        updates: dict[str, float],
+        identity: str,
+        role: int,
+        reason: str,
+        authorization_id: str,
+        operational: bool,
+    ) -> dict[str, Any]:
+        with self.lock:
+            self.pump()
+            result = self.runtime.change_configuration(
+                updates, identity, role, reason, authorization_id, operational
+            )
+            self.sync_persistence()
+            return {
+                "accepted": result["accepted"] == "true",
+                "rejection": result["rejection"],
+                "version": int(result["version"]),
+                "hash": result["hash"],
+                "audit_entries": int(result["audit_entries"]),
+            }
+
+    def alarms(self) -> list[dict[str, Any]]:
+        with self.lock:
+            result = []
+            for alarm in self.runtime.alarms():
+                item = dict(alarm)
+                item["id"] = alarm["id"]
+                item["severity"] = SEVERITIES[int(alarm["severity"])]
+                item["source"] = EVENT_SOURCES[int(alarm["source"])]
+                item["state"] = ALARM_STATES[int(alarm["state"])]
+                item["activated_ns"] = int(alarm["activated_ns"])
+                item["acknowledged_ns"] = int(alarm["acknowledged_ns"])
+                item["resolved_ns"] = int(alarm["resolved_ns"])
+                result.append(item)
+            return result
+
+    def acknowledge_alarm(self, alarm_id: str, identity: str, role: int) -> bool:
+        with self.lock:
+            self.pump()
+            ok = self.runtime.acknowledge_alarm(alarm_id, identity, role)
+            self.sync_persistence()
+            return ok
+
+    def events(self, limit: int = 200) -> list[dict[str, Any]]:
+        with self.lock:
+            result = []
+            for event in self.runtime.events()[-limit:]:
+                item = dict(event)
+                item["id"] = int(event["id"])
+                item["timestamp_ns"] = int(event["timestamp_ns"])
+                item["type"] = EVENT_TYPES[int(event["type"])]
+                item["severity"] = SEVERITIES[int(event["severity"])]
+                item["source"] = EVENT_SOURCES[int(event["source"])]
+                item["state"] = EVENT_STATES[int(event["state"])]
+                result.append(item)
+            return result
+
+    def audit(self, limit: int = 200) -> list[dict[str, Any]]:
+        with self.lock:
+            result = []
+            for record in self.runtime.audit()[-limit:]:
+                item = dict(record)
+                item["sequence"] = int(record["sequence"])
+                item["kind"] = AUDIT_KINDS[int(record["kind"])]
+                item["timestamp_ns"] = int(record["timestamp_ns"])
+                item["change_id"] = int(record.get("change_id", 0))
+                item["role"] = AUDIT_ROLES[int(record["role"])]
+                item["criticality"] = CRITICALITY[int(record["criticality"])]
+                item["previous_value"] = float(record["previous_value"])
+                item["new_value"] = float(record["new_value"])
+                item["previous_version"] = int(record["previous_version"])
+                item["new_version"] = int(record["new_version"])
+                item["validation"] = VALIDATION[int(record["validation"])]
+                item["application"] = APPLICATION[int(record["application"])]
+                item["result"] = AUDIT_RESULT[int(record["result"])]
+                result.append(item)
+            return result
+
+    def set_communication(self, available: bool) -> None:
+        with self.lock:
+            self.pump()
+            self.runtime.set_communication_available(available)
+
+    def sync_persistence(self) -> None:
+        if not self.db_available:
+            return
+        try:
+            data = self.runtime.persistence_data()
+        except Exception as error:  # pragma: no cover - defensive
+            self.last_sync_error = str(error)
+            return
+        configurations = [
+            item
+            for item in data.get("configurations", [])
+            if int(item["version"]) > self._synced_config
+        ]
+        audit = [
+            item
+            for item in data.get("audit", [])
+            if int(item["sequence"]) > self._synced_audit
+        ]
+        events = [
+            item
+            for item in data.get("events", [])
+            if int(item["id"]) > self._synced_events
+        ]
+        alarms = data.get("alarms", [])
+        signature = tuple(
+            (item["id"], item["state"], item["acknowledged_ns"], item["resolved_ns"])
+            for item in alarms
+        )
+        if (
+            not configurations
+            and not audit
+            and not events
+            and signature == self._alarm_signature
+        ):
+            return
+        payload = {
+            "configurations": configurations,
+            "audit": audit,
+            "events": events,
+            "alarms": alarms if signature != self._alarm_signature else [],
+        }
+        if not self.store.sync(payload):
+            self.last_sync_error = self.store.last_error
+            return
+        if configurations:
+            self._synced_config = max(int(item["version"]) for item in configurations)
+        if audit:
+            self._synced_audit = max(int(item["sequence"]) for item in audit)
+        if events:
+            self._synced_events = max(int(item["id"]) for item in events)
+        if signature != self._alarm_signature:
+            self._alarm_signature = signature
+        self.last_sync_error = ""

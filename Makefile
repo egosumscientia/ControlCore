@@ -1,11 +1,12 @@
 CXX ?= clang++
 CXXFLAGS ?= -std=c++20 -O2 -Wall -Wextra -Wpedantic
+PYTHON ?= python3
 CPPFLAGS ?= -Iinclude
 HEADERS := $(shell find include -name '*.hpp')
 PG_INCLUDEDIR := $(shell pg_config --includedir 2>/dev/null)
 PG_LIBDIR := $(shell pg_config --libdir 2>/dev/null)
 
-.PHONY: all test test-postgres clean
+.PHONY: all test test-postgres clean b20-extension test-api test-ui test-postgres-api
 
 all: build/test_simulation build/test_motors build/test_power build/test_emulation build/test_peripherals build/test_drivers build/test_scenarios build/test_core build/test_motion build/test_protection build/test_state build/test_config build/test_diagnostics build/test_communication
 
@@ -88,6 +89,18 @@ test: all
 	./build/test_diagnostics
 	./build/test_communication
 	@if command -v pg_config >/dev/null 2>&1; then $(MAKE) test-postgres; else echo "test-postgres skipped: pg_config not found"; fi
+
+b20-extension:
+	PYTHON=$(PYTHON) ./api/build_extension.sh
+
+test-api:
+	PYTHONPATH=api $(PYTHON) -m pytest -q api/tests/test_api.py
+
+test-ui:
+	cd ui && npm test
+
+test-postgres-api:
+	PYTHON=$(PYTHON) ./api/run_postgres_test.sh
 
 clean:
 	rm -rf build

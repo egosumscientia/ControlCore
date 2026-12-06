@@ -76,7 +76,7 @@ public:
             state_ = LinkState::Up;
             synchronized_ = false;
             ++recoveries_;
-            recovery_pending_ = true;
+            if (losses_ > 0) recovery_pending_ = true;
             reconnect_attempts_ = 0;
         }
         return MessageStatus::Accepted;
@@ -108,6 +108,18 @@ public:
     void request_reconnect(TimeNs now_ns) {
         if (state_ != LinkState::Down) return;
         begin_attempt(now_ns);
+    }
+
+    // Explicit transport loss (for example a disabled laboratory link). It
+    // declares the link down immediately; the owner still applies the safe
+    // response and records the loss.
+    void force_down(TimeNs now_ns) noexcept {
+        if (state_ == LinkState::Down) return;
+        state_ = LinkState::Down;
+        synchronized_ = false;
+        ++losses_;
+        reconnect_attempts_ = 0;
+        reconnect_at_ns_ = now_ns + config_.reconnect_delay_ns;
     }
 
     void mark_synchronized() noexcept { synchronized_ = true; }

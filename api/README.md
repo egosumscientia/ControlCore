@@ -1,0 +1,75 @@
+# ControlCore B20 — API y interfaz local
+
+**Estado:** Implementado y probado en simulación. Sin validación física ni industrial.
+
+La API FastAPI (L3) y la interfaz React/TypeScript (L4) operan sobre un runtime
+pybind11 que compone B13–B19. La API no implementa control, protección,
+configuración, diagnóstico ni comunicaciones: los delega en el núcleo. El núcleo
+no accede a PostgreSQL ni a la red.
+
+## Requisitos
+
+- Python 3.15 con las dependencias de `api/requirements.txt`.
+- Node.js 26 y `ui/package.json`.
+- PostgreSQL 18.7 (`pg_config`) para persistencia central.
+
+## Construcción y ejecución
+
+```sh
+python3 -m venv /tmp/controlcore-b20
+. /tmp/controlcore-b20/bin/activate
+pip install -r api/requirements.txt
+PYTHON=python3 api/build_extension.sh
+(cd ui && npm install && npm run build)
+CONTROLCORE_PG_URI='postgresql://...' PYTHONPATH=api \
+  python -m uvicorn main:app --host 127.0.0.1 --port 8000
+```
+
+La interfaz compilada se sirve en `http://127.0.0.1:8000/`; la API en
+`http://127.0.0.1:8000/api/v1`. Sin PostgreSQL la API arranca degradada y B17
+bloquea cambios de configuración; el control continúa.
+
+Variables:
+
+- `CONTROLCORE_PG_URI`: URI de PostgreSQL. Sin ella, modo degradado.
+- `CONTROLCORE_ADMIN_PASSWORD`, `CONTROLCORE_TECHNICIAN_PASSWORD`,
+  `CONTROLCORE_OPERATOR_PASSWORD`: contraseñas locales (mínimo 8 caracteres).
+- `CONTROLCORE_TOKEN_TTL`: duración del token en segundos (1800 por defecto).
+- `CONTROLCORE_API_AUTOSTEP`: `0` desactiva el avance automático del banco
+  virtual; útil en pruebas.
+
+Usuarios locales por defecto: `admin/admin-local`, `technician/technician-local`,
+`operator/operator-local`. Cambiarlos por variables de entorno antes de exponer
+el servicio. La autenticación es local y no sustituye protecciones industriales.
+
+## Pruebas
+
+```sh
+PYTHONPATH=api python -m pytest -q api/tests/test_api.py
+(cd ui && npm test)
+PYTHON=python3 api/run_postgres_test.sh   # PostgreSQL 18.7 aislado
+```
+
+`api/tests/test_postgres_api.py` verifica el esquema, configuración, auditoría,
+eventos, alarmas y el trigger append-only. `run_postgres_test.sh` crea una
+instancia temporal aislada.
+
+## Endpoints
+
+`POST /api/v1/auth/login|logout`, `GET /api/v1/auth/me`, `GET /api/v1/health`,
+`GET /api/v1/state`, `POST /api/v1/commands`, `GET /api/v1/config`,
+`POST /api/v1/config/validate`, `PUT /api/v1/config`, `GET /api/v1/config/versions`,
+`GET /api/v1/events`, `GET /api/v1/alarms`, `POST /api/v1/alarms/{id}/ack`,
+`GET /api/v1/audit`, `GET|POST /api/v1/users`, `DELETE /api/v1/users/{name}`,
+`GET /api/v1/access`, `POST /api/v1/lab/communication`,
+`GET /ws/v1/telemetry`, `GET /ws/v1/events`.
+
+## Límites
+
+- Usuarios y sesiones viven en memoria del proceso; no hay persistencia ni
+  recuperación de usuarios tras reinicio.
+- TLS, proxy inverso, autenticación de red y despliegue de producción pertenecen
+  a la operación; este incremento usa enlace local.
+- El banco virtual no es una planta física ni valida plazos, jitter, aislamiento,
+  CEM o protecciones independientes.
+- Sin B21–B38, PL/SIL, evaluación o aceptación de riesgos.

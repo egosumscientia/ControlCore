@@ -1,0 +1,415 @@
+"""ControlCore B20 local API.
+
+FastAPI owns transport, sessions, authorization and PostgreSQL persistence.
+The control, protection, command, configuration, diagnostics and communication
+logic remains in the B13-B19 core exposed by the pybind11 runtime.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import time
+import uuid
+from pathlib import Path
+from typing import Any, Literal
+
+from fastapi import (
+    Depends,
+    FastAPI,
+    HTTPException,
+    Request,
+    WebSocket,
+    WebSocketDisconnect,
+    status,
+)
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from security import (
+    ROLE_LEVEL,
+    AccessEntry,
+    access_log,
+    session_store,
+    require_role,
+    user_directory,
+)
+from service import RuntimeService
+
+
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+class CommandRequest(BaseModel):
+    type: Literal["enable", "start", "stop", "disable", "reset"]
+    reference_rpm: float = 0.0
+
+
+class ConfigValidateRequest(BaseModel):
+    updates: dict[str, float] = Field(default_factory=dict)
+
+
+class ConfigChangeRequest(BaseModel):
+    updates: dict[str, float] = Field(default_factory=dict)
+    reason: str = ""
+    authorization_id: str = ""
+    operational: bool = False
+
+
+class UserCreateRequest(BaseModel):
+    username: str
+    role: Literal["operator", "technician", "admin"]
+    password: str
+
+
+class LabCommunicationRequest(BaseModel):
+    available: bool
+
+
+def create_app(service: RuntimeService | None = None) -> FastAPI:
+    app = FastAPI(title="ControlCore API", version="0.20.0")
+    app.state.service = service or RuntimeService()
+
+    app.state.rate_window = {}
+    max_body_bytes = 1_000_000
+    max_requests_per_second = 200
+
+    @app.middleware("http")
+    async def correlation_middleware(request: Request, call_next):
+        request.state.correlation_id = (
+            request.headers.get("X-Correlation-ID") or str(uuid.uuid4())
+        )
+        try:
+            content_length = int(request.headers.get("content-length", "0"))
+        except ValueError:
+            content_length = 0
+        if content_length > max_body_bytes:
+            return JSONResponse(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                content={
+                    "error": {
+                        "code": "BODY_TOO_LARGE",
+                        "message": "request body exceeds the API limit",
+                        "correlation_id": request.state.correlation_id,
+                        "details": {},
+                    }
+                },
+            )
+        client = request.client.host if request.client else "local"
+        second = int(time.monotonic())
+        key = (client, second)
+        count = app.state.rate_window.get(key, 0) + 1
+        app.state.rate_window[key] = count
+        for old_key in [
+            item for item in app.state.rate_window if item[1] < second - 2
+        ]:
+            app.state.rate_window.pop(old_key, None)
+        if count > max_requests_per_second:
+            return JSONResponse(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                content={
+                    "error": {
+                        "code": "RATE_LIMITED",
+                        "message": "request rate exceeded",
+                        "correlation_id": request.state.correlation_id,
+                        "details": {},
+                    }
+                },
+            )
+        response = await call_next(request)
+        response.headers["X-Correlation-ID"] = request.state.correlation_id
+        return response
+
+    @app.exception_handler(HTTPException)
+    async def http_error(request: Request, exc: HTTPException):
+        detail = exc.detail
+        if isinstance(detail, dict):
+            body = {
+                "code": detail.get("code", "ERROR"),
+                "message": detail.get("message", ""),
+                "correlation_id": getattr(
+                    request.state, "correlation_id", ""
+                ),
+                "details": detail.get("details", {}),
+            }
+        else:
+            body = {
+                "code": f"HTTP_{exc.status_code}",
+                "message": str(detail),
+                "correlation_id": getattr(
+                    request.state, "correlation_id", ""
+                ),
+                "details": {},
+            }
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"error": body},
+            headers=exc.headers,
+        )
+
+    def current_service(request: Request) -> RuntimeService:
+        return request.app.state.service
+
+    @app.post("/api/v1/auth/login")
+    def login(payload: LoginRequest, request: Request) -> dict[str, Any]:
+        correlation = getattr(request.state, "correlation_id", "")
+        try:
+            user = user_directory.authenticate(
+                payload.username, payload.password
+            )
+        except PermissionError as error:
+            access_log.append(
+                AccessEntry(
+                    time.time(),
+                    payload.username,
+                    "login",
+                    "rejected",
+                    correlation,
+                )
+            )
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail={"code": "INVALID_CREDENTIALS", "message": str(error)},
+            ) from error
+        session = session_store.create(user)
+        access_log.append(
+            AccessEntry(time.time(), user.username, "login", "accepted", correlation)
+        )
+        return {
+            "token": session.token,
+            "expires_in": int(session.expires_at - time.monotonic()),
+            "user": user.to_public(),
+        }
+
+    @app.post("/api/v1/auth/logout")
+    def logout(
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, bool]:
+        session_store.revoke(session["token"])
+        access_log.append(
+            AccessEntry(time.time(), session["username"], "logout", "recorded", "")
+        )
+        return {"ok": True}
+
+    @app.get("/api/v1/auth/me")
+    def me(
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return {key: session[key] for key in ("username", "role", "role_level")}
+
+    @app.get("/api/v1/health")
+    def health(request: Request) -> dict[str, Any]:
+        return current_service(request).health()
+
+    @app.get("/api/v1/state")
+    def state(
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).state()
+
+    @app.post("/api/v1/commands")
+    def command(
+        payload: CommandRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).command(
+            payload.type, payload.reference_rpm
+        )
+
+    @app.get("/api/v1/config")
+    def configuration(
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).parameters()
+
+    @app.post("/api/v1/config/validate")
+    def validate_configuration(
+        payload: ConfigValidateRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("technician")),
+    ) -> dict[str, Any]:
+        return current_service(request).validate_configuration(payload.updates)
+
+    @app.put("/api/v1/config")
+    def change_configuration(
+        payload: ConfigChangeRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("technician")),
+    ) -> dict[str, Any]:
+        result = current_service(request).change_configuration(
+            payload.updates,
+            session["username"],
+            ROLE_LEVEL[session["role"]],
+            payload.reason,
+            payload.authorization_id,
+            payload.operational,
+        )
+        if not result["accepted"]:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "code": "CONFIG_REJECTED",
+                    "message": result["rejection"],
+                    "details": result,
+                },
+            )
+        return result
+
+    @app.get("/api/v1/config/versions")
+    def configuration_versions(
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("technician")),
+    ) -> list[dict[str, Any]]:
+        return current_service(request).configuration_versions()
+
+    @app.get("/api/v1/events")
+    def events(
+        request: Request,
+        limit: int = 200,
+        session: dict[str, Any] = Depends(require_role("technician")),
+    ) -> list[dict[str, Any]]:
+        return current_service(request).events(max(1, min(limit, 1000)))
+
+    @app.get("/api/v1/alarms")
+    def alarms(
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> list[dict[str, Any]]:
+        return current_service(request).alarms()
+
+    @app.post("/api/v1/alarms/{alarm_id}/ack")
+    def acknowledge_alarm(
+        alarm_id: str,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, bool]:
+        ok = current_service(request).acknowledge_alarm(
+            alarm_id, session["username"], ROLE_LEVEL[session["role"]]
+        )
+        if not ok:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={"code": "ALARM_NOT_FOUND", "message": "alarm not active"},
+            )
+        return {"acknowledged": True}
+
+    @app.get("/api/v1/audit")
+    def audit(
+        request: Request,
+        limit: int = 200,
+        session: dict[str, Any] = Depends(require_role("technician")),
+    ) -> list[dict[str, Any]]:
+        return current_service(request).audit(max(1, min(limit, 1000)))
+
+    @app.get("/api/v1/users")
+    def users(
+        session: dict[str, Any] = Depends(require_role("admin")),
+    ) -> list[dict[str, Any]]:
+        return user_directory.list()
+
+    @app.post("/api/v1/users")
+    def create_user(
+        payload: UserCreateRequest,
+        session: dict[str, Any] = Depends(require_role("admin")),
+    ) -> dict[str, Any]:
+        try:
+            user = user_directory.create(
+                payload.username, payload.role, payload.password
+            )
+        except ValueError as error:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={"code": "USER_REJECTED", "message": str(error)},
+            ) from error
+        return user.to_public()
+
+    @app.delete("/api/v1/users/{username}")
+    def deactivate_user(
+        username: str,
+        session: dict[str, Any] = Depends(require_role("admin")),
+    ) -> dict[str, bool]:
+        if username == session["username"]:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "code": "SELF_DEACTIVATION",
+                    "message": "cannot deactivate the active account",
+                },
+            )
+        try:
+            user_directory.deactivate(username)
+        except KeyError as error:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={"code": "USER_NOT_FOUND", "message": username},
+            ) from error
+        return {"deactivated": True}
+
+    @app.get("/api/v1/access")
+    def access(
+        session: dict[str, Any] = Depends(require_role("admin")),
+    ) -> list[dict[str, Any]]:
+        return access_log.list()
+
+    @app.post("/api/v1/lab/communication")
+    def lab_communication(
+        payload: LabCommunicationRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("admin")),
+    ) -> dict[str, Any]:
+        current_service(request).set_communication(payload.available)
+        return current_service(request).state()
+
+    @app.websocket("/ws/v1/telemetry")
+    async def telemetry_socket(websocket: WebSocket, token: str = "") -> None:
+        try:
+            session_store.resolve(token)
+        except PermissionError:
+            await websocket.close(code=4401)
+            return
+        await websocket.accept()
+        try:
+            while True:
+                await websocket.send_json(websocket.app.state.service.state())
+                await asyncio.sleep(0.1)
+        except (WebSocketDisconnect, RuntimeError):
+            return
+
+    @app.websocket("/ws/v1/events")
+    async def events_socket(websocket: WebSocket, token: str = "") -> None:
+        try:
+            session_store.resolve(token)
+        except PermissionError:
+            await websocket.close(code=4401)
+            return
+        await websocket.accept()
+        last_id = 0
+        try:
+            while True:
+                service_instance = websocket.app.state.service
+                new_events = [
+                    event
+                    for event in service_instance.events(500)
+                    if event["id"] > last_id
+                ]
+                if new_events:
+                    last_id = new_events[-1]["id"]
+                    await websocket.send_json(new_events)
+                await asyncio.sleep(0.25)
+        except (WebSocketDisconnect, RuntimeError):
+            return
+
+    dist = Path(__file__).resolve().parent.parent / "ui" / "dist"
+    if dist.is_dir():
+        app.mount("/", StaticFiles(directory=str(dist), html=True), name="ui")
+
+    return app
+
+
+app = create_app()

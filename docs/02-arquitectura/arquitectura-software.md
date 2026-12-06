@@ -33,7 +33,7 @@ PostgreSQL local 18.7 (línea verificada en B18); transacciones; esquema version
 
 ## 5. Pruebas
 
-Unidad, contrato, integración, determinismo, UI y extremo a extremo; GoogleTest, pytest, Vitest y Playwright. Detalle en `docs/05-validacion/estrategia-pruebas.md`. B6–B18 disponen de pruebas de simulación; B17/B18 se verifican además contra PostgreSQL 18.7 real aislado. UI, extremo a extremo, despliegue de producción y validación física siguen pendientes.
+Unidad, contrato, integración, determinismo, UI y extremo a extremo; GoogleTest, pytest, Vitest y Playwright. Detalle en `docs/05-validacion/estrategia-pruebas.md`. B6–B20 disponen de pruebas de simulación; B17/B18 y la persistencia de B20 se verifican además contra PostgreSQL 18.7 real aislado. La API y la UI de B20 tienen pruebas funcionales focalizadas. Playwright, despliegue de producción y validación física siguen pendientes.
 
 ## 6. Pendientes
 
@@ -45,3 +45,4 @@ Integración por defecto, autenticación (P-B35-16), política de retención de 
 - 0.2 — 2026-12-06 — PostgreSQL; configuración en ranuras del controlador.
 - 0.3 — 2026-12-06 — B17: esquema y adaptador PostgreSQL de la API; puerto del núcleo; pruebas de simulación B6–B17.
 - 0.4 — 2026-12-06 — B18: eventos y alarmas, PostgreSQL 18.7 real aislado, migraciones 1/2 y reconexión; puertos de persistencia separados del núcleo.
+- 0.5 — 2026-12-06 — B20: API FastAPI y UI React/TypeScript sobre runtime pybind11; autenticación local, sesiones, roles, REST/WS y persistencia PostgreSQL propiedad de la API; laboratorio local y pruebas focalizadas.

@@ -3,11 +3,11 @@
 **Proyecto:** ControlCore
 **Empresa:** makeAutomatic
 **Documento:** Índice de especificaciones de módulos
-**Versión:** 0.16
-**Estado:** Índice — diseño técnico aprobado; B6–B19 implementados
-**Fase:** B4 — Diseño técnico y selección tecnológica; Fase II completada; Fase III en curso con B19
+**Versión:** 0.17
+**Estado:** Índice — diseño técnico aprobado; B6–B20 implementados
+**Fase:** B4 — Diseño técnico y selección tecnológica; Fase II completada; Fase III en curso con B20
 **Fecha de revisión:** 2026-12-06
-**Aprobación:** Diseño técnico aprobado por DEC-GOB-033; B6–B19 autorizados e implementados
+**Aprobación:** Diseño técnico aprobado por DEC-GOB-033; B6–B20 autorizados e implementados
 
 ---
 
@@ -54,6 +54,8 @@ B17 implementó la configuración, persistencia y acceso descritos en `docs/04-m
 B18 implementó el diagnóstico, los eventos y las alarmas descritos en `docs/04-modulos/diagnostico-B18.md`; sus cabeceras están en `include/controlcore/diagnostics/`, `include/controlcore/api/postgres_diagnostics_repository.hpp` e integración con B13–B17. Incluye eventos operativos, fallas, protecciones, alarmas y transiciones con identificación, tiempo, severidad, origen, estado, código, causa, contexto, correlación e integridad SHA-256; ciclo de alarma con activación, reconocimiento, resolución y persistencia sin anular protecciones; retención de 90 días y un año; consulta cronológica autorizada; diagnóstico pasivo; PostgreSQL 18.7 real aislado con migraciones, transacciones, append-only, indisponibilidad y reconexión; no incluye B19–B38, hardware, PL/SIL ni validación física.
 
 B19 implementó las comunicaciones y la integración industrial descritas en `docs/04-modulos/comunicaciones-B19.md`; sus cabeceras están en `include/controlcore/communication/` e integración con B10–B18. Incluye mensajes de aplicación con secuencia de trama, marca temporal, correlación e integridad SHA-256; supervisión de pérdida, mensajes inválidos, duplicados, obsoletos y fuera de secuencia; reconexión controlada y resincronización; comandos encaminados a B16, configuración a B17 y alarmas a B18 sin duplicar su lógica; respuesta segura ante pérdida sin reanudación automática; Modbus RTU sobre el mapa aprobado y supervisión de actividad; reutilización de drivers B11 y escenarios B12; no incluye B20–B38, hardware, PL/SIL ni validación física.
+
+B20 implementó la aplicación y la interfaz descritas en `docs/04-modulos/aplicacion-B20.md`; sus artefactos están en `api/`, `ui/`, `bindings/` e `include/controlcore/api/runtime.hpp`. Incluye API FastAPI REST/WS, autenticación local con sesiones, token y bloqueo, roles Operador/Técnico/Administrador, interfaz React/TypeScript, comandos con etapas, configuración y auditoría B17, eventos y alarmas B18, comunicación y degradación visibles, y persistencia PostgreSQL 18.7 propiedad de la API con append-only. No incluye B21–B38, hardware, validación física, PL/SIL ni validación de producción.
 
 Los archivos que se incorporen en el futuro deberán contar con la autorización correspondiente y no deberán interpretarse como especificaciones aprobadas por el solo hecho de encontrarse en el repositorio.
 

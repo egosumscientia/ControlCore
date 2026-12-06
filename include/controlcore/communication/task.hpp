@@ -194,6 +194,14 @@ public:
         (void)control_.submit_command(stop, now_ns);
     }
 
+    // Explicit application-link loss. Modbus keeps its own activity monitor
+    // and calls transport_loss() directly.
+    void application_link_loss(TimeNs now_ns) {
+        const bool was_up = link_.state() != LinkState::Down;
+        link_.force_down(now_ns);
+        if (was_up) transport_loss(now_ns, "application");
+    }
+
     void transport_recovery(TimeNs now_ns, const std::string& channel) {
         (void)channel;
         if (diagnostics_ == nullptr) return;
