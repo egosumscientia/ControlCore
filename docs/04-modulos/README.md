@@ -45,7 +45,7 @@ B13 implementó el núcleo y la HAL descritos en `docs/04-modulos/nucleo-B13.md`
 
 B14 implementó la regulación descrita en `docs/04-modulos/control-movimiento-B14.md`; sus cabeceras están en `include/controlcore/motion/` e `integration/motion_task.hpp`. Incluye PI, filtro, rampas, inversión, envolvente, medición M/T, frenado y tarea de 1 ms; no incluye protecciones B15, estados/comandos B16, configuración B17, diagnóstico B18, comunicaciones B19, hardware ni validación física.
 
-B15 implementó la supervisión y las protecciones descritas en `docs/04-modulos/proteccion-B15.md`; sus cabeceras están en `include/controlcore/protection/` e `integration/supervised_motion_task.hpp`. Incluye protecciones eléctricas, térmicas, mecánicas, de realimentación, sensores, alimentación y falla interna; enclavamiento, parada, confirmación y restablecimiento; no incluye estados/comandos B16, configuración B17, diagnóstico B18, comunicaciones B19, hardware, PL/SIL ni validación física.
+B15 implementó la supervisión y las protecciones descritas en `docs/04-modulos/proteccion-B15.md`; sus cabeceras están en `include/controlcore/protection/` e `integration/supervised_motion_task.hpp`. Incluye protecciones eléctricas, térmicas, de observabilidad térmica, mecánicas, de realimentación, sensores, alimentación y falla interna; enclavamiento, parada, confirmación y restablecimiento; no incluye estados/comandos B16, configuración B17, diagnóstico B18, comunicaciones B19, hardware, PL/SIL ni validación física.
 
 Los archivos que se incorporen en el futuro deberán contar con la autorización correspondiente y no deberán interpretarse como especificaciones aprobadas por el solo hecho de encontrarse en el repositorio.
 

@@ -38,6 +38,8 @@ enum class ProtectionId : std::uint8_t {
     MotorOvertemperatureStop,
     PowerOvertemperatureWarning,
     PowerOvertemperatureStop,
+    MotorTemperatureInvalid,
+    PowerTemperatureInvalid,
     Stall,
     LoadLoss,
     Acceleration,

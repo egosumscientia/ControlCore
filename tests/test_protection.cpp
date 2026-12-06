@@ -195,6 +195,9 @@ public:
     }
     drivers::DriverError read(int channel, hal::AnalogSample& sample) override {
         sample = hal::AnalogSample{};
+        if (channel == stale_channel) {
+            return drivers::DriverError::NotReady;
+        }
         sample.valid = true;
         switch (channel) {
             case 0: sample.voltage = bus; break;
@@ -209,6 +212,7 @@ public:
     double current = 2.0;
     double motor_temperature = 25.0;
     double power_temperature = 25.0;
+    int stale_channel = -1;
 };
 
 class FakeEncoder final : public hal::EncoderInput {
@@ -466,6 +470,10 @@ struct ScenarioObserver {
             in.motor_temperature_valid =
                 outputs[temperature_valid_index] >= 0.5;
         }
+        // The plant scenarios do not model the power-stage temperature. A
+        // constant valid bench stimulus is used only by this test adapter.
+        in.power_temperature_c = 35.0;
+        in.power_temperature_valid = true;
 
         if (stage_enable_index != npos) {
             in.power_enabled_feedback = inputs[stage_enable_index] >= 0.5;
@@ -839,11 +847,15 @@ TEST(preventive_limit_duty_bounds) {
     CHECK(rig.out().duty_lower < rig.out().duty_upper);
 }
 
-TEST(sensor_invalid_and_temperature_unavailable) {
+TEST(sensor_invalid_inputs_inhibit_enabling) {
     {
         Rig rig;
         rig.inputs.current_valid = false;
-        rig.step(19);
+        rig.step(1);
+        CHECK(!rig.out().supervision_valid);
+        CHECK(!rig.out().motion_permitted);
+        CHECK(!rig.out().power_enable_permitted);
+        rig.step(18);
         CHECK(!rig.out().latched);
         rig.step(1);
         CHECK(rig.out().latched_id == Id::SensorInvalid);
@@ -852,17 +864,71 @@ TEST(sensor_invalid_and_temperature_unavailable) {
     {
         Rig rig;
         rig.inputs.bus_valid = false;
-        rig.step(20);
+        rig.step(1);
+        CHECK(!rig.out().motion_permitted);
+        CHECK(!rig.out().power_enable_permitted);
+        rig.step(19);
         CHECK(rig.out().latched_id == Id::SensorInvalid);
     }
+}
+
+TEST(thermal_observability_loss_and_conditional_reset) {
     {
         Rig rig;
         rig.inputs.motor_temperature_valid = false;
-        rig.inputs.power_temperature_valid = false;
-        rig.step(1000);
+        rig.step(1);
         CHECK(!rig.out().latched);
-        CHECK(!rig.out().motor_temperature_valid);
-        CHECK(!rig.out().power_temperature_valid);
+        CHECK(!rig.out().supervision_valid);
+        CHECK(!rig.out().motion_permitted);
+        CHECK(!rig.out().power_enable_permitted);
+        rig.step(98);
+        CHECK(!rig.out().latched);
+        rig.step(1);
+        CHECK(rig.out().latched_id == Id::MotorTemperatureInvalid);
+        CHECK(rig.out().response == protection::Response::ControlledStop);
+        CHECK(rig.out().fault_code == protection::FaultCode::SensorInvalid);
+        rig.inputs.speed_rpm = 20.0;
+        rig.step(1);
+        CHECK(rig.out().disable_power);
+        rig.inputs.power_enabled_feedback = false;
+        rig.step(200);
+        CHECK(rig.out().stop_confirmed);
+        CHECK(!rig.supervisor.reset(rig.inputs));
+        rig.inputs.motor_temperature_valid = true;
+        rig.inputs.motor_temperature_c = 110.0;
+        rig.step(1);
+        CHECK(!rig.out().reset_available);
+        CHECK(!rig.supervisor.reset(rig.inputs));
+        rig.inputs.motor_temperature_c = 90.0;
+        rig.step(1);
+        CHECK(rig.out().reset_available);
+        CHECK(rig.supervisor.reset(rig.inputs));
+        CHECK(!rig.out().latched);
+        CHECK(rig.out().supervision_valid);
+        CHECK(rig.out().power_enable_permitted);
+    }
+    {
+        Rig rig;
+        rig.inputs.power_temperature_valid = false;
+        rig.step(1);
+        CHECK(!rig.out().supervision_valid);
+        CHECK(!rig.out().power_enable_permitted);
+        rig.step(99);
+        CHECK(rig.out().latched_id == Id::PowerTemperatureInvalid);
+        rig.inputs.speed_rpm = 20.0;
+        rig.step(1);
+        rig.inputs.power_enabled_feedback = false;
+        rig.step(200);
+        CHECK(rig.out().stop_confirmed);
+        CHECK(!rig.supervisor.reset(rig.inputs));
+        rig.inputs.power_temperature_valid = true;
+        rig.inputs.power_temperature_c = 90.0;
+        rig.step(1);
+        CHECK(!rig.out().reset_available);
+        rig.inputs.power_temperature_c = 70.0;
+        rig.step(1);
+        CHECK(rig.out().reset_available);
+        CHECK(rig.supervisor.reset(rig.inputs));
     }
 }
 
@@ -965,6 +1031,48 @@ TEST(disable_readback_verification_detects_stuck_enable) {
     }
     CHECK(enable_readback_active);
     CHECK(actuation.fault.value);
+}
+
+TEST(supervised_motion_task_stale_temperature_inhibits) {
+    FakeEncoder encoder;
+    FakeActuation actuation;
+    FakeAnalog analog;
+    analog.stale_channel = 2;
+    integration::SupervisionSensorConfig sensors;
+    sensors.bus_voltage_channel = 0;
+    sensors.current_channel = 1;
+    sensors.motor_temperature_channel = 2;
+    sensors.power_temperature_channel = 3;
+
+    integration::SupervisedMotionTask task(
+        encoder, actuation, analog, motion::SpeedLoopConfig{},
+        motion::MtConfig{}, protection::ProtectionThresholds{}, sensors);
+
+    protection::TimeNs now = 0;
+    (void)task.update(now);
+    for (int i = 0; i < 105; ++i) {
+        now += 1'000'000;
+        (void)task.update(now);
+    }
+    CHECK(task.status().latched);
+    CHECK(task.status().latched_id == Id::MotorTemperatureInvalid);
+    CHECK(!task.status().supervision_valid);
+    CHECK(!task.status().power_enable_permitted);
+    CHECK(actuation.fault.value);
+    CHECK(task.set_target_rpm(100.0) ==
+          drivers::DriverError::ProtectionActive);
+    CHECK(task.reset(now) == drivers::DriverError::ProtectionActive);
+
+    analog.stale_channel = -1;
+    analog.motor_temperature = 25.0;
+    now += 1'000'000;
+    (void)task.update(now);
+    CHECK(task.status().reset_available);
+    CHECK(task.reset(now) == drivers::DriverError::None);
+    CHECK(!actuation.fault.value);
+    CHECK(task.status().supervision_valid);
+    CHECK(task.status().power_enable_permitted);
+    CHECK(task.set_target_rpm(100.0) == drivers::DriverError::None);
 }
 
 TEST(supervised_closed_loop_nominal_then_overcurrent) {

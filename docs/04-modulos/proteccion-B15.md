@@ -26,13 +26,15 @@ No implementa habilitación, árbitro de comandos, máquina de estados, configur
 | Subtensión | 20,4 V | 50 ms | Deshabilitación y enclavamiento | SS-03 |
 | Motor | 100/115 °C | 100 ms | Aviso / parada controlada | SS-04 |
 | Potencia | 80/95 °C | 100 ms | Aviso / parada controlada | SS-04 |
+| Observabilidad térmica motor | muestra inválida, fuera de rango, error de lectura o no lista | 100 ms | Inhibición inmediata de habilitación; parada controlada y bloqueo térmico | SS-04 |
+| Observabilidad térmica potencia | muestra inválida, fuera de rango, error de lectura o no lista | 100 ms | Inhibición inmediata de habilitación; parada controlada y bloqueo térmico | SS-04 |
 | Bloqueo | desviación de la referencia con corriente ≥5,5 A | 500 ms | Deshabilitación y enclavamiento | SS-05 |
 | Pérdida de carga | corriente <20 % In y velocidad >110 % ref | 200 ms | Parada controlada | — |
 | Aceleración | >1,5 × perfil + 500 rpm/s | 100 ms | Parada controlada | — |
 | Inversión | signo opuesto a la referencia y \|ref\| >50 rpm | 100 ms | Parada controlada | — |
 | Pérdida de realimentación | sin muestra válida con potencia habilitada y \|ref\| ≥30 rpm | 20 ms | Deshabilitación; parada no confirmada | SS-01 |
 | Pérdida de alimentación | bus ≤12 V o derivada ≤−2000 V/s | 10 ms | Deshabilitación; bus estable 500 ms | SS-07 |
-| Sensor de corriente/tensión inválido | muestra no válida | 20 ms | Deshabilitación y enclavamiento | SS-08 |
+| Sensor de corriente/tensión inválido | muestra no válida | 20 ms | Deshabilitación y enclavamiento | SS-01 |
 | Falla interna / readback de habilitación | condición interna o discrepancia | 20 ms | Deshabilitación y enclavamiento | SS-08 |
 | Fin de parada | <30 rpm y potencia deshabilitada | 500/200 ms | Confirmación / falla | SS-01/SS-02 |
 
@@ -46,7 +48,9 @@ Histéresis de 2 % al desactivar una condición y en los márgenes de restableci
 - **Inversión:** signo de velocidad opuesto a la referencia, \|ref\| >50 rpm y \|ω\| >1 rpm durante 100 ms. La histéresis temporal evita disparar en la inversión comandada.
 - **Pérdida de realimentación:** muestra inválida u obsoleta durante 20 ms con potencia habilitada y referencia ≥30 rpm. Sin flancos en reposo la velocidad es desconocida, no cero; no se declara pérdida ni parada confirmada sin evidencia.
 - **Pérdida de alimentación:** bus ≤12 V (50 % de 24 V) o derivada ≤−2000 V/s durante 10 ms. Es un umbral de implementación B15; los valores definitivos dependen de B22.
-- **Sensor inválido:** corriente o tensión de bus no válida durante 20 ms. La temperatura inválida se señaliza en la salida y suprime la evaluación térmica, pero no genera disparo porque no existe umbral aprobado para esa condición; se registra como brecha residual.
+- **Sensor inválido (corriente/tensión):** corriente o tensión de bus no válida durante 20 ms. La habilitación y las nuevas órdenes se inhiben de inmediato (`supervision_valid=false`) y el disparo se produce a los 20 ms.
+- **Observabilidad térmica:** muestra de temperatura del motor o de la potencia inválida, fuera de rango, con error de lectura o no lista (obsolescencia de conversión) durante 100 ms. La habilitación y las nuevas órdenes se inhiben de inmediato; a los 100 ms se inicia parada controlada y bloqueo térmico. Se usa el tiempo térmico aprobado de 100 ms; no se introduce un umbral nuevo. La medición inválida no se sustituye por una temperatura nominal.
+- **Obsolescencia térmica:** se detecta cuando el HAL no entrega una conversión actualizada (`NotReady`, error de lectura, `valid=false` o `out_of_range`). Un valor congelado que el sensor siga declarando válido no es distinguible sin marca de tiempo o modelo de plausibilidad; se registra como brecha residual para B22/B24 y no se inventa un umbral.
 - **Limitación preventiva:** el duty se acota al intervalo `(Ke·ω ± R·5,5 A)/V_bus`, preservando el signo. Es una limitación de mando, no una protección de sobrecorriente.
 - **Fin de parada:** en parada controlada se dispone de 500 ms para alcanzar <30 rpm; después se exige potencia deshabilitada y 200 ms de confirmación. En deshabilitación inmediata no se aplica el plazo de 500 ms porque la caída libre desde 3000 rpm tarda 1,44 s; la parada solo se confirma con velocidad válida y potencia deshabilitada.
 
@@ -54,13 +58,15 @@ Histéresis de 2 % al desactivar una condición y en los márgenes de restableci
 
 `SupervisedMotionTask` ejecuta en una tarea de 1 ms: (1) B14 actualiza medición y duty; (2) B15 lee bus, corriente y temperaturas del HAL; (3) el supervisor evalúa las protecciones; (4) B15 puede limitar el duty, ordenar parada o retirar potencia en el mismo ciclo. Las órdenes de regulación nunca prevalecen sobre una falla enclavada o una parada de protección; `set_target_rpm` devuelve `ProtectionActive` mientras el movimiento no está permitido.
 
+La habilitación y la aceptación de nuevas órdenes requieren `supervision_valid`: corriente, tensión de bus y ambas temperaturas válidas. La pérdida de observabilidad térmica no espera al disparo de 100 ms para inhibir; `power_enable_permitted` y `motion_permitted` se anulan de inmediato y el disparo enclava la parada controlada al completarse el tiempo térmico aprobado. La configuración debe declarar ambos canales térmicos; una configuración sin ellos no satisface RF-016 y no permite habilitación.
+
 La deshabilitación efectiva escribe duty neutro (500 ‰), `set_enabled(false)`, línea de habilitación a nivel bajo y línea de falla activa. Tras escribir la deshabilitación se lee la línea: si permanece alta o la lectura falla, se enclava `EnableReadback`. B15 no habilita potencia ni reinicia movimiento.
 
 La adquisición analógica usa una secuencia iniciada una vez por ciclo y leída en el ciclo siguiente, compatible con el ADC B10 y con un pipeline determinista de 1 ms. Los umbrales y tiempos de la tabla se verifican directamente sobre el supervisor con resolución de 1 ms; la prueba de lazo cerrado verifica la actuación considerando ese ciclo de adquisición.
 
 Para evitar una reanudación con referencia o integrador obsoletos, B15 añade a B14 el método aditivo `force_reference()`, que fija referencia y objetivo a cero y reinicia el integrador del PI al retirar potencia o restablecer. No cambia el comportamiento previo de B14.
 
-El restablecimiento es explícito y solo se acepta con la falla eliminada, histéresis cumplida, bus estable 500 ms en fallas de tensión/alimentación, temperaturas por debajo del umbral de aviso y realimentación válida cuando corresponda. No hay reanudación automática. Restablecer una falla eléctrica no confirma la parada: sin realimentación válida, `speed_known` y `stop_confirmed` permanecen falsos y B16 no debe habilitar potencia.
+El restablecimiento es explícito y solo se acepta con la falla eliminada, histéresis cumplida, bus estable 500 ms en fallas de tensión/alimentación, temperaturas por debajo del umbral de aviso y realimentación válida cuando corresponda. Para las fallas de observabilidad térmica se exige sensor válido y temperatura por debajo del umbral de aviso con histéresis del 2 %; un sensor que vuelve a ser válido pero con temperatura alta no permite el restablecimiento. No hay reanudación automática. Restablecer una falla eléctrica no confirma la parada: sin realimentación válida, `speed_known` y `stop_confirmed` permanecen falsos y B16 no debe habilitar potencia.
 
 ## 5. Cobertura efectiva y relación con B12
 
@@ -69,7 +75,7 @@ La cobertura B15 es cobertura de **detección, respuesta y recuperación**, no c
 | Requisito | Protecciones B15 | Peligros | Falla F-01–F-12 | Escenarios B12 reutilizados |
 |---|---|---|---|---|
 | RF-015 / SR-008 | OC preventiva, temporizada, instantánea; OV; UV | HZ-007, HZ-009, HZ-010, HZ-019 | F-03, F-04, F-05, F-06 | `electrical_switch_short_transient`, `electrical_power_loss_persistent`, `electrical_phase_loss_branch_short`, `electrical_open_switch_diode` |
-| RF-016 / SR-009 | Aviso/parada térmica motor y potencia | HZ-012 | — (térmica no figura en F-01–F-12) | `thermal_overload_high_ambient`, `thermal_cooling_degraded` |
+| RF-016 / SR-009 | Aviso/parada térmica y pérdida de observabilidad térmica de motor y potencia | HZ-012 | — (térmica no figura en F-01–F-12) | `thermal_overload_high_ambient`, `thermal_cooling_degraded` |
 | RF-017 / SR-010 | Bloqueo, pérdida de carga | HZ-007, HZ-008 | F-08, F-09 | `mechanical_load_jam_transient`, `mechanical_load_loss_persistent`, `mechanical_brake_stuck` |
 | RF-018 / SR-005 | Aceleración, inversión | HZ-005, HZ-006 | — | Pruebas B15 de lazo cerrado |
 | RF-019 / SR-011 | Sensor inválido, falla interna, readback | HZ-015, HZ-016 | F-11 | `sensory_sensor_disconnected`, `sensory_sensor_stuck_and_out_of_range` |
@@ -80,18 +86,32 @@ La cobertura B15 es cobertura de **detección, respuesta y recuperación**, no c
 
 Los 35 escenarios B12 se conservan sin modificación. B15 reutiliza los 22 de planta: trece exponen bus, corriente, velocidad o temperatura y se ejecutan con el observador del supervisor; los nueve restantes son modelos de dispositivo (actuador, freno, carga, encoder o sensor aislado) sin las variables de planta supervisadas. Los 5 escenarios de comunicación y los 8 de periféricos no se duplican: su supervisión corresponde a B18/B19 y su ejecución permanece en B12. No se añadieron escenarios B12 nuevos: las pruebas de tiempo, histéresis, prioridad, parada y restablecimiento se ejecutan sobre el supervisor y sobre lazo cerrado B6/B7/B14.
 
+### 5.1. Contraste con requisitos y estados seguros
+
+| Referencia | Contraste |
+|---|---|
+| RF-002 | Las órdenes no se ejecutan con supervisión inválida: `motion_permitted=false` de inmediato y `set_target_rpm` devuelve `ProtectionActive`. |
+| RF-013 | Se detectan desconexión, fuera de rango, error de lectura y falta de conversión actualizada; el valor inválido no se sustituye. |
+| RF-016 | La pérdida de observabilidad térmica no elimina la protección: parada controlada y bloqueo térmico. El restablecimiento exige sensor válido y temperatura por debajo del aviso. |
+| SR-001 | La habilitación se inhibe mientras `supervision_valid` sea falso. |
+| SR-006 | La realimentación inválida produce respuesta segura y registrada; no se inventa una medición. |
+| SR-009 | La respuesta térmica aprobada se extiende a la indisponibilidad de la medición térmica. |
+| SS-04 | Parada controlada y bloqueo térmico para motor y electrónica de potencia. |
+| SS-01 | No se sustituye la medición ni se confirma la parada sin evidencia; sin realimentación válida, `speed_known` y `stop_confirmed` permanecen falsos. |
+
 ## 6. Verificación ejecutada
 
-`make test` ejecuta B6–B15: **138 casos y 1271 comprobaciones, 0 fallos**. B15 aporta **15 casos y 171 comprobaciones**.
+`make test` ejecuta B6–B15: **140 casos y 1312 comprobaciones, 0 fallos**. B15 aporta **17 casos y 212 comprobaciones**.
 
-B15 cubre: umbrales y ordenación; histéresis al activar/desactivar; OC preventiva, temporizada e instantánea con tiempos de 100/100/5 ms; OV 10 ms; UV 50 ms; pérdida de alimentación 10 ms y bus estable 500 ms; avisos y paradas térmicas 100 ms; bloqueo 500 ms; pérdida de carga 200 ms; aceleración e inversión 100 ms; pérdida de realimentación 20 ms con velocidad desconocida; sensores inválidos; falla interna y readback; límites de duty preventivos; prioridad y enclavamiento; parada controlada 500/200 ms; parada no confirmada; restablecimiento con falla presente y ausente; ausencia de reanudación automática; deshabilitación efectiva y detección de habilitación atascada; lazo cerrado nominal con escalón +100 rpm sin disparos indebidos y sobrecorriente inducida; reutilización de los 22 escenarios de planta B12 con 13 aplicables.
+B15 cubre: umbrales y ordenación; histéresis al activar/desactivar; OC preventiva, temporizada e instantánea con tiempos de 100/100/5 ms; OV 10 ms; UV 50 ms; pérdida de alimentación 10 ms y bus estable 500 ms; avisos y paradas térmicas 100 ms; pérdida de observabilidad térmica de motor y potencia (inválida y no lista/obsoleta) con inhibición inmediata de habilitación, respuesta durante operación y restablecimiento condicionado; bloqueo 500 ms; pérdida de carga 200 ms; aceleración e inversión 100 ms; pérdida de realimentación 20 ms con velocidad desconocida; sensores de corriente/tensión inválidos; falla interna y readback; límites de duty preventivos; prioridad y enclavamiento; parada controlada 500/200 ms; parada no confirmada; restablecimiento con falla presente y ausente; ausencia de reanudación automática; deshabilitación efectiva y detección de habilitación atascada; lazo cerrado nominal con escalón +100 rpm sin disparos indebidos y sobrecorriente inducida; reutilización de los 22 escenarios de planta B12 con 13 aplicables.
 
 Las pruebas verifican tiempos con resolución de 1 ms en el entorno virtual. No demuestran plazos, jitter, captura física, niveles eléctricos ni eficacia de protecciones independientes.
 
 ## 7. Límites y brechas residuales
 
 - Sin hardware ni B22: escalado de sensores, SOA del puente, absorbedor, base temporal del encoder, aislamiento y niveles eléctricos no verificados. El arranque de la secuencia usa el primer canal configurado y lee todos los canales del ADC B10; el muestreo por canal de un HAL físico se define en B22/B24.
-- La temperatura inválida no genera disparo; suprime la evaluación térmica y queda como brecha documentada.
+- Un valor térmico o de corriente congelado que el sensor siga declarando válido no se detecta sin marca de tiempo o modelo de plausibilidad; se conserva como brecha residual para B22/B24. La obsolescencia detectable por el HAL (`NotReady`, error de lectura, `valid=false`, `out_of_range`) sí dispara.
+- La habilitación atascada baja no se detecta como discrepancia; B15 verifica la deshabilitación (línea atascada alta o lectura fallida). La comprobación de habilitación efectiva pertenece a B16/B24.
 - La supervisión de comunicaciones (SR-007, SS-06) pertenece a B19; la habilitación y el árbitro de comandos (SR-001/SR-002) a B16; configuración y auditoría a B17; diagnóstico y registro a B18.
 - No se implementan protecciones de máquina, resguardos, parada de emergencia por hardware ni protecciones eléctricas independientes; P-B35-13 las sitúa fuera de la barrera software única.
 - La pérdida de realimentación en reposo es ambigua por diseño: sin flancos la velocidad es desconocida; no se declara cero ni parada confirmada.

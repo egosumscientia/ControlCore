@@ -13,7 +13,9 @@ El diseño técnico aprobado (`docs/04-modulos/diseno-tecnico.md`) fija las prot
 - Aplicar las respuestas aprobadas: alarma/limitación, parada controlada o deshabilitación inmediata; toda falla de parada enclava y exige restablecimiento explícito.
 - Aplicar histéresis del 2 % al desactivar condiciones y al verificar el restablecimiento.
 - Operacionalizar bloqueo, pérdida de carga, aceleración, inversión y pérdida de alimentación con las definiciones de `proteccion-B15.md`; no se modifican los umbrales y tiempos aprobados.
-- Tratar corriente o tensión de bus inválida como `SensorInvalid` (20 ms, deshabilitación). La temperatura inválida se señaliza, inhibe la evaluación térmica y no dispara por falta de umbral aprobado.
+- Tratar corriente o tensión de bus inválida como `SensorInvalid` (20 ms, deshabilitación).
+- Tratar la pérdida de observabilidad térmica del motor y de la electrónica de potencia como protección propia: inhibición inmediata de habilitación y nuevas órdenes; a los 100 ms (tiempo térmico aprobado), parada controlada y bloqueo térmico (SS-04). No se sustituye la medición inválida ni se introduce un umbral nuevo. El restablecimiento exige sensor válido y temperatura por debajo del aviso con histéresis del 2 %. La obsolescencia detectable por el HAL (`NotReady`, error, `valid=false`, `out_of_range`) dispara; un valor congelado declarado válido queda como brecha para B22/B24.
+- Inhibir `power_enable_permitted` y `motion_permitted` de inmediato mientras `supervision_valid` sea falso (corriente, bus o temperaturas inválidas), sin esperar al temporizador de disparo.
 - Verificar la deshabilitación efectiva mediante lectura de la línea de habilitación; una línea atascada alta o una lectura fallida enclava `EnableReadback`.
 - Añadir a B14 el método aditivo `force_reference()` para fijar referencia y objetivo a cero y reiniciar el integrador del PI al retirar potencia; evita una reanudación con referencia o integrador obsoletos y no cambia el comportamiento previo.
 - Reutilizar los 22 escenarios de planta B12; 13 exponen las variables supervisadas y se ejecutan con el observador del supervisor. No se crean escenarios nuevos.
@@ -21,9 +23,9 @@ El diseño técnico aprobado (`docs/04-modulos/diseno-tecnico.md`) fija las prot
 
 ## 3. Consecuencias
 
-- `make test` ejecuta B6–B15: 138 casos, 1271 comprobaciones, 0 fallos; B15 aporta 15 casos y 171 comprobaciones.
+- `make test` ejecuta B6–B15: 140 casos, 1312 comprobaciones, 0 fallos; B15 aporta 17 casos y 212 comprobaciones.
 - La respuesta se verifica con resolución de 1 ms en simulación; no se demuestran plazos, jitter ni niveles físicos.
-- La temperatura inválida y la supervisión de comunicaciones quedan como brechas documentadas; B16–B19 conservan sus responsabilidades.
+- La pérdida de observabilidad térmica ya no es una brecha: dispara con parada controlada y bloqueo térmico. Permanecen como brechas la detección de valores congelados declarados válidos, la habilitación atascada baja y la supervisión de comunicaciones (B19); B16–B19 conservan sus responsabilidades.
 - Sin B22, B21, validación física, PL/SIL, evaluación o aceptación de riesgos. La implementación no declara aptitud industrial.
 
 ## 4. Referencias

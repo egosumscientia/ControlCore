@@ -60,6 +60,7 @@ struct ProtectionOutput {
 
     bool motion_permitted = true;
     bool power_enable_permitted = true;
+    bool supervision_valid = true;
     bool disable_power = false;
 
     bool controlled_stop = false;
@@ -123,6 +124,8 @@ struct ProtectionOutput {
         case ProtectionId::OvercurrentTimed:
         case ProtectionId::MotorOvertemperatureStop:
         case ProtectionId::PowerOvertemperatureStop:
+        case ProtectionId::MotorTemperatureInvalid:
+        case ProtectionId::PowerTemperatureInvalid:
         case ProtectionId::LoadLoss:
         case ProtectionId::Acceleration:
         case ProtectionId::Reversal:
@@ -252,10 +255,15 @@ public:
         out.stop_requested = stop_active_ || stop_not_confirmed_;
         out.stop_confirmed = stop_confirmed_;
         out.stop_not_confirmed = stop_not_confirmed_;
+        out.supervision_valid =
+            in.current_valid && in.bus_valid &&
+            in.motor_temperature_valid && in.power_temperature_valid;
         out.motion_permitted =
-            !latched_ && !stop_active_ && !stop_not_confirmed_;
+            !latched_ && !stop_active_ && !stop_not_confirmed_ &&
+            out.supervision_valid;
         out.power_enable_permitted =
-            !latched_ && !stop_active_ && !stop_not_confirmed_;
+            !latched_ && !stop_active_ && !stop_not_confirmed_ &&
+            out.supervision_valid;
 
         out.current_limited =
             timers_[index(ProtectionId::OvercurrentPreventive)].active;
@@ -316,6 +324,11 @@ public:
         last_output_.speed_known = in.speed_valid;
         last_output_.bus_stable =
             bus_stable_elapsed_ns_ >= thresholds_.bus_stable_time_ns;
+        last_output_.supervision_valid =
+            in.current_valid && in.bus_valid &&
+            in.motor_temperature_valid && in.power_temperature_valid;
+        last_output_.motion_permitted = last_output_.supervision_valid;
+        last_output_.power_enable_permitted = last_output_.supervision_valid;
         return true;
     }
 
@@ -445,6 +458,10 @@ private:
             case ProtectionId::PowerOvertemperatureStop:
                 return in.power_temperature_valid &&
                        in.power_temperature_c >= thresholds_.power_stop_c;
+            case ProtectionId::MotorTemperatureInvalid:
+                return !in.motor_temperature_valid;
+            case ProtectionId::PowerTemperatureInvalid:
+                return !in.power_temperature_valid;
             case ProtectionId::Stall:
                 return in.speed_valid && in.current_valid &&
                        reference >= thresholds_.stall_reference_rpm &&
@@ -546,6 +563,8 @@ private:
             case ProtectionId::MotorOvertemperatureStop:
             case ProtectionId::PowerOvertemperatureWarning:
             case ProtectionId::PowerOvertemperatureStop:
+            case ProtectionId::MotorTemperatureInvalid:
+            case ProtectionId::PowerTemperatureInvalid:
                 return thresholds_.thermal_time_ns;
             case ProtectionId::Stall:
                 return thresholds_.stall_time_ns;
@@ -685,6 +704,10 @@ private:
                 return in.power_temperature_valid &&
                        in.power_temperature_c <
                            clear_high(thresholds_.power_warning_c, h);
+            case ProtectionId::MotorTemperatureInvalid:
+                return in.motor_temperature_valid;
+            case ProtectionId::PowerTemperatureInvalid:
+                return in.power_temperature_valid;
             case ProtectionId::Stall:
                 return reference < thresholds_.stall_reference_rpm ||
                        (in.current_valid &&
@@ -778,6 +801,14 @@ private:
                 return in.power_temperature_valid &&
                        in.power_temperature_c <
                            clear_high(thresholds_.power_warning_c, h);
+            case ProtectionId::MotorTemperatureInvalid:
+                return in.motor_temperature_valid &&
+                       in.motor_temperature_c <
+                           clear_high(thresholds_.motor_warning_c, h);
+            case ProtectionId::PowerTemperatureInvalid:
+                return in.power_temperature_valid &&
+                       in.power_temperature_c <
+                           clear_high(thresholds_.power_warning_c, h);
             case ProtectionId::Stall:
                 return in.current_valid &&
                        std::abs(in.current_a) <
@@ -833,6 +864,9 @@ private:
             case ProtectionId::PowerOvertemperatureWarning:
             case ProtectionId::PowerOvertemperatureStop:
                 return FaultCode::Overtemperature;
+            case ProtectionId::MotorTemperatureInvalid:
+            case ProtectionId::PowerTemperatureInvalid:
+                return FaultCode::SensorInvalid;
             case ProtectionId::Stall: return FaultCode::Stall;
             case ProtectionId::LoadLoss: return FaultCode::LoadLoss;
             case ProtectionId::Acceleration:
