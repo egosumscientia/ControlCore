@@ -1,12 +1,12 @@
 # Módulos de ControlCore
 
-**Proyecto:** ControlCore  
-**Empresa:** makeAutomatic  
-**Documento:** Índice de especificaciones de módulos  
-**Versión:** 0.1  
-**Estado:** Borrador — estructura documental inicial  
-**Fase:** Ingeniería conceptual  
-**Fecha de revisión:** 2026-10-19  
+**Proyecto:** ControlCore
+**Empresa:** makeAutomatic
+**Documento:** Índice de especificaciones de módulos
+**Versión:** 0.2
+**Estado:** Borrador — índice con diseño técnico propuesto
+**Fase:** B4 — Diseño técnico y selección tecnológica
+**Fecha de revisión:** 2026-12-06
 **Aprobación:** Pendiente — responsable del proyecto
 
 ---
@@ -23,7 +23,9 @@ El directorio se creó para resolver la referencia documental del repositorio.
 
 No se ha definido ni aprobado ningún módulo del producto.
 
-No existen especificaciones de módulos en esta fase.
+No existen especificaciones de módulos aprobadas en esta fase.
+
+B4 incorporó `docs/04-modulos/diseno-tecnico.md` como propuesta de diseño técnico del primer incremento. No es una especificación de módulo aprobada ni autoriza implementación.
 
 Los archivos que se incorporen en el futuro deberán contar con la autorización correspondiente y no deberán interpretarse como especificaciones aprobadas por el solo hecho de encontrarse en el repositorio.
 
@@ -68,5 +70,5 @@ La existencia de este índice no autoriza la implementación de ningún módulo 
 
 ---
 
-**ControlCore — makeAutomatic**  
+**ControlCore — makeAutomatic**
 *Ingeniería, automatización y desarrollo de soluciones industriales.*

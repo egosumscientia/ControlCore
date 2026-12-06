@@ -1,0 +1,65 @@
+# Criterios de aceptación — ControlCore
+
+**Versión:** 0.1 · **Estado:** Propuesta · **Fase:** B5 · **Fecha:** 2026-12-06 · **Aprobación:** Pendiente
+**Decisiones:** ADR-007; ADR-008
+
+## 1. Reglas
+
+Propuestas, no aprobadas. Un requisito solo se aprueba por acto expreso. Los valores dependen de P-B35-01–10 y P-B35-17; su justificación está en `docs/06-decisiones/decisiones-tecnicas-pendientes.md` y `docs/04-modulos/diseno-tecnico.md`.
+
+## 2. Pendientes de los 13 aprobados
+
+| Requisito | Cierre propuesto | Verificación |
+|---|---|---|
+| RF-001 | Siete condiciones de habilitación; confirmación ≤100 ms; respuesta por escenario | Prueba e inspección |
+| RF-002 | Ejecución ≤100 ms; confirmación ≤200 ms; arbitraje; retención 90 días | Comandos válidos/inválidos |
+| RF-022 | Restablecimiento en `DISABLED` con falla eliminada, condiciones y autorización | Prueba e inspección |
+| RF-023 | SHA-256; dos ranuras; escritura atómica; reversión | Corrupción inducida |
+| RF-024 | Recuperación desde ranura válida; sin respaldo, habilitación impedida | Prueba con/sin respaldo |
+| RF-026 | Campos completos; append-only; integridad; acceso por rol; retención 1 año | Inspección |
+| RES-001 | Matriz 4×4 de P-B35-11; evaluación inicial y residual | Inspección |
+| RES-002 | Jerarquía de reducción; residual justificado | Inspección |
+| RES-003 | Procedimiento, interrupción y autorización | Inspección |
+| RES-004 | Declaración solo con evidencia y autoridad | Inspección |
+| RES-005 | Registro estructurado y trazable | Inspección |
+| RES-006 | Todo valor trazable a análisis/decisión/fuente | Inspección |
+| RES-007 | Banco completo cubierto por el análisis | Inspección |
+
+## 3. Candidatos (26)
+
+| Requisito | Criterio propuesto | Verificación |
+|---|---|---|
+| RF-003 | Tres paradas distinguibles; protección > controlada > normal | Prueba/inspección |
+| RF-004 | <30 rpm y potencia deshabilitada; 500/200 ms | Prueba |
+| RF-005 | Desaceleración 100–6000 rpm/s; desviación ≤10 %; bus ≤27,6 V | Registro |
+| RF-006 | Aceleración 100–6000 rpm/s; desviación ≤10 %; corriente ≤7,5 A | Registro |
+| RF-007 | ±3000 rpm; 1 rpm; fuera de rango rechazada; rampa | Prueba |
+| RF-008 | Transición solo con realimentación válida; salto ≤0,05 duty/ciclo | Prueba |
+| RF-009 | Ganancias en rango; MF ≥45°; MG ≥6 dB; sobreimpulso ≤10 % | Análisis/prueba |
+| RF-010 | Salida 0–1; anti-windup; saturación reportada a 200 ms | Prueba |
+| RF-011 | Resolución ≤1 rpm; filtro 20 Hz; obsoleto 20 ms; ±3300 rpm | Prueba |
+| RF-012 | Pérdida detectada en 20 ms; parada controlada | Simulación/prueba |
+| RF-013 | Desconexión, rango, incoherencia y obsolescencia detectados | Prueba |
+| RF-014 | Timeout 100 ms; obsoleto 200 ms; 3 reintentos; respuesta por criticidad | Prueba |
+| RF-015 | OC 7,5 A/100 ms e instantánea 10 A/5 ms; OV 27,6 V/10 ms; UV 20,4 V/50 ms; histéresis 2 % | Análisis/prueba |
+| RF-016 | Aviso/disparo 100/115 °C motor y 80/95 °C potencia | Análisis/prueba |
+| RF-017 | Bloqueo y pérdida de carga discriminados (P-B35-09) | Simulación/prueba |
+| RF-018 | Aceleración e inversión detectadas en 100 ms | Simulación/prueba |
+| RF-019 | Fallas de potencia observables detectadas; cobertura documentada | Análisis/fallas |
+| RF-020 | Watchdog 10 ms; sobrecarga detectada; estado seguro | Análisis/simulación |
+| RF-021 | Pérdida detectada en 10 ms; recuperación con 500 ms estable; sin reanudación | Simulación/prueba |
+| RF-025 | Matriz C1/C2/C3; C1/C2 sin cambio en operación; C3 autorizado | Inspección/prueba |
+| RF-027 | Campos completos y reconstruibles; retención definida | Inspección |
+| RNF-001 | MF ≥45°; MG ≥6 dB; sobreimpulso ≤10 %; error ≤1 %; establecimiento ≤2 s; sin oscilación | Análisis/prueba |
+| RNF-002 | Corrupción detectada; recuperación ≤5 s; sin habilitación sin condiciones | Prueba |
+| RNF-003 | Registros completos, ordenados, atribuibles e íntegros | Inspección |
+| RNF-004 | Solo roles autorizados cambian parámetros críticos; rechazos registrados | Prueba |
+| RNF-005 | Fallas internas detectadas; watchdog 10 ms; protección disponible o estado seguro | Análisis/simulación |
+
+## 4. Estado
+
+Ningún criterio aprobado. 13 aprobados conservan pendientes; 26 candidatos siguen **Propuesto**. Sin pruebas ejecutadas. Sin autorización física.
+
+## 5. Historial
+
+- 0.1 — 2026-12-06 — B5.

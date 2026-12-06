@@ -3,8 +3,8 @@
 **Proyecto:** ControlCore  
 **Empresa:** makeAutomatic  
 **Documento:** Registro formal de decisiones  
-**Versión del documento:** 0.7
-**Estado:** Registro de decisiones de gobierno, gestión de requisitos, alcance conceptual, aprobación de requisitos, planificación y comportamiento conceptual — decisiones DEC-GOB hasta 032; decisiones B2.4 y B2.5 en consolidaciones separadas
+**Versión del documento:** 0.8
+**Estado:** Registro de decisiones de gobierno, gestión de requisitos, alcance conceptual, aprobación de requisitos, planificación, comportamiento conceptual y decisiones arquitectónicas — DEC-GOB hasta 032; ADR-001 a ADR-008; decisiones B2.4 y B2.5 en consolidaciones separadas
 **Fase:** Gobierno documental e ingeniería de requisitos
 **Fecha de incorporación:** 2026-10-19  
 **Fecha de actualización:** 2026-12-06
@@ -15,7 +15,7 @@
 
 Este documento constituye el registro formal de las decisiones de gobierno, de gestión de requisitos, de alcance conceptual y de comportamiento conceptual del producto de ControlCore.
 
-Las decisiones aquí registradas provienen de reglas confirmadas o de decisiones aprobadas por el responsable del proyecto. Su incorporación no crea decisiones nuevas ni modifica su contenido. La aprobación de los documentos sustantivos de gobierno se registra en DEC-GOB-009. Las decisiones DEC-GOB-010 a DEC-GOB-015 aprueban la línea base de gestión de requisitos. DEC-GOB-016 aprueba las necesidades, actores y escenarios del producto. DEC-GOB-017 a DEC-GOB-021 formalizan las respuestas a las preguntas `PREG-P-01` a `PREG-P-15`. DEC-GOB-022 a DEC-GOB-030 consolidan las decisiones conceptuales `D01` a `D63` adoptadas en B2.3, conservando su identificador de origen y sin convertirlas en requisitos, arquitectura o autorización de implementación. DEC-GOB-031 registra la aprobación expresa de 13 requisitos en B2.6. DEC-GOB-032 registra la aprobación del plan maestro de desarrollo B1–B38.
+Las decisiones aquí registradas provienen de reglas confirmadas o de decisiones aprobadas por el responsable del proyecto. Su incorporación no crea decisiones nuevas ni modifica su contenido. La aprobación de los documentos sustantivos de gobierno se registra en DEC-GOB-009. Las decisiones DEC-GOB-010 a DEC-GOB-015 aprueban la línea base de gestión de requisitos. DEC-GOB-016 aprueba las necesidades, actores y escenarios del producto. DEC-GOB-017 a DEC-GOB-021 formalizan las respuestas a las preguntas `PREG-P-01` a `PREG-P-15`. DEC-GOB-022 a DEC-GOB-030 consolidan las decisiones conceptuales `D01` a `D63` adoptadas en B2.3, conservando su identificador de origen y sin convertirlas en requisitos, arquitectura o autorización de implementación. DEC-GOB-031 registra la aprobación expresa de 13 requisitos en B2.6. DEC-GOB-032 registra la aprobación del plan maestro de desarrollo B1–B38. ADR-001 a ADR-008 registran las decisiones arquitectónicas y técnicas aprobadas para B3–B5, consolidadas en `docs/06-decisiones/consolidacion-decisiones-B3-B5.md`.
 
 ## 2. Convenciones y alcance
 
@@ -73,6 +73,14 @@ Las decisiones DEC-GOB-022 a DEC-GOB-030 se registran con fecha de formalizació
 | DEC-GOB-030 | Cierre de las decisiones conceptuales | Aprobada |
 | DEC-GOB-031 | Aprobación de requisitos B2.6 | Aprobada |
 | DEC-GOB-032 | Plan maestro de desarrollo | Aprobada |
+| ADR-001 | Tecnologías y plataformas de referencia | Aprobada — arquitectura |
+| ADR-002 | Arquitectura por capas y contratos versionados | Aprobada — arquitectura |
+| ADR-003 | Tiempo virtual determinista y simulación multirritmo | Aprobada — arquitectura |
+| ADR-004 | Emulación de periféricos y primer protocolo industrial | Aprobada — arquitectura |
+| ADR-005 | Separación control-supervisión-protección y máquina de estados | Aprobada — arquitectura |
+| ADR-006 | Configuración versionada, permisos, auditoría e integridad | Aprobada — arquitectura |
+| ADR-007 | Estrategia de verificación y trazabilidad | Aprobada — arquitectura |
+| ADR-008 | Resolución integrada de dependencias G1–G9 | Aprobada — arquitectura |
 
 ## 4. Decisiones registradas
 
@@ -558,6 +566,94 @@ Las decisiones DEC-GOB-022 a DEC-GOB-030 consolidan decisiones conceptuales. No 
 - **Referencias:** `docs/07-roadmap/plan-maestro.md`; `docs/07-roadmap/fases.md`; `docs/06-decisiones/pendientes.md`.
 - **Condiciones y límites:** No selecciona tecnologías, componentes, protocolos ni plataformas. No autoriza implementación, energización ni pruebas físicas. No declara conformidad industrial.
 
+### ADR-001 — Tecnologías y plataformas de referencia
+
+- **Asunto:** lenguajes, bibliotecas, plataformas y modo de operación.
+- **Contenido aprobado:** C++20, CMake y pybind11; Python, FastAPI, REST y WebSocket; React, TypeScript y SQLite; GoogleTest, pytest, Vitest y Playwright; macOS ARM64 y Debian ARM64/x86-64; funcionamiento local autónomo sin dependencias operativas de nube o IA.
+- **Justificación documentada:** núcleo determinista y portable, servicios locales y interfaz desacoplada con herramientas verificables.
+- **Estado:** Aprobada — arquitectura.
+- **Fecha de aprobación:** 2026-12-06.
+- **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic.
+- **Referencias:** `docs/06-decisiones/consolidacion-decisiones-B3-B5.md`; `docs/02-arquitectura/arquitectura-general.md`.
+- **Condiciones y límites:** no selecciona versiones, dependencias, microcontrolador, RTOS, electrónica ni componentes. No autoriza implementación.
+
+### ADR-002 — Arquitectura por capas y contratos versionados
+
+- **Asunto:** estructura general y límites entre componentes.
+- **Contenido aprobado:** capas L0–L4; núcleo portable independiente del emulador, sistema operativo e interfaz; separación HAL, drivers, transportes y dispositivos mediante contratos versionados; acceso exclusivo por interfaces de dispositivo; ejecución conjunta o separada.
+- **Justificación documentada:** reduce acoplamiento, permite sustituir emulación por hardware y conserva contratos verificables.
+- **Estado:** Aprobada — arquitectura.
+- **Fecha de aprobación:** 2026-12-06.
+- **Autoridad:** Responsable del proyecto.
+- **Referencias:** `docs/02-arquitectura/arquitectura-general.md`; `docs/02-arquitectura/interfaces-comunicaciones.md`.
+- **Condiciones y límites:** no implementa interfaces ni selecciona componentes.
+
+### ADR-003 — Tiempo virtual determinista y simulación multirritmo
+
+- **Asunto:** modelo temporal, integración numérica y reproducibilidad.
+- **Contenido aprobado:** reloj virtual determinista; RK4 de paso fijo sujeto a estabilidad y convergencia; planificación multirritmo; unidades SI y semillas reproducibles; modos tiempo real, acelerado, pausado y paso a paso.
+- **Justificación documentada:** repetibilidad de escenarios y separación entre física y tiempo de pared.
+- **Estado:** Aprobada — arquitectura.
+- **Fecha de aprobación:** 2026-12-06.
+- **Autoridad:** Responsable del proyecto.
+- **Referencias:** `docs/04-modulos/diseno-tecnico.md`.
+- **Condiciones y límites:** periodos, tolerancias y criterios concretos son propuestas pendientes (P-B35-03 y P-B35-04).
+
+### ADR-004 — Emulación de periféricos y primer protocolo industrial
+
+- **Asunto:** alcance de emulación y protocolo inicial.
+- **Contenido aprobado:** GPIO, PWM, ADC, encoder, UART, SPI e I²C; Modbus RTU sobre RS-485; drivers y perfiles basados en especificaciones de fabricantes; motor DC con escobillas parametrizable con dinámica eléctrica, mecánica y térmica.
+- **Justificación documentada:** interfaces representativas del hardware real y validación de drivers antes de la transición física.
+- **Estado:** Aprobada — arquitectura.
+- **Fecha de aprobación:** 2026-12-06.
+- **Autoridad:** Responsable del proyecto.
+- **Referencias:** `docs/02-arquitectura/interfaces-comunicaciones.md`; `docs/04-modulos/diseno-tecnico.md`.
+- **Condiciones y límites:** no selecciona periféricos, transceptores, motores ni componentes.
+
+### ADR-005 — Separación control-supervisión-protección y máquina de estados
+
+- **Asunto:** responsabilidades de control y seguridad funcional del software.
+- **Contenido aprobado:** control, supervisión y protecciones independientes; máquina de estados determinista; prioridades derivadas de riesgos; protecciones no anulables por comandos ordinarios; restablecimiento condicionado.
+- **Justificación documentada:** evita que una falla del control elimine la detección y la actuación.
+- **Estado:** Aprobada — arquitectura.
+- **Fecha de aprobación:** 2026-12-06.
+- **Autoridad:** Responsable del proyecto.
+- **Referencias:** `docs/02-arquitectura/arquitectura-firmware.md`; `docs/03-seguridad-industrial/analisis-riesgos.md`.
+- **Condiciones y límites:** no declara que el software sea protección de seguridad suficiente ni atribuye nivel de integridad.
+
+### ADR-006 — Configuración versionada, permisos, auditoría e integridad
+
+- **Asunto:** gestión de configuración y trazabilidad.
+- **Contenido aprobado:** configuración versionada y validada; permisos por perfil; auditoría de cambios; integridad y recuperación; pérdida y recuperación de alimentación sin arranques inesperados.
+- **Justificación documentada:** evita cambios no autorizados, corrupción silenciosa y reanudaciones peligrosas.
+- **Estado:** Aprobada — arquitectura.
+- **Fecha de aprobación:** 2026-12-06.
+- **Autoridad:** Responsable del proyecto.
+- **Referencias:** `docs/02-arquitectura/interfaces-comunicaciones.md`; `docs/04-modulos/diseno-tecnico.md`.
+- **Condiciones y límites:** mecanismos concretos de autenticación, retención e integridad pendientes (P-B35-14 a P-B35-16).
+
+### ADR-007 — Estrategia de verificación y trazabilidad
+
+- **Asunto:** verificación automatizada, escenarios y evidencia.
+- **Contenido aprobado:** GoogleTest, pytest, Vitest y Playwright; escenarios reproducibles; trazabilidad requisito-prueba-evidencia; separación entre validación virtual y física; evidencia conforme a RES-005.
+- **Justificación documentada:** permite demostrar comportamiento y conservar evidencia verificable sin confundir simulación con validación industrial.
+- **Estado:** Aprobada — arquitectura.
+- **Fecha de aprobación:** 2026-12-06.
+- **Autoridad:** Responsable del proyecto.
+- **Referencias:** `docs/05-validacion/estrategia-pruebas.md`; `docs/05-validacion/criterios-aceptacion.md`.
+- **Condiciones y límites:** no autoriza pruebas físicas ni declara pruebas ejecutadas.
+
+### ADR-008 — Resolución integrada de dependencias G1–G9
+
+- **Asunto:** tratamiento conjunto de las dependencias técnicas de B2–B5.
+- **Contenido aprobado:** G1 perfiles de fabricante; G2 PI, rampas, encoder y muestreo; G3 umbrales, histéresis y tiempos; G4 estados y prioridades de riesgo; G5 independencia de protecciones; G6 comunicaciones y timeouts; G7 configuración, permisos, auditoría e integridad; G8 recuperación de alimentación; G9 verificación y trazabilidad.
+- **Justificación documentada:** las dependencias se tratan conjuntamente para evitar decisiones incompatibles.
+- **Estado:** Aprobada — arquitectura.
+- **Fecha de aprobación:** 2026-12-06.
+- **Autoridad:** Responsable del proyecto.
+- **Referencias:** `docs/06-decisiones/consolidacion-decisiones-B3-B5.md`.
+- **Condiciones y límites:** valores cuantitativos, escala de riesgos, independencia de protecciones y hardware físico permanecen pendientes. No acepta riesgos ni declara conformidad.
+
 ## 5. Estado de los documentos de gobierno
 
 En el momento de la incorporación inicial de este registro, los cinco documentos sustantivos de gobierno se encontraban en estado **Propuesta para aprobación**.
@@ -582,7 +678,9 @@ Las 60 decisiones de B2.4 se consolidan en `docs/06-decisiones/consolidacion-dec
 
 Las 79 decisiones de B2.5 se consolidan en `docs/06-decisiones/consolidacion-decisiones-B2.5.md` con referencias `B2.5-01` a `B2.5-79`. Fueron aprobadas por el responsable del proyecto: `B2.5-01` a `B2.5-19` individualmente y `B2.5-20` a `B2.5-79` íntegramente en su opción C. No reciben identificadores `DEC-GOB` adicionales: son criterios de ingeniería cuya consolidación es documental, no aprueban requisitos y no seleccionan arquitectura, tecnología ni componente.
 
-Los asuntos pendientes se mantienen en `docs/06-decisiones/pendientes.md` y en `docs/00-gobierno/ESTADO-ACTUAL.md`.
+Las decisiones arquitectónicas de B3–B5 se registran como `ADR-001` a `ADR-008` y se consolidan en `docs/06-decisiones/consolidacion-decisiones-B3-B5.md`. Su registro no aprueba los documentos que las desarrollan, no convierte las propuestas cuantitativas en valores aprobados y no autoriza implementación.
+
+Los asuntos pendientes se mantienen en `docs/06-decisiones/pendientes.md`, en el conjunto único `docs/06-decisiones/decisiones-tecnicas-pendientes.md` y en `docs/00-gobierno/ESTADO-ACTUAL.md`.
 
 ---
 

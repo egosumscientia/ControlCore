@@ -4,8 +4,8 @@
 **Empresa:** makeAutomatic  
 **Tipo de proyecto:** Desarrollo de producto industrial comercial  
 **Documento:** Registro de asuntos de decisión  
-**Versión:** 0.6
-**Estado:** Registro de asuntos de decisión — B2.1, B2.2.1 y B2.3 resueltos conceptualmente; B2.4 con candidatos y datos técnicos pendientes; B2.5 consolidada; B2.6 con 13 requisitos aprobados y 26 candidatos
+**Versión:** 0.7
+**Estado:** Registro de asuntos de decisión — B2.1, B2.2.1 y B2.3 resueltos conceptualmente; B2.4 con candidatos y datos técnicos pendientes; B2.5 consolidada; B2.6 con 13 requisitos aprobados y 26 candidatos; B3–B5 con propuestas y decisiones técnicas pendientes
 **Fase:** Ingeniería de requisitos
 **Fecha de revisión:** 2026-12-06
 **Aprobación:** No aplica — registro de asuntos de decisión
@@ -225,6 +225,12 @@ B2.5-76 exige aprobar previamente los valores cuantitativos y B2.5-77 las escala
 
 Estas agrupaciones orientan el diseño y la verificación. No asignan valores ni convierten los candidatos en requisitos aprobados.
 
+### 6.4. Decisiones técnicas pendientes B3–B5
+
+El conjunto único de decisiones pendientes se encuentra en `docs/06-decisiones/decisiones-tecnicas-pendientes.md`. Comprende 23 entradas `P-B35-01` a `P-B35-23`, con propuesta recomendada, alternativas, justificación, requisitos afectados y condición de cierre.
+
+Las propuestas cuantitativas y los criterios verificables se desarrollan en `docs/04-modulos/diseno-tecnico.md` y `docs/05-validacion/criterios-aceptacion.md`. Ninguna propuesta está aprobada.
+
 ## 7. Reglas de gestión
 
 - Los asuntos de B2.1 fueron resueltos en B2.1.1 y registrados en DEC-GOB-010 a DEC-GOB-015.
@@ -266,6 +272,7 @@ Estas agrupaciones orientan el diseño y la verificación. No asignan valores ni
 - **0.4 — 2026-10-20 — B2.4:** consolidación de las 60 decisiones de la ronda posterior a B2.3; incorporación de los datos técnicos pendientes y remisión a los requisitos candidatos.
 - **0.5 — 2026-12-06 — B2.5:** consolidación de las 79 decisiones aprobadas; clasificación de los 39 candidatos en 13 listos para revisión formal y 26 bloqueados por datos técnicos. Ningún requisito aprobado.
 - **0.6 — 2026-12-06 — B2.6:** aprobación de 13 requisitos (DEC-GOB-031); 26 candidatos conservados; dependencias técnicas agrupadas (sección 6.3). Sin valores asignados ni autorización de pruebas.
+- **0.7 — 2026-12-06 — B3–B5:** remisión al conjunto único de decisiones pendientes `decisiones-tecnicas-pendientes.md`; propuestas cuantitativas y criterios en documentos de diseño y validación. Ninguna propuesta aprobada.
 
 ---
 

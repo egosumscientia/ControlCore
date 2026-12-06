@@ -4,9 +4,9 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Análisis preliminar de riesgos
-**Versión:** 0.3
-**Estado:** Propuesta para aprobación — revisada con trazabilidad B2.5 y aprobación B2.6 de requisitos
-**Fase:** Ingeniería de requisitos y seguridad industrial
+**Versión:** 0.4
+**Estado:** Propuesta para aprobación — incluye escala de riesgos propuesta, estados seguros y requisitos de seguridad candidatos
+**Fase:** B5 — Seguridad industrial
 **Fecha de revisión:** 2026-12-06
 **Aprobación:** Pendiente — no constituye aceptación de riesgos ni autorización de pruebas
 
@@ -34,7 +34,7 @@ El alcance provisional es el sistema completo del banco de pruebas del primer in
 
 El análisis considera operación normal, arranque, parada, inversión, mantenimiento, fallas previsibles, errores del operador y recuperación tras interrupciones.
 
-No se asignan valores de gravedad, probabilidad, riesgo inicial o riesgo residual. No se declara que un riesgo sea aceptable. No se seleccionan componentes, protecciones eléctricas concretas ni arquitectura de seguridad.
+No se asignan valores de gravedad, probabilidad, riesgo inicial o riesgo residual a los peligros. La escala de la sección 7.1 es una propuesta no aprobada. No se declara que un riesgo sea aceptable. No se seleccionan componentes, protecciones eléctricas concretas ni arquitectura de seguridad.
 
 ## 3. Método
 
@@ -119,6 +119,33 @@ No se asigna una escala numérica ni cualitativa definitiva. La evaluación requ
 
 Mientras esos criterios no estén aprobados, cada peligro se registra como **Pendiente de evaluación**. No se declara riesgo aceptable.
 
+### 7.1. Escala propuesta (no aprobada)
+
+Se propone una matriz de 4 × 4:
+
+| Severidad | Definición |
+|---|---|
+| S1 | Molestia o daño leve reversible |
+| S2 | Daño reversible que requiere atención |
+| S3 | Daño grave irreversible o incapacidad |
+| S4 | Muerte o daño catastrófico |
+
+| Probabilidad | Definición |
+|---|---|
+| P1 | Improbable en la vida útil |
+| P2 | Posible en condiciones anómalas |
+| P3 | Probable en operación o mantenimiento |
+| P4 | Frecuente o casi seguro |
+
+Criterio de aceptación propuesto:
+
+- `S4` con cualquier `P` y `S3` con `P3` o superior no son aceptables sin reducción.
+- `S3/P2`, `S2/P3` y combinaciones inferiores requieren justificación y riesgo residual documentado.
+- La aceptación final corresponde al responsable del proyecto.
+- La evaluación se realiza antes y después de las medidas, aplicando la jerarquía de ISO 12100.
+
+La escala, el método y los criterios son propuestas (P-B35-11) sujetas a B2.5-77. No se asigna todavía ningún nivel a los peligros `HZ-001`–`HZ-023`.
+
 ## 8. Jerarquía de reducción del riesgo
 
 | Nivel | Aplicación | Estado |
@@ -149,6 +176,12 @@ La jerarquía se aplicará antes de considerar la información o la formación c
 | PF-014 | Compuerta de pruebas | HZ-002; HZ-019; HZ-022 | Impedir energización sin documentación y autorización | RES-003; RES-004 | Inspección documental |
 
 Las funciones de protección son candidatas. No son funciones de seguridad certificadas ni sustituyen las protecciones de la máquina o del banco.
+
+### 9.1. Requisitos de seguridad candidatos
+
+Los requisitos `SR-001` a `SR-014` propuestos en `docs/03-seguridad-industrial/requisitos-seguridad.md` derivan de las funciones `PF-001` a `PF-014`. Son candidatos locales, no requisitos aprobados, y conservan su trazabilidad a peligros y requisitos `RF`/`RES`.
+
+Los estados seguros `SS-01` a `SS-08` se proponen en ese documento y en P-B35-12. No se asume que detener el motor sea siempre la respuesta adecuada.
 
 ## 10. Verificación de protecciones y autorización de pruebas
 
@@ -229,6 +262,8 @@ La ausencia de un riesgo residual declarado no significa que el riesgo sea acept
 8. Autorizar formalmente las pruebas físicas.
 9. Verificar la eficacia de las medidas y reevaluar el riesgo residual.
 
+B3–B5 prepararon propuestas para los asuntos 1 a 5: escala 4 × 4 (P-B35-11), estados seguros (P-B35-12), límites eléctricos y térmicos (P-B35-01 y P-B35-07), umbrales y tiempos (P-B35-07 a P-B35-09) e independencia de protecciones (P-B35-13). Ninguna está aprobada. La evaluación de riesgos de los peligros `HZ-001`–`HZ-023` permanece pendiente.
+
 ### 14.1. Decisiones B2.5 aplicables
 
 | Decisiones B2.5 | Aplicación en este análisis | Estado |
@@ -261,3 +296,4 @@ La aplicabilidad de estas decisiones no asigna riesgo, no declara aceptación y 
 - **0.1 — 2026-10-20 — B2.4:** estructura preliminar de análisis de riesgos, peligros, FMEA, funciones de protección, compuerta de pruebas y trazabilidad. Sin valores de riesgo asignados; sin autorización de pruebas.
 - **0.2 — 2026-12-06 — B2.5:** incorporación de las decisiones B2.5 aplicables y de la condición de cierre de requisitos dependientes (B2.5-76 y B2.5-77). Sin valores de riesgo asignados; sin autorización de pruebas.
 - **0.3 — 2026-12-06 — B2.6:** constancia de que la aprobación de RES-001 a RES-007 (DEC-GOB-031) no acepta riesgos ni autoriza pruebas. Sin valores de riesgo asignados.
+- **0.4 — 2026-12-06 — B5:** incorporación de la escala 4 × 4 propuesta, referencia a los requisitos de seguridad candidatos SR-001–SR-014 y estados seguros SS-01–SS-08. Sin evaluación asignada ni aceptación de riesgos.

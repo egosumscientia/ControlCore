@@ -4,7 +4,7 @@
 
 **Empresa:** makeAutomatic  
 **Estado:** Ingeniería conceptual y diseño  
-**Versión de documentación:** 0.1  
+**Versión de documentación:** 0.2
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 
 ---
@@ -142,15 +142,16 @@ Las decisiones no documentadas no deberán considerarse automáticamente aprobad
 
 ## 9. Estado actual
 
-**Fase:** Preparación documental e institucionalización de la metodología de ingeniería.
+**Fase:** Ingeniería de requisitos, arquitectura, diseño técnico y seguridad; B2–B5 en curso.
 
 En esta etapa:
 
-- Se está estableciendo la documentación base del producto.
-- Se están definiendo las reglas de trabajo y los criterios de calidad.
-- No se ha aprobado todavía una arquitectura definitiva.
-- No se ha autorizado la implementación del producto.
-- Las especificaciones técnicas se desarrollarán mediante rondas de decisiones documentadas.
+- El gobierno documental y la gestión de requisitos están aprobados.
+- Hay 13 requisitos aprobados y 26 candidatos; no existe línea base de requisitos concretos.
+- La arquitectura de referencia está propuesta y sus decisiones ADR-001 a ADR-008 están aprobadas.
+- El diseño técnico, la escala de riesgos y la estrategia de validación están propuestos y pendientes de aprobación.
+- No se ha autorizado la implementación del producto ni las pruebas físicas.
+- Las especificaciones técnicas se desarrollan mediante rondas de decisiones documentadas.
 
 El estado actualizado debe consultarse en `docs/00-gobierno/ESTADO-ACTUAL.md`.
 

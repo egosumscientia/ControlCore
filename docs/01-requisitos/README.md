@@ -4,11 +4,11 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Índice y convenciones de requisitos
-**Versión:** 0.5
-**Estado:** Revisión de documento aprobado — 13 requisitos aprobados y 26 candidatos
+**Versión:** 0.6
+**Estado:** Revisión de documento aprobado — 13 requisitos aprobados y 26 candidatos; propuestas de aceptación B3–B5 sin aprobar
 **Fase:** Ingeniería de requisitos
 **Fecha de revisión:** 2026-12-06
-**Aprobación:** Estructura v0.1 aprobada el 2026-10-19; requisitos aprobados v1.0 por DEC-GOB-031 (2026-12-06); documento v0.5 pendiente de aprobación
+**Aprobación:** Estructura v0.1 aprobada el 2026-10-19; requisitos aprobados v1.0 por DEC-GOB-031 (2026-12-06); documento v0.6 pendiente de aprobación
 
 ---
 
@@ -39,6 +39,8 @@ B2.4 incorporó 39 requisitos candidatos: 27 `RF-###`, 5 `RNF-###` y 7 `RES-###`
 B2.5 consolidó las 79 decisiones aprobadas `B2.5-01` a `B2.5-79`, incorporó su trazabilidad en los 39 candidatos y los clasificó para revisión formal: 13 listos (RF-001, RF-002, RF-022, RF-023, RF-024, RF-026 y RES-001–RES-007) y 26 bloqueados por datos técnicos.
 
 B2.6 aprobó expresamente esos 13 requisitos en versión 1.0 (DEC-GOB-031), conservando sus pendientes técnicos. Los otros 26 permanecen como candidatos en estado **Propuesto**. La aprobación no declara conformidad industrial ni autoriza energización, pruebas físicas o implementación.
+
+B3–B5 prepararon propuestas de criterios de aceptación para los 13 aprobados y los 26 candidatos en `docs/05-validacion/criterios-aceptacion.md`, y agruparon las decisiones pendientes en `docs/06-decisiones/decisiones-tecnicas-pendientes.md`. Las propuestas no modifican el estado ni la versión de ningún requisito y no constituyen aprobación.
 
 ## 3. Convenciones
 
@@ -332,6 +334,7 @@ El siguiente paso es resolver las dependencias técnicas de los 26 candidatos du
 - **0.3 — 2026-10-20 — B2.4:** incorporación de 39 requisitos candidatos y referencia a la consolidación B2.4 y al análisis preliminar de riesgos. Las convenciones aprobadas no se modifican. Versión pendiente de aprobación.
 - **0.4 — 2026-12-06 — B2.5:** referencia a la consolidación B2.5, regla de trazabilidad `B2.5-##` y clasificación de los 39 candidatos. Las convenciones aprobadas no se modifican. Versión pendiente de aprobación.
 - **0.5 — 2026-12-06 — B2.6:** aprobación de 13 requisitos en v1.0 (DEC-GOB-031) y confirmación de 26 candidatos. Las convenciones aprobadas no se modifican. Versión pendiente de aprobación.
+- **0.6 — 2026-12-06 — B3–B5:** referencia a las propuestas de criterios de aceptación y al conjunto único de decisiones pendientes. Ningún requisito cambia de estado ni de versión. Versión pendiente de aprobación.
 
 ---
 
