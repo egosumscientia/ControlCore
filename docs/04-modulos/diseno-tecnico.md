@@ -25,7 +25,7 @@ J dω/dt = K_t i - B ω - T_L·sgn(ω)
 C_th dT/dt = R i² + P_sw - (T - T_amb)/R_th
 ```
 
-Fricción seca: `T_L·sgn(ω)` no está definido en ω = 0. Se usa una formulación de pegado: si |ω| < 0,5 rad/s y |T_em| ≤ `T_L`, entonces ω = 0 e `i = u/R` (equilibrio estático); si |T_em| > `T_L`, el movimiento arranca con el signo del par neto. Fuera de la banda se usa `sgn(ω)` con detección de cruce por cero, sin cambio de signo dentro de un paso. `T_L` = 0,1 N·m es parámetro agrupado, a confirmar en B7/B22.
+Fricción seca: `T_L·sgn(ω)` no está definido en ω = 0. Se usa una formulación de pegado: si |ω| < 0,5 rad/s y |T_em| ≤ `T_L`, entonces ω = 0 y la ecuación eléctrica `L di/dt = u − R i` sigue vigente; `i = u/R` es solo el equilibrio estacionario, no un valor impuesto. Si |T_em| > `T_L`, el movimiento arranca con el signo del par neto. Fuera de la banda se usa `sgn(ω)` con detección de cruce por cero, sin cambio de signo dentro de un paso. `T_L` = 0,1 N·m es parámetro agrupado, a confirmar en B7/B22.
 
 ### 1.1. Puntos de operación y curvas
 
@@ -40,7 +40,9 @@ Envolvente por tensión: `T_max(ω) = K_t(V_bus − K_e ω)/R = 1,10 − 0,00252
 
 ### 1.2. Balances energéticos
 
-En régimen a 3000 rpm: `P_in` = 19,80 × 2,10 = 41,66 W = cobre 5,31 W + fricción 4,93 W + carga 31,42 W (cierre 41,66 W; desviación <0,01 %). A 5 A el cobre disipa 30 W.
+Balance instantáneo del motor: `u·i = R·i² + L·i·di/dt + T_em·ω`, con `T_em = K_t·i`. `u·i` es la potencia eléctrica terminal, `L·i·di/dt` el almacenamiento magnético y `T_em·ω` la potencia electromecánica. En el convertidor promediado ideal, `P_bus = V_bus·d·i = u·i`; con pérdidas de conmutación y conducción, `P_bus = u·i + P_pérdidas`, no cuantificadas hasta B22. En regeneración el signo se invierte y la energía devuelta es menor que |u·i|. Verificación numérica de una maniobra de +2000 rpm: residuo relativo del balance 8,8×10⁻⁹.
+
+En régimen a 3000 rpm el almacenamiento es nulo: `P_in` = 19,80 × 2,10 = 41,66 W = cobre 5,31 W + fricción 4,93 W + carga 31,42 W (cierre 41,66 W). A 5 A el cobre disipa 30 W.
 
 Frenado: con `J dω/dt = T_em − T_L·sgn(ω) − Bω`, una rampa de −1000 rpm/s exige `T_em` = +0,063 N·m (motórica, sin regeneración); −6000 rpm/s exige `T_em` = −0,198 N·m (`i` inicial −3,61 A, `u` 12,95 V) y devuelve 46,7 W al bus. Energía devuelta en la parada: 7,55 J. Con `C_bus` = 470 µF (ejemplo), elevar el bus de 24 a 27,6 V absorbe 44 mJ: ~170 veces menos. El regenerativo exige absorbedor (chopper, resistencia o fuente reversible). `C_bus` y el absorbedor son B22.
 
@@ -57,7 +59,7 @@ Tiempo de parada `t = ω_0/α + t_conf`, con la confirmación de P-B35-08:
 | Estrategia desde 3000 rpm | α | t hasta <30 rpm | Efecto |
 |---|---:|---:|---|
 | Caída libre (potencia deshabilitada) | 231 rad/s² (`T_L`) | 1,44 s | Sin regeneración; velocidad desconocida sin encoder |
-| Rampa 1000 rpm/s | 105 rad/s² | 2,97 s | `T_em` +0,063 N·m; sin regeneración; error 23 rpm |
+| Rampa 1000 rpm/s | 105 rad/s² | 2,97 s | `T_em` +0,063 N·m; sin regeneración; error 30 rpm |
 | Rampa 6000 rpm/s | 628 rad/s² | 0,50 s | `T_em` −0,198 N·m; 46,7 W al bus; exige absorbedor |
 
 La parada de emergencia por cadena de hardware es caída libre salvo frenado dinámico explícito; no se declara tiempo garantizado sin B22.
@@ -80,21 +82,23 @@ Tareas: integración 100 µs; control, medición y protecciones 1 ms; supervisi�
 |---|---|
 | Referencia | −3000 a +3000 rpm; 1 rpm |
 | Rampas | 100–6000 rpm/s; defecto 1000; limitadas por la envolvente |
-| `K_p` / `K_i` | 0,0194 duty/(rad/s) / 0,1015 duty/rad |
+| `K_p` / `K_i` | 0,0150 duty/(rad/s) / 0,0785 duty/rad |
 | Salida / anti-windup | duty con signo ±1 / recálculo con `T_t` = 3,3 ms |
 | Saturación persistente | 200 ms |
 | Filtro | Butterworth 2.º orden, 20 Hz, sobre la medida |
-| Estabilidad calculada | MF 52,0°; MG 8,65 dB; establecimiento 0,12 s; sobreimpulso a escalón 16,8 % (≤10 % pendiente) |
+| Estabilidad calculada | ωc 33,3 rad/s; MF 60,6°; MG 10,88 dB; sobreimpulso 5,0 %; establecimiento 0,081 s; error 0 % |
 
 ### 3.1. Derivación de ganancias
 
 Planta velocidad–duty: `G(s) = K_t·V_bus/((Js+B)(Ls+R) + K_tK_e)`; `G_dc = K_t·V_bus/(RB + K_tK_e)` = 427,9 rad/s por unidad de duty (17,83 rad/s/V). Polos: 5,23 y 294,9 rad/s.
 
-Con `K_i/K_p` = 5,23 (cero que cancela el polo dominante): `L(s) = K_p·G_dc·5,23/(s(1+s/294,9))`. Para `ω_c` = 43,4 rad/s: `K_p = ω_c/(G_dc·5,23)` = 0,0194; `K_i` = 0,1015.
+Con `K_i/K_p` = 5,23 (cero que cancela el polo dominante): `L(s) = K_p·G_dc·5,23/(s(1+s/294,9))`. Con `K_p` = 0,0150: `ω_c` = 33,5 rad/s; `K_i` = 0,0785.
 
-Verificación numérica (planta, filtro de 20 Hz y ZOH de 1 ms): `ω_c` = 42,7 rad/s; MF 52,0°; MG 8,65 dB a 96,3 rad/s. Escalón: sobreimpulso 16,8 %, establecimiento 0,12 s. El sobreimpulso no cumple el objetivo ≤10 % para escalón: queda pendiente definir la excitación o ajustar el lazo; no se declara cumplido. Los valores 0,10/0,53 de 0.2 daban MF −33,7° y MG −5,6 dB y quedan descartados.
+Excitación de verificación: escalón de referencia de +100 rpm sobre un punto de operación de 1000 rpm, con `T_L` = 0,1 N·m y banda de establecimiento del 2 %. Simulación con planta, filtro de 20 Hz, ZOH y muestreo de 1 ms: `ω_c` = 33,3 rad/s; MF 60,6°; MG 10,88 dB; sobreimpulso 4,97 %; establecimiento 0,081 s; error estacionario 0,000 %; duty máximo 0,497, sin saturación.
 
-Error en rampa `a/K_v` con `K_v` = 43,4 s⁻¹: 23 rpm a 1000 rpm/s. Si B22 cambia `R`, `K_t`, `K_e` o `B`, las ganancias se recalculan con estas fórmulas; verificación independiente en B6 e identificación posterior.
+Con saturación y anti-windup, un escalón de +2000 rpm satura 24,3 ms, con 0 % de sobreimpulso y establecimiento 0,735 s; sin anti-windup el sobreimpulso sería 24,8 %. Se cumplen MF ≥45°, MG ≥6 dB, sobreimpulso ≤10 %, establecimiento ≤2 s y error ≤1 %. Los valores 0,0194/0,1015 daban 16,8 % de sobreimpulso y quedan superados; 0,10/0,53 era inestable.
+
+Error en rampa `a/K_v` con `K_v` = 33,3 s⁻¹: 30 rpm a 1000 rpm/s; el error estacionario es nulo. Si B22 cambia `R`, `K_t`, `K_e` o `B`, las ganancias se recalculan; verificación independiente en B6 e identificación posterior.
 
 Anti-windup: recálculo hacia atrás con `T_t = τ_e`; saturación mantenida 200 ms se reporta y escala a falla según P-B35-06.
 
