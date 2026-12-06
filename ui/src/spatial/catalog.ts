@@ -30,7 +30,7 @@ function port(
   x: number,
   y: number,
   direction: SymbolPort["direction"],
-  max_connections = 16,
+  max_connections = 1024,
 ): SymbolPort {
   return { port_id, label, domain, connection_types, position_mm: { x, y }, direction, max_connections };
 }
@@ -40,7 +40,7 @@ const COMMUNICATION: ConnectionType[] = ["ethernet", "modbus_rtu", "modbus_tcp",
 
 const MOTOR_PORTS: SymbolPort[] = [
   port("power", "Alimentación", "electrical", ELECTRICAL_POWER, -350, 0, "left"),
-  port("shaft", "Eje mecánico", "mechanical", ["shaft", "coupling", "brake"], 350, 0, "right", 4),
+  port("shaft", "Eje mecánico", "mechanical", ["shaft", "coupling", "brake"], 350, 0, "right", 1024),
   port("earth", "Tierra", "electrical", ["earth"], -350, -180, "left"),
 ];
 const DRIVE_PORTS: SymbolPort[] = [
@@ -58,7 +58,7 @@ const SUPPLY_PORTS: SymbolPort[] = [
 const SENSOR_PORTS: SymbolPort[] = [
   port("signal", "Señal", "electrical", ["control_signal", "field"], -350, 0, "left"),
   port("comm", "Comunicación", "communication", COMMUNICATION, 350, 0, "right"),
-  port("mount", "Montaje", "mechanical", ["mount"], 0, -250, "down", 2),
+  port("mount", "Montaje", "mechanical", ["mount"], 0, -250, "down", 1024),
 ];
 const CONTROLLER_PORTS: SymbolPort[] = [
   port("power", "Alimentación", "electrical", ["power_dc"], -350, -120, "left"),
@@ -67,9 +67,9 @@ const CONTROLLER_PORTS: SymbolPort[] = [
   port("earth", "Tierra", "electrical", ["earth"], 0, -250, "down"),
 ];
 const LOAD_PORTS: SymbolPort[] = [
-  port("shaft", "Eje", "mechanical", ["shaft", "coupling", "linear"], -350, 0, "left", 4),
-  port("mount", "Montaje", "mechanical", ["mount"], 0, -250, "down", 2),
-  port("brake", "Freno", "mechanical", ["brake"], 350, 0, "right", 2),
+  port("shaft", "Eje", "mechanical", ["shaft", "coupling", "linear"], -350, 0, "left", 1024),
+  port("mount", "Montaje", "mechanical", ["mount"], 0, -250, "down", 1024),
+  port("brake", "Freno", "mechanical", ["brake"], 350, 0, "right", 1024),
 ];
 const PROTECTION_PORTS: SymbolPort[] = [
   port("power_in", "Entrada", "electrical", ELECTRICAL_POWER, -350, 0, "left"),

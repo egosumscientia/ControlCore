@@ -9,17 +9,18 @@ import type {
 } from "../types";
 import "./demo.css";
 
-type Variant = "small" | "S1" | "S2";
+type Variant = "small" | "S1" | "S2" | "S3";
 
 const VARIANTS: Record<Variant, { equipment: number; routes: number; levels: number; label: string }> = {
   small: { equipment: 48, routes: 36, levels: 2, label: "Demostración" },
   S1: { equipment: 250, routes: 500, levels: 2, label: "S1 — 250 equipos / 500 rutas" },
   S2: { equipment: 1000, routes: 2000, levels: 3, label: "S2 — 1.000 equipos / 2.000 rutas" },
+  S3: { equipment: 5000, routes: 10000, levels: 10, label: "S3 — 5.000 equipos / 10.000 rutas" },
 };
 
 function initialVariant(): Variant {
   const value = new URLSearchParams(window.location.search).get("bench");
-  return value === "S1" || value === "S2" ? value : "small";
+  return value === "S1" || value === "S2" || value === "S3" ? value : "small";
 }
 
 function percentile(values: number[], p: number): number {

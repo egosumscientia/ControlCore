@@ -11,6 +11,7 @@ const base = process.env.CONTROLCORE_SPATIAL_URL || "http://localhost:4173/spati
 const budgets = {
   S1: { render: 150, pan: 8, hit: 4, heap: 40 },
   S2: { render: 500, pan: 16, hit: 16, heap: 120 },
+  S3: { render: 2000, pan: 33, hit: 50, heap: 400 },
 };
 
 function round(value) {
@@ -23,7 +24,7 @@ const browser = await chromium.launch({
 });
 const report = { generated_at: new Date().toISOString(), base, variants: {}, passed: true };
 
-for (const variant of ["S1", "S2"]) {
+for (const variant of ["S1", "S2", "S3"]) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const errors = [];
   page.on("pageerror", (error) => errors.push(String(error)));
@@ -60,7 +61,9 @@ for (const variant of ["S1", "S2"]) {
 }
 
 await browser.close();
-const target = fileURLToPath(new URL("../../docs/05-validacion/rendimiento-B39.1.json", import.meta.url));
+const target = process.env.CONTROLCORE_SPATIAL_REPORT
+  ? fileURLToPath(new URL(process.env.CONTROLCORE_SPATIAL_REPORT, `file://${process.cwd()}/`))
+  : fileURLToPath(new URL("../../docs/05-validacion/rendimiento-B39.1.json", import.meta.url));
 await writeFile(target, `${JSON.stringify(report, null, 2)}\n`, "utf8");
 console.log(JSON.stringify(report, null, 2));
 if (!report.passed) process.exitCode = 1;

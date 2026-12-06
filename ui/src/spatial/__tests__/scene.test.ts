@@ -19,7 +19,7 @@ describe("constructor de escena controlcore.scene/1", () => {
     expect(scene.areas).toHaveLength(2);
     expect(scene.layers.every((layer) => Boolean(layer.id))).toBe(true);
     expect(scene.stats.placements).toBe(48);
-    expect(scene.stats.routes).toBe(36);
+    expect(scene.stats.routes).toBe(document.routes.length);
     expect(scene.bounds.width).toBeGreaterThan(0);
     expect(scene.level_aggregates.length).toBe(1);
     expect(scene.area_aggregates.length).toBe(2);

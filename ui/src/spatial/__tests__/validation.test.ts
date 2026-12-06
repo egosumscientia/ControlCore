@@ -201,6 +201,20 @@ describe("catálogo y escena", () => {
     expect(codes).toContain("SYMBOL_PORT_CARDINALITY");
   });
 
+  it("rechaza contenido ejecutable en símbolos y bindings en la escena", () => {
+    const catalog = structuredClone(INDUSTRIAL_CATALOG);
+    catalog.symbols["cc.motor.dc.pm"].primitives = [
+      { type: "foreignObject" as never, x: 0, y: 0, width: 10, height: 10 } as never,
+      { type: "path", d: "M0 0 url(javascript:alert(1))" },
+    ];
+    const codes = validateSymbolCatalog(catalog).map((entry) => entry.code);
+    expect(codes).toContain("SYMBOL_PRIMITIVE");
+    expect(codes).toContain("SYMBOL_UNSAFE");
+    const scene = buildScene(createDemoDocument({ equipment: 12, routes: 8, levels: 1 }), demoCatalog);
+    (scene as unknown as Record<string, unknown>).bindings = { equipment: [] };
+    expect(validateSceneContract(scene).map((entry) => entry.code)).toContain("SPATIAL_SCENE_BINDINGS");
+  });
+
   it("valida la escena resuelta", () => {
     const scene = buildScene(createDemoDocument({ equipment: 12, routes: 8, levels: 1 }), demoCatalog);
     expect(validateSceneContract(scene)).toEqual([]);

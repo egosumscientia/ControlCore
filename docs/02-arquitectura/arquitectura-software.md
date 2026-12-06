@@ -1,6 +1,6 @@
 # Arquitectura de software — ControlCore
 
-**Versión:** 1.3 · **Estado:** Aprobado — línea base de arquitectura; B39.0 aceptado y B39.1 completado técnicamente, pendiente de aceptación formal · **Fase:** B3; Fase VII (B39.0/B39.1) · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033; DEC-B39-001 (B39.0 aceptado; B39.1 pendiente)
+**Versión:** 1.4 · **Estado:** Aprobado — línea base de arquitectura; B39.0 aceptado y B39.1–B39.7 completados técnicamente, pendientes de aceptación formal; Fase VII cerrada técnicamente · **Fase:** B3; Fase VII (B39.0–B39.7) · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033; DEC-B39-001 (B39.0 aceptado; B39.1–B39.7 pendientes)
 **Decisiones:** ADR-001; ADR-002; ADR-006; ADR-007; P-B35-14 a P-B35-20
 
 ## 1. Procesos
@@ -46,7 +46,7 @@ La estación espacial 2D se formaliza en `docs/02-arquitectura/arquitectura-espa
 
 El componente `ControlCoreSpatial2D` se integra en React/TypeScript y consume la API existente mediante el host de la UI. Se apoya en un núcleo gráfico propio de makeAutomatic que B39.1 incorporó y adaptó selectivamente (geometría, escena, renderizado SVG, componente, símbolos, estilos y actualización incremental); se renombró y desacopló, sin dependencia entre productos. Solo se reimplementó lo técnicamente incompatible o ausente.
 
-**B39.1 implementado:** `ui/src/spatial/vendor/` (núcleo adaptado), `ui/src/spatial/scene-builder.ts` (contrato `controlcore.spatial/1` → `controlcore.scene/1`), `ui/src/spatial/ControlCoreSpatial2D.tsx`, demostrador `ui/spatial-demo.html` y pruebas en `ui/src/spatial/__tests__/`. La persistencia espacial sigue siendo propiedad de la API en PostgreSQL, con revisiones inmutables y concurrencia optimista (B39.6). El núcleo C++20 no depende de la estación. **B39.1 está pendiente de aceptación formal; B39.2–B39.7 no están autorizados.**
+**B39.1–B39.7 implementados:** `ui/src/spatial/vendor/` (núcleo adaptado), `scene-builder.ts`, `contracts.ts`, `validation.ts`, `catalog.ts` (66 entradas), `generation.ts`, `editor.ts`, `connectivity.ts`, `dynamics.ts`, `SpatialWorkspace.tsx`, `ControlCoreSpatial2D.tsx`, demostrador y pruebas; API `api/spatial_contract.py` y `api/spatial_store.py` con PostgreSQL, revisiones y bundles. La persistencia es propiedad de la API; el núcleo C++20 no depende de la estación. **B39.1–B39.7 pendientes de aceptación formal; Fase VII cerrada técnicamente.**
 
 ## 8. Historial
 
@@ -58,4 +58,5 @@ El componente `ControlCoreSpatial2D` se integra en React/TypeScript y consume la
 - 0.6 — 2026-12-06 — B21: validación integral virtual, Playwright, persistencia de usuarios/sesiones, autonomía e indisponibilidad PostgreSQL y matriz de cumplimiento; Fase III cerrada en simulación.
 - 0.7 — 2026-12-06 — B39.0: estación espacial 2D documental; componente aislado, contratos espaciales, separación geometría/topología/simulación/control y persistencia propiedad de la API; sin código funcional ni autorización de B39.1.
 - 0.8 — 2026-12-06 — Corrección B39.0: reutilización efectiva y adaptación selectiva del núcleo gráfico propio; B39.1 incorpora geometría, escena, SVG, componente, símbolos, estilos y parcheo, renombrados y desacoplados; sin reimplementar módulos compatibles y con desarrollo nuevo solo de capacidades ausentes.
+- 1.0 — 2026-12-06 — B39.2–B39.7: modelo, catálogo, editor, conectividad, dinámica, persistencia PostgreSQL y validación integral; Fase VII cerrada técnicamente, pendiente de aceptación formal.
 - 0.9 — 2026-12-06 — B39.1: núcleo adaptado, constructor de escena, componente React/TypeScript, demostrador aislado, pruebas y presupuestos S1/S2; B39.0 aceptado; B39.1 pendiente de aceptación formal.

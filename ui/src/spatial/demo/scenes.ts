@@ -180,6 +180,7 @@ export function createDemoDocument(options: { equipment?: number; routes?: numbe
   const loads = placements.filter((placement) => placement.equipment_kind === "load");
   const sensors = placements.filter((placement) => placement.equipment_kind === "sensor");
   const routes: SpatialRoute[] = [];
+  const mechanicalPairs = new Set<string>();
   for (let index = 0; index < routeCount; index += 1) {
     const mode = index % 4;
     let from = motors[index % motors.length];
@@ -192,9 +193,14 @@ export function createDemoDocument(options: { equipment?: number; routes?: numbe
       domain = "communication";
       connection_type = index % 3 === 0 ? "profinet" : "ethernet";
     } else if (mode === 2) {
-      from = motors[Math.floor(index / 4) % motors.length];
-      to = loads[Math.floor(index / 4) % loads.length];
+      const motorIndex = index % motors.length;
+      from = motors[motorIndex];
+      to = loads[motorIndex % loads.length];
       domain = "mechanical";
+      if (!from || !to) continue;
+      const pair = `${from.placement_id}->${to.placement_id}`;
+      if (mechanicalPairs.has(pair)) continue;
+      mechanicalPairs.add(pair);
       connection_type = "coupling";
     } else if (mode === 3) {
       from = sensors[index % sensors.length];

@@ -1,0 +1,67 @@
+{
+  "generated_at": "2026-12-06T22:11:00.507Z",
+  "base": "http://localhost:4173/spatial-demo.html",
+  "variants": {
+    "S1": {
+      "load_ms": 1447,
+      "full_render_p95_ms": 3.9,
+      "detail_render_p95_ms": 2.4,
+      "pan_p95_ms": 1.6,
+      "hit_p95_ms": 0.1,
+      "heap_mb": 9.531,
+      "rendered_nodes_full": 258,
+      "total_items": 653,
+      "lod": 3,
+      "aggregated": false,
+      "errors": [],
+      "budgets": {
+        "render": 150,
+        "pan": 8,
+        "hit": 4,
+        "heap": 40
+      },
+      "passed": true
+    },
+    "S2": {
+      "load_ms": 1520,
+      "full_render_p95_ms": 5.4,
+      "detail_render_p95_ms": 2.7,
+      "pan_p95_ms": 3.5,
+      "hit_p95_ms": 0.1,
+      "heap_mb": 17.062,
+      "rendered_nodes_full": 731,
+      "total_items": 2660,
+      "lod": 3,
+      "aggregated": false,
+      "errors": [],
+      "budgets": {
+        "render": 500,
+        "pan": 16,
+        "hit": 16,
+        "heap": 120
+      },
+      "passed": true
+    },
+    "S3": {
+      "load_ms": 1833,
+      "full_render_p95_ms": 5.3,
+      "detail_render_p95_ms": 5,
+      "pan_p95_ms": 4,
+      "hit_p95_ms": 0.2,
+      "heap_mb": 27.164,
+      "rendered_nodes_full": 1006,
+      "total_items": 12896,
+      "lod": 3,
+      "aggregated": false,
+      "errors": [],
+      "budgets": {
+        "render": 2000,
+        "pan": 33,
+        "hit": 50,
+        "heap": 400
+      },
+      "passed": true
+    }
+  },
+  "passed": true
+}
