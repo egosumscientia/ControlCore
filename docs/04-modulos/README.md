@@ -3,11 +3,11 @@
 **Proyecto:** ControlCore
 **Empresa:** makeAutomatic
 **Documento:** Índice de especificaciones de módulos
-**Versión:** 0.8
-**Estado:** Índice — diseño técnico aprobado; B6–B10 implementados
-**Fase:** B4 — Diseño técnico y selección tecnológica; B6–B10
+**Versión:** 0.9
+**Estado:** Índice — diseño técnico aprobado; B6–B11 implementados
+**Fase:** B4 — Diseño técnico y selección tecnológica; B6–B11
 **Fecha de revisión:** 2026-12-06
-**Aprobación:** Diseño técnico aprobado por DEC-GOB-033; B6–B10 autorizados e implementados
+**Aprobación:** Diseño técnico aprobado por DEC-GOB-033; B6–B11 autorizados e implementados
 
 ---
 
@@ -36,6 +36,8 @@ B8 implementó la alimentación y electrónica de potencia descrita en `docs/04-
 B9 implementó los sensores, cargas y actuadores descritos en `docs/04-modulos/emulacion-B9.md`; sus cabeceras están en `include/controlcore/emulation/`. Incluye sensores analógicos y encoder, cargas eléctricas y mecánicas, freno, actuador lineal, fallas e integración con B6/B7/B8; no incluye periféricos B10, diagnóstico B12/B15, hardware ni validación física.
 
 B10 implementó los periféricos, buses e interfaces descritos en `docs/04-modulos/perifericos-B10.md`; sus cabeceras están en `include/controlcore/peripherals/`. Incluye GPIO, ADC, PWM, decoder de cuadratura, watchdog, UART/RS-485, SPI e I2C con registros, temporización, transacciones y errores; no incluye drivers o protocolos B11, hardware ni validación física.
+
+B11 implementó los drivers y protocolos descritos en `docs/04-modulos/drivers-B11.md`; sus cabeceras están en `include/controlcore/drivers/`. Incluye Modbus RTU maestro/esclavo sobre UART/RS-485, mapa de registros, drivers de etapa de potencia, encoder, sensor analógico y dispositivo SPI/I2C, y adaptadores B10. Los drivers no dependen de simulación; no incluye hardware, B12, control B13/B14, protecciones B15 ni validación física.
 
 Los archivos que se incorporen en el futuro deberán contar con la autorización correspondiente y no deberán interpretarse como especificaciones aprobadas por el solo hecho de encontrarse en el repositorio.
 
