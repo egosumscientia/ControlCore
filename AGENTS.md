@@ -44,7 +44,7 @@ Antes de comenzar cualquier trabajo, el agente debe consultar, según correspond
 
 1. `README.md`
 2. `AGENTS.md`
-3. `docs/00-gobierno/ESTADO-ACTUAL.md`
+3. `docs/07-roadmap/plan-maestro.md`
 4. `docs/00-gobierno/principios-ingenieria.md`
 5. `docs/00-gobierno/metodologia-diseno.md`
 6. Los requisitos, decisiones arquitectónicas y especificaciones del módulo involucrado.
@@ -65,7 +65,7 @@ https://github.com/egosumscientia/ControlCore.git
 La consulta deberá incluir, según corresponda:
 
 1. `README.md` y `AGENTS.md`.
-2. `docs/00-gobierno/ESTADO-ACTUAL.md`.
+2. `docs/07-roadmap/plan-maestro.md`.
 3. Los documentos de diseño, requisitos y decisiones relacionados con la tarea.
 4. Los archivos de código y pruebas afectados, cuando corresponda.
 
@@ -458,7 +458,7 @@ Las decisiones relevantes deberán registrarse en:
 
 El estado de avance y la continuidad del trabajo deberán mantenerse en:
 
-`docs/00-gobierno/ESTADO-ACTUAL.md`
+`docs/07-roadmap/plan-maestro.md`
 
 No deberán eliminarse decisiones históricas sin conservar su trazabilidad.
 

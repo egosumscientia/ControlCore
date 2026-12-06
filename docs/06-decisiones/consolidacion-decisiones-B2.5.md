@@ -217,7 +217,7 @@ Criterio: el criterio de aceptación no puede evaluarse hasta disponer de valore
 | RNF | RNF-001–RNF-005 | 5 |
 | **Total** |  | **26** |
 
-Los datos que bloquean cada requisito se registran en `docs/06-decisiones/pendientes.md` (sección 6.1) y en cada ficha.
+Los datos que bloquean cada requisito se registran en `docs/06-decisiones/decisiones-tecnicas-pendientes.md` (sección 6.1) y en cada ficha.
 
 ### 7.3. Condición común de aprobación
 
@@ -270,24 +270,24 @@ La consolidación se refleja en:
 - `docs/01-requisitos/restricciones-sistema.md` — trazabilidad B2.5 en las 7 fichas y en la tabla de trazabilidad.
 - `docs/01-requisitos/README.md` — referencia a B2.5 y a la clasificación.
 - `docs/03-seguridad-industrial/analisis-riesgos.md` — decisiones aplicables y estado de evaluación.
-- `docs/06-decisiones/pendientes.md` — datos pendientes y clasificación de candidatos.
+- `docs/06-decisiones/decisiones-tecnicas-pendientes.md` — datos pendientes y clasificación de candidatos.
 - `docs/06-decisiones/registro-decisiones.md` — referencia a la consolidación B2.5.
-- `docs/00-gobierno/ESTADO-ACTUAL.md` — estado del bloque y próximo paso.
+- `docs/07-roadmap/plan-maestro.md` — estado del bloque y próximo paso.
 
 ## 11. Referencias
 
 - `README.md`
 - `AGENTS.md`
-- `docs/00-gobierno/ESTADO-ACTUAL.md`
+- `docs/07-roadmap/plan-maestro.md`
 - `docs/01-requisitos/README.md`
 - `docs/01-requisitos/requisitos-funcionales.md`
 - `docs/01-requisitos/requisitos-no-funcionales.md`
 - `docs/01-requisitos/restricciones-sistema.md`
 - `docs/03-seguridad-industrial/analisis-riesgos.md`
-- `docs/06-decisiones/consolidacion-decisiones-B2.3.md`
+- `docs/06-decisiones/registro-decisiones.md`
 - `docs/06-decisiones/consolidacion-decisiones-B2.4.md`
 - `docs/06-decisiones/registro-decisiones.md`
-- `docs/06-decisiones/pendientes.md`
+- `docs/06-decisiones/decisiones-tecnicas-pendientes.md`
 
 ## 12. Historial de cambios
 

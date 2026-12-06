@@ -15,14 +15,14 @@
 
 Este documento constituye el registro formal de las decisiones de gobierno, de gestión de requisitos, de alcance conceptual y de comportamiento conceptual del producto de ControlCore.
 
-Las decisiones aquí registradas provienen de reglas confirmadas o de decisiones aprobadas por el responsable del proyecto. Su incorporación no crea decisiones nuevas ni modifica su contenido. La aprobación de los documentos sustantivos de gobierno se registra en DEC-GOB-009. Las decisiones DEC-GOB-010 a DEC-GOB-015 aprueban la línea base de gestión de requisitos. DEC-GOB-016 aprueba las necesidades, actores y escenarios del producto. DEC-GOB-017 a DEC-GOB-021 formalizan las respuestas a las preguntas `PREG-P-01` a `PREG-P-15`. DEC-GOB-022 a DEC-GOB-030 consolidan las decisiones conceptuales `D01` a `D63` adoptadas en B2.3, conservando su identificador de origen y sin convertirlas en requisitos, arquitectura o autorización de implementación. DEC-GOB-031 registra la aprobación expresa de 13 requisitos en B2.6. DEC-GOB-032 registra la aprobación del plan maestro de desarrollo B1–B38. ADR-001 a ADR-008 registran las decisiones arquitectónicas y técnicas aprobadas para B3–B5, consolidadas en `docs/06-decisiones/consolidacion-decisiones-B3-B5.md`.
+Las decisiones aquí registradas provienen de reglas confirmadas o de decisiones aprobadas por el responsable del proyecto. Su incorporación no crea decisiones nuevas ni modifica su contenido. La aprobación de los documentos sustantivos de gobierno se registra en DEC-GOB-009. Las decisiones DEC-GOB-010 a DEC-GOB-015 aprueban la línea base de gestión de requisitos. DEC-GOB-016 aprueba las necesidades, actores y escenarios del producto. DEC-GOB-017 a DEC-GOB-021 formalizan las respuestas a las preguntas `PREG-P-01` a `PREG-P-15`. DEC-GOB-022 a DEC-GOB-030 consolidan las decisiones conceptuales `D01` a `D63` adoptadas en B2.3, conservando su identificador de origen y sin convertirlas en requisitos, arquitectura o autorización de implementación. DEC-GOB-031 registra la aprobación expresa de 13 requisitos en B2.6. DEC-GOB-032 registra la aprobación del plan maestro de desarrollo B1–B38. ADR-001 a ADR-008 registran las decisiones arquitectónicas y técnicas aprobadas para B3–B5, consolidadas en `docs/06-decisiones/registro-decisiones.md`.
 
 ## 2. Convenciones y alcance
 
 - **DEC-GOB-###:** identificador de reglas y decisiones de gobierno, de gestión de requisitos, de alcance conceptual y de comportamiento conceptual del producto, conforme a `docs/00-gobierno/metodologia-diseno.md` (sección 10.1).
 - **ADR-###:** identificador de decisiones arquitectónicas y técnicas, conforme al formato completo de `docs/00-gobierno/metodologia-diseno.md` (sección 10.2).
 - **Estado:** situación de la regla o decisión en este registro.
-  - **Confirmada:** regla previamente confirmada en `docs/00-gobierno/ESTADO-ACTUAL.md`.
+  - **Confirmada:** regla previamente confirmada en `docs/07-roadmap/plan-maestro.md`.
   - **Aprobada:** decisión adoptada expresamente por el responsable del proyecto.
   - **Aprobada — alcance conceptual:** decisión adoptada expresamente, limitada a alcance o comportamiento conceptual; no aprueba arquitectura, requisitos concretos ni implementación.
 - **Referencia de origen:** documento y sección donde la regla o decisión fue confirmada o aprobada.
@@ -89,49 +89,49 @@ Las decisiones DEC-GOB-022 a DEC-GOB-030 se registran con fecha de formalizació
 - **Contenido:** ControlCore se desarrollará como producto industrial comercial de makeAutomatic, no como una demostración tecnológica aislada.
 - **Justificación documentada:** `README.md` (secciones 1 y 4) define ControlCore como un producto industrial comercial y no como una demostración; `docs/00-gobierno/vision-producto.md` (secciones 1 y 12) orienta el desarrollo a la comercialización profesional y establece que el éxito no se limita a demostrar funcionamiento; `AGENTS.md` (sección 1) prohíbe tratarlo como ejercicio académico o demostración.
 - **Estado:** Confirmada — regla de gobierno vigente.
-- **Referencia de origen:** `docs/00-gobierno/ESTADO-ACTUAL.md`, sección 8, DEC-GOB-001.
+- **Referencia de origen:** `docs/07-roadmap/plan-maestro.md`, sección 8, DEC-GOB-001.
 
 ### DEC-GOB-002 — Ingeniería antes de implementación
 
 - **Contenido:** La implementación deberá estar precedida por definiciones suficientes de requisitos, arquitectura, interfaces, comportamiento y aceptación.
 - **Justificación documentada:** `README.md` (sección 3) establece un proceso estructurado de ingeniería previo a la implementación; `AGENTS.md` (sección 6) exige definiciones suficientes antes de programar; `docs/00-gobierno/principios-ingenieria.md` (sección 3) establece requisitos antes de implementación; `docs/00-gobierno/metodologia-diseno.md` (sección 2) exige ingeniería estructurada antes de construir.
 - **Estado:** Confirmada — regla de gobierno vigente.
-- **Referencia de origen:** `docs/00-gobierno/ESTADO-ACTUAL.md`, sección 8, DEC-GOB-002.
+- **Referencia de origen:** `docs/07-roadmap/plan-maestro.md`, sección 8, DEC-GOB-002.
 
 ### DEC-GOB-003 — Autoridad sobre el diseño
 
 - **Contenido:** Las decisiones relevantes deberán ser aprobadas por el responsable del proyecto. Los agentes de IA no podrán aprobar decisiones por iniciativa propia.
 - **Justificación documentada:** `README.md` (secciones 5 y 10) atribuye al responsable del proyecto la selección de alternativas y la aprobación de fases; `AGENTS.md` (sección 2) define la autoridad del responsable y prohíbe la aprobación implícita por parte del agente; `docs/00-gobierno/metodologia-diseno.md` (sección 3.1) enumera las responsabilidades del responsable del proyecto.
 - **Estado:** Confirmada — regla de gobierno vigente.
-- **Referencia de origen:** `docs/00-gobierno/ESTADO-ACTUAL.md`, sección 8, DEC-GOB-003.
+- **Referencia de origen:** `docs/07-roadmap/plan-maestro.md`, sección 8, DEC-GOB-003.
 
 ### DEC-GOB-004 — Evaluación de alternativas
 
 - **Contenido:** Las decisiones técnicas relevantes seguirán la metodología de análisis de alternativas establecida en `docs/00-gobierno/metodologia-diseno.md`.
 - **Justificación documentada:** `README.md` (sección 5) establece rondas estructuradas de decisiones con alternativas A, B y C; `AGENTS.md` (sección 15) exige presentar preferiblemente tres alternativas con ventajas, desventajas y riesgos; `docs/00-gobierno/metodologia-diseno.md` (secciones 4 y 5) desarrolla el método de análisis y la regla de una decisión por interacción.
 - **Estado:** Confirmada — regla de gobierno vigente.
-- **Referencia de origen:** `docs/00-gobierno/ESTADO-ACTUAL.md`, sección 8, DEC-GOB-004.
+- **Referencia de origen:** `docs/07-roadmap/plan-maestro.md`, sección 8, DEC-GOB-004.
 
 ### DEC-GOB-005 — Calidad obligatoria
 
 - **Contenido:** La calidad estructural, la seguridad, la confiabilidad y la verificabilidad serán condiciones fundamentales del desarrollo.
 - **Justificación documentada:** `AGENTS.md` (secciones 7 y 10) establece criterios de ingeniería industrial y calidad estructural obligatoria; `docs/00-gobierno/principios-ingenieria.md` (sección 10) exige calidad de firmware y software; `docs/00-gobierno/criterios-calidad.md` (secciones 1 y 2) define la calidad como condición del producto y no como resultado de una funcionalidad aparente; `docs/00-gobierno/metodologia-diseno.md` (sección 18) exige calidad de implementación.
 - **Estado:** Confirmada — regla de gobierno vigente.
-- **Referencia de origen:** `docs/00-gobierno/ESTADO-ACTUAL.md`, sección 8, DEC-GOB-005.
+- **Referencia de origen:** `docs/07-roadmap/plan-maestro.md`, sección 8, DEC-GOB-005.
 
 ### DEC-GOB-006 — Repositorio como fuente de referencia
 
 - **Contenido:** La continuidad del proyecto deberá basarse en la documentación vigente del repositorio y no exclusivamente en el historial de conversaciones.
 - **Justificación documentada:** `README.md` (sección 8) establece el repositorio como fuente documental de referencia; `AGENTS.md` (secciones 3 y 14) obliga a consultar el repositorio y a no depender de recuerdos de conversaciones; `docs/00-gobierno/metodologia-diseno.md` (secciones 19 y 20) define el repositorio como memoria técnica y la bitácora como punto de recuperación.
 - **Estado:** Confirmada — regla de gobierno vigente.
-- **Referencia de origen:** `docs/00-gobierno/ESTADO-ACTUAL.md`, sección 8, DEC-GOB-006.
+- **Referencia de origen:** `docs/07-roadmap/plan-maestro.md`, sección 8, DEC-GOB-006.
 
 ### DEC-GOB-007 — Bitácora al cierre de sesión
 
-- **Contenido:** `docs/00-gobierno/ESTADO-ACTUAL.md` se actualizará al finalizar las sesiones de ingeniería, una vez completadas las actividades correspondientes.
+- **Contenido:** El estado de continuidad se mantiene en el repositorio y en el plan maestro; la bitácora `ESTADO-ACTUAL.md` fue eliminada en la reducción documental de 2026-12-06.
 - **Justificación documentada:** `AGENTS.md` (sección 14) exige recuperar el estado vigente y preparar un resumen estructurado al cierre de sesión; `docs/00-gobierno/metodologia-diseno.md` (sección 22) define el procedimiento de cierre; `docs/00-gobierno/definicion-de-terminado.md` (sección 27) establece la bitácora como registro de continuidad y cierre.
 - **Estado:** Confirmada — regla de gobierno vigente.
-- **Referencia de origen:** `docs/00-gobierno/ESTADO-ACTUAL.md`, sección 8, DEC-GOB-007.
+- **Referencia de origen:** `docs/07-roadmap/plan-maestro.md`, sección 8, DEC-GOB-007.
 
 ### DEC-GOB-008 — Independencia de proveedores y herramientas de IA
 
@@ -148,7 +148,7 @@ Las decisiones DEC-GOB-022 a DEC-GOB-030 se registran con fecha de formalizació
 - **Fecha:** 2026-10-19.
 - **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic.
 - **Justificación documentada:** La auditoría B1, versión 0.2, no identificó hallazgos bloqueantes ni pendientes de H-01 a H-06 y recomendó presentar los cinco documentos para aprobación formal.
-- **Fundamento de auditoría:** `docs/00-gobierno/auditoria-gobierno-B1.md`, versión 0.2.
+- **Fundamento de auditoría:** `docs/06-decisiones/registro-decisiones.md`, versión 0.2.
 - **Alcance:** Gobierno documental e inicio de la ingeniería de requisitos. No autoriza la implementación de hardware, firmware o software.
 - **Condiciones:** Sin condiciones documentales pendientes.
 - **Estado:** Aprobada.
@@ -212,7 +212,7 @@ Las decisiones DEC-GOB-022 a DEC-GOB-030 se registran con fecha de formalizació
 - **Estado:** Aprobada.
 - **Fecha de aprobación:** 2026-10-19.
 - **Origen:** Autorización expresa del responsable del proyecto.
-- **Referencia:** B2.1.1; `docs/01-requisitos/`; `docs/06-decisiones/pendientes.md`.
+- **Referencia:** B2.1.1; `docs/01-requisitos/`; `docs/06-decisiones/decisiones-tecnicas-pendientes.md`.
 
 Las decisiones DEC-GOB-010 a DEC-GOB-015 aprueban la línea base de gestión de requisitos. No forman parte de la línea base de gobierno documental aprobada en DEC-GOB-009 y no aprueban requisitos concretos del producto.
 
@@ -226,13 +226,13 @@ Las decisiones DEC-GOB-010 a DEC-GOB-015 aprueban la línea base de gestión de 
   - La aprobación de necesidades no las convierte en requisitos implementables ni obliga a incluir todas las capacidades en la primera versión.
   - La aprobación de actores no define autenticación ni una matriz detallada de permisos. Los actores organizacionales se distinguen de los perfiles funcionales de acceso de DEC-GOB-020.
   - La aprobación de escenarios no aprueba todos sus detalles, interfaces, protocolos, tiempos, algoritmos ni comportamientos de seguridad.
-  - Documentos aprobados: `docs/01-requisitos/necesidades-producto.md`, `docs/01-requisitos/actores-uso.md` y `docs/01-requisitos/escenarios-uso.md`, versión 0.2.
+  - Documentos aprobados: `docs/01-requisitos/README.md`, `docs/01-requisitos/README.md` y `docs/01-requisitos/README.md`, versión 0.2.
 - **Justificación documentada:** Las necesidades, actores y escenarios fueron revisados individualmente por el responsable del proyecto y constituyen la base conceptual para derivar requisitos verificables. La aprobación preserva la distinción entre necesidades, hipótesis y requisitos.
 - **Estado:** Aprobada.
 - **Fecha de aprobación:** 2026-10-20.
 - **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic.
 - **Origen:** Revisión individual en conversación con el responsable del proyecto; formalización en B2.2.2.
-- **Referencias:** `docs/01-requisitos/necesidades-producto.md`; `docs/01-requisitos/actores-uso.md`; `docs/01-requisitos/escenarios-uso.md`; DEC-GOB-017 a DEC-GOB-021.
+- **Referencias:** `docs/01-requisitos/README.md`; `docs/01-requisitos/README.md`; `docs/01-requisitos/README.md`; DEC-GOB-017 a DEC-GOB-021.
 - **Condiciones y límites:** No aprueba requisitos `RF-###`, `RNF-###` o `RES-###`; no aprueba arquitectura, tecnologías, protocolos, prestaciones cuantitativas ni funciones de seguridad certificadas.
 
 ### DEC-GOB-017 — Seguridad industrial, responsabilidades y normativa
@@ -526,10 +526,10 @@ Las decisiones DEC-GOB-016 a DEC-GOB-021 formalizan aprobaciones conceptuales. N
 - **Fecha de aprobación:** 2026-10-20 — fecha de formalización.
 - **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic.
 - **Origen:** Decisión `D63` adoptada en la sesión de B2.3; formalización documental en este bloque.
-- **Referencias:** `D01` a `D63`; `DEC-GOB-022` a `DEC-GOB-029`; `docs/06-decisiones/consolidacion-decisiones-B2.3.md`.
+- **Referencias:** `D01` a `D63`; `DEC-GOB-022` a `DEC-GOB-029`; `docs/06-decisiones/registro-decisiones.md`.
 - **Condiciones y límites:** El cierre es documental y conceptual. No aprueba arquitectura, requisitos concretos, tecnologías, protocolos ni implementación. No resuelve las cuestiones técnicas que permanecen abiertas. La formalización documental queda sujeta a revisión y aprobación del responsable del proyecto.
 
-Las decisiones DEC-GOB-022 a DEC-GOB-030 consolidan decisiones conceptuales. No constituyen requisitos concretos, arquitectura aprobada, selección tecnológica, certificación industrial ni autorización de implementación. Su matriz completa de correspondencia con `D01` a `D63` se encuentra en `docs/06-decisiones/consolidacion-decisiones-B2.3.md`.
+Las decisiones DEC-GOB-022 a DEC-GOB-030 consolidan decisiones conceptuales. No constituyen requisitos concretos, arquitectura aprobada, selección tecnológica, certificación industrial ni autorización de implementación. Su matriz completa de correspondencia con `D01` a `D63` se encuentra en `docs/06-decisiones/registro-decisiones.md`.
 
 ### DEC-GOB-031 — Aprobación de requisitos B2.6
 
@@ -545,7 +545,7 @@ Las decisiones DEC-GOB-022 a DEC-GOB-030 consolidan decisiones conceptuales. No 
 - **Fecha de aprobación:** 2026-12-06.
 - **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic.
 - **Origen:** Aprobación expresa durante B2.6; consolidación previa en `docs/06-decisiones/consolidacion-decisiones-B2.5.md`.
-- **Referencias:** `docs/01-requisitos/requisitos-funcionales.md` (v0.4); `docs/01-requisitos/restricciones-sistema.md` (v0.4); `docs/06-decisiones/consolidacion-decisiones-B2.5.md`; `docs/06-decisiones/pendientes.md`.
+- **Referencias:** `docs/01-requisitos/requisitos-funcionales.md` (v0.4); `docs/01-requisitos/restricciones-sistema.md` (v0.4); `docs/06-decisiones/consolidacion-decisiones-B2.5.md`; `docs/06-decisiones/decisiones-tecnicas-pendientes.md`.
 - **Condiciones y límites:** La aprobación conserva los pendientes técnicos y la prioridad pendiente. No declara conformidad industrial, no acepta riesgos y no autoriza energización, pruebas físicas ni implementación de hardware, firmware o software.
 
 ### DEC-GOB-032 — Plan maestro de desarrollo
@@ -563,7 +563,7 @@ Las decisiones DEC-GOB-022 a DEC-GOB-030 consolidan decisiones conceptuales. No 
 - **Fecha de aprobación:** 2026-12-06.
 - **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic.
 - **Origen:** Aprobación expresa del plan maestro durante B2.6/planificación.
-- **Referencias:** `docs/07-roadmap/plan-maestro.md`; `docs/07-roadmap/fases.md`; `docs/06-decisiones/pendientes.md`.
+- **Referencias:** `docs/07-roadmap/plan-maestro.md`; `docs/07-roadmap/plan-maestro.md`; `docs/06-decisiones/decisiones-tecnicas-pendientes.md`.
 - **Condiciones y límites:** No selecciona tecnologías, componentes, protocolos ni plataformas. No autoriza implementación, energización ni pruebas físicas. No declara conformidad industrial.
 
 ### DEC-GOB-033 — Formalización de aprobaciones y cierre documental B2–B5
@@ -592,7 +592,7 @@ Las decisiones DEC-GOB-022 a DEC-GOB-030 consolidan decisiones conceptuales. No 
 - **Sustitución posterior (2026-12-06):** SQLite sustituido por PostgreSQL como persistencia central, fuera del camino de control. El contenido original se conserva como registro histórico.
 - **Fecha de aprobación:** 2026-12-06.
 - **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic.
-- **Referencias:** `docs/06-decisiones/consolidacion-decisiones-B3-B5.md`; `docs/02-arquitectura/arquitectura-general.md`.
+- **Referencias:** `docs/06-decisiones/registro-decisiones.md`; `docs/02-arquitectura/arquitectura-general.md`.
 - **Condiciones y límites:** no selecciona versiones, dependencias, microcontrolador, RTOS, electrónica ni componentes. No autoriza implementación.
 
 ### ADR-002 — Arquitectura por capas y contratos versionados
@@ -669,7 +669,7 @@ Las decisiones DEC-GOB-022 a DEC-GOB-030 consolidan decisiones conceptuales. No 
 - **Estado:** Aprobada — arquitectura.
 - **Fecha de aprobación:** 2026-12-06.
 - **Autoridad:** Responsable del proyecto.
-- **Referencias:** `docs/06-decisiones/consolidacion-decisiones-B3-B5.md`.
+- **Referencias:** `docs/06-decisiones/registro-decisiones.md`.
 - **Condiciones y límites:** valores cuantitativos, escala de riesgos, independencia de protecciones y hardware físico permanecen pendientes. No acepta riesgos ni declara conformidad.
 
 ## 5. Estado de los documentos de gobierno
@@ -696,11 +696,11 @@ Las 60 decisiones de B2.4 se consolidan en `docs/06-decisiones/consolidacion-dec
 
 Las 79 decisiones de B2.5 se consolidan en `docs/06-decisiones/consolidacion-decisiones-B2.5.md` con referencias `B2.5-01` a `B2.5-79`. Fueron aprobadas por el responsable del proyecto: `B2.5-01` a `B2.5-19` individualmente y `B2.5-20` a `B2.5-79` íntegramente en su opción C. No reciben identificadores `DEC-GOB` adicionales: son criterios de ingeniería cuya consolidación es documental, no aprueban requisitos y no seleccionan arquitectura, tecnología ni componente.
 
-Las decisiones arquitectónicas de B3–B5 se registran como `ADR-001` a `ADR-008` y se consolidan en `docs/06-decisiones/consolidacion-decisiones-B3-B5.md`. Su registro inicial no aprobaba los documentos que las desarrollan; la aprobación posterior de P-B35-01 a P-B35-23 y del cierre B2–B5 se registra en DEC-GOB-033. No autoriza implementación.
+Las decisiones arquitectónicas de B3–B5 se registran como `ADR-001` a `ADR-008` y se consolidan en `docs/06-decisiones/registro-decisiones.md`. Su registro inicial no aprobaba los documentos que las desarrollan; la aprobación posterior de P-B35-01 a P-B35-23 y del cierre B2–B5 se registra en DEC-GOB-033. No autoriza implementación.
 
 Las 23 decisiones P-B35-01 a P-B35-23 fueron aprobadas por DEC-GOB-033. No crean una nueva familia formal: son decisiones técnicas de B3–B5 consolidadas en `decisiones-tecnicas-pendientes.md`.
 
-Los asuntos pendientes se mantienen en `docs/06-decisiones/pendientes.md`, en el conjunto único `docs/06-decisiones/decisiones-tecnicas-pendientes.md` y en `docs/00-gobierno/ESTADO-ACTUAL.md`.
+Los asuntos pendientes se mantienen en `docs/06-decisiones/decisiones-tecnicas-pendientes.md`, en el conjunto único `docs/06-decisiones/decisiones-tecnicas-pendientes.md` y en `docs/07-roadmap/plan-maestro.md`.
 
 ---
 

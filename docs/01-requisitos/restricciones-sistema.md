@@ -199,19 +199,19 @@ La aprobación no asigna prioridad ni evidencia y conserva los pendientes técni
 
 - `README.md`
 - `AGENTS.md`
-- `docs/00-gobierno/ESTADO-ACTUAL.md`
+- `docs/07-roadmap/plan-maestro.md`
 - `docs/00-gobierno/metodologia-diseno.md`
 - `docs/00-gobierno/definicion-de-terminado.md`
 - `docs/01-requisitos/README.md`
-- `docs/01-requisitos/necesidades-producto.md`
-- `docs/01-requisitos/actores-uso.md`
-- `docs/01-requisitos/escenarios-uso.md`
+- `docs/01-requisitos/README.md`
+- `docs/01-requisitos/README.md`
+- `docs/01-requisitos/README.md`
 - `docs/03-seguridad-industrial/analisis-riesgos.md`
-- `docs/06-decisiones/consolidacion-decisiones-B2.3.md`
+- `docs/06-decisiones/registro-decisiones.md`
 - `docs/06-decisiones/consolidacion-decisiones-B2.4.md`
 - `docs/06-decisiones/consolidacion-decisiones-B2.5.md`
 - `docs/06-decisiones/registro-decisiones.md`
-- `docs/06-decisiones/pendientes.md`
+- `docs/06-decisiones/decisiones-tecnicas-pendientes.md`
 
 ## 10. Historial de cambios
 

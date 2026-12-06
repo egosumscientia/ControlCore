@@ -138,7 +138,7 @@ B33–B36 pueden ejecutarse en paralelo. B37 requiere las familias que coordine.
 
 ## 6. Integración de las dependencias G1–G9
 
-Las dependencias técnicas agrupadas en `docs/06-decisiones/pendientes.md` (sección 6.3) se abordan durante B2–B5:
+Las dependencias técnicas agrupadas en `docs/06-decisiones/decisiones-tecnicas-pendientes.md` (sección 6.3) se abordan durante B2–B5:
 
 | Grupo | Contenido | Bloques de tratamiento |
 |---|---|---|
@@ -176,7 +176,7 @@ Las pruebas virtuales se registran como evidencia de simulación; las pruebas f�
 
 - `README.md`
 - `AGENTS.md`
-- `docs/00-gobierno/ESTADO-ACTUAL.md`
+- `docs/07-roadmap/plan-maestro.md`
 - `docs/00-gobierno/metodologia-diseno.md`
 - `docs/01-requisitos/README.md`
 - `docs/01-requisitos/requisitos-funcionales.md`
@@ -184,14 +184,14 @@ Las pruebas virtuales se registran como evidencia de simulación; las pruebas f�
 - `docs/01-requisitos/restricciones-sistema.md`
 - `docs/03-seguridad-industrial/analisis-riesgos.md`
 - `docs/06-decisiones/consolidacion-decisiones-B2.5.md`
-- `docs/06-decisiones/consolidacion-decisiones-B3-B5.md`
+- `docs/06-decisiones/registro-decisiones.md`
 - `docs/06-decisiones/decisiones-tecnicas-pendientes.md`
-- `docs/06-decisiones/pendientes.md`
+- `docs/06-decisiones/decisiones-tecnicas-pendientes.md`
 - `docs/06-decisiones/registro-decisiones.md`
 - `docs/02-arquitectura/arquitectura-general.md`
 - `docs/04-modulos/diseno-tecnico.md`
 - `docs/05-validacion/estrategia-pruebas.md`
-- `docs/07-roadmap/fases.md`
+- `docs/07-roadmap/plan-maestro.md`
 
 ## 10. Historial de cambios
 

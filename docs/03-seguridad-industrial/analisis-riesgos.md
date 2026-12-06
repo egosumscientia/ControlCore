@@ -286,7 +286,7 @@ La aplicabilidad de estas decisiones no asigna riesgo, no declara aceptación y 
 
 - `README.md`
 - `AGENTS.md`
-- `docs/00-gobierno/ESTADO-ACTUAL.md`
+- `docs/07-roadmap/plan-maestro.md`
 - `docs/00-gobierno/principios-ingenieria.md`
 - `docs/00-gobierno/metodologia-diseno.md`
 - `docs/00-gobierno/definicion-de-terminado.md`
@@ -296,7 +296,7 @@ La aplicabilidad de estas decisiones no asigna riesgo, no declara aceptación y 
 - `docs/01-requisitos/restricciones-sistema.md`
 - `docs/06-decisiones/consolidacion-decisiones-B2.4.md`
 - `docs/06-decisiones/consolidacion-decisiones-B2.5.md`
-- `docs/06-decisiones/consolidacion-decisiones-B2.3.md`
+- `docs/06-decisiones/registro-decisiones.md`
 
 ## 16. Historial de cambios
 

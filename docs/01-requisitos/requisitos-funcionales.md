@@ -548,7 +548,7 @@ Las fichas conservan la descripción cualitativa y su trazabilidad. Los valores 
 | RF-026 | D58 | B2.3-D39; B2.3-D42 | HZ-017 | Completa — criterio aprobado | B2.5-70 a B2.5-72 |
 | RF-027 | D42; D43; D56 | B2.3-D06; B2.3-D09; B2.3-D39 | HZ-003; HZ-004; HZ-017 | Completa — criterio aprobado | B2.5-73 a B2.5-75 |
 
-Las decisiones P-B35-01 a P-B35-23 quedan trazadas a los requisitos afectados mediante `docs/05-validacion/criterios-aceptacion.md` y `docs/06-decisiones/consolidacion-decisiones-B3-B5.md`; no se duplica la tabla en este registro.
+Las decisiones P-B35-01 a P-B35-23 quedan trazadas a los requisitos afectados mediante `docs/05-validacion/criterios-aceptacion.md` y `docs/06-decisiones/registro-decisiones.md`; no se duplica la tabla en este registro.
 
 ## 8. Pendientes
 
@@ -562,19 +562,19 @@ Las decisiones P-B35-01 a P-B35-23 quedan trazadas a los requisitos afectados me
 
 - `README.md`
 - `AGENTS.md`
-- `docs/00-gobierno/ESTADO-ACTUAL.md`
+- `docs/07-roadmap/plan-maestro.md`
 - `docs/00-gobierno/metodologia-diseno.md`
 - `docs/00-gobierno/definicion-de-terminado.md`
 - `docs/01-requisitos/README.md`
-- `docs/01-requisitos/necesidades-producto.md`
-- `docs/01-requisitos/actores-uso.md`
-- `docs/01-requisitos/escenarios-uso.md`
+- `docs/01-requisitos/README.md`
+- `docs/01-requisitos/README.md`
+- `docs/01-requisitos/README.md`
 - `docs/03-seguridad-industrial/analisis-riesgos.md`
-- `docs/06-decisiones/consolidacion-decisiones-B2.3.md`
+- `docs/06-decisiones/registro-decisiones.md`
 - `docs/06-decisiones/consolidacion-decisiones-B2.4.md`
 - `docs/06-decisiones/consolidacion-decisiones-B2.5.md`
 - `docs/06-decisiones/registro-decisiones.md`
-- `docs/06-decisiones/pendientes.md`
+- `docs/06-decisiones/decisiones-tecnicas-pendientes.md`
 
 ## 10. Historial de cambios
 

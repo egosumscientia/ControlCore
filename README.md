@@ -130,7 +130,7 @@ El repositorio constituye la fuente documental de referencia para continuar el t
 
 El archivo:
 
-`docs/00-gobierno/ESTADO-ACTUAL.md`
+`docs/07-roadmap/plan-maestro.md`
 
 registrará el bloque activo, las decisiones aprobadas, los asuntos pendientes, el grado de madurez del diseño y el siguiente paso.
 
@@ -153,7 +153,7 @@ En esta etapa:
 - No se ha autorizado la implementación del producto ni las pruebas físicas.
 - Las especificaciones técnicas se desarrollan mediante rondas de decisiones documentadas.
 
-El estado actualizado debe consultarse en `docs/00-gobierno/ESTADO-ACTUAL.md`.
+El estado actualizado debe consultarse en `docs/07-roadmap/plan-maestro.md`.
 
 ## 10. Responsabilidad del producto
 
