@@ -1,6 +1,6 @@
 # Registro de validaciones — ControlCore
 
-**Versión:** 0.18 · **Estado:** Validación virtual multifamilia B14–B21/B33–B38; Fase III-B cerrada en alcance virtual; alcances software B24/B25/B27 verificados en host; sin validación física · **Fase:** Fase III-B/III-C (DEC-B21-002; DEC-B24-001) · **Fecha:** 2026-12-06
+**Versión:** 0.19 · **Estado:** Validación virtual multifamilia B14–B21/B33–B38; Fase III-B cerrada en alcance virtual; alcances software B24/B25/B27 verificados en host; firmware ESP32-S3 compilado y enlazado; SCL bloqueado; sin validación física · **Fase:** Fase III-B/III-C (DEC-B21-002; DEC-B24-001) · **Fecha:** 2026-12-06
 
 ## 1. Estado
 
@@ -40,6 +40,8 @@ No se ha ejecutado ninguna validación física. B6–B21 disponen de pruebas de 
 | T-B25-001 | 2026-12-06 | Integración software con banco virtual | RF-001–RF-027; SR-001; SR-006; SR-007; SR-012; SR-013 | Superado en simulación: 6 casos/100 comprobaciones; 7 familias/16 variantes, watchdog sin reanudación, configuración, protección, equivalencia con plataforma virtual y HIL no disponible | `tests/test_integration_link.cpp`; `make test`; `docs/04-modulos/integracion-software-B25.md` |
 | T-B27-001 | 2026-12-06 | Robustez y rendimiento host | RNF-001; RNF-002; RNF-005; SR-006; SR-007; SR-012; SR-013 | Superado en host: 6 casos/49 comprobaciones; 0 asignaciones, 600 000 ciclos/10 min virtuales, determinismo, degradación controlada y corrección de STOPPING; sin WCET/jitter | `tests/test_robustness.cpp`; `make test`; `docs/04-modulos/robustez-B27.md` |
 
+| T-B24-002 | 2026-12-06 | Compilación y enlace para plataforma objetivo | B24; RNF-005 | Superado: ESP-IDF v5.4.5, xtensa-esp-elf-gcc 14.2.0, CMake 4.5.1, Ninja 1.13.2; `idf.py build` exit 0; imagen 679 248 B y ELF 11 791 340 B; dos correcciones demostradas; SCL bloqueado por TIA Portal ausente; sin flasheo ni energización | `firmware/esp32s3/build/`; `docs/04-modulos/firmware-B24.md` §5.1 |
+
 ## 4. Reglas
 
 Toda falla se registra y gestiona. Sin evidencia no hay prueba superada. La simulación no es medición física. Toda prueba física requiere RES-003.
@@ -65,3 +67,4 @@ Toda falla se registra y gestiona. Sin evidencia no hay prueba superada. La simu
 - 0.17 — 2026-12-06 — Corrección puntual del cierre virtual: precisión separada en estacionario (≤5 %) y transitorio (sobreimpulso acotado, asentamiento ≤3 s); OPC UA cifrado/firmado y gestión de certificados mediante asyncua 2.2.0, con rechazo de clientes no autorizados y sin cifrado. Sin validación física.
 - 0.17 — 2026-12-06 — Cierre virtual de Fase III-B: correcciones demostradas de modelos/reguladores; precisión ≤5 %; PROFINET y OPC UA ampliados; brechas físicas/normativas separadas; sin validación física.
 - 0.18 — 2026-12-06 — Alcances software B24/B25/B27: firmware host, integración HIL y robustez; 22 casos/296 comprobaciones nuevas; 0 asignaciones; 600 000 ciclos; corrección de STOPPING; compilación host superada; ESP-IDF/SCL no compilados; sin validación física.
+- 0.19 — 2026-12-06 — Compilación objetivo B24: ESP32-S3 compilado y enlazado con ESP-IDF v5.4.5; artefactos e hashes registrados; SCL bloqueado por herramienta propietaria; sin flasheo ni validación física.

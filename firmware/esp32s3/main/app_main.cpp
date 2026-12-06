@@ -7,6 +7,7 @@
 #include "driver/spi_master.h"
 #include "driver/uart.h"
 #include "esp_log.h"
+#include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -68,8 +69,9 @@ struct Board {
           watchdog(profile.watchdog_timeout_ns / 1'000'000,
                    profile.watchdog_kick.gpio,
                    profile.watchdog_kick.active_high),
-          network(SPI3_HOST, GPIO_NUM_39, GPIO_NUM_40, GPIO_NUM_41,
-                  GPIO_NUM_42, GPIO_NUM_43, profile.ethernet.phy_reset_gpio),
+          network(SPI3_HOST, GPIO_NUM_38, GPIO_NUM_39, GPIO_NUM_40,
+                  GPIO_NUM_41, GPIO_NUM_42,
+                  static_cast<gpio_num_t>(profile.ethernet.phy_reset_gpio)),
           brake(profile.brake_release.gpio, true,
                 profile.brake_release.active_high) {}
 };
@@ -103,8 +105,9 @@ extern "C" void app_main() {
 
     firmware::FirmwareControl control(
         reference_dc_config(),
-        firmware::MeasurementProfile{profile.encoder.counts_per_revolution,
-                                     0.5, 20.0, -20.0},
+        firmware::MeasurementProfile{
+            static_cast<double>(profile.encoder.counts_per_revolution), 0.5,
+            20.0, -20.0},
         static_cast<double>(profile.scan_period_ns) / 1e9);
 
     runtime.add_control_task(

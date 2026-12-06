@@ -11,3 +11,10 @@ ui/test-results/
 ui/playwright-report/
 
 .venv/
+
+# ESP-IDF build outputs and generated configuration
+firmware/esp32s3/build/
+firmware/esp32s3/sdkconfig
+firmware/esp32s3/sdkconfig.old
+firmware/esp32s3/managed_components/
+firmware/esp32s3/.idf/

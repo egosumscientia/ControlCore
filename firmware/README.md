@@ -1,8 +1,9 @@
 # Firmware B24 — ESP32-S3 y PLC
 
-**Estado:** código implementado; puerto host compilado y verificado; compilación
-para ESP32-S3 no ejecutada en este entorno (ESP-IDF ausente); SCL no compilado
-(TIA Portal ausente). Sin flasheo, energización ni validación física.
+**Estado:** código implementado; puerto host compilado y verificado; **firmware
+completo compilado y enlazado para ESP32-S3** con ESP-IDF v5.4.5. SCL no
+compilado: TIA Portal propietario ausente. Sin flasheo, energización ni
+validación física.
 
 ## Estructura
 
@@ -20,14 +21,20 @@ para ESP32-S3 no ejecutada en este entorno (ESP-IDF ausente); SCL no compilado
 ## Compilación
 
 - Host (verificado): `make build/test_firmware build/test_integration_link build/test_robustness`.
-- ESP32-S3 (no ejecutado aquí): requiere ESP-IDF ≥ 5.3 con `idf.py -C firmware/esp32s3 build`.
-- PLC (no ejecutado aquí): requiere TIA Portal y prueba de equivalencia contra
-  `firmware::ScanEngine`.
+- ESP32-S3 (verificado): ESP-IDF v5.4.5, `idf.py -C firmware/esp32s3 set-target esp32s3`
+  y `idf.py -C firmware/esp32s3 build`. Artefacto principal:
+  `build/controlcore_esp32s3.bin` (679 248 B, SHA-256
+  `4697c6a2…ef0e56`).
+- PLC (bloqueado): requiere TIA Portal (Windows, licencia propietaria) o una
+  estación licenciada; no hay compilador SCL autónomo en macOS arm64. No se
+  sustituye por un parser ST genérico.
 
 ## Límites
 
 - Las asignaciones de pines son valores paramétricos de referencia, no
-  documentación eléctrica aprobada (B23 suspendido).
+  documentación eléctrica aprobada (B23 suspendido). Se corrigieron GPIO 22–23,
+  inexistentes en ESP32-S3.
+- La compilación no aporta WCET, jitter, consumo ni validación eléctrica.
 - El perfil físico implementado es un eje DC de puente único (VNH5019). Las
   etapas multifase requieren el diseño electrónico de B23.
 - No se declaran WCET, jitter ni determinismo físico. Las métricas de

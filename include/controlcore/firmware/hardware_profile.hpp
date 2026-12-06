@@ -182,9 +182,12 @@ inline HardwareProfile esp32s3_reference_profile() {
     profile.motor_temperature = {2, 20.0, -20.0, -20.0, 80.0};
     profile.encoder = {15, 16, 17, 4096};
     profile.uart = {1, 115'200, 18, 19, -1, -1};
-    profile.spi = {2, 10'000'000, 20, 21, 22, 23};
+    // ESP32-S3 has no GPIO 22-25.
+    profile.spi = {2, 10'000'000, 21, 47, 48, 14};
     profile.i2c = {0, 400'000, 8, 9, -1, -1};
-    profile.ethernet = {3, 31, 32, 1, true};
+    // W5500 has no dedicated reset in the reference wiring (POR + SPI reset);
+    // MDC/MDIO are retained only to satisfy the generic Ethernet assignment.
+    profile.ethernet = {-1, 44, 45, 1, true};
     profile.scan_period_ns = 1'000'000;
     profile.watchdog_timeout_ns = 50'000'000;
     return profile;

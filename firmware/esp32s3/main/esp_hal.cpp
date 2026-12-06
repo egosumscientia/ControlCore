@@ -488,8 +488,10 @@ bool EspNvsStorage::erase(config::Slot slot) {
 EspWatchdog::EspWatchdog(std::uint32_t timeout_ms, int kick_gpio,
                          bool active_high)
     : timeout_ms_(timeout_ms), kick_gpio_(kick_gpio), active_high_(active_high) {
+    // The task watchdog is a secondary MCU safeguard; the fast supervision
+    // window is enforced by the external TPS3823 line and timeout_ms().
     esp_task_wdt_config_t config{};
-    config.timeout_ms = timeout_ms_;
+    config.timeout_ms = 5000;
     config.idle_core_mask = 0;
     config.trigger_panic = true;
     esp_err_t error = esp_task_wdt_init(&config);
@@ -543,11 +545,9 @@ EspW5500Network::EspW5500Network(spi_host_device_t host, gpio_num_t sclk,
     device.spics_io_num = cs;
     device.queue_size = 20;
 
-    eth_w5500_config_t w5500{};
-    w5500.spi_host_id = host;
-    w5500.spi_devcfg = device;
+    eth_w5500_config_t w5500 = ETH_W5500_DEFAULT_CONFIG(host, &device);
     w5500.int_gpio_num = int_gpio;
-    w5500.polling_ms = 100;
+    w5500.poll_period_ms = 100;
 
     eth_mac_config_t mac_config = ETH_MAC_DEFAULT_CONFIG();
     esp_eth_mac_t* mac = esp_eth_mac_new_w5500(&w5500, &mac_config);
@@ -563,31 +563,64 @@ EspW5500Network::EspW5500Network(spi_host_device_t host, gpio_num_t sclk,
     esp_eth_config_t eth_config = ETH_DEFAULT_CONFIG(mac, phy);
     if (esp_eth_driver_install(&eth_config, &eth_) != ESP_OK) return;
 
-    esp_netif_config_t netif_config = ESP_NETIF_DEFAULT_ETH();
-    netif_ = esp_netif_new(&netif_config);
-    esp_eth_netif_glue_handle_t glue = esp_eth_new_netif_glue(eth_);
-    if (netif_ == nullptr || glue == nullptr ||
-        esp_netif_attach(netif_, glue) != ESP_OK) {
+    rx_queue_ = xQueueCreate(5, sizeof(RxFrame));
+    if (rx_queue_ == nullptr) return;
+    const esp_err_t loop = esp_event_loop_create_default();
+    if (loop != ESP_OK && loop != ESP_ERR_INVALID_STATE) return;
+    if (esp_event_handler_register(ETH_EVENT, ESP_EVENT_ANY_ID,
+                                   &EspW5500Network::on_event,
+                                   this) != ESP_OK) {
+        return;
+    }
+    if (esp_eth_update_input_path(eth_, &EspW5500Network::on_frame, this) !=
+        ESP_OK) {
         return;
     }
     (void)esp_eth_start(eth_);
 }
 
-bool EspW5500Network::initialize() { return eth_ != nullptr; }
+bool EspW5500Network::initialize() {
+    return eth_ != nullptr && rx_queue_ != nullptr;
+}
 
 EspW5500Network::~EspW5500Network() {
     if (eth_ != nullptr) {
         (void)esp_eth_stop(eth_);
+        (void)esp_event_handler_unregister(ETH_EVENT, ESP_EVENT_ANY_ID,
+                                           &EspW5500Network::on_event);
         (void)esp_eth_driver_uninstall(eth_);
     }
-    if (netif_ != nullptr) esp_netif_destroy(netif_);
+    if (rx_queue_ != nullptr) vQueueDelete(rx_queue_);
 }
 
-bool EspW5500Network::link_up() const {
-    if (eth_ == nullptr) return false;
-    bool link = false;
-    return esp_eth_ioctl(eth_, ETH_CMD_G_PHY_LINK, &link) == ESP_OK && link;
+esp_err_t EspW5500Network::on_frame(esp_eth_handle_t, std::uint8_t* buffer,
+                                    std::uint32_t length, void* context) {
+    auto* self = static_cast<EspW5500Network*>(context);
+    if (self == nullptr || self->rx_queue_ == nullptr || buffer == nullptr ||
+        length == 0 || length > kMaxFrame) {
+        return ESP_ERR_INVALID_SIZE;
+    }
+    RxFrame frame;
+    frame.length = length;
+    std::memcpy(frame.data, buffer, length);
+    if (xQueueSend(self->rx_queue_, &frame, 0) != pdTRUE) {
+        return ESP_ERR_TIMEOUT;
+    }
+    return ESP_OK;
 }
+
+void EspW5500Network::on_event(void* context, esp_event_base_t base,
+                               std::int32_t event_id, void*) {
+    if (context == nullptr || base != ETH_EVENT) return;
+    auto* self = static_cast<EspW5500Network*>(context);
+    if (event_id == ETHERNET_EVENT_CONNECTED) {
+        self->link_up_ = true;
+    } else if (event_id == ETHERNET_EVENT_DISCONNECTED) {
+        self->link_up_ = false;
+    }
+}
+
+bool EspW5500Network::link_up() const { return link_up_.load(); }
 
 bool EspW5500Network::peer_alive() const {
     return last_peer_us_ != 0 &&
@@ -600,18 +633,22 @@ void EspW5500Network::observe_peer() { last_peer_us_ = esp_timer_get_time(); }
 DriverError EspW5500Network::send(const std::uint8_t* data, std::size_t size) {
     if (eth_ == nullptr) return DriverError::NotReady;
     if (size == 0 || data == nullptr) return DriverError::InvalidArgument;
-    return from_esp(esp_eth_transmit(eth_, data, size));
+    return from_esp(esp_eth_transmit(eth_, const_cast<std::uint8_t*>(data),
+                                     size));
 }
 
 DriverError EspW5500Network::receive(std::uint8_t* data, std::size_t capacity,
                                      std::size_t& received) {
     received = 0;
-    if (eth_ == nullptr) return DriverError::NotReady;
+    if (rx_queue_ == nullptr) return DriverError::NotReady;
     if (data == nullptr || capacity == 0) return DriverError::InvalidArgument;
-    std::uint32_t length = 0;
-    const esp_err_t error = esp_eth_receive(eth_, data, &length);
-    if (error != ESP_OK) return from_esp(error);
-    received = length;
+    RxFrame frame;
+    if (xQueueReceive(rx_queue_, &frame, 0) != pdTRUE) {
+        return DriverError::NotReady;
+    }
+    if (frame.length > capacity) return DriverError::OutOfRange;
+    std::memcpy(data, frame.data, frame.length);
+    received = frame.length;
     observe_peer();
     return DriverError::None;
 }

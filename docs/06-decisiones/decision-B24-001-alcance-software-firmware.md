@@ -17,8 +17,9 @@ energización.
 ## 2. Decisión
 
 1. B24 se ejecuta en dos alcances separados: **software** (firmware portable,
-   adaptadores compilables, SCL y pruebas host) y **físico** (compilación
-   ESP-IDF, adaptación no energizada y verificación), este último suspendido.
+   adaptadores compilables, SCL y pruebas host) y **físico** (adaptación no
+   energizada y verificación), este último suspendido. La compilación ESP32-S3
+   se completó el 2026-12-06 con ESP-IDF v5.4.5; no constituye validación física.
 2. B25 software integra el firmware con el laboratorio virtual mediante una
    frontera `AxisDeviceBackend`; no se declara backend HIL/real inexistente.
 3. B27 software mide y verifica el firmware en host y simulación; no declara
@@ -38,8 +39,8 @@ energización.
 - No se modifican contratos aprobados de forma incompatible.
 - La plataforma virtual B19/B21 se ejecutó de nuevo sin fallos tras las
   extracciones.
-- Los adaptadores ESP-IDF y SCL quedan implementados pero **no compilados** por
-  ausencia de herramientas; no se declaran verificados.
+- Los adaptadores ESP-IDF están compilados y enlazados; el SCL sigue bloqueado
+  por la herramienta propietaria. La compilación no valida hardware.
 - No se autoriza ninguna actividad física.
 
 ## 4. Trazabilidad

@@ -1,8 +1,10 @@
 # Matriz de cumplimiento software — B24, B25 y B27
 
-**Versión:** 1.0 · **Fecha:** 2026-12-06
+**Versión:** 1.1 · **Fecha:** 2026-12-06
 **Estado:** alcances software B24/B25/B27 implementados, compilados en host y
-verificados virtualmente; alcances físicos pendientes. B22 v0.3 aceptado.
+verificados virtualmente; firmware ESP32-S3 compilado y enlazado con ESP-IDF
+v5.4.5; SCL bloqueado por herramienta propietaria; alcances físicos pendientes.
+B22 v0.3 aceptado.
 **Decisiones:** mandato del responsable 2026-12-06; DEC-B21-002; DEC-B22-001.
 
 ## 1. Estados
@@ -10,7 +12,7 @@ verificados virtualmente; alcances físicos pendientes. B22 v0.3 aceptado.
 | Código | Significado |
 |---|---|
 | **I** | Implementado en código |
-| **C** | Compilado en el entorno disponible (host) |
+| **C** | Compilado en el entorno disponible (host u objetivo) |
 | **V** | Verificado virtualmente con evidencia ejecutable |
 | **N** | No ejecutado por falta de herramienta/hardware |
 | **P** | Pendiente físico, sujeto a B23/B26 y autorización |
@@ -26,13 +28,15 @@ conformidad industrial.
 | HAL GPIO, PWM, ADC, encoder, UART, SPI, I²C | ✔ | ✔ host | ✔ | ESP-IDF | B23 |
 | HAL Ethernet W5500 y watchdog externo | ✔ | ✔ host | ✔ host | ESP-IDF | B23 |
 | Persistencia dos ranuras y recuperación | ✔ | ✔ | ✔ | NVS real | B24/B26 |
-| Equivalente funcional PLC en SCL | ✔ | — | — | TIA Portal | B24/B26 |
+| Equivalente funcional PLC en SCL | ✔ | — | — | TIA Portal propietario | B24/B26 |
 | Asignaciones paramétricas dependientes del hardware | ✔ | ✔ | ✔ | — | Confirmar B23 |
-| Compilación ESP32-S3 | ✔ | — | — | ESP-IDF | B24 |
+| Compilación y enlace ESP32-S3 | ✔ | ✔ objetivo (IDF v5.4.5) | — | — | B24 |
 | Pruebas no energizadas y de adaptación | — | — | — | — | B24 |
 
-Evidencia: `tests/test_firmware.cpp` (10 casos/147 comprobaciones), `make test`.
-Limitación: los adaptadores ESP-IDF y SCL no fueron compilados en su toolchain.
+Evidencia: `tests/test_firmware.cpp` (10 casos/147 comprobaciones), `make test`;
+ESP32-S3: `controlcore_esp32s3.bin` 679 248 B (SHA-256 `4697c6a2…ef0e56`) y
+`.elf` 11 791 340 B, compilados con ESP-IDF v5.4.5 / xtensa-esp-elf-gcc 14.2.0.
+Limitación: el SCL no fue compilado; TIA Portal no está disponible en macOS arm64.
 
 ## 3. B25 — Integración software
 
@@ -83,5 +87,7 @@ Limitación: ninguna cifra es WCET, jitter ni consumo del objetivo.
 ## 6. Conclusión
 
 Los alcances software autorizados están implementados, compilados en host y
-verificados en simulación. **No existe validación física.** B23, B26, B28–B32 y
-los alcances físicos de B24/B25/B27 permanecen suspendidos.
+verificados en simulación; el firmware ESP32-S3 está compilado y enlazado para
+el objetivo. El SCL sigue bloqueado por la herramienta propietaria. **No existe
+validación física.** B23, B26, B28–B32 y los alcances físicos de B24/B25/B27
+permanecen suspendidos.

@@ -3,7 +3,7 @@
 **Plataforma modular de control y supervisión industrial**
 
 **Empresa:** makeAutomatic  
-**Estado:** Ingeniería; B1–B21 implementados; B14–B21/B33–B38 con alcance virtual; Fase III-B cerrada en alcance virtual; B22 v0.3 aprobado; alcances software B24/B25/B27 implementados y verificados en host; alcances físicos de B24/B25/B27 y B23/B26/B28–B32 suspendidos<br>
+**Estado:** Ingeniería; B1–B21 implementados; B14–B21/B33–B38 con alcance virtual; Fase III-B cerrada en alcance virtual; B22 v0.3 aprobado; alcances software B24/B25/B27 implementados y verificados en host; firmware ESP32-S3 compilado y enlazado con ESP-IDF v5.4.5; SCL bloqueado por herramienta propietaria; alcances físicos de B24/B25/B27 y B23/B26/B28–B32 suspendidos<br>
 **Versión de documentación:** 0.17
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 
@@ -154,7 +154,7 @@ En esta etapa:
 - El diseño técnico, la escala de riesgos y la estrategia de validación están aprobados.
 - B6, B7, B8, B9, B10, B11, B12, B13, B14, B15, B16, B17, B18, B19, B20 y B21 están implementados y validados en simulación; la Fase II y la Fase III están completadas en alcance virtual, incluyendo validación integral, Playwright, autonomía e indisponibilidad de PostgreSQL y matriz de cumplimiento; no hay validación física ni autorización de energización.
 - B22 v0.3 fue aprobado: catálogo de equipos operables para las siete familias y 16 variantes, requisitos de compatibilidad, componentes propios/externos, validación modular (HIL, bancos compartidos e instalaciones externas) y BOM de adquisiciones justificadas en `docs/04-modulos/seleccion-componentes-B22.md` §16 y `docs/04-modulos/bom-B22/`. La aprobación no autoriza compras, energización ni pruebas físicas.
-- B24, B25 y B27 completaron su alcance software: firmware portable sobre el núcleo C++20 con adaptadores HAL host/ESP32/SCL, integración con el banco virtual mediante una frontera HIL y verificación de robustez en host. La compilación para ESP32-S3 y SCL no se ejecutó por ausencia de ESP-IDF/TIA; no hay flasheo, energización, HIL real, WCET, jitter ni validación física. Evidencia en `docs/05-validacion/matriz-cumplimiento-B24-B27.md`.
+- B24, B25 y B27 completaron su alcance software: firmware portable sobre el núcleo C++20 con adaptadores HAL host/ESP32/SCL, integración con el banco virtual mediante una frontera HIL y verificación de robustez en host. El firmware ESP32-S3 se compiló y enlazó con ESP-IDF v5.4.5; el SCL sigue bloqueado por la ausencia de TIA Portal licenciado. No hay flasheo, energización, HIL real, WCET, jitter ni validación física. Evidencia en `docs/05-validacion/matriz-cumplimiento-B24-B27.md`.
 - Las especificaciones técnicas se desarrollan mediante rondas de decisiones documentadas.
 
 El estado actualizado debe consultarse en `docs/07-roadmap/plan-maestro.md`.

@@ -11,11 +11,16 @@
 #include "driver/spi_master.h"
 #include "driver/uart.h"
 #include "esp_eth.h"
-#include "esp_netif.h"
+#include "esp_eth_mac_spi.h"
+#include "esp_event.h"
 #include "esp_task_wdt.h"
 #include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
 #include "nvs.h"
 
+#include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -53,7 +58,7 @@ public:
 private:
     mcpwm_timer_handle_t timer_ = nullptr;
     mcpwm_oper_handle_t operator_ = nullptr;
-    mcpwm_cmp_handle_t comparator_ = nullptr;
+    mcpwm_cmpr_handle_t comparator_ = nullptr;
     mcpwm_gen_handle_t generator_ = nullptr;
     std::uint32_t period_ticks_ = 0;
     bool enabled_ = false;
@@ -207,7 +212,9 @@ private:
     bool expired_ = false;
 };
 
-// W5500 Ethernet supervision port for architecture C.
+// W5500 Ethernet supervision port for architecture C. Frames are delivered
+// through the ESP-IDF input path into a bounded queue; the port does not use
+// lwIP because the supervision contract is raw frame based.
 class EspW5500Network final : public NetworkPort {
 public:
     EspW5500Network(spi_host_device_t host, gpio_num_t sclk, gpio_num_t mosi,
@@ -223,8 +230,19 @@ public:
     void observe_peer();
 
 private:
+    static constexpr std::size_t kMaxFrame = 1518;
+    struct RxFrame {
+        std::uint32_t length = 0;
+        std::uint8_t data[kMaxFrame] = {};
+    };
+    static esp_err_t on_frame(esp_eth_handle_t handle, std::uint8_t* buffer,
+                              std::uint32_t length, void* context);
+    static void on_event(void* context, esp_event_base_t base,
+                         std::int32_t event_id, void* data);
+
     esp_eth_handle_t eth_ = nullptr;
-    esp_netif_t* netif_ = nullptr;
+    QueueHandle_t rx_queue_ = nullptr;
+    std::atomic<bool> link_up_{false};
     std::int64_t last_peer_us_ = 0;
     std::uint32_t peer_timeout_us_ = 500'000;
 };

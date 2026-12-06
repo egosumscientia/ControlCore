@@ -1,6 +1,6 @@
 # Arquitectura de firmware y núcleo — ControlCore
 
-**Versión:** 1.2 · **Estado:** Línea base B3 aprobada; B22 v0.3 aprobado; alcance software B24/B25/B27 implementado y verificado en host; alcance físico suspendido · **Fase:** B3/B22/B24 · **Fecha:** 2026-12-06 · **Aprobación B3:** DEC-GOB-033 · **Decisiones:** ADR-002; ADR-003; ADR-005; P-B35-01 a P-B35-23; DEC-B22-001; DEC-B24-001
+**Versión:** 1.2 · **Estado:** Línea base B3 aprobada; B22 v0.3 aprobado; alcance software B24/B25/B27 implementado y verificado en host; firmware ESP32-S3 compilado y enlazado (ESP-IDF v5.4.5); alcance físico suspendido · **Fase:** B3/B22/B24 · **Fecha:** 2026-12-06 · **Aprobación B3:** DEC-GOB-033 · **Decisiones:** ADR-002; ADR-003; ADR-005; P-B35-01 a P-B35-23; DEC-B22-001; DEC-B24-001
 
 ## 1. Alcance
 
@@ -66,7 +66,7 @@ El puerto SCL/TIA es una reimplementación funcional para el PLC, no una traducc
 
 ## 9. Pendientes
 
-P-B35-03/04, 12, 13 y 14. B6 verificado en simulación; sin pruebas físicas ni de firmware real. **Implementado en software:** runtime portable, HAL host, adaptadores ESP32/SCL como fuente, persistencia de doble ranura, watchdog lógico y contrato HIL. **Pendiente físico:** compilación ESP-IDF, adaptación no energizada, watchdog externo, NVS/FRAM, cadena de habilitación, equivalencia SCL y mediciones de WCET/jitter. No se declara aptitud industrial.
+P-B35-03/04, 12, 13 y 14. B6 verificado en simulación; sin pruebas físicas ni de firmware real. **Implementado en software:** runtime portable, HAL host, adaptadores ESP32 compilados y enlazados con ESP-IDF v5.4.5, SCL como fuente, persistencia de doble ranura, watchdog lógico y contrato HIL. **Pendiente físico:** adaptación no energizada, watchdog externo, NVS/FRAM, cadena de habilitación, compilación/equivalencia SCL y mediciones de WCET/jitter. No se declara aptitud industrial.
 
 ## 10. Historial
 
@@ -74,3 +74,4 @@ P-B35-03/04, 12, 13 y 14. B6 verificado en simulación; sin pruebas físicas ni 
 - 0.2 — 2026-12-06 — Determinismo virtual frente a garantías físicas; ranuras locales.
 - 0.3 — 2026-12-06 — B22: adaptación propuesta a ESP32-S3 y equivalencia SCL/TIA; límites de punto flotante, watchdog y determinismo; sin implementación ni pruebas.
 - 0.4 — 2026-12-06 — B24/B25/B27 software: runtime portable, adaptadores host/ESP32/SCL, frontera HIL, reglas únicas de watchdog/comandos y verificación host; alcance físico suspendido.
+- 0.5 — 2026-12-06 — Compilación objetivo: firmware ESP32-S3 compilado y enlazado con ESP-IDF v5.4.5; SCL bloqueado por TIA Portal; sin flasheo ni validación física.
