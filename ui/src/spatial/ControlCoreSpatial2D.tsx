@@ -1,0 +1,181 @@
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { core } from "./vendor/core";
+import { buildScene, toRenderScene, validateSpatialDocument } from "./scene-builder";
+import type {
+  ControlCoreSpatial2DHandle,
+  ControlCoreSpatial2DProps,
+  SceneDiagnostic,
+  SpatialComponentLike,
+  SpatialSelection,
+  SpatialScene,
+} from "./types";
+import "./vendor/core/styles.css";
+
+function mapSelection(selection: unknown): SpatialSelection | null {
+  if (!selection || typeof selection !== "object") return null;
+  const value = selection as SpatialSelection;
+  if (!value.item_id || !value.id || !value.kind) return null;
+  return value;
+}
+
+function sceneFor(document: ControlCoreSpatial2DProps["document"], catalog: ControlCoreSpatial2DProps["catalog"]): SpatialScene {
+  return toRenderScene(buildScene(document, catalog, { scale: 0.12 }));
+}
+
+export const ControlCoreSpatial2D = forwardRef<ControlCoreSpatial2DHandle, ControlCoreSpatial2DProps>(
+  function ControlCoreSpatial2D(
+    {
+      document,
+      catalog,
+      mode = "view",
+      height = 520,
+      className,
+      maxNodes,
+      onSelectionChange,
+      onViewportChange,
+      onEdit,
+      onDiagnostic,
+    },
+    ref,
+  ) {
+    const containerRef = useRef<HTMLDivElement | null>(null);
+    const componentRef = useRef<SpatialComponentLike | null>(null);
+    const [error, setError] = useState<string>("");
+    const catalogKey = `${catalog.id}@${catalog.version}`;
+    const documentKey = `${document.spatial_id}@${document.revision}`;
+    const initialDiagnostics = useMemo(() => validateSpatialDocument(document, catalog), [document, catalog]);
+    const callbacksRef = useRef({ onSelectionChange, onViewportChange, onEdit, onDiagnostic, mode });
+    callbacksRef.current = { onSelectionChange, onViewportChange, onEdit, onDiagnostic, mode };
+
+    useEffect(() => {
+      for (const entry of initialDiagnostics) {
+        if (entry.severity !== "info") callbacksRef.current.onDiagnostic?.(entry);
+      }
+    }, [initialDiagnostics]);
+
+    useEffect(() => {
+      const container = containerRef.current;
+      if (!container) return;
+      let component: SpatialComponentLike | null = null;
+      try {
+        const scene = sceneFor(document, catalog);
+        component = new core.SpatialComponent({
+          container,
+          scene,
+          symbolLibrary: catalog,
+          maxNodes,
+          onSelect: (selection) => callbacksRef.current.onSelectionChange?.(mapSelection(selection)),
+          onViewportChange: (viewport) => callbacksRef.current.onViewportChange?.(viewport),
+          onEditStart: () => undefined,
+          onEdit: (detail) => callbacksRef.current.onEdit?.({
+            item_id: detail.item_id,
+            mode: detail.mode,
+            dxMm: detail.dx,
+            dyMm: -detail.dy,
+            factor: detail.factor,
+          }),
+          onEditEnd: () => undefined,
+        });
+        component.mount();
+        component.setEditing(callbacksRef.current.mode === "edit");
+        componentRef.current = component;
+        setError("");
+      } catch (caught) {
+        const message = caught instanceof Error ? caught.message : "No se pudo construir la escena.";
+        setError(message);
+        callbacksRef.current.onDiagnostic?.({
+          code: "SPATIAL_SCENE_BUILD",
+          severity: "error",
+          message,
+        });
+      }
+      return () => {
+        component?.destroy();
+        componentRef.current = null;
+      };
+      // The component is recreated only when the catalog changes.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [catalogKey, maxNodes]);
+
+    useEffect(() => {
+      if (!componentRef.current) return;
+      try {
+        const scene = sceneFor(document, catalog);
+        componentRef.current.updateScene(scene, { fit: false });
+        setError("");
+      } catch (caught) {
+        const diagnostic: SceneDiagnostic = {
+          code: "SPATIAL_SCENE_UPDATE",
+          severity: "error",
+          message: caught instanceof Error ? caught.message : "No se pudo actualizar la escena.",
+        };
+        setError(diagnostic.message);
+        callbacksRef.current.onDiagnostic?.(diagnostic);
+      }
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [documentKey, catalogKey]);
+
+    useEffect(() => {
+      componentRef.current?.setEditing(mode === "edit");
+    }, [mode]);
+
+    useImperativeHandle(ref, () => ({
+      fit() {
+        componentRef.current?.fit();
+      },
+      fitArea(areaId) {
+        componentRef.current?.fitArea(areaId);
+      },
+      fitLevel(levelId) {
+        componentRef.current?.fitLevel(levelId);
+      },
+      zoomIn() {
+        componentRef.current?.zoomAt(1.25);
+      },
+      zoomOut() {
+        componentRef.current?.zoomAt(0.8);
+      },
+      setLayerVisibility(layerId, visible) {
+        componentRef.current?.setLayerVisibility(layerId, visible);
+      },
+      getLayers() {
+        return componentRef.current?.getLayers() || [];
+      },
+      getStats() {
+        return componentRef.current?.getStats() || {};
+      },
+      getSelection() {
+        return componentRef.current?.getSelection() || null;
+      },
+      renderNow() {
+        componentRef.current?.renderNow();
+      },
+      panBy(dx, dy) {
+        componentRef.current?.panBy(dx, dy);
+      },
+      hitTestWorld(x, y) {
+        return componentRef.current?.hitTestWorld({ x, y }) || null;
+      },
+    }), []);
+
+    return (
+      <div className={className} style={{ width: "100%", height, position: "relative" }}>
+        <div ref={containerRef} style={{ width: "100%", height: "100%" }} />
+        {error ? (
+          <div role="alert" className="cc-spatial-error" style={{ position: "absolute", inset: 16, background: "#fff", padding: 16, border: "1px solid #a01818", color: "#7a1010" }}>
+            {error}
+          </div>
+        ) : null}
+      </div>
+    );
+  },
+);
+
+export default ControlCoreSpatial2D;

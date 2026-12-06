@@ -3,7 +3,7 @@
 **Proyecto:** ControlCore
 **Empresa:** makeAutomatic
 **Documento:** Arquitectura y especificación de la estación espacial 2D
-**Versión:** 1.1
+**Versión:** 1.2
 **Estado:** Completado técnicamente — pendiente de aceptación formal (DEC-B39-001)
 **Fase:** Fase VII — Estación espacial 2D
 **Bloque:** B39.0 — exclusivamente documental y arquitectónico
@@ -338,11 +338,12 @@ Operaciones mínimas de B39.3:
 - Capas: `structure`, `equipment`, `connection`, `annotation`, `overlay`, `diagnostic`; orden, visibilidad, bloqueo y opacidad.
 - La capa no cambia la semántica; una ruta en la capa de equipos sigue siendo una ruta.
 - Escala de impresión admitida como metadato (1:20, 1:50, 1:100); no altera coordenadas.
-- LOD por escala de pantalla:
-  - L0 `< 0,08 px/mm`: agregados por marco y contornos.
-  - L1 `0,08–0,25`: símbolos simplificados, sin etiquetas de espacio.
-  - L2 `0,25–1,0`: símbolos completos, anillo de estado.
-  - L3 `> 1,0`: etiquetas, puertos, valores y detalles.
+- LOD por escala de pantalla, con umbrales equivalentes a 0,35/0,8/2,5 px/m:
+  - L0 `< 0,00035 px/mm`: agregados por marco y contornos.
+  - L1 `0,00035–0,0008`: símbolos simplificados, sin etiquetas de área.
+  - L2 `0,0008–0,0025`: símbolos completos, anillo de estado.
+  - L3 `> 0,0025`: etiquetas, puertos, valores y detalles.
+- La corrección a milímetros se verificó en B39.1: los umbrales iniciales en px/mm eran 1000 veces mayores y ocultaban los equipos en la vista completa; los valores anteriores conservan el comportamiento del núcleo reutilizado.
 - El LOD nunca oculta una alarma activa ni un enclavamiento; esos indicadores se muestran en todas las capas y niveles.
 - Las etiquetas usan una rejilla de anticolisión; el solapamiento se resuelve por prioridad (alarma > protección > estado > nombre).
 
@@ -660,14 +661,16 @@ Verificación documental realizada el 2026-12-06:
 - [x] Persistencia PostgreSQL con revisiones, integridad, importación y exportación.
 - [x] Matriz de 26 requisitos derivados con trazabilidad y criterios por etapa.
 - [x] Presupuestos de rendimiento y criterios cuantificables por etapa.
-- [x] Plan maestro v0.32 con B39.0–B39.7, preservando B1–B38 y sus aceptaciones.
+- [x] Plan maestro v0.33 con B39.0–B39.7, preservando B1–B38 y sus aceptaciones.
 - [x] Sin código funcional, sin actividades físicas y sin autorización de B39.1.
 - [x] Sin nombres, identificadores, contratos ni dependencias de origen en el producto; procedencia registrada en `DEC-B39-001` §5.
-- [ ] Aceptación formal del responsable del proyecto — **pendiente**.
+- [x] **Aceptación formal del responsable del proyecto — 2026-12-06.**
 
-B39.0 se declara **completado técnicamente y pendiente de aceptación formal**. La aceptación no autoriza B39.1; se requiere autorización expresa e independiente.
+B39.0 queda **aceptado formalmente**. La aceptación habilita B39.1 y no autoriza B39.2.
 
 ### B39.1 — Componente gráfico autónomo
+
+Criterios de cierre:
 
 - API pública estable y documentada; sin acceso directo a API, base de datos o núcleo.
 - Renderiza S1 y S2 con los presupuestos de §17.
@@ -677,6 +680,8 @@ B39.0 se declara **completado técnicamente y pendiente de aceptación formal**.
 - Incorpora y adapta R-GEO-01, R-SCENE-01, R-RENDER-01, R-COMP-01, R-SYM-01, R-CSS-01 y R-PATCH-01; el inventario de §4.2 y la evidencia de B39.1 demuestran qué se reutilizó, qué se renombró, qué se reimplementó por incompatibilidad y qué se desarrolló por ausencia.
 - Pruebas de caracterización antes/después de la adaptación; sin regresiones no documentadas.
 - Sin nombres, identificadores, contratos ni dependencias de origen en el producto.
+
+**Estado de implementación (2026-12-06):** completado técnicamente, pendiente de aceptación formal. Evidencia en `docs/05-validacion/validacion-B39.1.md`: núcleo adaptado en `ui/src/spatial/vendor/`, componente `ControlCoreSpatial2D`, demostrador aislado, 11 pruebas nuevas (18 en total), 31 comprobaciones de equivalencia, build de producción y presupuestos S1/S2 superados. Sin acceso a API, PostgreSQL ni núcleo; sin actividades físicas.
 
 ### B39.2 — Modelo espacial y catálogo
 
@@ -781,13 +786,15 @@ B39.0 se declara **completado técnicamente y pendiente de aceptación formal**.
 - `docs/04-modulos/diagnostico-B18.md`.
 - `docs/04-modulos/comunicaciones-B19.md`.
 - `docs/05-validacion/validacion-integral-B21.md`.
+- `docs/05-validacion/validacion-B39.1.md`.
 
 ## 22. Historial
 
 - **1.0 — 2026-12-06 — B39.0:** arquitectura inicial de la estación espacial 2D; separación geometría/topología/simulación/control; estrategia de reutilización autónoma; cuatro contratos; componente React/TypeScript; catálogo 7/16 y ≥ 66 equipos; conectividad; dinámica; escenarios; persistencia PostgreSQL; seguridad; presupuestos de rendimiento; 26 requisitos derivados y criterios por etapa. Documental; sin código funcional ni actividades físicas.
 - **1.1 — 2026-12-06 — Corrección de estrategia de reutilización:** se sustituye la reimplementación conceptual por reutilización efectiva y adaptación selectiva del núcleo gráfico propio de makeAutomatic; inventario R-GEO/R-SCENE/R-RENDER/R-COMP/R-SYM/R-CSS/R-PATCH; reglas de renombrado, unidades, ejes, contratos, procedencia y pruebas; brechas verificadas y reimplementación justificada. B39.1 deberá incorporar el código compatible; B39.0 permanece pendiente de aceptación formal.
+- **1.2 — 2026-12-06 — B39.0 aceptado y B39.1 implementado:** aceptación formal de B39.0; apertura de B39.1; núcleo adaptado y componente `ControlCoreSpatial2D`; demostrador aislado; corrección de umbrales LOD a px/mm; 11 pruebas nuevas (18 en total), 31 comprobaciones de equivalencia, build y presupuestos S1/S2 superados. B39.1 pendiente de aceptación formal; B39.2 no autorizado.
 
 ---
 
 **ControlCore — makeAutomatic**
-**Arquitectura espacial 2D — B39.0 — v1.1**
+**Arquitectura espacial 2D — B39.0/B39.1 — v1.2**

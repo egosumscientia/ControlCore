@@ -3,7 +3,7 @@
 **Proyecto:** ControlCore
 **Empresa:** makeAutomatic
 **Documento:** Especificación normativa de los contratos espaciales
-**Versión:** 1.1
+**Versión:** 1.2
 **Estado:** Completado técnicamente — pendiente de aceptación formal (DEC-B39-001)
 **Fase:** Fase VII — Estación espacial 2D
 **Bloque:** B39.0 — exclusivamente documental y arquitectónico
@@ -305,7 +305,7 @@ La escena resuelta es **derivada** de `spatial/1` + `symbols/1` + viewport + LOD
   "frames": [],
   "items": [],
   "bounds_mm": {"x": 0, "y": 0, "width": 24000, "height": 16000},
-  "lod": {"thresholds_px_per_mm": [0.08, 0.25, 1.0], "level": "L2"},
+  "lod": {"thresholds_px_per_mm": [0.00035, 0.0008, 0.0025], "level": 2},
   "diagnostics": [],
   "stats": {"frames": 6, "placements": 250, "routes": 500, "annotations": 50},
   "integrity": {"algorithm": "SHA-256", "digest": "hex"}
@@ -374,7 +374,7 @@ La inversión de y para SVG no se aplica en la escena; se aplica en el adaptador
 3. Todo `frame_id` referenciado existe.
 4. `world_matrix` es finita y no singular.
 5. `bounds_mm` contiene la geometría resuelta.
-6. `lod.level` es uno de `L0`–`L3`.
+6. `lod.level` es un entero `0`–`3`, correspondiente a `L0`–`L3`.
 7. Las alarmas y enclavamientos no se omiten por LOD.
 8. La escena no contiene bindings, valores de telemetría ni comandos.
 
@@ -616,8 +616,9 @@ Cualquier error rechaza el bundle completo. No hay importación parcial.
 
 - **1.0 — 2026-12-06 — B39.0:** definición normativa de `controlcore.spatial/1`, `controlcore.scene/1`, `controlcore.symbols/1` y `controlcore.spatial.bundle/1`; convenciones, invariantes, canonicalización, validación, versionado y límites. Documental; sin implementación.
 - **1.1 — 2026-12-06 — Reutilización efectiva:** se aclara que los contratos son propios de ControlCore; B39.1 puede adaptar código compatible, pero ningún contrato, esquema o identificador de origen se traslada. Sin cambios de esquema.
+- **1.2 — 2026-12-06 — B39.1:** corrección de los umbrales LOD de `scene/1` a la escala en milímetros (`0,00035/0,0008/0,0025 px/mm`), equivalentes a `0,35/0,8/2,5 px/m`; sin cambios estructurales.
 
 ---
 
 **ControlCore — makeAutomatic**
-**Contratos espaciales — B39.0 — v1.1**
+**Contratos espaciales — B39.0/B39.1 — v1.2**

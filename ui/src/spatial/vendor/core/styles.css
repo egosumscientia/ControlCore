@@ -1,0 +1,299 @@
+/*
+ * ControlCore · núcleo espacial · estilos del componente
+ * Paleta con texto 4,5:1 y elementos gráficos 3:1 sobre el fondo claro.
+ * El estado nunca se comunica sólo por color: anillo + glifo + etiqueta ARIA.
+ */
+.cc-spatial-root {
+  --spatial-background: #f4f7fa;
+  --spatial-surface: #ffffff;
+  --spatial-text: #16212b;
+  --spatial-muted: #4b5a68;
+  --spatial-focus: #005fcc;
+  --spatial-selection: #005fcc;
+  --cc-spatial-level-fill: #eef3f7;
+  --cc-spatial-level-stroke: #5b6b7a;
+  --cc-spatial-area-fill: #e3ebf1;
+  --cc-spatial-area-stroke: #71808f;
+  --spatial-route: #5f6f7e;
+  --spatial-aggregate: #34424f;
+  --spatial-aggregate-fill: #ffffff;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 240px;
+  background: var(--spatial-background);
+  color: var(--spatial-text);
+  font-family: "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  overflow: hidden;
+}
+
+.cc-spatial-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background:
+    linear-gradient(0deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.55)),
+    repeating-linear-gradient(0deg, transparent 0 47px, rgba(22, 33, 43, 0.045) 47px 48px),
+    repeating-linear-gradient(90deg, transparent 0 47px, rgba(22, 33, 43, 0.045) 47px 48px),
+    var(--spatial-background);
+  touch-action: none;
+  cursor: grab;
+  outline: none;
+}
+
+.cc-spatial-svg:focus-visible {
+  outline: 3px solid var(--spatial-focus);
+  outline-offset: -3px;
+}
+
+.cc-spatial-svg.is-panning {
+  cursor: grabbing;
+}
+
+.cc-spatial-layer[hidden] {
+  display: none;
+}
+
+.cc-spatial-item {
+  outline: none;
+  cursor: default;
+}
+
+.cc-spatial-item.cc-spatial-selectable {
+  cursor: pointer;
+}
+
+.cc-spatial-shape {
+  stroke-linejoin: round;
+}
+
+.cc-spatial-level {
+  fill: var(--cc-spatial-level-fill);
+  stroke: var(--cc-spatial-level-stroke);
+  stroke-width: 1.4;
+  vector-effect: non-scaling-stroke;
+}
+
+.cc-spatial-area {
+  fill: var(--cc-spatial-area-fill);
+  stroke: var(--cc-spatial-area-stroke);
+  stroke-width: 1;
+  stroke-dasharray: 5 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.cc-spatial-route,
+.cc-spatial-route-batch {
+  stroke: var(--spatial-route);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+.cc-spatial-hit {
+  pointer-events: all;
+}
+
+.cc-spatial-footprint {
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+  opacity: 0.55;
+  vector-effect: non-scaling-stroke;
+}
+
+.cc-spatial-label {
+  fill: var(--spatial-text);
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+  user-select: none;
+  paint-order: stroke;
+  stroke: var(--spatial-background);
+  stroke-linejoin: round;
+}
+
+.cc-spatial-structure-label {
+  fill: var(--spatial-muted);
+  font-weight: 600;
+}
+
+.cc-spatial-level-label {
+  fill: #34424f;
+  font-weight: 750;
+}
+
+.cc-spatial-area-label {
+  fill: var(--spatial-muted);
+  font-weight: 600;
+}
+
+.cc-spatial-annotation {
+  fill: var(--spatial-text);
+  font-weight: 500;
+  pointer-events: none;
+  user-select: none;
+  paint-order: stroke;
+  stroke: var(--spatial-background);
+  stroke-linejoin: round;
+}
+
+.cc-spatial-aggregate-bg {
+  fill: var(--spatial-aggregate-fill);
+  fill-opacity: 0.94;
+  stroke: #7a8794;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.cc-spatial-aggregate-dot {
+  fill: var(--spatial-aggregate);
+  pointer-events: none;
+}
+
+.cc-spatial-aggregate-label {
+  fill: var(--spatial-aggregate);
+  font-weight: 750;
+  pointer-events: none;
+  user-select: none;
+  paint-order: stroke;
+  stroke: var(--spatial-aggregate-fill);
+  stroke-linejoin: round;
+}
+
+.cc-spatial-select-ring {
+  fill: none;
+  stroke: var(--spatial-selection);
+  stroke-width: 2.2;
+  stroke-dasharray: 5 3;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cc-spatial-item.is-selected .cc-spatial-select-ring {
+  opacity: 1;
+}
+
+.cc-spatial-focus-ring {
+  fill: none;
+  stroke: var(--spatial-focus);
+  stroke-width: 3;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cc-spatial-item.is-selected .cc-spatial-select-ring.cc-spatial-focus-ring {
+  stroke: var(--spatial-selection);
+  stroke-dasharray: 5 3;
+}
+
+.cc-spatial-item:focus-visible .cc-spatial-focus-ring {
+  opacity: 1;
+  stroke: var(--spatial-focus);
+  stroke-dasharray: none;
+}
+
+.cc-spatial-item:focus-visible .cc-spatial-shape {
+  stroke: var(--spatial-focus);
+}
+
+.cc-spatial-hide-labels .cc-spatial-label {
+  display: none;
+}
+
+.cc-spatial-hide-status .cc-spatial-status,
+.cc-spatial-hide-magnitude .cc-spatial-magnitude {
+  display: none;
+}
+
+.cc-spatial-magnitude {
+  fill: #16212b;
+  font-weight: 700;
+  pointer-events: none;
+  user-select: none;
+  paint-order: stroke;
+  stroke: #f4f7fa;
+  stroke-linejoin: round;
+  display: none;
+}
+
+.cc-spatial-item[data-dynamic="true"] .cc-spatial-magnitude {
+  display: block;
+}
+
+.cc-spatial-item[data-lod="1"] .cc-spatial-magnitude {
+  display: none;
+}
+
+.cc-spatial-magnitude[data-state="unavailable"],
+.cc-spatial-magnitude[data-state="loading"],
+.cc-spatial-magnitude[data-state="error"] {
+  fill: #6b4a1f;
+  font-style: italic;
+}
+
+/* LOD: L0 agregado; L1 símbolos simplificados; L2 completos; L3 etiquetas. */
+.cc-spatial-item[data-lod="0"] .cc-spatial-structure-label,
+.cc-spatial-item[data-lod="0"] .cc-spatial-area-label,
+.cc-spatial-structure-label[data-label-lod="0"],
+.cc-spatial-area-label[data-label-lod="1"],
+.cc-spatial-area-label[data-label-lod="2"] {
+  display: none;
+}
+
+.cc-spatial-item[data-lod="1"] .cc-spatial-area-label,
+.cc-spatial-item[data-lod="1"] .cc-spatial-equipment-label,
+.cc-spatial-item[data-lod="1"] .cc-spatial-status {
+  display: none;
+}
+
+.cc-spatial-item[data-lod="2"] .cc-spatial-equipment-label {
+  display: none;
+}
+
+.cc-spatial-item[data-lod="0"] .cc-spatial-status,
+.cc-spatial-item[data-lod="0"] .cc-spatial-equipment-label {
+  display: none;
+}
+
+.cc-spatial-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-spatial-svg,
+  .cc-spatial-item,
+  .cc-spatial-label {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .cc-spatial-level,
+  .cc-spatial-area,
+  .cc-spatial-footprint,
+  .cc-spatial-route {
+    forced-color-adjust: none;
+    stroke: CanvasText;
+    fill: Canvas;
+  }
+  .cc-spatial-label,
+  .cc-spatial-aggregate-label {
+    fill: CanvasText;
+  }
+  .cc-spatial-focus-ring,
+  .cc-spatial-select-ring {
+    stroke: Highlight;
+  }
+}

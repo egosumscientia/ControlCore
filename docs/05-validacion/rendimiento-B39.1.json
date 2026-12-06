@@ -1,0 +1,47 @@
+{
+  "generated_at": "2026-12-06T21:52:23.852Z",
+  "base": "http://localhost:4173/spatial-demo.html",
+  "variants": {
+    "S1": {
+      "load_ms": 1469,
+      "full_render_p95_ms": 3.3,
+      "detail_render_p95_ms": 2.3,
+      "pan_p95_ms": 1.6,
+      "hit_p95_ms": 0.1,
+      "heap_mb": 7.412,
+      "rendered_nodes_full": 258,
+      "total_items": 758,
+      "lod": 3,
+      "aggregated": false,
+      "errors": [],
+      "budgets": {
+        "render": 150,
+        "pan": 8,
+        "hit": 4,
+        "heap": 40
+      },
+      "passed": true
+    },
+    "S2": {
+      "load_ms": 1546,
+      "full_render_p95_ms": 5.2,
+      "detail_render_p95_ms": 3.7,
+      "pan_p95_ms": 3.8,
+      "hit_p95_ms": 0.1,
+      "heap_mb": 25.742,
+      "rendered_nodes_full": 731,
+      "total_items": 3011,
+      "lod": 3,
+      "aggregated": false,
+      "errors": [],
+      "budgets": {
+        "render": 500,
+        "pan": 16,
+        "hit": 16,
+        "heap": 120
+      },
+      "passed": true
+    }
+  },
+  "passed": true
+}
