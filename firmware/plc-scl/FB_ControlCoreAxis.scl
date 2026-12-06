@@ -1,0 +1,103 @@
+FUNCTION_BLOCK "FB_ControlCoreAxis"
+{ S7_Optimized_Access := 'FALSE' }
+VERSION : 0.1
+   VAR_INPUT
+      wCommandWord : WORD;              // Process image command word (0..3)
+      wSpeedReference : WORD;           // Speed x10, bit 15 = direction
+      wHeartbeat : WORD;                // Supervisory heartbeat
+      xAxisActive : BOOL;               // Drive can move (RUNNING/ENABLED)
+      xInputsValid : BOOL;              // Acquisition and wiring diagnostics
+      xPersistenceOk : BOOL;            // Retentive configuration valid
+      xProtectionTrip : BOOL;           // B15 protection status (not decided here)
+      tWatchdog : TIME := T#50MS;       // Link supervision window
+      wMaximumSpeedWord : WORD := 30000; // 3000.0 rpm at x10
+   END_VAR
+   VAR_OUTPUT
+      wCommandOut : WORD;               // Serialised command (0 when unsafe)
+      wSpeedOut : WORD;                 // Serialised speed reference
+      wStatusWord : WORD;               // Fault flags, see constants below
+      xWatchdogOk : BOOL;
+      xSafe : BOOL;                     // TRUE when outputs are forced safe
+   END_VAR
+   VAR
+      tonWatchdog : TON;
+      wLastCommand : WORD;
+      wLastSpeed : WORD;
+      wLastHeartbeat : WORD;
+      xHasActivity : BOOL;
+      xFault : BOOL;                    // Latched link fault
+      xLatched : BOOL;                  // Latched safe state
+      xCommandChanged : BOOL;
+      xInputFault : BOOL;
+      xSpeedFault : BOOL;
+      xNewHeartbeat : BOOL;
+   END_VAR
+   VAR_TEMP
+      wFaults : WORD;
+   END_VAR
+BEGIN
+
+    // ---- Process image observation (single rule shared with firmware) ----
+    xNewHeartbeat := (wHeartbeat <> wLastHeartbeat);
+    xCommandChanged := (wCommandWord <> wLastCommand);
+    IF xCommandChanged THEN
+        wLastCommand := wCommandWord;
+        xHasActivity := TRUE;
+        xFault := FALSE;               // only a new command clears the latch
+    END_IF;
+    IF (wSpeedReference <> wLastSpeed) OR xNewHeartbeat THEN
+        xHasActivity := TRUE;
+    END_IF;
+    wLastSpeed := wSpeedReference;
+    wLastHeartbeat := wHeartbeat;
+
+    // ---- Link watchdog ----
+    tonWatchdog(IN := xAxisActive AND xHasActivity AND NOT xFault,
+                PT := tWatchdog);
+    IF tonWatchdog.Q THEN
+        xFault := TRUE;
+    END_IF;
+    xWatchdogOk := NOT xFault;
+
+    // ---- Gating conditions ----
+    xInputFault := NOT xInputsValid OR NOT xPersistenceOk;
+    xSpeedFault := (wSpeedReference AND 16#7FFF) > wMaximumSpeedWord;
+
+    wFaults := 16#0000;
+    IF xInputFault THEN
+        wFaults := wFaults OR 16#0020; // kFaultInput
+    END_IF;
+    IF NOT xPersistenceOk THEN
+        wFaults := wFaults OR 16#0040; // kFaultPersistence
+    END_IF;
+    IF xProtectionTrip THEN
+        wFaults := wFaults OR 16#0001; // kFaultProtection
+    END_IF;
+    IF NOT xWatchdogOk THEN
+        wFaults := wFaults OR 16#0010; // kFaultWatchdog
+    END_IF;
+    IF xSpeedFault THEN
+        wFaults := wFaults OR 16#0020; // invalid reference
+    END_IF;
+
+    // Any gating condition latches the safe state. It is released only by a
+    // new command word once every condition has cleared, so a stale
+    // enable/start order cannot restart the axis.
+    IF wFaults <> 16#0000 THEN
+        xLatched := TRUE;
+    ELSIF xCommandChanged THEN
+        xLatched := FALSE;
+    END_IF;
+
+    IF (wFaults <> 16#0000) OR xLatched OR tonWatchdog.Q THEN
+        wCommandOut := 16#0000;
+        wSpeedOut := 16#0000;
+        xSafe := TRUE;
+    ELSE
+        wCommandOut := wCommandWord;
+        wSpeedOut := wSpeedReference;
+        xSafe := (wCommandWord AND 16#0003) = 16#0000;
+    END_IF;
+    wStatusWord := wFaults;
+
+END_FUNCTION_BLOCK

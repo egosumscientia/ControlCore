@@ -1,7 +1,6 @@
 # Arquitectura de firmware y núcleo — ControlCore
 
-**Versión:** 1.1 · **Estado:** Línea base B3 aprobada; adaptación B22 en propuesta · **Fase:** B3/B22 · **Fecha:** 2026-12-06 · **Aprobación B3:** DEC-GOB-033 · **Decisión B22:** DEC-B22-001 (propuesta)
-**Decisiones:** ADR-002; ADR-003; ADR-005; P-B35-01 a P-B35-23
+**Versión:** 1.2 · **Estado:** Línea base B3 aprobada; B22 v0.3 aprobado; alcance software B24/B25/B27 implementado y verificado en host; alcance físico suspendido · **Fase:** B3/B22/B24 · **Fecha:** 2026-12-06 · **Aprobación B3:** DEC-GOB-033 · **Decisiones:** ADR-002; ADR-003; ADR-005; P-B35-01 a P-B35-23; DEC-B22-001; DEC-B24-001
 
 ## 1. Alcance
 
@@ -46,9 +45,9 @@ Sin asignación dinámica en el camino de control; colas acotadas; sin excepcion
 
 ## 7. Configuración y adaptación
 
-Cargar → validar → verificar integridad → conservar versión anterior en la ranura no activa del controlador → aplicar en estado permitido → verificar → registrar → revertir si falla. Las ranuras no dependen de PostgreSQL. Adaptación física: implementar IF-HAL, watchdog de hardware, verificar cadena de habilitación y protecciones independientes. No autorizada.
+Cargar → validar → verificar integridad → conservar versión anterior en la ranura no activa del controlador → aplicar en estado permitido → verificar → registrar → revertir si falla. Las ranuras no dependen de PostgreSQL. **Alcance software implementado:** `FirmwareRuntime` carga y protege la configuración con `config::DualSlotStore`; los servicios de watchdog, Ethernet y persistencia son contratos sustituibles. **Alcance físico no autorizado:** cadena de habilitación, watchdog externo, NVS/FRAM y protecciones independientes requieren B23/B24 físico.
 
-## 8. Adaptación física B22 (propuesta)
+## 8. Adaptación física B22 (aprobada v0.3)
 
 | Contrato | Implementación propuesta |
 |---|---|
@@ -61,16 +60,17 @@ Cargar → validar → verificar integridad → conservar versión anterior en l
 | Watchdog | Task watchdog + TPS3823 externo sobre la cadena de habilitación |
 | Tiempo | Tarea de control prioritaria a 1 ms; integración 100 µs; medir WCET y jitter en B24 |
 
-El núcleo mantiene doble precisión; el ESP32-S3 tiene FPU de precisión simple. B24 debe medir el coste de `double` y decidir entre mantenerlo con presupuesto verificado o migrar el lazo a `float` con análisis de error. No se declara equivalencia numérica ni determinismo físico.
+El núcleo mantiene doble precisión; el ESP32-S3 tiene FPU de precisión simple. B24 software no mide el coste físico de `double`; la decisión entre mantenerlo o migrar el lazo a `float` con análisis de error permanece abierta y requiere compilación y medición objetivo. No se declara equivalencia numérica ni determinismo físico.
 
-El puerto SCL/TIA es una reimplementación funcional para el PLC, no una traducción automática; requiere pruebas de equivalencia y análisis de divergencia. La integración industrial usa Modbus TCP/OPC UA; el núcleo no depende de APIs Siemens. Detalle en `docs/04-modulos/seleccion-componentes-B22.md` §5.
+El puerto SCL/TIA es una reimplementación funcional para el PLC, no una traducción automática. Está implementado como fuente (`firmware/plc-scl/FB_ControlCoreAxis.scl`) y **no compilado**; requiere pruebas de equivalencia y análisis de divergencia. La integración industrial usa Modbus TCP/OPC UA; el núcleo no depende de APIs Siemens. Detalle en `docs/04-modulos/seleccion-componentes-B22.md` §5 y `docs/04-modulos/firmware-B24.md`.
 
 ## 9. Pendientes
 
-P-B35-03/04, 12, 13 y 14. B6 verificado en simulación; sin pruebas físicas ni de firmware real. La adaptación ESP32, el watchdog físico, la persistencia y el puerto SCL se verifican en B24/B25.
+P-B35-03/04, 12, 13 y 14. B6 verificado en simulación; sin pruebas físicas ni de firmware real. **Implementado en software:** runtime portable, HAL host, adaptadores ESP32/SCL como fuente, persistencia de doble ranura, watchdog lógico y contrato HIL. **Pendiente físico:** compilación ESP-IDF, adaptación no energizada, watchdog externo, NVS/FRAM, cadena de habilitación, equivalencia SCL y mediciones de WCET/jitter. No se declara aptitud industrial.
 
 ## 10. Historial
 
 - 0.1 — 2026-12-06 — B3.
 - 0.2 — 2026-12-06 — Determinismo virtual frente a garantías físicas; ranuras locales.
 - 0.3 — 2026-12-06 — B22: adaptación propuesta a ESP32-S3 y equivalencia SCL/TIA; límites de punto flotante, watchdog y determinismo; sin implementación ni pruebas.
+- 0.4 — 2026-12-06 — B24/B25/B27 software: runtime portable, adaptadores host/ESP32/SCL, frontera HIL, reglas únicas de watchdog/comandos y verificación host; alcance físico suspendido.

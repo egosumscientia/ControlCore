@@ -264,7 +264,7 @@ Resueltos documentalmente (DEC-GOB-033):
 
 Pendientes:
 
-6. Definir el banco físico, la carga, los sensores y la alimentación (B22). **Atendido documentalmente en B22 mediante propuesta de selección; pendiente de aprobación del propietario.**
+6. Definir el banco físico, la carga, los sensores y la alimentación (B22). **Atendido documentalmente por B22 v0.3 aprobado; la ejecución física y la evaluación de riesgos siguen pendientes.**
 7. Definir el procedimiento de pruebas y los criterios de interrupción.
 8. Autorizar formalmente las pruebas físicas (RES-003).
 9. Asignar la evaluación inicial y residual de `HZ-001`–`HZ-023` y verificar la eficacia de las medidas.

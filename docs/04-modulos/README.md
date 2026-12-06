@@ -3,9 +3,9 @@
 **Proyecto:** ControlCore
 **Empresa:** makeAutomatic
 **Documento:** Índice de especificaciones de módulos
-**Versión:** 0.20
-**Estado:** Índice — B6–B21 implementados; B14–B21 reabiertos en alcance multifamilia; B33–B38 con alcance virtual; B22 reformulado como catálogo operativo y validación modular pendiente; B23–B32 suspendidos
-**Fase:** Fase III-B — cierre virtual integral (DEC-B21-002); fase física suspendida
+**Versión:** 0.21
+**Estado:** Índice — B6–B21 implementados; B14–B21 y B33–B38 con alcance virtual; B22 v0.3 aprobado; alcances software B24/B25/B27 implementados y verificados en host; alcances físicos y B23/B26/B28–B32 suspendidos
+**Fase:** Fase III-B cerrada en alcance virtual (DEC-B21-002); Fase III-C software (DEC-B24-001); fase física suspendida
 **Fecha de revisión:** 2026-12-06
 **Aprobación:** Diseño técnico aprobado por DEC-GOB-033; B6–B21 autorizados e implementados
 
@@ -65,7 +65,9 @@ B19-002 implementó Ethernet, Modbus TCP, PROFINET RT y el subconjunto OPC UA en
 
 B19-003 implementó las plataformas virtuales ESP32-S3 y S7-1200 G2 en arquitecturas A, B y C en `docs/04-modulos/plataformas-B19-003.md`; cabecera en `include/controlcore/platform/`.
 
-B22 fue reformulado para cubrir las siete familias y 16 variantes sin construir un laboratorio de máquinas. Define el catálogo de equipos que ControlCore puede operar, los requisitos eléctricos/térmicos/mecánicos/de sensado/comunicaciones, la separación de componentes propios y externos, y la validación modular M0–M5 (HIL, potencia LV, potencia HV con máquinas externas, comunicaciones compartidas, EMC/seguridad acreditados y piloto). La BOM contiene solo adquisiciones justificadas en `docs/04-modulos/bom-B22/`. **Pendiente de aprobación expresa; sin compras, energización, pruebas físicas ni inicio de B23.**
+B22 v0.3 fue aprobado: catálogo de equipos operables para las siete familias y 16 variantes, requisitos eléctricos/térmicos/mecánicos/de sensado/comunicaciones, separación de componentes propios y externos, validación modular M0–M5 (HIL, potencia LV, potencia HV con máquinas externas, comunicaciones compartidas, EMC/seguridad acreditados y piloto) y BOM de adquisiciones justificadas en `docs/04-modulos/bom-B22/`. La aprobación no autoriza compras, energización, pruebas físicas ni inicio de B23.
+
+B24 software implementó el firmware portable y los adaptadores descritos en `docs/04-modulos/firmware-B24.md`; cabeceras en `include/controlcore/firmware/` y fuentes en `firmware/esp32s3/` y `firmware/plc-scl/`. Incluye runtime sobre el núcleo C++20, HAL host/ESP32, persistencia de doble ranura, watchdog, estado seguro y equivalente SCL. B25 software implementó la frontera HIL y el enlace de dispositivo en `docs/04-modulos/integracion-software-B25.md`; cabeceras en `include/controlcore/integration/device_backend.hpp` y `platform_device_link.hpp`. B27 software documentó robustez y métricas en `docs/04-modulos/robustez-B27.md`. Los adaptadores ESP-IDF y SCL no fueron compilados por ausencia de herramientas; no hay flasheo, energización, HIL real, WCET, jitter ni validación física.
 
 Los archivos que se incorporen en el futuro deberán contar con la autorización correspondiente y no deberán interpretarse como especificaciones aprobadas por el solo hecho de encontrarse en el repositorio.
 

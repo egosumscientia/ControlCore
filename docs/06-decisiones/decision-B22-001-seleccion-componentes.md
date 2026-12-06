@@ -1,7 +1,7 @@
 # DEC-B22-001 — Selección de plataformas, arquitecturas y componentes físicos
 
-**Fecha:** 2026-12-06 · **Bloque:** B22 · **Estado:** **Propuesta reformulada v0.3 — pendiente de aprobación expresa del propietario**
-**Autoridad requerida:** Responsable del proyecto ControlCore — makeAutomatic
+**Fecha:** 2026-12-06 · **Bloque:** B22 · **Estado:** **Aprobada v0.3 por el responsable del proyecto (mandato 2026-12-06)** — la aprobación no autoriza compras, energización, pruebas físicas ni inicio de B23
+**Autoridad:** Responsable del proyecto ControlCore — makeAutomatic
 
 ## 1. Contexto
 

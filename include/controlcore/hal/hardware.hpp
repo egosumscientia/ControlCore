@@ -53,6 +53,10 @@ public:
     virtual drivers::PwmOutput& pwm() = 0;
     virtual drivers::DigitalLine& enable_line() = 0;
     virtual drivers::DigitalLine& fault_line() = 0;
+    // Optional direction line for single-bridge DC drives (VNH5019 DIR).
+    // Multi-phase stages keep their direction in the commutation outputs and
+    // return nullptr.
+    virtual drivers::DigitalLine* direction_line() { return nullptr; }
 };
 
 class Communication {

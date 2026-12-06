@@ -1,6 +1,6 @@
 # Registro de validaciones — ControlCore
 
-**Versión:** 0.17 · **Estado:** Validación virtual multifamilia B14–B21/B33–B38; Fase III-B cerrada en alcance virtual; sin validación física · **Fase:** Fase III-B (DEC-B21-002) · **Fecha:** 2026-12-06
+**Versión:** 0.18 · **Estado:** Validación virtual multifamilia B14–B21/B33–B38; Fase III-B cerrada en alcance virtual; alcances software B24/B25/B27 verificados en host; sin validación física · **Fase:** Fase III-B/III-C (DEC-B21-002; DEC-B24-001) · **Fecha:** 2026-12-06
 
 ## 1. Estado
 
@@ -36,6 +36,10 @@ No se ha ejecutado ninguna validación física. B6–B21 disponen de pruebas de 
 | T-B19-004 | 2026-12-06 | Transporte TCP real e interoperabilidad PROFINET | RF-014; SR-007 | Superado: Modbus TCP y OPC UA sobre socket POSIX loopback; PROFINET controlador-dispositivo con IO/DCP/watchdog; 10 casos/87 comprobaciones | `tests/test_protocols.cpp`; `docs/04-modulos/protocolos-B19-002.md` |
 | T-PG-001 | 2026-12-06 | Integración PostgreSQL real aislada | RF-023–RF-027; RNF-002–RNF-004 | Superado: 42 comprobaciones en PostgreSQL 18.7; migraciones 1/2, transacciones y rollback, append-only, configuración/auditoría/eventos/alarmas, desconexión y reconexión idempotente | `tests/test_postgres.cpp`; `tests/run_postgres_test.sh`; `make test-postgres` |
 
+| T-B24-001 | 2026-12-06 | Unitaria host de firmware, perfiles y persistencia | RF-001–RF-004; RF-023–RF-026; RNF-002; RNF-005; SR-001; SR-006; SR-007; SR-013 | Superado en host: 10 casos/147 comprobaciones; perfiles, governor, watchdog, enclavamiento, doble ranura, fallo de persistencia, enlace híbrido, mapeo DC y adaptadores HAL; ESP-IDF y SCL no compilados | `tests/test_firmware.cpp`; `make test`; `docs/04-modulos/firmware-B24.md` |
+| T-B25-001 | 2026-12-06 | Integración software con banco virtual | RF-001–RF-027; SR-001; SR-006; SR-007; SR-012; SR-013 | Superado en simulación: 6 casos/100 comprobaciones; 7 familias/16 variantes, watchdog sin reanudación, configuración, protección, equivalencia con plataforma virtual y HIL no disponible | `tests/test_integration_link.cpp`; `make test`; `docs/04-modulos/integracion-software-B25.md` |
+| T-B27-001 | 2026-12-06 | Robustez y rendimiento host | RNF-001; RNF-002; RNF-005; SR-006; SR-007; SR-012; SR-013 | Superado en host: 6 casos/49 comprobaciones; 0 asignaciones, 600 000 ciclos/10 min virtuales, determinismo, degradación controlada y corrección de STOPPING; sin WCET/jitter | `tests/test_robustness.cpp`; `make test`; `docs/04-modulos/robustez-B27.md` |
+
 ## 4. Reglas
 
 Toda falla se registra y gestiona. Sin evidencia no hay prueba superada. La simulación no es medición física. Toda prueba física requiere RES-003.
@@ -59,3 +63,5 @@ Toda falla se registra y gestiona. Sin evidencia no hay prueba superada. La simu
 - 0.15 — 2026-12-06 — B17/B18/B19: configuración multifamilia persistente, diagnóstico de familia en PostgreSQL/UI, TCP real y PROFINET virtual; 229 casos/2255 comprobaciones C++, 18 API, 7 UI, 5 Playwright; fase abierta por brechas de microstepping de 2 fases, precisión y pilas completas.
 - 0.16 — 2026-12-06 — Cierre virtual de Fase III-B: correcciones demostradas de modelos/reguladores (paso a paso 2 fases, signo de par de inducción, síncrona en marco del rotor, amortiguamiento SRM); precisión ≤5 %; PROFINET y OPC UA ampliados; suite completa sin fallos; brechas físicas/normativas separadas; sin validación física.
 - 0.17 — 2026-12-06 — Corrección puntual del cierre virtual: precisión separada en estacionario (≤5 %) y transitorio (sobreimpulso acotado, asentamiento ≤3 s); OPC UA cifrado/firmado y gestión de certificados mediante asyncua 2.2.0, con rechazo de clientes no autorizados y sin cifrado. Sin validación física.
+- 0.17 — 2026-12-06 — Cierre virtual de Fase III-B: correcciones demostradas de modelos/reguladores; precisión ≤5 %; PROFINET y OPC UA ampliados; brechas físicas/normativas separadas; sin validación física.
+- 0.18 — 2026-12-06 — Alcances software B24/B25/B27: firmware host, integración HIL y robustez; 22 casos/296 comprobaciones nuevas; 0 asignaciones; 600 000 ciclos; corrección de STOPPING; compilación host superada; ESP-IDF/SCL no compilados; sin validación física.

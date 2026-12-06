@@ -1,12 +1,12 @@
 # Arquitectura de hardware y banco — ControlCore
 
-**Versión:** 1.1 · **Estado:** Línea base B3 aprobada; selección B22 en propuesta para aprobación · **Fase:** B3/B22 · **Fecha:** 2026-12-06
-**Aprobación B3:** DEC-GOB-033 · **Decisión B22:** DEC-B22-001 (propuesta)
+**Versión:** 1.2 · **Estado:** Línea base B3 aprobada; B22 v0.3 aprobado; alcance físico suspendido · **Fase:** B3/B22 · **Fecha:** 2026-12-06
+**Aprobación B3:** DEC-GOB-033 · **Decisión B22:** DEC-B22-001 (aprobada v0.3)
 **Decisiones:** ADR-004; ADR-008; P-B35-23
 
 ## 1. Alcance
 
-Banco virtual y referencia física. B22 propone plataformas, componentes, arquitecturas y BOM. La propuesta no está aprobada; no autoriza compras, energización ni pruebas físicas. Hardware físico: B22–B25; pruebas: RES-003.
+Banco virtual y referencia física. B22 v0.3 aprobó plataformas, componentes, arquitecturas y BOM. La aprobación no autoriza compras, energización ni pruebas físicas. Hardware físico: B23–B26; pruebas: RES-003.
 
 ## 2. Banco virtual
 
@@ -22,7 +22,7 @@ La parada de emergencia y la protección independiente no pasan por el software.
 
 PWM, ENABLE, FAULT, corriente, tensión de bus, encoder A/B/Z, RS-485 y UART/SPI/I²C. Niveles, aislamiento y terminación: B23.
 
-## 5. Selección B22 (propuesta)
+## 5. Selección B22 (aprobada v0.3)
 
 | Elemento | Selección propuesta |
 |---|---|
@@ -45,10 +45,11 @@ Antes de energizar: documentación, diagrama, protecciones, tierra y aislamiento
 
 ## 7. Pendientes
 
-Tensión/corriente/potencia, fuente, protecciones, puente, sensores, encoder, plataforma, C_bus y absorción de frenado: resueltos documentalmente en B22, **pendientes de aprobación**. Gabinete, EMC, layout, creepage y ensayos: B23/B27. Verificación de SOA, térmica, encoder, jitter y frenado: B24/B26. P-B35-23 queda atendido por la propuesta B22, no aprobado.
+Tensión/corriente/potencia, fuente, protecciones, puente, sensores, encoder, plataforma, C_bus y absorción de frenado: resueltos documentalmente en B22 v0.3 **aprobado**; la aprobación no autoriza compras ni energización. Gabinete, EMC, layout, creepage y ensayos: B23/B27. Verificación de SOA, térmica, encoder, jitter y frenado: B24/B26. P-B35-23 queda atendido documentalmente por B22 v0.3; la verificación física sigue pendiente.
 
 ## 8. Historial
 
 - 0.1 — 2026-12-06 — B3.
 - 0.2 — 2026-12-06 — Cuadrantes y absorción de frenado como requisito de la etapa.
 - 1.1 — 2026-12-06 — B22: selección propuesta de plataformas, arquitecturas, motor, puente, fuente, encoder, sensores, almacenamiento y seguridad; límites documentados. Sin aprobación, compras ni pruebas.
+- 1.2 — 2026-12-06 — B22 v0.3 aprobado por mandato; sin compras, energización ni pruebas físicas.

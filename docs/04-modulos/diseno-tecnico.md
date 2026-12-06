@@ -1,6 +1,6 @@
 # Diseño técnico — ControlCore
 
-**Versión:** 1.1 · **Estado:** Línea base de diseño técnico aprobada; selección B22 en propuesta · **Fase:** B4/B22 · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033 · **Decisión B22:** DEC-B22-001 (propuesta)
+**Versión:** 1.2 · **Estado:** Línea base de diseño técnico aprobada; B22 v0.3 aprobado · **Fase:** B4/B22 · **Fecha:** 2026-12-06 · **Aprobación:** DEC-GOB-033 · **Decisión B22:** DEC-B22-001 (aprobada v0.3)
 **Decisiones:** ADR-003; ADR-004; ADR-005; ADR-006; P-B35-01 a P-B35-23
 **Cambios 1.0:** aprobación de los valores y mecanismos de P-B35-01 a P-B35-23; se conserva la corrección técnica de la versión 0.2.
 
@@ -163,7 +163,7 @@ Modelo/potencia: RF-005–RF-018. PI: RF-009/010; RNF-001. Medición: RF-011–0
 
 ## 9. Pendientes
 
-P-B35-01 a P-B35-23 están aprobadas. B22 propone selección de plataformas y componentes, SOA, C_bus, absorbedor, base temporal y encoder; la propuesta está pendiente de aprobación. Persisten cobertura diagnóstica, PL/SIL y validación física. B6 y B7 están implementados y probados (`motor-simulacion-B6.md`, `modelos-motores-B7.md`); no hay implementación de control ni pruebas físicas.
+P-B35-01 a P-B35-23 están aprobadas. B22 v0.3 aprobó la selección de plataformas y componentes, SOA, C_bus, absorbedor, base temporal y encoder. Persisten cobertura diagnóstica, PL/SIL y validación física. B6 y B7 están implementados y probados (`motor-simulacion-B6.md`, `modelos-motores-B7.md`); no hay implementación de control ni pruebas físicas.
 
 ## 10. Historial
 
@@ -171,3 +171,4 @@ P-B35-01 a P-B35-23 están aprobadas. B22 propone selección de plataformas y co
 - 0.2 — 2026-12-06 — Corrección técnica: perfil, derivación PI, cuadrantes, medición, parada, umbrales y PostgreSQL.
 - 1.0 — 2026-12-06 — Aprobación de P-B35-01 a P-B35-23 y del diseño técnico (DEC-GOB-033); pendientes físicos conservados.
 - 1.1 — 2026-12-06 — B22: referencia a la propuesta de C_bus 2200 µF/35 V y chopper 10 Ω/100 W; selección física pendiente de aprobación.
+- 1.2 — 2026-12-06 — B22 v0.3 aprobado por mandato; sin compras ni energización.

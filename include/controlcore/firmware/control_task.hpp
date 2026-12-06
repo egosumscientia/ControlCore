@@ -1,0 +1,140 @@
+#pragma once
+
+#include "controlcore/control/controller.hpp"
+#include "controlcore/firmware/runtime.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+
+namespace controlcore::firmware {
+
+// Measurement conversion for the physical axis. The values are nameplate and
+// signal-conditioning parameters supplied by the board profile; they are not
+// virtual plant data.
+struct MeasurementProfile {
+    double counts_per_revolution = 4096.0;
+    double current_a_per_volt = 1.0;
+    double motor_temperature_gain_c_per_v = 20.0;
+    double motor_temperature_offset_c = -20.0;
+};
+
+// Runs the portable B14 controller on the firmware scan frame and maps its
+// family-independent DriveOutput onto the single-bridge HAL actuation. The
+// physical multi-phase bridge is a B23 electrical-design output and is not
+// assumed here; with a non-DC family the step reports Unsupported instead of
+// fabricating a mapping.
+class FirmwareControl {
+public:
+    FirmwareControl(control::ControllerConfig config,
+                    MeasurementProfile measurements, double scan_period_s)
+        : controller_(std::move(config)),
+          measurements_(measurements),
+          scan_period_s_(scan_period_s) {
+        if (!(scan_period_s_ > 0.0) ||
+            !(measurements_.counts_per_revolution > 0.0)) {
+            throw std::invalid_argument("invalid firmware measurement profile");
+        }
+        if (controller_.config().family != control::MotorFamily::Dc) {
+            throw std::invalid_argument(
+                "the single-bridge firmware profile accepts DC drives only");
+        }
+    }
+
+    void set_enabled(bool enabled) { controller_.set_enabled(enabled); }
+    void set_speed_reference_rpm(double rpm) {
+        controller_.set_speed_reference_rpm(rpm);
+    }
+    void set_position_reference_rad(double position_rad) {
+        controller_.set_position_reference_rad(position_rad);
+    }
+    void set_torque_reference_nm(double torque_nm) {
+        controller_.set_torque_reference_nm(torque_nm);
+    }
+
+    [[nodiscard]] control::FamilyFeedback feedback(const ScanFrame& frame) const {
+        control::FamilyFeedback result;
+        result.bus_voltage_v = frame.bus_voltage.voltage;
+        result.bus_valid = frame.bus_voltage.valid;
+        result.motor_temperature_valid = frame.motor_temperature_present &&
+                                         frame.motor_temperature.valid;
+        if (result.motor_temperature_valid) {
+            result.motor_temperature_c =
+                frame.motor_temperature.voltage *
+                    measurements_.motor_temperature_gain_c_per_v +
+                measurements_.motor_temperature_offset_c;
+        }
+
+        if (frame.phase_current.valid) {
+            result.phase_current_a[0] = std::max(
+                0.0, frame.phase_current.voltage * measurements_.current_a_per_volt);
+            result.phase_count = 1;
+        }
+
+        if (frame.encoder.valid) {
+            total_counts_ += frame.encoder.delta;
+            const double revolutions =
+                static_cast<double>(total_counts_) /
+                measurements_.counts_per_revolution;
+            result.mechanical_angle_rad = revolutions * 2.0 * motors::kPi;
+            result.mechanical_angle_valid = true;
+            result.electrical_angle_rad =
+                result.mechanical_angle_rad *
+                static_cast<double>(controller_.config().pole_pairs);
+            result.electrical_angle_valid = true;
+            const double revolutions_per_second =
+                static_cast<double>(frame.encoder.delta) /
+                measurements_.counts_per_revolution / scan_period_s_;
+            result.speed_rpm = revolutions_per_second * 60.0;
+            result.speed_valid = true;
+        }
+        return result;
+    }
+
+    drivers::DriverError step(const ScanFrame& frame,
+                              hal::Actuation& actuation) {
+        if (controller_.config().family != control::MotorFamily::Dc) {
+            return drivers::DriverError::Unsupported;
+        }
+        const control::DriveOutput output =
+            controller_.update(feedback(frame), scan_period_s_);
+
+        drivers::DigitalLine* direction = actuation.direction_line();
+        const bool enabled = output.enabled && output.valid &&
+                             frame.inputs_valid && !output.saturated;
+        double duty = enabled ? std::clamp(output.duty, -1.0, 1.0) : 0.0;
+        const bool forward = duty >= 0.0;
+        const auto permille = static_cast<std::uint16_t>(
+            std::lround(std::abs(duty) * 1000.0));
+
+        if (const drivers::DriverError error =
+                actuation.pwm().set_duty_permille(permille);
+            error != drivers::DriverError::None) {
+            return error;
+        }
+        if (direction != nullptr) {
+            if (const drivers::DriverError error = direction->write(forward);
+                error != drivers::DriverError::None) {
+                return error;
+            }
+        }
+        if (const drivers::DriverError error =
+                actuation.pwm().set_enabled(enabled);
+            error != drivers::DriverError::None) {
+            return error;
+        }
+        return actuation.enable_line().write(enabled);
+    }
+
+    [[nodiscard]] const control::MotorController& controller() const noexcept {
+        return controller_;
+    }
+
+private:
+    control::MotorController controller_;
+    MeasurementProfile measurements_;
+    double scan_period_s_;
+    mutable std::int64_t total_counts_ = 0;
+};
+
+}  // namespace controlcore::firmware

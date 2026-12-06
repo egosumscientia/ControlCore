@@ -2,8 +2,11 @@
 
 #include "../communication/modbus_tcp.hpp"
 #include "../communication/opcua.hpp"
+#include "../communication/process_image.hpp"
 #include "../communication/profinet.hpp"
+#include "../firmware/transport_governor.hpp"
 #include "../integration/family_bench.hpp"
+#include "../integration/process_image_applier.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -49,26 +52,14 @@ struct PlatformConfig {
     }
 };
 
-// Modbus holding register map shared with the OPC UA address space.
-namespace register_map {
-inline constexpr std::uint16_t kCommandWord = 0;
-inline constexpr std::uint16_t kSpeedReference = 1;
-inline constexpr std::uint16_t kPositionReference = 2;
-inline constexpr std::uint16_t kMode = 3;
-inline constexpr std::uint16_t kHeartbeat = 4;
-inline constexpr std::uint16_t kStateCode = 0;
-inline constexpr std::uint16_t kSpeedActual = 1;
-inline constexpr std::uint16_t kCurrentActual = 2;
-inline constexpr std::uint16_t kPositionActual = 3;
-inline constexpr std::uint16_t kFaultFlags = 4;
-inline constexpr std::uint16_t kScanCount = 5;
-inline constexpr std::uint16_t kWatchdogOk = 6;
-}  // namespace register_map
-
-inline constexpr std::uint16_t kCommandEnable = 0x0001;
-inline constexpr std::uint16_t kCommandStart = 0x0002;
-inline constexpr std::uint16_t kCommandStop = 0x0004;
-inline constexpr std::uint16_t kCommandReset = 0x0008;
+// Modbus holding register map shared with the OPC UA address space, the
+// firmware scan and the SCL port. The canonical definition lives in
+// communication/process_image.hpp.
+namespace register_map = communication::process_image::registers;
+using communication::process_image::kCommandEnable;
+using communication::process_image::kCommandReset;
+using communication::process_image::kCommandStart;
+using communication::process_image::kCommandStop;
 
 // Virtual ESP32-S3 or S7-1200 G2 controller. The scan cycle, process image,
 // watchdog and network endpoints are simulated; the controlled axis is a real
@@ -78,6 +69,7 @@ class VirtualController {
 public:
     VirtualController(PlatformConfig config, integration::FamilyBench* bench)
         : config_(std::move(config)),
+          governor_(config_.watchdog_ns),
           bench_(bench),
           bank_(32, 16),
           modbus_(bank_),
@@ -161,6 +153,9 @@ public:
     [[nodiscard]] bool watchdog_ok() const noexcept {
         return bank_.input(register_map::kWatchdogOk) != 0;
     }
+    [[nodiscard]] bool watchdog_fault() const noexcept {
+        return governor_.fault();
+    }
     [[nodiscard]] std::uint64_t scan_count() const noexcept {
         return scan_count_;
     }
@@ -240,49 +235,18 @@ private:
     }
 
     void mark_command_activity() noexcept {
-        last_command_ns_ = now_ns_;
-        has_command_ = true;
+        governor_.mark_activity(now_ns_);
     }
 
     void apply_process_image(std::int64_t now_ns) {
         now_ns_ = now_ns;
         const std::uint16_t command = bank_.holding(register_map::kCommandWord);
-        const bool enable = (command & kCommandEnable) != 0;
-        const bool start = (command & kCommandStart) != 0;
-        const bool stop = (command & kCommandStop) != 0;
-        const bool reset = (command & kCommandReset) != 0;
-        if (command != last_command_word_) {
-            last_command_ns_ = now_ns;
-            last_command_word_ = command;
-            has_command_ = true;
-            watchdog_fault_ = false;
-        }
-        if (bank_.holding(register_map::kSpeedReference) != last_speed_word_) {
-            last_command_ns_ = now_ns;
-            last_speed_word_ = bank_.holding(register_map::kSpeedReference);
-            has_command_ = true;
-        }
-        if (bank_.holding(register_map::kHeartbeat) != last_heartbeat_word_) {
-            last_command_ns_ = now_ns;
-            last_heartbeat_word_ = bank_.holding(register_map::kHeartbeat);
-            has_command_ = true;
-        }
+        const std::uint16_t speed =
+            bank_.holding(register_map::kSpeedReference);
+        governor_.observe(firmware::TransportGovernor::Observation{
+            now_ns, command, speed, bank_.holding(register_map::kHeartbeat)});
         if (bench_ == nullptr) return;
-
-        if (reset && !reset_previous_) bench_->reset();
-        if (stop && !stop_previous_) bench_->stop();
-        if (enable && !enable_previous_) bench_->enable();
-        if (start && !start_previous_) {
-            const std::uint16_t word =
-                bank_.holding(register_map::kSpeedReference);
-            const bool negative = (word & 0x8000) != 0;
-            const double magnitude = static_cast<double>(word & 0x7FFF) / 10.0;
-            bench_->start_speed(negative ? -magnitude : magnitude);
-        }
-        reset_previous_ = reset;
-        stop_previous_ = stop;
-        enable_previous_ = enable;
-        start_previous_ = start;
+        applier_.apply(command, speed, *bench_);
     }
 
     void update_process_image(std::int64_t now_ns) {
@@ -315,7 +279,8 @@ private:
         }
         bank_.set_input(register_map::kScanCount,
                         static_cast<std::uint16_t>(scan_count_ & 0xFFFF));
-        bank_.set_input(register_map::kWatchdogOk, watchdog_ok_ ? 1 : 0);
+        bank_.set_input(register_map::kWatchdogOk,
+                        governor_.fault() ? 0 : 1);
 
         // Mirror the read-only process image into OPC UA.
         using namespace communication::opcua;
@@ -338,7 +303,7 @@ private:
             NodeId::numeric_id(2, 6),
             Variant::make_uint32(bank_.input(register_map::kFaultFlags)));
         (void)opcua_space_.force_update(NodeId::numeric_id(2, 7),
-                                        Variant::make_bool(watchdog_ok_));
+                                        Variant::make_bool(!governor_.fault()));
 
         // PROFINET input image: state, speed x10, current x100, flags.
         auto& image = profinet_.input_image();
@@ -364,28 +329,16 @@ private:
 
     void check_watchdog(std::int64_t now_ns) {
         if (bench_ == nullptr) return;
-        if (watchdog_fault_) {
-            watchdog_ok_ = false;
-            return;
-        }
         const bool active = bench_->snapshot().state == state::State::Running ||
                             bench_->snapshot().state == state::State::Enabled;
-        if (!active) {
-            watchdog_ok_ = true;
-            return;
-        }
-        const bool expired =
-            has_command_ && now_ns - last_command_ns_ > config_.watchdog_ns;
-        if (expired) {
-            watchdog_fault_ = true;
-            watchdog_ok_ = false;
-            bench_->stop();
-        } else {
-            watchdog_ok_ = true;
-        }
+        const firmware::TransportGovernor::Decision decision =
+            governor_.evaluate(active, now_ns);
+        if (decision.stop_requested) bench_->stop();
     }
 
     PlatformConfig config_;
+    firmware::TransportGovernor governor_;
+    integration::ProcessImageApplier<integration::FamilyBench> applier_;
     integration::FamilyBench* bench_ = nullptr;
     communication::ModbusRegisterBank bank_;
     communication::ModbusTcpServer modbus_;
@@ -395,17 +348,6 @@ private:
     std::uint64_t scan_count_ = 0;
     std::int64_t now_ns_ = 0;
     std::int64_t next_time_ns_ = 0;
-    std::int64_t last_command_ns_ = 0;
-    std::uint16_t last_command_word_ = 0;
-    std::uint16_t last_speed_word_ = 0;
-    std::uint16_t last_heartbeat_word_ = 0;
-    bool enable_previous_ = false;
-    bool start_previous_ = false;
-    bool stop_previous_ = false;
-    bool reset_previous_ = false;
-    bool watchdog_ok_ = true;
-    bool has_command_ = false;
-    bool watchdog_fault_ = false;
 };
 
 // Architecture A: ESP32-S3 owns the axis and exposes Modbus TCP/OPC UA.

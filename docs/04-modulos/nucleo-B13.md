@@ -17,7 +17,7 @@ No implementa máquina de estados, árbitro de comandos, control, PI, medición,
 
 ## 2. Arquitectura
 
-**HAL.** `hal::Clock`, `hal::AnalogInput`, `hal::EncoderInput`, `hal::Actuation` y `hal::Communication`; `hal::HardwareContext` agrupa punteros opcionales. La actuación y las comunicaciones reutilizan los contratos de B11 (`PwmOutput`, `DigitalLine`, `ByteChannel`, `RegisterBus`); no se duplican transportes.
+**HAL.** `hal::Clock`, `hal::AnalogInput`, `hal::EncoderInput`, `hal::Actuation` y `hal::Communication`; `hal::HardwareContext` agrupa punteros opcionales. La actuación y las comunicaciones reutilizan los contratos de B11 (`PwmOutput`, `DigitalLine`, `ByteChannel`, `RegisterBus`); no se duplican transportes. B24 añadió `Actuation::direction_line()` opcional (por defecto `nullptr`) para el puente único DC, sin romper los adaptadores B10 existentes; ver DEC-B24-001.
 
 **Núcleo.** `core::Executor` ejecuta tareas periódicas con paso fijo, orden `(prioridad, registro)`, periodos y offsets alineados al paso y sin asignación dinámica en `tick`. Un salto de reloj o una secuencia incorrecta se rechaza; no se corrige silenciosamente. `core::Kernel` enlaza el contexto HAL con el ejecutor, inicializa en el instante de arranque y expone `step()`. No decide control ni protecciones.
 

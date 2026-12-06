@@ -813,9 +813,10 @@ private:
         const control::DriveOutput output = controller_.update(feedback, dt_s);
         write_drive_output(output, run_permitted);
 
-        if (current == state::State::Stopping) {
-            external_stop_ = false;
-        }
+        // The external stop request must remain asserted while the supervisor
+        // performs and confirms the controlled stop. Clearing it on entry to
+        // STOPPING prevented the supervisor from ever beginning the sequence,
+        // leaving the bench stuck in STOPPING (B27 deficiency).
         if (current != state::State::Enabled &&
             current != state::State::Running &&
             current != state::State::Stopping) {

@@ -5,9 +5,9 @@
 **Bloque:** B22 — Fase IV, Integración física
 **Documento:** Selección de plataformas, arquitecturas, componentes y BOM
 **Versión:** 0.3
-**Estado:** **Propuesta reformulada v0.3 para aprobación expresa del propietario** — catálogo operativo y validación modular; B22 reactivado; no aprobada, no comprada, B23 no iniciado
+**Estado:** **Aprobada v0.3 (mandato 2026-12-06)** — catálogo operativo y validación modular; sin compras, energización, pruebas físicas ni inicio de B23
 **Fecha:** 2026-12-06
-**Decisión asociada:** DEC-B22-001 (propuesta)
+**Decisión asociada:** DEC-B22-001 (aprobada v0.3)
 **Alcance:** Siete familias B7 y dieciséis variantes; catálogo de equipos operables; componentes propios/comunes/específicos; validación modular HIL, bancos compartidos e instalaciones externas; BOM de adquisiciones justificadas.
 **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic
 

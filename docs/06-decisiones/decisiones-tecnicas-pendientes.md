@@ -1,6 +1,6 @@
 # Decisiones técnicas pendientes B2–B5 — ControlCore
 
-**Versión:** 1.1 · **Estado:** Aprobado — 23 decisiones, acto expreso DEC-GOB-033; resolución B22 en propuesta · **Fecha:** 2026-12-06
+**Versión:** 1.2 · **Estado:** Aprobado — 23 decisiones, acto expreso DEC-GOB-033; B22 v0.3 aprobado · **Fecha:** 2026-12-06
 **Aprobación:** Responsable del proyecto — 2026-12-06 — DEC-GOB-033
 **Cambios 1.1:** resolución documental B22 de P-B35-01 a P-B35-23 mediante propuesta de plataformas y componentes; no modifica la aprobación DEC-GOB-033 ni autoriza compras o pruebas.
 

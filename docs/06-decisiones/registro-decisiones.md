@@ -81,7 +81,8 @@ Las decisiones DEC-GOB-022 a DEC-GOB-030 se registran con fecha de formalizació
 | ADR-006 | Configuración versionada, permisos, auditoría e integridad | Aprobada — arquitectura |
 | ADR-007 | Estrategia de verificación y trazabilidad | Aprobada — arquitectura |
 | ADR-008 | Resolución integrada de dependencias G1–G9 | Aprobada — arquitectura |
-| DEC-B22-001 | Selección de plataformas, arquitecturas y componentes físicos | **Propuesta reformulada v0.3 — catálogo operativo y validación modular; pendiente de aprobación del propietario** |
+| DEC-B22-001 | Selección de plataformas, arquitecturas y componentes físicos | **Aprobada v0.3 — catálogo operativo y validación modular; sin compras ni energización** |
+| DEC-B24-001 | Alcance software de firmware e integración y separación de los alcances físicos | Registrada y aplicada — mandato 2026-12-06 |
 
 ## 4. Decisiones registradas
 
@@ -703,7 +704,9 @@ Las 23 decisiones P-B35-01 a P-B35-23 fueron aprobadas por DEC-GOB-033. No crean
 
 Los asuntos pendientes se mantienen en `docs/06-decisiones/decisiones-tecnicas-pendientes.md`, en el conjunto único `docs/06-decisiones/decisiones-tecnicas-pendientes.md` y en `docs/07-roadmap/plan-maestro.md`.
 
-`DEC-B22-001` registra la propuesta reformulada v0.3 de B22: catálogo operativo de equipos para las siete familias y 16 variantes, requisitos de compatibilidad, componentes propios/externos y validación modular HIL/bancos compartidos/instalaciones externas. La BOM contiene solo adquisiciones justificadas (bienes base, condicionales y servicios). Su estado es **propuesta** y no se incorpora como decisión aprobada hasta que el responsable del proyecto la apruebe expresamente. No autoriza compras, energización, pruebas físicas ni inicio de B23.
+`DEC-B22-001` registra la propuesta reformulada v0.3 de B22: catálogo operativo de equipos para las siete familias y 16 variantes, requisitos de compatibilidad, componentes propios/externos y validación modular HIL/bancos compartidos/instalaciones externas. La BOM contiene solo adquisiciones justificadas (bienes base, condicionales y servicios). **Aprobada v0.3 por el responsable del proyecto (mandato 2026-12-06).** La aprobación no autoriza compras, energización, pruebas físicas ni inicio de B23.
+
+`DEC-B24-001` registra la separación entre los alcances software y físicos de B24, B25 y B27, la frontera HIL, la definición única del mapa de proceso, las reglas compartidas de watchdog/comandos, la extensión opcional de dirección en HAL y la corrección demostrada de la parada externa de `FamilyBench`. Los alcances físicos permanecen suspendidos. Documento: `docs/06-decisiones/decision-B24-001-alcance-software-firmware.md`.
 
 ---
 

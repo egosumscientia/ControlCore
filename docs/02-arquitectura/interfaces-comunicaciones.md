@@ -1,6 +1,6 @@
 # Interfaces y comunicaciones — ControlCore
 
-**Versión:** 1.1 · **Estado:** Línea base B3/B4 aprobada; compatibilidad B22 en propuesta · **Fase:** B3/B4/B22 · **Fecha:** 2026-12-06 · **Aprobación B3/B4:** DEC-GOB-033 · **Decisión B22:** DEC-B22-001 (propuesta)
+**Versión:** 1.2 · **Estado:** Línea base B3/B4 aprobada; compatibilidad B22 v0.3 aprobada · **Fase:** B3/B4/B22 · **Fecha:** 2026-12-06 · **Aprobación B3/B4:** DEC-GOB-033 · **Decisión B22:** DEC-B22-001 (aprobada v0.3)
 **Decisiones:** ADR-002; ADR-004; ADR-006; P-B35-10; P-B35-14 a P-B35-19
 
 ## 1. Convenciones
@@ -39,7 +39,7 @@ Holding (0x03/0x06/0x10): 0 comando; 1 referencia rpm; 2 aceleración rpm/s; 3 d
 
 PostgreSQL central 18.7 (verificado en B18): `config_version`, `config_audit`, `event_log`, `alarm_state`, `test_run`; SHA-256 canónico; migraciones 1/2; auditoría y eventos append-only. Retención: eventos operativos 90 días; fallas, alarmas y auditoría 1 año. La configuración vigente se guarda en dos ranuras del controlador con escritura atómica; PostgreSQL conserva versiones, auditoría y evidencia, y no está en el camino de control.
 
-## 6. Compatibilidad B22 (propuesta)
+## 6. Compatibilidad B22 (aprobada v0.3)
 
 | Protocolo | ESP32-S3 | S7-1200 G2 | Uso |
 |---|---|---|---|

@@ -372,6 +372,17 @@ public:
     [[nodiscard]] const std::string& family() const noexcept { return family_; }
     [[nodiscard]] const std::string& variant() const noexcept { return variant_; }
 
+    // B25 integration point: the firmware/HIL device link drives the same
+    // bench that the virtual laboratory exposes. No second plant is created.
+    [[nodiscard]] integration::FamilyBench& bench() {
+        ensure();
+        return *bench_;
+    }
+    [[nodiscard]] const integration::FamilyBench& bench() const {
+        ensure();
+        return *bench_;
+    }
+
 private:
     struct CatalogEntry {
         const char* family;
