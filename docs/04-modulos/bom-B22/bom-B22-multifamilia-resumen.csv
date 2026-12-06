@@ -1,0 +1,7 @@
+escenario,bienes_base_usd,bienes_multifamilia_usd,bienes_total_usd,logistica_12_usd,iva_19_usd,total_usd,total_cop,nota
+A + multifamilia,3370.00,85300.00,88670.00,10640.40,18869.38,118179.38,472717504,ESP32 autónomo; instrumentos nuevos; estimación ±25 %
+B + multifamilia,5450.00,85300.00,90750.00,10890.00,19311.60,120951.60,483806400,PLC autónomo; perfil de encoder limitado; instrumentos nuevos
+C + multifamilia,5280.00,85300.00,90580.00,10869.60,19278.02,120725.02,482900096,Híbrida recomendada; instrumentos nuevos
+A + multifamilia (instrumentos existentes),3370.00,75700.00,79070.00,9488.40,16836.10,105384.50,421537984,"Descuenta analizador, osciloscopio, cámara térmica y comprobador de aislamiento"
+B + multifamilia (instrumentos existentes),5450.00,75700.00,81150.00,9738.00,17268.72,108156.72,432626880,PLC autónomo; instrumentos existentes
+C + multifamilia (instrumentos existentes),5280.00,75700.00,80980.00,9717.60,17224.54,107930.14,431720576,Híbrida recomendada; instrumentos existentes

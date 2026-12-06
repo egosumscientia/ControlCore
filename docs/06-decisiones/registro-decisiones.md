@@ -81,7 +81,7 @@ Las decisiones DEC-GOB-022 a DEC-GOB-030 se registran con fecha de formalizació
 | ADR-006 | Configuración versionada, permisos, auditoría e integridad | Aprobada — arquitectura |
 | ADR-007 | Estrategia de verificación y trazabilidad | Aprobada — arquitectura |
 | ADR-008 | Resolución integrada de dependencias G1–G9 | Aprobada — arquitectura |
-| DEC-B22-001 | Selección de plataformas, arquitecturas y componentes físicos | **Propuesta — pendiente de aprobación del propietario** |
+| DEC-B22-001 | Selección de plataformas, arquitecturas y componentes físicos | **Propuesta multifamilia v0.2 — pendiente de aprobación del propietario** |
 
 ## 4. Decisiones registradas
 
@@ -703,7 +703,7 @@ Las 23 decisiones P-B35-01 a P-B35-23 fueron aprobadas por DEC-GOB-033. No crean
 
 Los asuntos pendientes se mantienen en `docs/06-decisiones/decisiones-tecnicas-pendientes.md`, en el conjunto único `docs/06-decisiones/decisiones-tecnicas-pendientes.md` y en `docs/07-roadmap/plan-maestro.md`.
 
-`DEC-B22-001` registra la propuesta de plataformas, arquitecturas y componentes físicos de B22. Su estado es **propuesta** y no se incorpora como decisión aprobada hasta que el responsable del proyecto la apruebe expresamente. La propuesta no autoriza compras, energización, pruebas físicas ni inicio de B23.
+`DEC-B22-001` registra la propuesta multifamilia v0.2 de plataformas, arquitecturas y componentes físicos de B22 para las siete familias y 16 variantes. Su estado es **propuesta** y no se incorpora como decisión aprobada hasta que el responsable del proyecto la apruebe expresamente. Incluye la base reutilizada, el banco común/compartido/específico, BOM, costos estimados ±25 % y decisiones abiertas. La propuesta no autoriza compras, energización, pruebas físicas ni inicio de B23.
 
 ---
 
