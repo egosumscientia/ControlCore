@@ -1,0 +1,453 @@
+"""Deterministic electromechanical sizing for B42.
+
+Only declared inputs are used. Every calculation carries a formula reference,
+unit, data class and validity. No manufacturer value is inferred. The engine is
+independent from the control core and from PostgreSQL.
+"""
+
+from __future__ import annotations
+
+import copy
+import math
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+from engineering_contract import (
+    B22_CATALOG,
+    EngineeringError,
+    SCHEMA_SIZING,
+    content_hash,
+    now_iso,
+    seal_document,
+    verify_document,
+)
+
+METHOD_VERSION = "controlcore.sizing.method/1"
+FORMULA_PREFIX = "controlcore.sizing.formula"
+UNITS = {
+    "torque": "N*m", "speed": "rad/s", "inertia": "kg*m2", "power": "W",
+    "energy": "J", "time": "s", "temperature": "C", "ratio": "1",
+    "efficiency": "1", "voltage": "V", "current": "A", "temperature_rise": "K",
+}
+REQUIRED_INPUTS = {
+    "load.static_torque_nm": ("N*m", "torque"),
+    "load.friction_torque_nm": ("N*m", "torque"),
+    "load.inertia_kg_m2": ("kg*m2", "inertia"),
+    "load.motor_inertia_kg_m2": ("kg*m2", "inertia"),
+    "transmission.ratio": ("1", "ratio"),
+    "transmission.efficiency": ("1", "efficiency"),
+    "motion.initial_speed_rad_s": ("rad/s", "speed"),
+    "motion.final_speed_rad_s": ("rad/s", "speed"),
+    "motion.acceleration_time_s": ("s", "time"),
+}
+
+
+def _error(code: str, message: str, path: str = "") -> None:
+    raise EngineeringError(code, message, path=path)
+
+
+def _decimal(value: Any, path: str) -> Decimal:
+    if not isinstance(value, str):
+        _error("SIZING_UNIT_MISSING", "Se requiere cadena decimal con unidad", path)
+    try:
+        number = Decimal(value)
+    except InvalidOperation as error:
+        raise EngineeringError("SIZING_VALUE_INVALID", "Decimal inválido", path=path) from error
+    if not number.is_finite():
+        _error("SIZING_VALUE_INVALID", "Decimal no finito", path)
+    return number
+
+
+def _value_object(obj: Any, path: str) -> Decimal:
+    if not isinstance(obj, dict):
+        _error("SIZING_VALUE_INVALID", "Se requiere objeto de valor", path)
+    if not obj.get("unit"):
+        _error("SIZING_UNIT_MISSING", "Valor sin unidad", path)
+    if obj.get("data_class") not in {"declarado", "calculado", "simulado", "estimado", "medido", "seleccionado"}:
+        _error("SIZING_VALUE_INVALID", "Clase de dato inválida", f"{path}/data_class")
+    if not obj.get("source_ref"):
+        _error("SIZING_INPUT_UNSOURCED", "Entrada sin fuente declarada", f"{path}/source_ref")
+    return _decimal(obj.get("value"), f"{path}/value")
+
+
+def _nested(inputs: dict[str, Any], key: str) -> dict[str, Any]:
+    group, field = key.split(".")
+    if not isinstance(inputs.get(group), dict) or field not in inputs[group]:
+        _error("SIZING_INPUT_MISSING", f"Entrada requerida: {key}", f"/inputs/{group}/{field}")
+    return inputs[group][field]
+
+
+def _text(number: Decimal, places: int = 6) -> str:
+    quantum = Decimal(1).scaleb(-places)
+    rounded = number.quantize(quantum)
+    text = format(rounded, "f")
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return text or "0"
+
+
+def result(value: Decimal, unit: str, *, validity: str = "nominal") -> dict[str, Any]:
+    return {"value": _text(value), "unit": unit, "data_class": "calculado", "validity": validity}
+
+
+def _calc(calc_id: str, value: Decimal, unit: str, inputs: dict[str, str], *, validity: str = "nominal") -> dict[str, Any]:
+    return {
+        "calc_id": calc_id,
+        "formula_ref": f"{FORMULA_PREFIX}/{calc_id}@1",
+        "inputs": inputs,
+        "value": _text(value),
+        "unit": unit,
+        "data_class": "calculado",
+        "validity": validity,
+    }
+
+
+def validate_sizing(document: dict[str, Any], *, project: dict[str, Any] | None = None, validate_integrity: bool = True) -> None:
+    if not isinstance(document, dict) or document.get("schema_version") != SCHEMA_SIZING:
+        _error("SIZING_SCHEMA_UNSUPPORTED", "Contrato de dimensionamiento no admitido", "/schema_version")
+    if validate_integrity:
+        for key in ("record_id", "revision", "status", "created_by", "created_at", "provenance"):
+            if key not in document:
+                _error("SIZING_SCHEMA_INVALID", f"Campo requerido: {key}", f"/{key}")
+        if not verify_document(document):
+            _error("SIZING_INTEGRITY_MISMATCH", "El hash del estudio no coincide", "/content_hash")
+    study = document.get("study")
+    if not isinstance(study, dict):
+        _error("SIZING_SCHEMA_INVALID", "Bloque study requerido", "/study")
+    if study.get("study_id") != document.get("record_id"):
+        _error("SIZING_SCHEMA_INVALID", "study_id debe coincidir con record_id", "/study/study_id")
+    for key in ("project_id", "installation_id", "asset_id", "purpose", "status"):
+        if not isinstance(study.get(key), str) or not study.get(key):
+            _error("SIZING_SCHEMA_INVALID", f"study.{key} requerido", f"/study/{key}")
+    if study.get("method_version") != METHOD_VERSION:
+        _error("SIZING_METHOD_UNSUPPORTED", "Versión de método no admitida", "/study/method_version")
+    if project is not None:
+        if study["project_id"] != project.get("record_id"):
+            _error("SIZING_PROJECT_MISMATCH", "El estudio no pertenece al proyecto", "/study/project_id")
+        installation_ids = {item["installation_id"] for item in project.get("installations", [])}
+        asset_ids = {item["asset_id"] for item in project.get("assets", [])}
+        if study["installation_id"] not in installation_ids:
+            _error("SIZING_REFERENCE_MISSING", "Instalación inexistente en el proyecto", "/study/installation_id")
+        if study["asset_id"] not in asset_ids:
+            _error("SIZING_REFERENCE_MISSING", "Equipo inexistente en el proyecto", "/study/asset_id")
+    inputs = document.get("inputs")
+    if not isinstance(inputs, dict):
+        _error("SIZING_SCHEMA_INVALID", "Bloque inputs requerido", "/inputs")
+    for key, (unit, _kind) in REQUIRED_INPUTS.items():
+        obj = _nested(inputs, key)
+        _value_object(obj, f"/inputs/{key.replace('.', '/')}")
+        if obj.get("unit") != unit:
+            _error("SIZING_UNIT_INVALID", f"Unidad esperada {unit}", f"/inputs/{key.replace('.', '/')}/unit")
+    ratio = _value_object(_nested(inputs, "transmission.ratio"), "/inputs/transmission/ratio")
+    if ratio <= 0:
+        _error("SIZING_VALUE_INVALID", "La relación de transmisión debe ser positiva", "/inputs/transmission/ratio")
+    efficiency = _value_object(_nested(inputs, "transmission.efficiency"), "/inputs/transmission/efficiency")
+    if not Decimal(0) < efficiency <= Decimal(1):
+        _error("SIZING_VALUE_INVALID", "Eficiencia fuera de (0,1]", "/inputs/transmission/efficiency")
+    acceleration_time = _value_object(_nested(inputs, "motion.acceleration_time_s"), "/inputs/motion/acceleration_time_s")
+    if acceleration_time <= 0:
+        _error("SIZING_VALUE_INVALID", "Tiempo de aceleración positivo requerido", "/inputs/motion/acceleration_time_s")
+
+    cycle = inputs.get("cycle")
+    if not isinstance(cycle, dict) or not isinstance(cycle.get("segments"), list) or not cycle["segments"]:
+        _error("SIZING_SCHEMA_INVALID", "Ciclo de trabajo requerido", "/inputs/cycle/segments")
+    durations: list[Decimal] = []
+    for index, segment in enumerate(cycle["segments"]):
+        duration = _value_object(segment.get("duration_s"), f"/inputs/cycle/segments/{index}/duration_s")
+        if duration <= 0:
+            _error("SIZING_VALUE_INVALID", "Duración positiva requerida", f"/inputs/cycle/segments/{index}/duration_s")
+        durations.append(duration)
+        _value_object(segment.get("speed_rad_s"), f"/inputs/cycle/segments/{index}/speed_rad_s")
+        _value_object(segment.get("torque_nm"), f"/inputs/cycle/segments/{index}/torque_nm")
+    if sum(durations) <= 0:
+        _error("SIZING_VALUE_INVALID", "Ciclo vacío", "/inputs/cycle/segments")
+
+    braking = inputs.get("braking")
+    if isinstance(braking, dict) and "torque_nm" in braking:
+        torque = _value_object(braking["torque_nm"], "/inputs/braking/torque_nm")
+        if torque <= 0:
+            _error("SIZING_VALUE_INVALID", "Par de frenado positivo requerido", "/inputs/braking/torque_nm")
+
+    selection = document.get("selection")
+    if isinstance(selection, dict) and selection.get("components"):
+        for index, component in enumerate(selection["components"]):
+            ref = component.get("catalog_ref", {})
+            if not ref.get("id") or ref.get("id") not in B22_CATALOG["components"]:
+                _error("SIZING_CATALOG_MISSING", "Componente B22 inexistente", f"/selection/components/{index}/catalog_ref")
+
+
+def _motor_torque(load_torque: Decimal, ratio: Decimal, efficiency: Decimal) -> Decimal:
+    return load_torque / (ratio * efficiency)
+
+
+def _calculate(inputs: dict[str, Any]) -> dict[str, Any]:
+    static = _value_object(inputs["load"]["static_torque_nm"], "/inputs/load/static_torque_nm")
+    friction = _value_object(inputs["load"]["friction_torque_nm"], "/inputs/load/friction_torque_nm")
+    load_inertia = _value_object(inputs["load"]["inertia_kg_m2"], "/inputs/load/inertia_kg_m2")
+    motor_inertia = _value_object(inputs["load"]["motor_inertia_kg_m2"], "/inputs/load/motor_inertia_kg_m2")
+    ratio = _value_object(inputs["transmission"]["ratio"], "/inputs/transmission/ratio")
+    efficiency = _value_object(inputs["transmission"]["efficiency"], "/inputs/transmission/efficiency")
+    initial = _value_object(inputs["motion"]["initial_speed_rad_s"], "/inputs/motion/initial_speed_rad_s")
+    final = _value_object(inputs["motion"]["final_speed_rad_s"], "/inputs/motion/final_speed_rad_s")
+    acceleration_time = _value_object(inputs["motion"]["acceleration_time_s"], "/inputs/motion/acceleration_time_s")
+
+    inertia_reflected = motor_inertia + load_inertia / (ratio * ratio)
+    acceleration_motor = (final - initial) * ratio / acceleration_time
+    torque_acceleration = inertia_reflected * acceleration_motor
+    load_motor = _motor_torque(static + friction, ratio, efficiency)
+    torque_total = torque_acceleration + load_motor
+    motor_speed = final * ratio
+    power = torque_total * motor_speed
+    mechanical_power = (static + friction) * final
+    transmission_loss = mechanical_power * (Decimal(1) - efficiency)
+
+    calculations = [
+        _calc("inertia_reflected", inertia_reflected, "kg*m2", {"motor_inertia": _text(motor_inertia), "load_inertia": _text(load_inertia), "ratio": _text(ratio)}),
+        _calc("acceleration", acceleration_motor, "rad/s2", {"delta_speed": _text(final - initial), "ratio": _text(ratio), "time": _text(acceleration_time)}),
+        _calc("torque_acceleration", torque_acceleration, "N*m", {"inertia_reflected": _text(inertia_reflected), "acceleration": _text(acceleration_motor)}),
+        _calc("torque_load", load_motor, "N*m", {"static_and_friction": _text(static + friction), "ratio": _text(ratio), "efficiency": _text(efficiency)}),
+        _calc("torque_total", torque_total, "N*m", {"acceleration": _text(torque_acceleration), "load": _text(load_motor)}),
+        _calc("power_required", power, "W", {"torque": _text(torque_total), "speed": _text(motor_speed)}),
+        _calc("transmission_loss", transmission_loss, "W", {"mechanical_power": _text(mechanical_power), "efficiency": _text(efficiency)}),
+    ]
+
+    segments = inputs["cycle"]["segments"]
+    weighted = Decimal(0)
+    total_time = Decimal(0)
+    weighted_speed = Decimal(0)
+    for segment in segments:
+        duration = _value_object(segment["duration_s"], "/inputs/cycle/segments/duration_s")
+        speed = _value_object(segment["speed_rad_s"], "/inputs/cycle/segments/speed_rad_s")
+        torque = _value_object(segment["torque_nm"], "/inputs/cycle/segments/torque_nm")
+        motor_segment_torque = _motor_torque(torque, ratio, efficiency)
+        weighted += motor_segment_torque * motor_segment_torque * duration
+        weighted_speed += speed * ratio * duration
+        total_time += duration
+    rms_torque = (weighted / total_time).sqrt()
+    average_speed = weighted_speed / total_time
+    cycle_time = total_time
+    calculations.append(_calc("rms_torque", rms_torque, "N*m", {"segments": str(len(segments)), "duration": _text(total_time)}))
+    calculations.append(_calc("average_speed", average_speed, "rad/s", {"segments": str(len(segments))}))
+
+    braking_energy = Decimal(0)
+    braking_time = Decimal(0)
+    braking = inputs.get("braking")
+    if isinstance(braking, dict) and "torque_nm" in braking:
+        brake_torque = _value_object(braking["torque_nm"], "/inputs/braking/torque_nm")
+        speed_high = _value_object(braking.get("initial_speed_rad_s", inputs["motion"]["final_speed_rad_s"]), "/inputs/braking/initial_speed_rad_s") * ratio
+        speed_low = _value_object(braking.get("final_speed_rad_s", inputs["motion"]["initial_speed_rad_s"]), "/inputs/braking/final_speed_rad_s") * ratio
+        if speed_high > speed_low:
+            braking_energy = Decimal("0.5") * inertia_reflected * (speed_high * speed_high - speed_low * speed_low)
+            braking_time = inertia_reflected * (speed_high - speed_low) / brake_torque
+        calculations.append(_calc("braking_energy", braking_energy, "J", {"inertia_reflected": _text(inertia_reflected), "speed_high": _text(speed_high), "speed_low": _text(speed_low)}))
+        calculations.append(_calc("braking_time", braking_time, "s", {"delta_speed": _text(speed_high - speed_low), "torque": _text(brake_torque)}))
+
+    thermal = inputs.get("thermal")
+    thermal_rise = Decimal(0)
+    loss_power = Decimal(0)
+    if isinstance(thermal, dict):
+        resistance = _value_object(thermal.get("resistance_k_per_w"), "/inputs/thermal/resistance_k_per_w")
+        time_constant = _value_object(thermal.get("time_constant_s"), "/inputs/thermal/time_constant_s")
+        motor_efficiency = _value_object(thermal.get("motor_efficiency"), "/inputs/thermal/motor_efficiency")
+        if not Decimal(0) < motor_efficiency <= Decimal(1):
+            _error("SIZING_VALUE_INVALID", "Eficiencia del motor fuera de (0,1]", "/inputs/thermal/motor_efficiency")
+        if time_constant <= 0:
+            _error("SIZING_VALUE_INVALID", "Constante térmica positiva requerida", "/inputs/thermal/time_constant_s")
+        loss_power = rms_torque * average_speed * (Decimal(1) - motor_efficiency)
+        steady = loss_power * resistance
+        exponent = -float(cycle_time / time_constant)
+        thermal_rise = steady * Decimal(str(1.0 - math.exp(exponent)))
+        calculations.append(_calc("loss_power", loss_power, "W", {"rms_torque": _text(rms_torque), "average_speed": _text(average_speed), "efficiency": _text(motor_efficiency)}))
+        calculations.append(_calc("thermal_rise", thermal_rise, "K", {"loss_power": _text(loss_power), "resistance": _text(resistance), "time_constant": _text(time_constant), "cycle_time": _text(cycle_time)}))
+
+    validity = "nominal"
+    warnings: list[str] = []
+    limits = inputs.get("limits", {})
+    if isinstance(limits, dict) and limits:
+        checks = [
+            ("max_speed_rad_s", motor_speed, "rad/s"),
+            ("max_torque_nm", abs(torque_total), "N*m"),
+            ("max_power_w", abs(power), "W"),
+        ]
+        for key, observed, unit in checks:
+            if key in limits:
+                limit = _value_object(limits[key], f"/inputs/limits/{key}")
+                if observed > limit:
+                    validity = "fuera_de_dominio"
+                    warnings.append(f"{key}: {_text(observed)} > {_text(limit)} {unit}")
+        ambient = inputs.get("environment", {}).get("ambient_temperature_c")
+        if isinstance(ambient, dict) and "max_ambient_temperature_c" in limits:
+            observed = _value_object(ambient, "/inputs/environment/ambient_temperature_c")
+            limit = _value_object(limits["max_ambient_temperature_c"], "/inputs/limits/max_ambient_temperature_c")
+            if observed > limit:
+                validity = "fuera_de_dominio"
+                warnings.append("Temperatura ambiente fuera de dominio")
+
+    results = {
+        "required_torque_nm": result(torque_total, "N*m", validity=validity),
+        "required_power_w": result(power, "W", validity=validity),
+        "rms_torque_nm": result(rms_torque, "N*m", validity=validity),
+        "reflected_inertia_kg_m2": result(inertia_reflected, "kg*m2"),
+        "braking_energy_j": result(braking_energy, "J", validity=validity),
+        "braking_time_s": result(braking_time, "s", validity=validity),
+        "thermal_rise_k": result(thermal_rise, "K", validity=validity),
+        "max_speed_rad_s": result(abs(motor_speed), "rad/s", validity=validity),
+    }
+    return {
+        "calculations": calculations,
+        "results": results,
+        "validity": {"domain": validity, "limits": list(limits), "warnings": warnings},
+        "internals": {
+            "torque_total": torque_total, "power": power, "rms_torque": rms_torque,
+            "motor_speed": abs(motor_speed), "inertia_reflected": inertia_reflected,
+        },
+    }
+
+
+def _selection(inputs: dict[str, Any], computed: dict[str, Any], *, voltage: Decimal | None = None) -> dict[str, Any]:
+    if computed["validity"]["domain"] == "fuera_de_dominio":
+        return {"status": "no_cumple", "components": [], "alternatives": [], "reason": "resultado fuera de dominio"}
+    motor = B22_CATALOG["components"]["b22-motor-dc-gr63x55"]
+    drive = B22_CATALOG["components"]["b22-drive-vnh5019"]
+    required_torque = computed["internals"]["torque_total"]
+    rms_torque = computed["internals"]["rms_torque"]
+    required_speed = computed["internals"]["motor_speed"]
+    rated_torque = Decimal(motor["rated_torque_nm"])
+    rated_speed = Decimal(motor["rated_speed_rpm"]) * Decimal("0.10471975511965977")
+    rated_power = rated_torque * rated_speed
+    required_power = computed["internals"]["power"]
+    checks = [
+        {"check_id": "torque_margin", "required": _text(required_torque), "offered": _text(rated_torque), "unit": "N*m", "margin": _text(rated_torque / required_torque if required_torque > 0 else Decimal("999")), "verdict": "cumple" if rated_torque >= required_torque else "no_cumple"},
+        {"check_id": "rms_torque_margin", "required": _text(rms_torque), "offered": _text(rated_torque), "unit": "N*m", "margin": _text(rated_torque / rms_torque if rms_torque > 0 else Decimal("999")), "verdict": "cumple" if rated_torque >= rms_torque else "no_cumple"},
+        {"check_id": "speed_margin", "required": _text(required_speed), "offered": _text(rated_speed), "unit": "rad/s", "margin": _text(rated_speed / required_speed if required_speed > 0 else Decimal("999")), "verdict": "cumple" if rated_speed >= required_speed else "no_cumple"},
+        {"check_id": "power_margin", "required": _text(required_power), "offered": _text(rated_power), "unit": "W", "margin": _text(rated_power / required_power if required_power > 0 else Decimal("999")), "verdict": "cumple" if rated_power >= required_power else "no_cumple"},
+    ]
+    if voltage is not None:
+        checks.append({"check_id": "voltage", "required": _text(voltage), "offered": motor["rated_voltage_v"], "unit": "V", "margin": _text(Decimal(motor["rated_voltage_v"]) / voltage if voltage else Decimal("999")), "verdict": "cumple" if voltage <= Decimal(motor["rated_voltage_v"]) else "no_cumple"})
+    status = "propuesta" if all(item["verdict"] == "cumple" for item in checks) else "no_cumple"
+    component = {
+        "role": "motor",
+        "catalog_ref": {"kind": "catalog_component", "id": "b22-motor-dc-gr63x55", "revision": "3"},
+        "checks": checks,
+        "selection_class": "seleccionado",
+        "limitations": ["Propuesta calculada; no es compra, certificación ni validación física."],
+    }
+    drive_check = {
+        "role": "drive",
+        "catalog_ref": {"kind": "catalog_component", "id": "b22-drive-vnh5019", "revision": "3"},
+        "checks": [{"check_id": "operating_voltage", "required": _text(voltage) if voltage is not None else "24", "offered": drive["operating_voltage_v"], "unit": "V", "margin": "1", "verdict": "cumple" if voltage is None or voltage <= Decimal(drive["operating_voltage_v"]) else "no_cumple"}],
+        "selection_class": "seleccionado",
+        "limitations": [],
+    }
+    return {
+        "status": status,
+        "components": [component, drive_check],
+        "alternatives": [],
+        "approved_by": None,
+        "source": B22_CATALOG["source"],
+        "note": "La selección es una propuesta calculada sujeta a revisión.",
+    }
+
+
+def calculate(inputs: dict[str, Any], *, include_selection: bool = True) -> dict[str, Any]:
+    computed = _calculate(inputs)
+    selection: dict[str, Any] = {}
+    if include_selection:
+        supply = inputs.get("supply", {})
+        voltage = None
+        if isinstance(supply.get("voltage_v"), dict):
+            voltage = _value_object(supply["voltage_v"], "/inputs/supply/voltage_v")
+        selection = _selection(inputs, computed, voltage=voltage)
+    return {
+        "inputs": copy.deepcopy(inputs),
+        "calculations": computed["calculations"],
+        "results": computed["results"],
+        "selection": selection,
+        "validity": computed["validity"],
+    }
+
+
+def sensitivity(inputs: dict[str, Any], *, relative_step: str = "0.01") -> dict[str, Any]:
+    """First-order local sensitivity and declared-uncertainty propagation."""
+    step = Decimal(relative_step)
+    base = _calculate(inputs)
+    base_results = base["internals"]
+    targets = {
+        "load.static_torque_nm": ("required_torque_nm", "torque_total"),
+        "load.inertia_kg_m2": ("required_torque_nm", "torque_total"),
+        "transmission.ratio": ("required_torque_nm", "torque_total"),
+        "transmission.efficiency": ("required_power_w", "power"),
+        "motion.acceleration_time_s": ("required_torque_nm", "torque_total"),
+    }
+    rows: list[dict[str, Any]] = []
+    uncertainty_squares: dict[str, Decimal] = {key: Decimal(0) for key in ("required_torque_nm", "required_power_w")}
+    for path, (output_key, internal_key) in targets.items():
+        group, field = path.split(".")
+        original = _value_object(inputs[group][field], f"/inputs/{group}/{field}")
+        delta = abs(original * step)
+        if delta == 0:
+            delta = step
+        perturbed = copy.deepcopy(inputs)
+        perturbed[group][field]["value"] = _text(original + delta)
+        high = _calculate(perturbed)["internals"]
+        perturbed[group][field]["value"] = _text(original - delta)
+        low = _calculate(perturbed)["internals"]
+        derivative = (high[internal_key] - low[internal_key]) / (Decimal(2) * delta)
+        rows.append({
+            "input": path,
+            "output": output_key,
+            "step": _text(delta),
+            "derivative": _text(derivative),
+            "relative": _text(derivative * original / base_results[internal_key]) if base_results[internal_key] != 0 else None,
+        })
+        uncertainty = (inputs[group][field].get("uncertainty") or {}).get("value")
+        if uncertainty is not None:
+            try:
+                u = Decimal(str(uncertainty))
+            except InvalidOperation:
+                u = Decimal(0)
+            uncertainty_squares[output_key] += (derivative * u) ** 2
+    combined = {key: _text(value.sqrt()) for key, value in uncertainty_squares.items()}
+    return {"base": {key: _text(value) for key, value in base_results.items()}, "sensitivity": rows, "combined_uncertainty": combined}
+
+
+def new_sizing_document(
+    *, study: dict[str, Any], inputs: dict[str, Any], actor: str, record_id: str | None = None,
+    status: str = "borrador", apply_selection: bool = True,
+) -> dict[str, Any]:
+    study_id = record_id or study.get("study_id") or f"siz-{study.get('project_id', 'project')}"
+    computed = calculate(inputs, include_selection=apply_selection)
+    document = {
+        "schema_version": SCHEMA_SIZING,
+        "record_id": study_id,
+        "revision": 1,
+        "content_hash": "",
+        "previous_revision": None,
+        "status": status,
+        "created_at": now_iso(),
+        "created_by": actor,
+        "approved_by": None,
+        "approved_at": None,
+        "study": {**study, "study_id": study_id, "method_version": METHOD_VERSION, "status": status},
+        "inputs": computed["inputs"],
+        "assumptions": study.get("assumptions", []),
+        "calculations": computed["calculations"],
+        "results": computed["results"],
+        "selection": computed["selection"],
+        "validity": computed["validity"],
+        "evidence": [],
+        "provenance": {"origin": "humano", "tool": None, "source_refs": []},
+        "integrity": {"algorithm": "SHA-256", "digest": ""},
+    }
+    return seal_document(document)
+
+
+def recompute(document: dict[str, Any]) -> dict[str, Any]:
+    computed = calculate(document["inputs"])
+    updated = copy.deepcopy(document)
+    updated["calculations"] = computed["calculations"]
+    updated["results"] = computed["results"]
+    updated["selection"] = computed["selection"]
+    updated["validity"] = computed["validity"]
+    updated["integrity"] = {"algorithm": "SHA-256", "digest": ""}
+    return seal_document(updated)

@@ -183,6 +183,16 @@ class EngineeringRollbackRequest(BaseModel):
     target_revision: int = Field(ge=1)
 
 
+class EngineeringSizingRequest(BaseModel):
+    study: dict[str, Any]
+    inputs: dict[str, Any]
+
+
+class EngineeringSizingSaveRequest(BaseModel):
+    document: dict[str, Any]
+    expected_revision: int = Field(ge=1)
+
+
 class EngineeringCloneRequest(BaseModel):
     project_id: str
     code: str
@@ -782,6 +792,74 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
             raise HTTPException(status_code=503, detail={"code": "SPATIAL_UNAVAILABLE", "message": str(error)}) from error
 
     # ---- Fase IX: ingeniería de proyectos (B41) -------------------------
+    # ---- B42: dimensionamiento ------------------------------------------
+    @app.post("/api/v1/engineering/sizing/preview")
+    def engineering_sizing_preview(
+        payload: EngineeringSizingRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.preview_sizing(
+            payload.study, payload.inputs, actor=session["username"], role=session["role"]
+        )
+
+    @app.get("/api/v1/engineering/sizing")
+    def engineering_sizing_list(
+        request: Request,
+        project_id: str | None = Query(default=None),
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> list[dict[str, Any]]:
+        return current_service(request).engineering.list_sizing(role=session["role"], project_id=project_id)
+
+    @app.post("/api/v1/engineering/sizing", status_code=201)
+    def engineering_sizing_create(
+        payload: EngineeringSizingRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.create_sizing(
+            payload.study, payload.inputs, actor=session["username"], role=session["role"]
+        )
+
+    @app.get("/api/v1/engineering/sizing/{sizing_id}")
+    def engineering_sizing_get(
+        sizing_id: str,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.get_sizing(sizing_id, role=session["role"])
+
+    @app.put("/api/v1/engineering/sizing/{sizing_id}")
+    def engineering_sizing_save(
+        sizing_id: str,
+        payload: EngineeringSizingSaveRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.save_sizing(
+            sizing_id, payload.document, expected_revision=payload.expected_revision,
+            actor=session["username"], role=session["role"],
+        )
+
+    @app.post("/api/v1/engineering/sizing/{sizing_id}/status")
+    def engineering_sizing_status(
+        sizing_id: str,
+        payload: EngineeringStatusRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.sizing_status(
+            sizing_id, payload.status, actor=session["username"], role=session["role"]
+        )
+
+    @app.post("/api/v1/engineering/sizing/{sizing_id}/sensitivity")
+    def engineering_sizing_sensitivity(
+        sizing_id: str,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.sizing_sensitivity(sizing_id, role=session["role"])
+
     @app.get("/api/v1/engineering/audit")
     def engineering_audit_all(
         request: Request,

@@ -1,0 +1,139 @@
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from engineering_store import InMemoryEngineeringStore
+from main import create_app
+from security import access_log, session_store, user_directory
+from service import RuntimeService
+from test_engineering_projects import headers, login, project_document, references
+
+
+def val(value: str, unit: str, source: str = "test:declared", **extra) -> dict:
+    return {"value": value, "unit": unit, "data_class": "declarado", "source_ref": source, "validity": "nominal", **extra}
+
+
+def inputs() -> dict:
+    return {
+        "load": {
+            "static_torque_nm": val("0.1", "N*m"),
+            "friction_torque_nm": val("0.01", "N*m"),
+            "inertia_kg_m2": val("0.001", "kg*m2"),
+            "motor_inertia_kg_m2": val("0.00001", "kg*m2"),
+        },
+        "transmission": {"ratio": val("2", "1"), "efficiency": val("0.9", "1")},
+        "motion": {
+            "initial_speed_rad_s": val("0", "rad/s"),
+            "final_speed_rad_s": val("100", "rad/s"),
+            "acceleration_time_s": val("0.5", "s"),
+        },
+        "cycle": {"segments": [
+            {"duration_s": val("1", "s"), "speed_rad_s": val("50", "rad/s"), "torque_nm": val("0.1", "N*m")},
+            {"duration_s": val("2", "s"), "speed_rad_s": val("100", "rad/s"), "torque_nm": val("0.12", "N*m")},
+        ]},
+        "braking": {
+            "torque_nm": val("0.2", "N*m"),
+            "initial_speed_rad_s": val("100", "rad/s"),
+            "final_speed_rad_s": val("0", "rad/s"),
+        },
+        "thermal": {
+            "resistance_k_per_w": val("2", "K/W"),
+            "time_constant_s": val("60", "s"),
+            "motor_efficiency": val("0.8", "1"),
+        },
+        "environment": {"ambient_temperature_c": val("30", "C"), "altitude_m": val("2600", "m"), "cooling": val("natural", "1")},
+        "supply": {"voltage_v": val("24", "V")},
+        "limits": {
+            "max_speed_rad_s": val("300", "rad/s"),
+            "max_torque_nm": val("0.25", "N*m"),
+            "max_power_w": val("100", "W"),
+            "max_ambient_temperature_c": val("40", "C"),
+        },
+    }
+
+
+def study() -> dict:
+    return {
+        "study_id": "siz-001", "project_id": "prj-line-1", "installation_id": "inst-01",
+        "asset_id": "asset-0000", "axis_id": "axis-0000", "purpose": "seleccion_motor",
+        "method_version": "controlcore.sizing.method/1", "status": "borrador",
+    }
+
+
+@pytest.fixture()
+def app():
+    user_directory.reset(); session_store.clear(); access_log.clear()
+    service = RuntimeService(autostep=False)
+    service.engineering.store = InMemoryEngineeringStore()
+    service.engineering.persistent = False
+    service.engineering.runtime = None
+    return create_app(service)
+
+
+@pytest.fixture()
+def client(app):
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def seed_project(client):
+    technician = login(client, "technician")
+    created = client.post("/api/v1/engineering/projects", json={"document": project_document(), "references": references()}, headers=headers(technician))
+    assert created.status_code == 201, created.text
+    return technician
+
+
+def test_sizing_calculation_reference_and_selection(client):
+    technician = seed_project(client)
+    preview = client.post("/api/v1/engineering/sizing/preview", json={"study": study(), "inputs": inputs()}, headers=headers(technician))
+    assert preview.status_code == 200, preview.text
+    document = preview.json()["document"]
+    results = document["results"]
+    assert abs(float(results["required_torque_nm"]["value"]) - 0.165111) < 1e-4
+    assert abs(float(results["required_power_w"]["value"]) - 33.0222) < 1e-2
+    assert abs(float(results["reflected_inertia_kg_m2"]["value"]) - 0.00026) < 1e-9
+    assert results["braking_energy_j"]["unit"] == "J"
+    assert document["selection"]["status"] == "propuesta"
+    assert document["validity"]["domain"] == "nominal"
+
+    created = client.post("/api/v1/engineering/sizing", json={"study": study(), "inputs": inputs()}, headers=headers(technician))
+    assert created.status_code == 201, created.text
+    assert created.json()["record_id"] == "siz-001"
+    duplicate = client.post("/api/v1/engineering/sizing", json={"study": study(), "inputs": inputs()}, headers=headers(technician))
+    assert duplicate.status_code == 409
+
+
+def test_sizing_rejects_missing_units_and_out_of_domain_selection(client):
+    technician = seed_project(client)
+    bad = inputs()
+    bad["load"]["static_torque_nm"]["unit"] = ""
+    rejected = client.post("/api/v1/engineering/sizing/preview", json={"study": study(), "inputs": bad}, headers=headers(technician))
+    assert rejected.status_code == 422
+    assert rejected.json()["error"]["code"] == "SIZING_UNIT_MISSING"
+
+    oversized = inputs()
+    oversized["load"]["static_torque_nm"]["value"] = "1.0"
+    preview = client.post("/api/v1/engineering/sizing/preview", json={"study": study(), "inputs": oversized}, headers=headers(technician))
+    assert preview.status_code == 200, preview.text
+    document = preview.json()["document"]
+    assert document["results"]["required_torque_nm"]["validity"] == "fuera_de_dominio"
+    assert document["selection"]["status"] == "no_cumple"
+
+
+def test_sizing_approval_and_sensitivity(client):
+    technician = seed_project(client)
+    admin = login(client, "admin")
+    created = client.post("/api/v1/engineering/sizing", json={"study": study(), "inputs": inputs()}, headers=headers(technician))
+    assert created.status_code == 201
+    revision = created.json()["revision"]
+    assert client.post("/api/v1/engineering/sizing/siz-001/status", json={"status": "en_revision"}, headers=headers(technician)).status_code == 200
+    approved = client.post("/api/v1/engineering/sizing/siz-001/status", json={"status": "aprobado"}, headers=headers(admin))
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["document"]["approved_by"] == "admin"
+    denied = client.post("/api/v1/engineering/sizing/siz-001/status", json={"status": "archivado"}, headers=headers(technician))
+    assert denied.status_code == 403
+    sensitivity = client.post("/api/v1/engineering/sizing/siz-001/sensitivity", headers=headers(technician))
+    assert sensitivity.status_code == 200, sensitivity.text
+    assert sensitivity.json()["sensitivity"]
+    assert "required_torque_nm" in sensitivity.json()["combined_uncertainty"]

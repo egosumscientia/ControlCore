@@ -25,6 +25,13 @@ from engineering_contract import (
     validate_project,
 )
 from engineering_store import InMemoryEngineeringStore, PostgresEngineeringStore
+from sizing_engine import (
+    calculate as sizing_calculate,
+    new_sizing_document,
+    recompute as sizing_recompute,
+    sensitivity as sizing_sensitivity,
+    validate_sizing,
+)
 
 ROLE_CAPABILITIES: dict[str, frozenset[str]] = {
     "operator": frozenset({"project.read", "sequence.execute"}),
@@ -333,6 +340,97 @@ class EngineeringService:
             "gaps": gaps,
             "complete": not gaps and covered_count == len(requirements),
         }
+
+    # ---- B42: dimensionamiento -------------------------------------------
+    def _project_document(self, project_id: str) -> dict[str, Any]:
+        record = self.store.get("project", project_id)
+        if record is None:
+            raise EngineeringError("SIZING_PROJECT_MISMATCH", "Proyecto inexistente", status_code=404)
+        return record["payload"]
+
+    def preview_sizing(self, study: dict[str, Any], inputs: dict[str, Any], *, actor: str, role: str) -> dict[str, Any]:
+        self._authorize(role, "sizing.run")
+        project = self._project_document(study.get("project_id", ""))
+        document = new_sizing_document(study=study, inputs=inputs, actor=actor)
+        validate_sizing(document, project=project)
+        return self._artifact_view({"record_id": document["record_id"], "revision": 1, "digest": document["integrity"]["digest"], "content_hash": document["content_hash"], "status": document["status"], "actor": actor, "created_at": document["created_at"], "payload": document})
+
+    def create_sizing(self, study: dict[str, Any], inputs: dict[str, Any], *, actor: str, role: str) -> dict[str, Any]:
+        self._authorize(role, "sizing.run")
+        project = self._project_document(study.get("project_id", ""))
+        document = new_sizing_document(study=study, inputs=inputs, actor=actor)
+        validate_sizing(document, project=project)
+        if self.store.get("sizing", document["record_id"]) is not None:
+            raise EngineeringConflict("SIZING_REFERENCE_DUPLICATE", "El estudio ya existe")
+        record = self.store.create("sizing", document, actor)
+        return self._artifact_view(record)
+
+    def list_sizing(self, *, role: str, project_id: str | None = None) -> list[dict[str, Any]]:
+        self._authorize(role, "project.read")
+        return [self._artifact_view(record, include_payload=False) for record in self.store.list("sizing") if project_id is None or record["payload"].get("study", {}).get("project_id") == project_id]
+
+    def get_sizing(self, sizing_id: str, *, role: str) -> dict[str, Any]:
+        self._authorize(role, "project.read")
+        record = self.store.get("sizing", sizing_id)
+        if record is None:
+            raise EngineeringError("SIZING_REFERENCE_MISSING", "Estudio inexistente", status_code=404)
+        return self._artifact_view(record)
+
+    def save_sizing(self, sizing_id: str, document: dict[str, Any], *, expected_revision: int, actor: str, role: str) -> dict[str, Any]:
+        head = self.store.get("sizing", sizing_id)
+        if head is None:
+            raise EngineeringError("SIZING_REFERENCE_MISSING", "Estudio inexistente", status_code=404)
+        self._authorize(role, "sizing.run")
+        if head["status"] in {"aprobado", "archivado", "en_revision"}:
+            raise EngineeringConflict("PROJECT_IMMUTABLE", "El estudio está congelado o aprobado")
+        project = self._project_document(document.get("study", {}).get("project_id", ""))
+        updated = sizing_recompute({**document, "record_id": sizing_id})
+        updated["revision"] = expected_revision + 1
+        updated["previous_revision"] = expected_revision
+        updated["status"] = head["status"]
+        updated["study"]["status"] = head["status"]
+        updated["created_at"] = head["payload"].get("created_at", updated["created_at"])
+        updated["created_by"] = head["payload"].get("created_by", actor)
+        updated["approved_by"] = None
+        updated["approved_at"] = None
+        updated = seal_document(updated)
+        validate_sizing(updated, project=project)
+        record = self.store.save("sizing", updated, expected_revision, actor)
+        return self._artifact_view(record)
+
+    def sizing_status(self, sizing_id: str, target: str, *, actor: str, role: str) -> dict[str, Any]:
+        head = self.store.get("sizing", sizing_id)
+        if head is None:
+            raise EngineeringError("SIZING_REFERENCE_MISSING", "Estudio inexistente", status_code=404)
+        required = "sizing.approve" if target in {"aprobado", "archivado", "obsoleto"} else "sizing.run"
+        self._authorize(role, required)
+        updated = apply_status(head["payload"], target, actor)
+        updated["study"]["status"] = target
+        updated["integrity"] = {"algorithm": "SHA-256", "digest": ""}
+        updated = seal_document(updated)
+        record = self.store.status("sizing", sizing_id, updated, actor, f"status:{target}")
+        return self._artifact_view(record)
+
+    def sizing_sensitivity(self, sizing_id: str, *, role: str) -> dict[str, Any]:
+        record = self.store.get("sizing", sizing_id)
+        if record is None:
+            raise EngineeringError("SIZING_REFERENCE_MISSING", "Estudio inexistente", status_code=404)
+        self._authorize(role, "project.read")
+        return sizing_sensitivity(record["payload"]["inputs"])
+
+    def _artifact_view(self, record: dict[str, Any], *, include_payload: bool = True) -> dict[str, Any]:
+        view = {
+            "record_id": record["record_id"],
+            "revision": record["revision"],
+            "digest": record["digest"],
+            "content_hash": record.get("content_hash", ""),
+            "status": record["status"],
+            "actor": record["actor"],
+            "created_at": record["created_at"],
+        }
+        if include_payload:
+            view["document"] = record["payload"]
+        return view
 
     def _project_artifacts(self, project_id: str) -> list[dict[str, Any]]:
         result = []
