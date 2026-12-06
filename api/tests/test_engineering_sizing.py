@@ -205,3 +205,24 @@ def test_sensitivity_uncertainty_and_repeatability(client):
     second = canonical_json(calculate(uncertain))
     assert first == second
     assert created.json()["document"]["results"]["required_torque_nm"]["value"] == calculate(uncertain)["results"]["required_torque_nm"]["value"]
+
+
+def test_analytical_reference_within_zero_point_one_percent(client):
+    from decimal import Decimal
+    technician = seed_project(client)
+    preview = client.post("/api/v1/engineering/sizing/preview", json={"study": study(), "inputs": inputs()}, headers=headers(technician))
+    assert preview.status_code == 200, preview.text
+    results = preview.json()["document"]["results"]
+
+    j_ref = Decimal("0.00001") + Decimal("0.001") / (Decimal("2") ** 2)
+    alpha = (Decimal("100") - Decimal("0")) * Decimal("2") / Decimal("0.5")
+    torque = j_ref * alpha + (Decimal("0.1") + Decimal("0.01")) / (Decimal("2") * Decimal("0.9"))
+    power = torque * Decimal("200")
+    braking = Decimal("0.5") * j_ref * (Decimal("200") ** 2 - Decimal("0") ** 2)
+    rms = ((Decimal("0.1") / Decimal("1.8")) ** 2 + 2 * (Decimal("0.12") / Decimal("1.8")) ** 2).sqrt() / Decimal("3").sqrt()
+
+    for key, expected in (("required_torque_nm", torque), ("required_power_w", power),
+                          ("braking_energy_j", braking), ("rms_torque_nm", rms)):
+        observed = Decimal(results[key]["value"])
+        relative = abs(observed - expected) / abs(expected)
+        assert relative <= Decimal("0.001"), (key, observed, expected, relative)
