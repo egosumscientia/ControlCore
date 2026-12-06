@@ -222,6 +222,38 @@ class EngineeringApplicationSimulateRequest(BaseModel):
     motor_torque_nm: str | None = None
 
 
+class EngineeringIdentifyRequest(BaseModel):
+    samples: list[dict[str, Any]]
+    sample_period_s: str
+    seed: int | None = None
+
+
+class EngineeringTuningRequest(BaseModel):
+    study: dict[str, Any]
+    plant_model: dict[str, Any]
+    experiment: dict[str, Any]
+    algorithm: dict[str, Any]
+
+
+class EngineeringTuningSaveRequest(BaseModel):
+    document: dict[str, Any]
+    expected_revision: int = Field(ge=1)
+
+
+class EngineeringTuningCompareRequest(BaseModel):
+    left: str
+    right: str
+
+
+class EngineeringTuningApplyRequest(BaseModel):
+    authorization_id: str
+
+
+class EngineeringTuningRollbackRequest(BaseModel):
+    previous: dict[str, float]
+    authorization_id: str
+
+
 class EngineeringCloneRequest(BaseModel):
     project_id: str
     code: str
@@ -972,6 +1004,104 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         return current_service(request).engineering.simulate_application(
             application_id, steps=payload.steps, dt_s=payload.dt_s,
             motor_torque_nm=payload.motor_torque_nm, role=session["role"],
+        )
+
+    # ---- B44: sintonización ----------------------------------------------
+    @app.post("/api/v1/engineering/tuning/identify")
+    def engineering_tuning_identify(
+        payload: EngineeringIdentifyRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.identify_model(
+            payload.samples, sample_period_s=payload.sample_period_s, seed=payload.seed, role=session["role"]
+        )
+
+    @app.post("/api/v1/engineering/tuning/preview")
+    def engineering_tuning_preview(
+        payload: EngineeringTuningRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.preview_tuning(payload.model_dump(), actor=session["username"], role=session["role"])
+
+    @app.get("/api/v1/engineering/tuning")
+    def engineering_tuning_list(
+        request: Request,
+        project_id: str | None = Query(default=None),
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> list[dict[str, Any]]:
+        return current_service(request).engineering.list_tuning(role=session["role"], project_id=project_id)
+
+    @app.post("/api/v1/engineering/tuning", status_code=201)
+    def engineering_tuning_create(
+        payload: EngineeringTuningRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.create_tuning(payload.model_dump(), actor=session["username"], role=session["role"])
+
+    @app.get("/api/v1/engineering/tuning/{tuning_id}")
+    def engineering_tuning_get(
+        tuning_id: str,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.get_tuning(tuning_id, role=session["role"])
+
+    @app.put("/api/v1/engineering/tuning/{tuning_id}")
+    def engineering_tuning_save(
+        tuning_id: str,
+        payload: EngineeringTuningSaveRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.save_tuning(
+            tuning_id, payload.document, expected_revision=payload.expected_revision,
+            actor=session["username"], role=session["role"],
+        )
+
+    @app.post("/api/v1/engineering/tuning/{tuning_id}/status")
+    def engineering_tuning_status(
+        tuning_id: str,
+        payload: EngineeringStatusRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.tuning_status(
+            tuning_id, payload.status, actor=session["username"], role=session["role"]
+        )
+
+    @app.post("/api/v1/engineering/tuning/compare")
+    def engineering_tuning_compare(
+        payload: EngineeringTuningCompareRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.compare_tuning(payload.left, payload.right, role=session["role"])
+
+    @app.post("/api/v1/engineering/tuning/{tuning_id}/apply")
+    def engineering_tuning_apply(
+        tuning_id: str,
+        payload: EngineeringTuningApplyRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.apply_tuning(
+            tuning_id, authorization_id=payload.authorization_id,
+            actor=session["username"], role=session["role"],
+        )
+
+    @app.post("/api/v1/engineering/tuning/{tuning_id}/rollback")
+    def engineering_tuning_rollback(
+        tuning_id: str,
+        payload: EngineeringTuningRollbackRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.rollback_tuning(
+            tuning_id, payload.previous, authorization_id=payload.authorization_id,
+            actor=session["username"], role=session["role"],
         )
 
     @app.get("/api/v1/engineering/audit")

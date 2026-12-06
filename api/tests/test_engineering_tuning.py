@@ -1,0 +1,115 @@
+from __future__ import annotations
+
+import math
+
+import pytest
+from fastapi.testclient import TestClient
+
+from engineering_store import InMemoryEngineeringStore
+from main import create_app
+from security import access_log, session_store, user_directory
+from service import RuntimeService
+from test_engineering_projects import headers, login, project_document, references
+
+
+def val(value, unit, source="test:declared", data_class="declarado"):
+    return {"value": str(value), "unit": unit, "data_class": data_class, "source_ref": source, "validity": "nominal"}
+
+
+def synthetic_samples(gain=2.0, tau=0.5, dt=0.01, count=1000):
+    y = 0.0
+    samples = []
+    for index in range(count):
+        u = 0.0 if index < 50 else 1.0
+        samples.append({"input": f"{u:.6f}", "output": f"{y:.9f}"})
+        y += dt / tau * (gain * u - y)
+    return samples
+
+
+def plant(gain=2.0, tau=0.5):
+    return {
+        "model_ref": {"kind": "identified", "id": "model-001", "revision": "1"},
+        "structure": "first_order", "order": 1,
+        "parameters": {"gain": val(gain, "1", "samples"), "tau_s": val(tau, "s", "samples")},
+        "source": "identificado",
+        "validity": {"domain": "nominal", "input_min": "0", "input_max": "1"},
+    }
+
+
+def experiment():
+    return {
+        "excitation": "step",
+        "amplitude": val(1.0, "1"),
+        "duration_s": "5", "sample_period_s": "0.01", "seed": 12345,
+        "safety_limits": {"max_speed_rad_s": val(100, "rad/s"), "max_current_a": val(10, "A"), "max_temperature_c": val(80, "C")},
+    }
+
+
+def algorithm():
+    return {
+        "name": "optimization", "version": "1", "objective": "tracking",
+        "constraints": {"kp_max": "100", "ki_max": "100", "actuator_max": "10", "overshoot_max_pct": "20", "settling_max_s": "5"},
+        "convergence": {"tolerance": "0.001", "max_iterations": 100},
+    }
+
+
+def study(mode="virtual_bench"):
+    return {
+        "tuning_id": "tun-001", "project_id": "prj-line-1", "installation_id": "inst-01",
+        "asset_id": "asset-0000", "axis_id": "axis-0000", "mode": mode,
+        "controller": "pi_speed", "objective": "tracking", "method_version": "controlcore.tuning.method/1",
+        "status": "borrador", "configuration_id": "cfg-001",
+    }
+
+
+@pytest.fixture()
+def app():
+    user_directory.reset(); session_store.clear(); access_log.clear()
+    service = RuntimeService(autostep=False)
+    service.engineering.store = InMemoryEngineeringStore()
+    service.engineering.persistent = False
+    return create_app(service)
+
+
+@pytest.fixture()
+def client(app):
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def seed_project(client):
+    technician = login(client, "technician")
+    response = client.post("/api/v1/engineering/projects", json={"document": project_document(), "references": references()}, headers=headers(technician))
+    assert response.status_code == 201, response.text
+    return technician
+
+
+def test_identification_recovers_first_order_model(client):
+    technician = seed_project(client)
+    response = client.post(
+        "/api/v1/engineering/tuning/identify",
+        json={"samples": synthetic_samples(), "sample_period_s": "0.01", "seed": 12345},
+        headers=headers(technician),
+    )
+    assert response.status_code == 200, response.text
+    model = response.json()
+    assert model["structure"] == "first_order"
+    assert abs(float(model["parameters"]["gain"]["value"]) - 2.0) < 0.05
+    assert abs(float(model["parameters"]["tau_s"]["value"]) - 0.5) < 0.05
+    assert model["data_class"] == "estimado"
+    assert model["seed"] == 12345
+
+
+def test_tuning_rejects_production_mode_and_missing_safety_limits(client):
+    technician = seed_project(client)
+    payload = {"study": study("production"), "plant_model": plant(), "experiment": experiment(), "algorithm": algorithm()}
+    rejected = client.post("/api/v1/engineering/tuning/preview", json=payload, headers=headers(technician))
+    assert rejected.status_code == 422
+    assert rejected.json()["error"]["code"] == "TUNING_UNSAFE_MODE"
+
+    unsafe = experiment()
+    del unsafe["safety_limits"]
+    payload = {"study": study(), "plant_model": plant(), "experiment": unsafe, "algorithm": algorithm()}
+    rejected = client.post("/api/v1/engineering/tuning/preview", json=payload, headers=headers(technician))
+    assert rejected.status_code == 422
+    assert rejected.json()["error"]["code"] == "TUNING_UNSAFE_MODE"

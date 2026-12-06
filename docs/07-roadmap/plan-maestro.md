@@ -231,7 +231,7 @@ La Fase IX incorpora la ingeniería integral de máquinas y accionamientos: proy
 | B43.2 | Transportadores, bombas y ventiladores. | B43.1; B42.1 | Modelos, envolventes y pruebas. | **Completado técnicamente — pendiente de aceptación formal** |
 | B43.3 | Compresores, elevación y posicionamiento. | B43.1; B42.1 | Modelos, restricciones y pruebas. | **Completado técnicamente — pendiente de aceptación formal** |
 | B43.4 | Bobinado, multieje, integración y validación B43. | B43.1–B43.3; B14; B37 | Radio variable, coordinación, simulación y matriz. | **Completado técnicamente — pendiente de aceptación formal** |
-| B44.1 | Identificación de modelos. | B41; B42; B43; B13; B14 | Experimento, estimación, validación y límites. | No iniciado |
+| B44.1 | Identificación de modelos. | B41; B42; B43; B13; B14 | Experimento, estimación, validación y límites. | **Completado técnicamente — pendiente de aceptación formal** |
 | B44.2 | Ajuste determinista de controladores. | B44.1; B14; B15 | PI/PID, restricciones, convergencia y repetibilidad. | No iniciado |
 | B44.3 | Estabilidad, transitorios y perturbaciones. | B44.1; B44.2 | Márgenes, sobreimpulso, asentamiento y rechazo. | No iniciado |
 | B44.4 | Comparación, aplicación controlada y validación B44. | B44.1–B44.3; B17 | Comparación, propuesta B17, reversión y matriz. | No iniciado |

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import time
+from decimal import Decimal
 from typing import Any
 
 from engineering_contract import (
@@ -31,6 +32,12 @@ from application_engine import (
     recompute as application_recompute,
     simulate as application_simulate,
     validate_application,
+)
+from tuning_engine import (
+    identify as tuning_identify,
+    new_tuning_document,
+    recompute as tuning_recompute,
+    validate_tuning,
 )
 from sizing_engine import (
     calculate as sizing_calculate,
@@ -553,6 +560,152 @@ class EngineeringService:
             raise EngineeringError("APPLICATION_REFERENCE_MISSING", "Aplicación inexistente", status_code=404)
         self._authorize(role, "project.read")
         return application_simulate(record["payload"], steps=steps, dt_s=dt_s, motor_torque_nm=motor_torque_nm)
+
+    # ---- B44: sintonización ----------------------------------------------
+    def identify_model(self, samples: list[dict[str, Any]], *, sample_period_s: str, seed: int | None, role: str) -> dict[str, Any]:
+        self._authorize(role, "tuning.run")
+        return tuning_identify(samples, sample_period_s=sample_period_s, seed=seed)
+
+    def preview_tuning(self, payload: dict[str, Any], *, actor: str, role: str) -> dict[str, Any]:
+        self._authorize(role, "tuning.run")
+        study = payload.get("study", {})
+        project = self._project_document(study.get("project_id", ""))
+        document = new_tuning_document(
+            study=study, plant_model=payload.get("plant_model", {}), experiment=payload.get("experiment", {}),
+            algorithm=payload.get("algorithm", {}), controller=study.get("controller", "pi_speed"), actor=actor,
+        )
+        validate_tuning(document, project=project)
+        return self._artifact_view({"record_id": document["record_id"], "revision": 1, "digest": document["integrity"]["digest"], "content_hash": document["content_hash"], "status": document["status"], "actor": actor, "created_at": document["created_at"], "payload": document})
+
+    def create_tuning(self, payload: dict[str, Any], *, actor: str, role: str) -> dict[str, Any]:
+        self._authorize(role, "tuning.run")
+        study = payload.get("study", {})
+        project = self._project_document(study.get("project_id", ""))
+        document = new_tuning_document(
+            study=study, plant_model=payload.get("plant_model", {}), experiment=payload.get("experiment", {}),
+            algorithm=payload.get("algorithm", {}), controller=study.get("controller", "pi_speed"), actor=actor,
+        )
+        validate_tuning(document, project=project)
+        if self.store.get("tuning", document["record_id"]) is not None:
+            raise EngineeringConflict("TUNING_REFERENCE_DUPLICATE", "El estudio de sintonización ya existe")
+        return self._artifact_view(self.store.create("tuning", document, actor))
+
+    def list_tuning(self, *, role: str, project_id: str | None = None) -> list[dict[str, Any]]:
+        self._authorize(role, "project.read")
+        return [self._artifact_view(record, include_payload=False) for record in self.store.list("tuning") if project_id is None or record["payload"].get("study", {}).get("project_id") == project_id]
+
+    def get_tuning(self, tuning_id: str, *, role: str) -> dict[str, Any]:
+        self._authorize(role, "project.read")
+        record = self.store.get("tuning", tuning_id)
+        if record is None:
+            raise EngineeringError("TUNING_REFERENCE_MISSING", "Estudio de sintonización inexistente", status_code=404)
+        return self._artifact_view(record)
+
+    def save_tuning(self, tuning_id: str, document: dict[str, Any], *, expected_revision: int, actor: str, role: str) -> dict[str, Any]:
+        head = self.store.get("tuning", tuning_id)
+        if head is None:
+            raise EngineeringError("TUNING_REFERENCE_MISSING", "Estudio de sintonización inexistente", status_code=404)
+        self._authorize(role, "tuning.run")
+        if head["status"] in {"aprobado", "archivado", "en_revision"}:
+            raise EngineeringConflict("PROJECT_IMMUTABLE", "El estudio está congelado o aprobado")
+        project = self._project_document(document.get("study", {}).get("project_id", ""))
+        updated = tuning_recompute({**document, "record_id": tuning_id})
+        updated["revision"] = expected_revision + 1
+        updated["previous_revision"] = expected_revision
+        updated["status"] = head["status"]
+        updated["study"]["status"] = head["status"]
+        updated["created_at"] = head["payload"].get("created_at", updated["created_at"])
+        updated["created_by"] = head["payload"].get("created_by", actor)
+        updated["approved_by"] = None
+        updated["approved_at"] = None
+        updated = seal_document(updated)
+        validate_tuning(updated, project=project)
+        return self._artifact_view(self.store.save("tuning", updated, expected_revision, actor))
+
+    def tuning_status(self, tuning_id: str, target: str, *, actor: str, role: str) -> dict[str, Any]:
+        head = self.store.get("tuning", tuning_id)
+        if head is None:
+            raise EngineeringError("TUNING_REFERENCE_MISSING", "Estudio de sintonización inexistente", status_code=404)
+        required = "tuning.apply" if target in {"aprobado", "archivado", "obsoleto"} else "tuning.review"
+        self._authorize(role, required)
+        updated = apply_status(head["payload"], target, actor)
+        updated["study"]["status"] = target
+        updated["integrity"] = {"algorithm": "SHA-256", "digest": ""}
+        updated = seal_document(updated)
+        return self._artifact_view(self.store.status("tuning", tuning_id, updated, actor, f"status:{target}"))
+
+    def compare_tuning(self, left_id: str, right_id: str, *, role: str) -> dict[str, Any]:
+        self._authorize(role, "project.read")
+        left = self.store.get("tuning", left_id)
+        right = self.store.get("tuning", right_id)
+        if left is None or right is None:
+            raise EngineeringError("TUNING_REFERENCE_MISSING", "Estudio de sintonización inexistente", status_code=404)
+        left_result = left["payload"].get("results", {})
+        right_result = right["payload"].get("results", {})
+        return {
+            "left": {"tuning_id": left_id, "gains": left_result.get("gains"), "margins": left_result.get("margins"), "transient": left_result.get("transient")},
+            "right": {"tuning_id": right_id, "gains": right_result.get("gains"), "margins": right_result.get("margins"), "transient": right_result.get("transient")},
+            "same_conditions": left["payload"].get("plant_model") == right["payload"].get("plant_model") and left["payload"].get("experiment") == right["payload"].get("experiment"),
+        }
+
+    def apply_tuning(self, tuning_id: str, *, authorization_id: str, actor: str, role: str) -> dict[str, Any]:
+        record = self.store.get("tuning", tuning_id)
+        if record is None:
+            raise EngineeringError("TUNING_REFERENCE_MISSING", "Estudio de sintonización inexistente", status_code=404)
+        self._authorize(role, "tuning.apply")
+        if record["status"] != "aprobado":
+            raise EngineeringError("TUNING_APPLY_DENIED", "La sintonización debe estar aprobada", status_code=409)
+        if not authorization_id:
+            raise EngineeringError("TUNING_APPLY_DENIED", "Se requiere autorización B17", status_code=403)
+        document = record["payload"]
+        controller = document["study"]["controller"]
+        if controller not in {"pi_speed", "pid_speed"}:
+            raise EngineeringError("TUNING_APPLY_DENIED", "Controlador no aplicable por B17 en este alcance", status_code=409)
+        kd = Decimal(document["results"]["gains"]["kd"]["value"])
+        if kd != 0:
+            raise EngineeringError("TUNING_APPLY_DENIED", "B17 no admite kd en este alcance", status_code=409)
+        updates = {
+            "speed_kp": float(document["results"]["gains"]["kp"]["value"]),
+            "speed_ki": float(document["results"]["gains"]["ki"]["value"]),
+        }
+        if self.runtime is None:
+            raise EngineeringError("TUNING_APPLY_DENIED", "Runtime B17 no disponible", status_code=503)
+        previous = {}
+        for item in self.runtime.parameters().get("parameters", []):
+            if item.get("key") in updates:
+                previous[item["key"]] = float(item["value"])
+        role_level = {"operator": 1, "technician": 2, "admin": 3}.get(role, 1)
+        result = self.runtime.change_configuration(
+            updates, actor, role_level, "B44 tuning application", authorization_id, False,
+        )
+        accepted = bool(result.get("accepted"))
+        if not accepted:
+            raise EngineeringError("TUNING_APPLY_DENIED", f"B17 rechazó la aplicación: {result.get('rejection', '')}", status_code=409)
+        return {
+            "tuning_id": tuning_id,
+            "accepted": True,
+            "configuration_version": result.get("version"),
+            "configuration_hash": result.get("hash"),
+            "previous": previous,
+            "applied": updates,
+            "verification": {"status": "verificado", "method": "B17_response", "evidence_ref": f"b17:{result.get('version')}"},
+        }
+
+    def rollback_tuning(self, tuning_id: str, previous: dict[str, float], *, authorization_id: str, actor: str, role: str) -> dict[str, Any]:
+        self._authorize(role, "tuning.apply")
+        if not previous:
+            raise EngineeringError("TUNING_APPLY_DENIED", "No hay valores previos para revertir", status_code=409)
+        if not authorization_id:
+            raise EngineeringError("TUNING_APPLY_DENIED", "Se requiere autorización B17", status_code=403)
+        if self.runtime is None:
+            raise EngineeringError("TUNING_APPLY_DENIED", "Runtime B17 no disponible", status_code=503)
+        role_level = {"operator": 1, "technician": 2, "admin": 3}.get(role, 1)
+        result = self.runtime.change_configuration(
+            previous, actor, role_level, "B44 tuning rollback", authorization_id, False,
+        )
+        if not result.get("accepted"):
+            raise EngineeringError("TUNING_APPLY_DENIED", f"B17 rechazó la reversión: {result.get('rejection', '')}", status_code=409)
+        return {"tuning_id": tuning_id, "rolled_back": True, "configuration_version": result.get("version"), "configuration_hash": result.get("hash")}
 
     def _project_artifacts(self, project_id: str) -> list[dict[str, Any]]:
         result = []
