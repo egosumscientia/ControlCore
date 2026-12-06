@@ -1,0 +1,84 @@
+# Control multifamilia — B14-002
+
+**Versión:** 1.0 · **Estado:** Implementado y validado en simulación — 2026-12-06 · **Fase:** B14–B21 reabiertos (DEC-B21-002)  
+**Límites:** Parámetros reference-virtual. Sin datos de fabricante, hardware, PL/SIL, validación física ni aptitud industrial.
+
+## 1. Alcance
+
+Capa de control que cubre las siete familias de B7 y sus variantes, sobre la planta B6–B9 y la etapa de potencia B8. Reutiliza el PI, el perfil de referencia y la envolvente de B14, el supervisor B15, la máquina de estados y el árbitro B16, y la estructura de configuración y diagnóstico B17/B18. No crea un segundo árbitro, validador ni almacén de alarmas.
+
+| Familia | Variantes | Estrategia implementada |
+|---|---|---|
+| DC | PMDC, excitación independiente, shunt, serie | Lazo de velocidad/posición/par; tensión de armadura; campo independiente o derivación; serie sin campo separado. |
+| BLDC | Trapezoidal | Conmutación de seis pasos a 120° eléctricos, amplitud de modulación y control de par/velocidad. |
+| PMSM | SPM, IPM | FOC con Clarke/Park, lazos dq, id=0 para SPM y MTPA para IPM, modulación vectorial. |
+| Inducción | Jaula, rotor bobinado | V/f con refuerzo, compensación de deslizamiento, ángulo de estator integrado; rotor bobinado sin tensión de rotor. |
+| Síncrona | Saliente, cilíndrica | V/f, control de corriente de campo, corrección de frecuencia por error de velocidad. |
+| Paso a paso | PM, reluctancia variable, híbrido | Microstepping sinusoidal (≥3 fases), secuencia de paso completo para 2 fases, control de corriente por fase. |
+| SRM | Mapa analítico, mapa tabulado | Conmutación por ángulo de rotor, excitación en inductancia creciente y corte por histéresis de corriente. |
+
+## 2. Contratos
+
+- `control::FamilyFeedback`: velocidad, ángulo mecánico/eléctrico, corrientes de fase, dq, campo, bus y temperaturas. Cada canal tiene validez explícita; no se inventan valores.
+- `control::DriveOutput`: duty DC, modulación+ángulo o duties de fase según familia; referencias de velocidad, par, corriente y posición; estado válido/saturado.
+- `control::MotorController`: modos Idle/Speed/Position/Torque, límites, anti-windup, perfiles trapezoidales y transición segura a neutro ante realimentación inválida.
+- `protection::FamilyGuard`: pérdida/desequilibrio de fase (RMS), sobreevelocidad y pérdida de campo. Complementa, no sustituye, al supervisor B15.
+- `integration::FamilyBench`: compone planta B7, etapa B8, controlador, B15, guarda de familia y B16; inyección de fallas y registro de eventos/ alarmas.
+- `integration::MultiAxisGroup`: coordinación de ejes sobre bancos independientes, relación/offset, error de seguimiento, parada del grupo ante falla.
+
+## 3. Algoritmos relevantes
+
+- **DC:** `u = PI(ω_ref−ω)`; en par, `u=(i·R+Ke·ω)/Vbus`; campo separado `Vf=If_ref·Rf`; shunt `Vf=u·Vbus`.
+- **BLDC:** sector = 60°; fase alta/baja según tabla; amplitud = demanda; inversión por complemento de duties.
+- **PMSM:** `iq_ref = demanda·Imax`; `id_ref` MTPA si IPM; PI dq con desacoplo y límite vectorial; SVM.
+- **Inducción:** `f = −(p·ω_ref + k_slip·i_ref)`; `m = boost+(1−boost)·min(1,|f|/f_nom)`; ángulo de estator integrado.
+- **Síncrona:** V/f, campo PI, corrección de frecuencia `k·(ω_ref−ω)`; se limita la modulación.
+- **Paso a paso:** 3+ fases usan `i_k=I·cos(θ_e−offset)` con PI por fase; 2 fases usan paso completo porque el modelo B7 distribuye sus fases a 2π/N (180° eléctricos).
+- **SRM:** ventana `[π, 1.95π]` de inductancia creciente; duty 1/0 por histéresis de corriente.
+
+## 4. Correcciones B7 demostradas
+
+1. **SRM — doble aplicación del ángulo eléctrico.** El modelo pasaba `θ_e−offset` a un mapa que multiplica de nuevo por el número de dientes. Se corrigió a `θ−offset/N_r`. Evidencia: excitación de fase con 5 V produce par y movimiento; antes el par era incorrecto.
+2. **SRM tabulado — ángulo no envuelto.** La interpolación usaba el ángulo sin envolver mientras el bracket sí lo envolvía, extrapolando fuera de la rejilla. Se corrigió a ángulo envuelto. Evidencia: el mapa tabulado ejecuta el banco sin excepción de inductancia incremental.
+
+Ambas correcciones son mínimas, conservan las interfaces y están cubiertas por `test_family_runtime` y las pruebas B7/B8 existentes.
+
+## 5. Verificación
+
+`tests/test_control.cpp` (19 casos/77 comprobaciones), `tests/test_family_runtime.cpp` (5/92), `tests/test_protocols.cpp` y `tests/test_platform.cpp`. Resultados de velocidad en régimen (referencia 500 rpm; paso a paso 60; SRM 90):
+
+| Variante | Velocidad observada (rpm) | Banda aceptada |
+|---|---:|---|
+| dc/pmdc | 499,98 | ±3 % |
+| dc/separately_excited | 499,98 | ±3 % |
+| dc/shunt | 499,99 | ±3 % |
+| dc/series | 499,94 | ±3 % |
+| bldc/trapezoidal | 474,11 | ±10 % |
+| pmsm/spm | 500,00 | ±5 % |
+| pmsm/ipm | 500,00 | ±5 % |
+| induction/squirrel_cage | 430,06 | ±20 % |
+| induction/wound_rotor | 430,06 | ±20 % |
+| synchronous/salient | 589,94 | ±25 % |
+| synchronous/cylindrical | 598,74 | ±25 % |
+| stepper/hybrid | 64,73 | ±15 % |
+| stepper/permanent_magnet | 64,73 | ±15 % |
+| stepper/variable_reluctance | 60,41 | ±15 % |
+| srm/analytic_map | 112,20 | ±25 % |
+| srm/tabulated_map | 95,56 | ±25 % |
+
+Además: posición DC a 2 rad con error ≤0,05 rad; pérdida de fase en inducción enclava en ≤0,4 s; parada de grupo multieje ante falla; determinismo 1e-9; protección B15 prioritaria.
+
+## 6. Limitaciones virtuales demostradas
+
+- Paso a paso de 2 fases: el modelo B7 usa desplazamiento 2π/N (180°), por lo que el microstepping cuadratura no genera par neto; se usa paso completo. El microstepping está implementado y validado para ≥3 fases.
+- Regulación de velocidad síncrona y SRM con bandas más amplias (±25 %) que las familias DC/PMSM; requiere ajuste y validación física.
+- BLDC usa amplitud de modulación, no lazo de corriente de fase.
+- Inducción/síncrona en V/f; no se implementa FOC indirecto completo.
+- Sin datos de fabricante, identificación experimental, límites térmicos reales ni validación física.
+
+## 7. Calidad y reutilización
+
+- Reutilizado: B6 `PhysicalModel`/`SimulationEngine`, B7 modelos, B8 drives/puentes/inversores, B14 PI/perfil/envolvente, B15 supervisor, B16 estados/arbitraje, B18 EventLog/AlarmManager.
+- Nuevo: `control/` (types, modulation, position_profile, current_loop, controller), `protection/family_guard.hpp`, `integration/family_bench.hpp`, `integration/multi_axis.hpp`, `api/family_runtime.hpp`.
+- Sin duplicación de árbitro, supervisor, almacén de alarmas ni mapas de registros.
+- Riesgo pendiente: parámetros de familia aún no están integrados en el catálogo B17; el diagnóstico de familia no se persiste en PostgreSQL; ambas brechas se registran en la matriz.

@@ -4,9 +4,9 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Plan maestro de desarrollo
-**Versión:** 0.22
-**Estado:** Aprobado — B2–B5 cerrados, B6–B21 completados; Fase III completada en simulación; B22 con propuesta pendiente de aprobación
-**Fase:** Planificación transversal; Fase II y Fase III completadas en simulación; B22 en propuesta; B23–B38 pendientes de autorización
+**Versión:** 0.23
+**Estado:** Aprobado — B2–B5 cerrados; B6–B21 reabiertos en alcance multifamilia; B33–B38 reordenados a la fase virtual integral; B22–B32 suspendidos
+**Fase:** Fase III-B — cierre virtual integral en curso (DEC-B21-002); integración física B22–B32 suspendida; B33–B38 con alcance virtual reordenado
 **Fecha de aprobación:** 2026-12-06
 **Fecha de actualización:** 2026-12-06
 **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic
@@ -78,27 +78,50 @@ B6 puede ejecutarse en paralelo con B3–B5. B7–B10 pueden ejecutarse en paral
 | Bloque | Objetivo | Dependencias | Entregable | Criterio de cierre | Estado |
 |---|---|---|---|---|---|
 | B13 | Núcleo de control y abstracción de hardware. | B3; B4; B5 | Núcleo y capa de abstracción. | Pruebas unitarias e integración superadas. | Completado — 2026-12-06; 6 pruebas y 57 comprobaciones superadas; validación física pendiente |
-| B14 | Control de movimiento y regulación. | B13; B7 | Control de movimiento y lazo de regulación. | Criterios de control y regulación verificados. | Completado — 2026-12-06; 7 pruebas y 61 comprobaciones superadas; MF 61,6°; MG 11,3 dB; validación física pendiente |
-| B15 | Supervisión y funciones de protección. | B13; B5 | Supervisión y protecciones. | Funciones verificadas en simulación. | Completado — 2026-12-06; 19 pruebas y 330 comprobaciones superadas; protecciones eléctricas, térmicas, mecánicas, de realimentación y alimentación; observabilidad térmica; frescura, coherencia y plausibilidad; enclavamiento y restablecimiento; validación física pendiente |
-| B16 | Gestión de estados y comandos. | B13 | Gestión de estados y comandos. | Pruebas de estados y comandos superadas. | Completado — 2026-12-06; 12 pruebas y 133 comprobaciones superadas; máquina de estados, arbitraje, habilitación efectiva, atascada baja/alta, prioridad B15 y reset condicionado; validación física pendiente |
-| B17 | Configuración, persistencia y acceso. | B13 | Configuración, persistencia y control de acceso. | Pruebas de integridad, recuperación y acceso superadas. | Completado — 2026-12-06; 17 pruebas y 178 comprobaciones superadas; SHA-256, doble ranura, recuperación, criticidad, roles, auditoría anual, frontera PostgreSQL y bloqueo degradado; PostgreSQL real verificado en B18; validación física pendiente |
-| B18 | Diagnóstico, eventos y alarmas. | B13; B15 | Diagnóstico y registro de eventos. | Pruebas de eventos y alarmas superadas. | Completado — 2026-12-06; 4 pruebas y 85 comprobaciones en núcleo; PostgreSQL 18.7 real aislado con 42 comprobaciones; eventos, fallas, alarmas, retención, integridad y reconexión; validación física pendiente |
-| B19 | Comunicaciones e integración industrial. | B13; B10; B11 | Comunicaciones e integración. | Pruebas de protocolo e integración superadas. | Completado — 2026-12-06; 15 pruebas y 127 comprobaciones superadas; mensajes con integridad, supervisión de enlace, comandos por B16, configuración por B17, alarmas por B18, reconexión y resincronización, respuesta segura y Modbus RTU B11/B12; validación física pendiente |
-| B20 | Aplicación e interfaz gráfica. | B13 | Aplicación e interfaz. | Pruebas funcionales de interfaz superadas. | Completado — 2026-12-06; API FastAPI, UI React/TypeScript, autenticación local, roles, sesiones, PostgreSQL 18.7 propietario de la API y banco virtual B13–B19; 12 pruebas API, 1 de integración PostgreSQL y 6 de UI; laboratorio en `http://127.0.0.1:8000/`; validación física pendiente |
-| B21 | Validación integral virtual. | B14–B20 | Evidencia de validación virtual. | Validación integral aprobada; anomalías registradas. | Completado — 2026-12-06; validación integral virtual B6–B20, Playwright, persistencia de usuarios/sesiones, autonomía PostgreSQL, matriz de 53 requisitos y regresión final; 190 casos/1953 comprobaciones C++, 42 PostgreSQL, 15 API B20/B21, 1 API PostgreSQL, 6 UI y 4 Playwright; Fase III cerrada en simulación |
+| B14 | Control de movimiento y regulación. | B13; B7 | Control de movimiento y lazo de regulación. | Criterios de control y regulación verificados. | **Reabierto (DEC-B21-002); evidencia previa conservada** — Completado — 2026-12-06; 7 pruebas y 61 comprobaciones superadas; MF 61,6°; MG 11,3 dB; validación física pendiente |
+| B15 | Supervisión y funciones de protección. | B13; B5 | Supervisión y protecciones. | Funciones verificadas en simulación. | **Reabierto (DEC-B21-002); evidencia previa conservada** — Completado — 2026-12-06; 19 pruebas y 330 comprobaciones superadas; protecciones eléctricas, térmicas, mecánicas, de realimentación y alimentación; observabilidad térmica; frescura, coherencia y plausibilidad; enclavamiento y restablecimiento; validación física pendiente |
+| B16 | Gestión de estados y comandos. | B13 | Gestión de estados y comandos. | Pruebas de estados y comandos superadas. | **Reabierto (DEC-B21-002); evidencia previa conservada** — Completado — 2026-12-06; 12 pruebas y 133 comprobaciones superadas; máquina de estados, arbitraje, habilitación efectiva, atascada baja/alta, prioridad B15 y reset condicionado; validación física pendiente |
+| B17 | Configuración, persistencia y acceso. | B13 | Configuración, persistencia y control de acceso. | Pruebas de integridad, recuperación y acceso superadas. | **Reabierto (DEC-B21-002); evidencia previa conservada** — Completado — 2026-12-06; 17 pruebas y 178 comprobaciones superadas; SHA-256, doble ranura, recuperación, criticidad, roles, auditoría anual, frontera PostgreSQL y bloqueo degradado; PostgreSQL real verificado en B18; validación física pendiente |
+| B18 | Diagnóstico, eventos y alarmas. | B13; B15 | Diagnóstico y registro de eventos. | Pruebas de eventos y alarmas superadas. | **Reabierto (DEC-B21-002); evidencia previa conservada** — Completado — 2026-12-06; 4 pruebas y 85 comprobaciones en núcleo; PostgreSQL 18.7 real aislado con 42 comprobaciones; eventos, fallas, alarmas, retención, integridad y reconexión; validación física pendiente |
+| B19 | Comunicaciones e integración industrial. | B13; B10; B11 | Comunicaciones e integración. | Pruebas de protocolo e integración superadas. | **Reabierto (DEC-B21-002); evidencia previa conservada** — Completado — 2026-12-06; 15 pruebas y 127 comprobaciones superadas; mensajes con integridad, supervisión de enlace, comandos por B16, configuración por B17, alarmas por B18, reconexión y resincronización, respuesta segura y Modbus RTU B11/B12; validación física pendiente |
+| B20 | Aplicación e interfaz gráfica. | B13 | Aplicación e interfaz. | Pruebas funcionales de interfaz superadas. | **Reabierto (DEC-B21-002); evidencia previa conservada** — Completado — 2026-12-06; API FastAPI, UI React/TypeScript, autenticación local, roles, sesiones, PostgreSQL 18.7 propietario de la API y banco virtual B13–B19; 12 pruebas API, 1 de integración PostgreSQL y 6 de UI; laboratorio en `http://127.0.0.1:8000/`; validación física pendiente |
+| B21 | Validación integral virtual. | B14–B20 | Evidencia de validación virtual. | Validación integral aprobada; anomalías registradas. | **Reabierto (DEC-B21-002); evidencia previa conservada** — Completado — 2026-12-06; validación integral virtual B6–B20, Playwright, persistencia de usuarios/sesiones, autonomía PostgreSQL, matriz de 53 requisitos y regresión final; 190 casos/1953 comprobaciones C++, 42 PostgreSQL, 15 API B20/B21, 1 API PostgreSQL, 6 UI y 4 Playwright; Fase III cerrada en simulación |
 
 B14–B20 pueden ejecutarse en paralelo cuando sus dependencias estén satisfechas. B21 requiere el cierre de todos.
+
+### 4.3.1. Fase III-B — Cierre virtual integral (DEC-B21-002)
+
+La fase virtual se amplía hasta cubrir todas las capacidades previstas del producto antes de iniciar cualquier integración física. B14–B21 se reabren sin invalidar sus evidencias; B33–B38 aportan su alcance virtual con los mismos identificadores, trazabilidad, historial y dependencias. B22–B32 quedan suspendidos y no se inician compras, energización, pruebas físicas ni integración física.
+
+| Bloque | Alcance virtual reordenado | Dependencias | Entregable | Criterio de cierre virtual |
+|---|---|---|---|---|
+| B14 | Control y regulación de las siete familias y sus variantes: velocidad, posición, par, corriente, conmutación, arranque, frenado e inversión. | B13; B7 | Controlador multifamilia y bancos de validación. | Criterios cuantitativos por familia y variante superados. |
+| B15 | Protecciones multifamilia: corriente, tensión, térmica, realimentación, desequilibrio/pérdida de fase, sobreevelocidad y pérdida de campo. | B13; B5 | Supervisión y guarda de familia. | Protecciones verificadas en simulación para las familias aplicables. |
+| B16 | Estados y comandos sobre todas las familias, sin reanudación automática. | B13 | Gestión de estados y comandos multifamilia. | Pruebas de estados, arbitraje y prioridad de protección superadas. |
+| B17 | Configuración, persistencia y auditoría aplicables a los parámetros multifamilia y a los bancos virtuales. | B13 | Configuración y trazabilidad. | Integridad, recuperación y acceso verificados. |
+| B18 | Diagnóstico, eventos y alarmas con contexto de familia y variante. | B13; B15 | Diagnóstico multifamilia. | Eventos, fallas y alarmas verificados con persistencia. |
+| B19 | Comunicaciones: Modbus RTU/TCP, Ethernet, PROFINET y OPC UA; ESP32 y PLC Siemens en arquitecturas A, B y C. | B13; B10; B11 | Protocolos, plataformas y contratos. | Protocolos ejecutados o emulados diferenciados; respuesta segura ante pérdida. |
+| B20 | API, interfaz gráfica y banco multifamilia observable y comandable. | B13; B19 | Aplicación multifamilia. | Cadena UI/API → controlador → accionamiento → planta → diagnóstico verificada. |
+| B21 | Validación virtual integral de las siete familias, variantes, multieje, protocolos y plataformas. | B14–B20; B33–B38 | Matriz de cobertura y evidencia ejecutable. | Todas las capacidades virtuales implementadas, integradas y verificadas; brechas físicas separadas. |
+| B33 | Integración y validación virtual de paso a paso. | B14–B21 | Familia integrada en banco virtual. | Criterios de la familia superados; hardware pendiente. |
+| B34 | Integración y validación virtual de BLDC. | B14–B21 | Familia integrada en banco virtual. | Criterios de la familia superados; hardware pendiente. |
+| B35 | Servomotores virtuales a partir de PMSM/BLDC, sensores y controladores. | B14–B21 | Conjunto de accionamiento virtual. | Criterios de posición/velocidad/par superados; hardware pendiente. |
+| B36 | Integración virtual de inducción y síncronos. | B14–B21 | Familias integradas en banco virtual. | Criterios de las familias superados; hardware pendiente. |
+| B37 | Control coordinado multieje virtual. | B33–B36 | Grupo multieje con sincronización y parada ante falla. | Errores de seguimiento y parada del grupo verificados. |
+| B38 | Interfaces e integración industrial adicionales: Ethernet, Modbus TCP, PROFINET, OPC UA, ESP32/PLC híbrido. | B19–B21 | Protocolos y arquitecturas integradas. | Protocolos ejecutados/emulados diferenciados; límites físicos identificados. |
+
+La fase virtual solo se declarará completa cuando todas las capacidades previstas estén implementadas e integradas, con criterios virtuales superados y sin brechas virtuales pendientes. Las verificaciones que requieran hardware real, instrumentación, herramientas propietarias o evaluación normativa se mantendrán separadas y no se atribuirán a la simulación.
 
 ### 4.4. Fase IV — Integración física
 
 | Bloque | Objetivo | Dependencias | Entregable | Criterio de cierre | Estado |
 |---|---|---|---|---|---|
-| B22 | Selección definitiva de componentes. | B21 | Decisiones de selección. | Selecciones justificadas y aprobadas. | **Propuesta completada — pendiente de aprobación del propietario**; sin compras, energización, pruebas físicas ni inicio de B23 |
-| B23 | Diseño electrónico y banco físico. | B22 | Diseño electrónico y banco documentado. | Diseño verificado; banco documentado. | Pendiente |
-| B24 | Firmware y adaptación de drivers físicos. | B23 | Firmware y drivers adaptados. | Pruebas no energizadas y de adaptación superadas. | Pendiente |
-| B25 | Integración hardware-software. | B23; B24 | Integración hardware-software. | Pruebas de integración superadas en condiciones autorizadas. | Pendiente |
-| B26 | Verificación y validación física. | B25 | Evidencia de verificación y validación. | Evidencia aprobada; riesgos actualizados. | Pendiente |
-| B27 | Robustez, rendimiento y confiabilidad. | B26 | Informe de robustez y confiabilidad. | Pruebas y límites documentados. | Pendiente |
+| B22 | Selección definitiva de componentes. | B21 | Decisiones de selección. | Selecciones justificadas y aprobadas. | **Suspendido por DEC-B21-002** — propuesta documental conservada como referencia no aprobada; sin compras, energización, pruebas físicas ni inicio de B23 |
+| B23 | Diseño electrónico y banco físico. | B22 | Diseño electrónico y banco documentado. | Diseño verificado; banco documentado. | Suspendido por DEC-B21-002 |
+| B24 | Firmware y adaptación de drivers físicos. | B23 | Firmware y drivers adaptados. | Pruebas no energizadas y de adaptación superadas. | Suspendido por DEC-B21-002 |
+| B25 | Integración hardware-software. | B23; B24 | Integración hardware-software. | Pruebas de integración superadas en condiciones autorizadas. | Suspendido por DEC-B21-002 |
+| B26 | Verificación y validación física. | B25 | Evidencia de verificación y validación. | Evidencia aprobada; riesgos actualizados. | Suspendido por DEC-B21-002 |
+| B27 | Robustez, rendimiento y confiabilidad. | B26 | Informe de robustez y confiabilidad. | Pruebas y límites documentados. | Suspendido por DEC-B21-002 |
 
 Toda energización o prueba física requiere autorización expresa e independiente conforme a RES-003.
 
@@ -106,11 +129,11 @@ Toda energización o prueba física requiere autorización expresa e independien
 
 | Bloque | Objetivo | Dependencias | Entregable | Criterio de cierre | Estado |
 |---|---|---|---|---|---|
-| B28 | Diseño del producto industrial. | B26; B27 | Diseño industrial del producto. | Diseño aprobado. | Pendiente |
-| B29 | Evaluación normativa y conformidad aplicable. | B2; B5; B28 | Evaluación normativa y proceso de conformidad. | Normas aplicables identificadas y proceso definido; sin declaración sin evidencia. | Pendiente |
-| B30 | Instalación piloto industrial. | B27; B29 | Piloto instalado. | Instalación autorizada y riesgos evaluados. | Pendiente |
-| B31 | Validación operativa. | B30 | Evidencia de validación operativa. | Validación aprobada. | Pendiente |
-| B32 | Documentación y liberación comercial. | B31 | Documentación y decisión de liberación. | Documentación completa y liberación aprobada. | Pendiente |
+| B28 | Diseño del producto industrial. | B26; B27 | Diseño industrial del producto. | Diseño aprobado. | Suspendido por DEC-B21-002 |
+| B29 | Evaluación normativa y conformidad aplicable. | B2; B5; B28 | Evaluación normativa y proceso de conformidad. | Normas aplicables identificadas y proceso definido; sin declaración sin evidencia. | Suspendido por DEC-B21-002 |
+| B30 | Instalación piloto industrial. | B27; B29 | Piloto instalado. | Instalación autorizada y riesgos evaluados. | Suspendido por DEC-B21-002 |
+| B31 | Validación operativa. | B30 | Evidencia de validación operativa. | Validación aprobada. | Suspendido por DEC-B21-002 |
+| B32 | Documentación y liberación comercial. | B31 | Documentación y decisión de liberación. | Documentación completa y liberación aprobada. | Suspendido por DEC-B21-002 |
 
 B29 puede iniciarse en paralelo con B28 cuando B2 y B5 estén suficientemente definidos.
 
@@ -118,14 +141,14 @@ B29 puede iniciarse en paralelo con B28 cuando B2 y B5 estén suficientemente de
 
 | Bloque | Objetivo | Dependencias | Entregable | Criterio de cierre | Estado |
 |---|---|---|---|---|---|
-| B33 | Integración de paso a paso. | B32 | Control, integración y validación de paso a paso sobre modelos B7. | Familia integrada y validada con los criterios del producto. | Pendiente |
-| B34 | Integración de BLDC. | B32 | Control, integración y validación de BLDC sobre modelos B7. | Familia integrada y validada con los criterios del producto. | Pendiente |
-| B35 | Servomotores. | B32 | Integración de servomotores a partir de PMSM/BLDC de B7, sensores y controladores. | Conjunto de accionamiento integrado y validado. | Pendiente |
-| B36 | Integración de motores AC. | B32 | Control, integración y validación de inducción y síncronos sobre modelos B7. | Familias integradas y validadas con los criterios del producto. | Pendiente |
-| B37 | Control multieje. | B33–B36 | Control coordinado multieje. | Control multieje validado. | Pendiente |
-| B38 | Ampliación de interfaces e integración industrial. | B32 | Interfaces e integraciones adicionales. | Interfaces integradas y validadas. | Pendiente |
+| B33 | Integración de paso a paso. | B14–B21; B32 | Control, integración y validación de paso a paso sobre modelos B7. | Familia integrada y validada con los criterios del producto. | **Alcance virtual reordenado a Fase III-B (DEC-B21-002)**; integración física pendiente |
+| B34 | Integración de BLDC. | B14–B21; B32 | Control, integración y validación de BLDC sobre modelos B7. | Familia integrada y validada con los criterios del producto. | **Alcance virtual reordenado a Fase III-B (DEC-B21-002)**; integración física pendiente |
+| B35 | Servomotores. | B14–B21; B32 | Integración de servomotores a partir de PMSM/BLDC de B7, sensores y controladores. | Conjunto de accionamiento integrado y validado. | **Alcance virtual reordenado a Fase III-B (DEC-B21-002)**; integración física pendiente |
+| B36 | Integración de motores AC. | B14–B21; B32 | Control, integración y validación de inducción y síncronos sobre modelos B7. | Familias integradas y validadas con los criterios del producto. | **Alcance virtual reordenado a Fase III-B (DEC-B21-002)**; integración física pendiente |
+| B37 | Control multieje. | B33–B36; B32 | Control coordinado multieje. | Control multieje validado. | **Alcance virtual reordenado a Fase III-B (DEC-B21-002)**; integración física pendiente |
+| B38 | Ampliación de interfaces e integración industrial. | B19–B21; B32 | Interfaces e integraciones adicionales. | Interfaces integradas y validadas. | Suspendido por DEC-B21-002 |
 
-B33–B36 pueden ejecutarse en paralelo. B37 requiere las familias que coordine.
+B33–B36 pueden ejecutarse en paralelo. B37 requiere las familias que coordine. El **alcance virtual** de B33–B38 depende de B14–B21 reabiertos y se ejecuta antes de B22; la **integración física** de esos bloques continúa dependiendo de B32 y permanece pendiente.
 
 ## 5. Ejecución y concurrencia
 
@@ -180,8 +203,10 @@ La resolución de cada grupo se registra como decisión aprobada antes de cerrar
 - **B19 — Completado:** mensajes de aplicación con secuencia de trama, marca temporal, correlación e integridad SHA-256; supervisión de pérdida, mensajes inválidos, duplicados, obsoletos y fuera de secuencia; reconexión controlada y resincronización obligatoria; comandos encaminados a B16 con validación, arbitraje, secuenciación y confirmación sin duplicar su lógica; configuración encaminada a B17 y alarmas a B18; respuesta segura ante pérdida con parada solicitada a B16, sin reanudación automática y sin dependencia de servicios externos para las protecciones; Modbus RTU reutilizando drivers B11, mapa de 9 entradas/5 holding y escenarios B12; 15 pruebas y 127 comprobaciones superadas; especificación en `docs/04-modulos/comunicaciones-B19.md`. Sin B20–B38, hardware, validación física, PL/SIL ni aceptación de riesgos.
 - **B20 — Completado:** API FastAPI L3 sobre runtime pybind11 B13–B19; interfaz React/TypeScript L4 servida en `/`; autenticación local PBKDF2, token con expiración, bloqueo y roles Operador/Técnico/Administrador; comandos con etapas solicitada/aceptada/ejecutada/verificada; mediciones válidas, obsoletas, inválidas y desconocidas sin valores ficticios; configuración por criticidad y auditoría mediante B17; alarmas y eventos B18; pérdida de comunicación B19 y degradación PostgreSQL visibles; persistencia PostgreSQL 18.7 incremental con append-only; 12 pruebas API, 1 de integración PostgreSQL real aislado y 6 de UI; laboratorio en `http://127.0.0.1:8000/`; especificación en `docs/04-modulos/aplicacion-B20.md`. Sin B21–B38, hardware, validación física, PL/SIL ni aceptación de riesgos.
 - **B21 — Completado:** validación integral virtual B6–B20; Playwright sobre flujos de operador, técnico y administrador; persistencia PostgreSQL de usuarios y sesiones con tokens SHA-256 y revocación; inyección de fallas del banco virtual; determinismo, prioridad de protecciones, confirmación de actuaciones y ausencia de reanudación automática; autonomía del controlador e indisponibilidad/recuperación de PostgreSQL; 190 casos/1953 comprobaciones C++, 42 comprobaciones PostgreSQL B18, 15 pruebas API B20/B21, 1 prueba PostgreSQL API/auth, 6 pruebas UI y 4 Playwright; matriz de 53 requisitos y anomalías corregidas; especificación en `docs/05-validacion/validacion-integral-B21.md`. Sin B22–B38, validación física, PL/SIL ni aceptación de riesgos.
-- **Fase III — Completada en simulación:** B13–B21 completados y validados virtualmente; B22–B38 permanecen pendientes y requieren autorización expresa.
-- **B22 — Propuesta completada:** selección de plataformas ESP32-S3 y Siemens S7-1200 G2; arquitecturas A (ESP32), B (PLC) y C (PLC + ESP32, recomendada); motor Dunkermotoren GR63x55, encoder 4000 cuentas, VNH5019A-E, fuente 24 V/20 A, chopper, protecciones y cadena de seguridad; BOM A/B/C en `docs/04-modulos/bom-B22/`; resolución documental de P-B35-01 a P-B35-23; tratamiento de RF-019, RF-020, RNF-005 y SR-011; costos estimados A 17,97 M COP, B 29,06 M COP, C 28,17 M COP. **No aprobada; sin compras, energización, pruebas físicas ni inicio de B23.**
+- **Fase III — Reabierta (DEC-B21-002):** B14–B21 conservan sus evidencias y reabren su alcance multifamilia y de validación integral; la Fase III original no se considera cerrada para el alcance ampliado.
+- **Fase III-B — En curso (DEC-B21-002):** B33–B38 aportan su alcance virtual antes de B22; B22–B32 quedan suspendidos. La fase virtual integral no se declara completa hasta cubrir todas las capacidades previstas.
+- **B22 — Suspendido:** la propuesta de plataformas y BOM se conserva como referencia no aprobada; sin compras, energización, pruebas físicas ni inicio de B23.
+- **B22 — Suspendido por DEC-B21-002 (propuesta conservada):** selección de plataformas ESP32-S3 y Siemens S7-1200 G2; arquitecturas A (ESP32), B (PLC) y C (PLC + ESP32, recomendada); motor Dunkermotoren GR63x55, encoder 4000 cuentas, VNH5019A-E, fuente 24 V/20 A, chopper, protecciones y cadena de seguridad; BOM A/B/C en `docs/04-modulos/bom-B22/`; resolución documental de P-B35-01 a P-B35-23; tratamiento de RF-019, RF-020, RNF-005 y SR-011; costos estimados A 17,97 M COP, B 29,06 M COP, C 28,17 M COP. **No aprobada; sin compras, energización, pruebas físicas ni inicio de B23.**
 
 El cierre de B2–B5 es documental. No autoriza implementación, energización ni pruebas físicas. Se conservan pendientes de hardware (B22), cobertura diagnóstica, PL/SIL, evaluación de riesgos y validación física.
 
@@ -236,3 +261,4 @@ Las pruebas virtuales se registran como evidencia de simulación; las pruebas f�
 - **0.20 — 2026-12-06 — B20:** aplicación e interfaz gráfica; FastAPI y React/TypeScript sobre runtime pybind11 B13–B19; autenticación local, sesiones y roles; comandos con etapas; configuración y auditoría por B17; eventos y alarmas B18; comunicación y degradación visibles; PostgreSQL 18.7 propiedad de la API con append-only; 12 pruebas API, 1 de integración PostgreSQL y 6 de UI; laboratorio local; B21–B38, hardware, PL/SIL y validación física pendientes.
 - **0.21 — 2026-12-06 — B21:** validación integral virtual y cierre de Fase III; Playwright, persistencia de usuarios/sesiones, autonomía e indisponibilidad de PostgreSQL, determinismo, prioridad de protecciones y ausencia de reanudación; anomalías corregidas; matriz de 53 requisitos; regresión final 190 casos/1953 comprobaciones C++, 42 PostgreSQL, 15 API, 1 API PostgreSQL, 6 UI y 4 Playwright; B22–B38, validación física, PL/SIL y aceptación de riesgos pendientes.
 - **0.22 — 2026-12-06 — B22:** propuesta de plataformas ESP32-S3 y Siemens S7-1200 G2; arquitecturas A/B/C; selección de motor, puente, fuente, encoder, sensores, almacenamiento y seguridad; BOM y costos por arquitectura; resolución documental de P-B35-01 a P-B35-23; tratamiento de RF-019, RF-020, RNF-005 y SR-011; riesgos y trazabilidad. **Pendiente de aprobación del propietario; sin compras, energización, pruebas físicas ni inicio de B23.**
+- **0.23 — 2026-12-06 — Fase virtual integral (DEC-B21-002):** reapertura de B14–B21 sin invalidar evidencias; reordenamiento del alcance virtual de B33–B38 antes de B22; suspensión de B22–B32; control multifamilia, multieje, Modbus TCP, Ethernet, PROFINET, OPC UA, ESP32/PLC A/B/C; validación virtual y matriz de cobertura; sin compras, energización, pruebas físicas ni integración física.

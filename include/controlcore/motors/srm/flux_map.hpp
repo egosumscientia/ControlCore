@@ -133,14 +133,15 @@ public:
 
     [[nodiscard]] double flux(double current, double theta) const override {
         const auto ci = current_bracket(current);
-        const auto ai = angle_bracket(theta);
+        const double wrapped = wrap_angle(theta);
+        const auto ai = angle_bracket(wrapped);
         const double clamped_current =
             std::clamp(current, currents_.front(), currents_.back());
         const double i0 = currents_[ci.first], i1 = currents_[ci.second];
         const double a0 = angles_[ai.first];
         const double a1 = ai.second == 0 ? kTwoPi : angles_[ai.second];
         const double ti = (clamped_current - i0) / (i1 - i0);
-        const double ta = (theta - a0) / (a1 - a0);
+        const double ta = (wrapped - a0) / (a1 - a0);
         const double f00 = flux_[ci.first][ai.first];
         const double f01 = flux_[ci.first][ai.second];
         const double f10 = flux_[ci.second][ai.first];

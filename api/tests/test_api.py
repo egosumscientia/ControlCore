@@ -311,3 +311,86 @@ def test_websocket_telemetry_requires_token_and_streams_state(client):
     with pytest.raises(Exception):
         with client.websocket_connect("/ws/v1/telemetry?token=invalid") as socket:
             socket.receive_json()
+
+
+def test_family_catalog_and_pmsm_speed_chain(client):
+    token = login(client, "admin")
+    catalog = client.get("/api/v1/lab/families", headers=headers(token))
+    assert catalog.status_code == 200
+    assert len(catalog.json()) == 16
+    selected = client.post(
+        "/api/v1/lab/family/select",
+        json={"family": "pmsm", "variant": "spm"},
+        headers=headers(token),
+    )
+    assert selected.status_code == 200, selected.text
+    assert selected.json()["family"] == "pmsm"
+    enable = client.post(
+        "/api/v1/lab/family/command",
+        json={"type": "enable", "reference_rpm": 0.0},
+        headers=headers(token),
+    )
+    assert enable.json()["accepted"] is True
+    start = client.post(
+        "/api/v1/lab/family/command",
+        json={"type": "start", "reference_rpm": 500.0},
+        headers=headers(token),
+    )
+    assert start.json()["accepted"] is True
+    advanced = client.post(
+        "/api/v1/lab/family/advance",
+        json={"milliseconds": 1200},
+        headers=headers(token),
+    )
+    assert advanced.status_code == 200
+    state = client.get("/api/v1/lab/family", headers=headers(token)).json()
+    assert state["state"] == "RUNNING"
+    assert abs(state["speed_rpm"] - 500.0) < 25.0
+    assert state["protection_latched"] is False
+
+
+def test_family_phase_loss_protection_and_unknown_selection(client):
+    token = login(client, "admin")
+    assert (
+        client.post(
+            "/api/v1/lab/family/select",
+            json={"family": "unknown", "variant": "none"},
+            headers=headers(token),
+        ).status_code
+        == 400
+    )
+    selection = client.post(
+        "/api/v1/lab/family/select",
+        json={"family": "induction", "variant": "squirrel_cage"},
+        headers=headers(token),
+    )
+    assert selection.status_code == 200
+    client.post(
+        "/api/v1/lab/family/command",
+        json={"type": "enable", "reference_rpm": 0.0},
+        headers=headers(token),
+    )
+    client.post(
+        "/api/v1/lab/family/command",
+        json={"type": "start", "reference_rpm": 500.0},
+        headers=headers(token),
+    )
+    client.post(
+        "/api/v1/lab/family/advance",
+        json={"milliseconds": 1000},
+        headers=headers(token),
+    )
+    injected = client.post(
+        "/api/v1/lab/family/fault",
+        json={"fault": "phase_loss", "active": True},
+        headers=headers(token),
+    )
+    assert injected.status_code == 200
+    final = client.post(
+        "/api/v1/lab/family/advance",
+        json={"milliseconds": 300},
+        headers=headers(token),
+    ).json()
+    assert final["state"] == "FAULT"
+    assert final["family_fault"] == "PhaseLoss"
+    assert final["family_latched"] is True

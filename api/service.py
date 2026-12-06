@@ -33,6 +33,15 @@ BOOL_KEYS = {
     "degraded",
 }
 INT_KEYS = {"state_code", "time_ns", "command_sequence", "communication_losses"}
+FAMILY_BOOL_KEYS = {
+    "enabled",
+    "valid",
+    "saturated",
+    "protection_trip",
+    "protection_latched",
+    "family_latched",
+}
+FAMILY_INT_KEYS = {"state_code", "phase_count"}
 
 EVENT_TYPES = [
     "state_transition",
@@ -124,9 +133,25 @@ def _parse(snapshot: dict[str, str]) -> dict[str, Any]:
     return parsed
 
 
+def _parse_family(raw: dict[str, str]) -> dict[str, Any]:
+    parsed: dict[str, Any] = {}
+    for key, value in raw.items():
+        if key in FAMILY_BOOL_KEYS:
+            parsed[key] = value == "true"
+        elif key in FAMILY_INT_KEYS:
+            parsed[key] = int(value)
+        else:
+            try:
+                parsed[key] = float(value)
+            except ValueError:
+                parsed[key] = value
+    return parsed
+
+
 class RuntimeService:
     def __init__(self, autostep: bool | None = None) -> None:
         self.runtime = controlcore_core.Runtime()
+        self.family = controlcore_core.FamilyRuntime()
         self.lock = threading.RLock()
         self.store = PostgresStore()
         self.schema_sql = controlcore_core.schema_sql()
@@ -206,6 +231,64 @@ class RuntimeService:
             "schema_version": 2,
             "server": "18.7",
         }
+
+    def family_catalog(self) -> list[dict[str, Any]]:
+        with self.lock:
+            return self.family.families()
+
+    def family_state(self) -> dict[str, Any]:
+        with self.lock:
+            raw = self.family.snapshot()
+            return _parse_family(raw)
+
+    def family_select(self, family: str, variant: str) -> dict[str, Any]:
+        with self.lock:
+            self.family.select(family, variant)
+            return _parse_family(self.family.snapshot())
+
+    def family_command(self, command_type: str, reference_rpm: float) -> dict[str, Any]:
+        with self.lock:
+            result = self.family.command(command_type, reference_rpm)
+            return {
+                "type": result["type"],
+                "received": result["received"] == "true",
+                "validated": result["validated"] == "true",
+                "accepted": result["accepted"] == "true",
+                "executed": result["executed"] == "true",
+                "verified": result["verified"] == "true",
+                "reason": result["reason"],
+                "state": result["state"],
+            }
+
+    def family_advance(self, milliseconds: int) -> dict[str, Any]:
+        with self.lock:
+            self.family.advance_ms(milliseconds)
+            return _parse_family(self.family.snapshot())
+
+    def family_set_speed(self, rpm: float) -> dict[str, Any]:
+        with self.lock:
+            self.family.set_speed_reference(rpm)
+            return _parse_family(self.family.snapshot())
+
+    def family_set_position(self, position_rad: float) -> dict[str, Any]:
+        with self.lock:
+            self.family.set_position_reference(position_rad)
+            return _parse_family(self.family.snapshot())
+
+    def family_set_torque(self, torque_nm: float) -> dict[str, Any]:
+        with self.lock:
+            self.family.set_torque_reference(torque_nm)
+            return _parse_family(self.family.snapshot())
+
+    def family_inject_fault(self, fault: str, active: bool) -> dict[str, Any]:
+        with self.lock:
+            self.family.inject_fault(fault, active)
+            return _parse_family(self.family.snapshot())
+
+    def family_clear_faults(self) -> dict[str, Any]:
+        with self.lock:
+            self.family.clear_faults()
+            return _parse_family(self.family.snapshot())
 
     def command(self, command_type: str, reference_rpm: float) -> dict[str, Any]:
         with self.lock:

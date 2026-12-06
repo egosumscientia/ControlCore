@@ -1,0 +1,42 @@
+# DEC-B21-002 — Fase virtual integral y reordenamiento de B33–B38
+
+**Proyecto:** ControlCore  
+**Empresa:** makeAutomatic  
+**Decisión:** DEC-B21-002  
+**Fecha:** 2026-12-06  
+**Estado:** Aprobada por mandato expreso del responsable del proyecto  
+**Alcance:** Planificación, desarrollo virtual, validación virtual e interfaz  
+**Bloques afectados:** B14–B21 (reapertura), B22–B32 (suspensión), B33–B38 (reordenamiento virtual)
+
+## 1. Contexto
+
+El cierre de B21 declaró la Fase III completada en simulación y difirió B33–B38 hasta después de la integración física y la liberación comercial (B32). Esa secuencia no cubría íntegramente las capacidades previstas del producto antes de adquirir componentes, energizar equipos o iniciar integración física. La desviación impedía validar el control, la regulación y la integración de las siete familias de motores, el control multieje, las arquitecturas ESP32/PLC y los protocolos industriales previstos.
+
+## 2. Decisión
+
+1. **Reabrir B14–B21** en su alcance multifamilia y de validación virtual integral, sin invalidar las evidencias existentes de B6–B21. Las evidencias previas se conservan y las nuevas pruebas se añaden.
+2. **Reordenar el alcance virtual de B33–B38 antes de B22**, conservando sus identificadores, trazabilidad, historial y dependencias. El alcance físico de esos bloques permanece pendiente y sujeto a autorización independiente.
+3. **Suspender B22–B32** hasta completar la fase virtual integral. La documentación y los BOM de B22 se conservan como referencias no aprobadas.
+4. **No iniciar B22, no comprar componentes, no energizar equipos y no ejecutar integración física.** La validación virtual no sustituye la validación física.
+5. La fase virtual solo podrá declararse completa cuando todas las capacidades previstas estén implementadas e integradas, con criterios virtuales superados y sin brechas virtuales pendientes. Las verificaciones que requieran hardware, instrumentación, herramientas propietarias o evaluación normativa se mantendrán separadas.
+
+## 3. Consecuencias
+
+- La secuencia vigente es: B14–B21 reabiertos → B33–B38 virtuales → cierre virtual integral; B22–B32 permanecen suspendidos.
+- El plan maestro pasa a versión 0.23 y registra la Fase III-B.
+- El alcance de B33–B38 virtual incluye paso a paso, BLDC, servomotores, inducción/síncronos, control multieje e interfaces/protocolos adicionales.
+- Las decisiones de componentes de B22 no se consideran aprobadas ni habilitan adquisiciones.
+- Toda brecha virtual demostrada mantiene abierta la fase; no se reduce el alcance para declarar cumplimiento.
+
+## 4. Trazabilidad
+
+- Plan maestro: `docs/07-roadmap/plan-maestro.md` §4.3.1 y §7.
+- Requisitos: `docs/01-requisitos/requisitos-funcionales.md`, `requisitos-no-funcionales.md`, `restricciones-sistema.md`.
+- Criterios: `docs/05-validacion/criterios-aceptacion.md` y `criterios-aceptacion-familias.md`.
+- Evidencia: `docs/05-validacion/validacion-virtual-integral-B21-002.md` y `matriz-cobertura-virtual-integral.md`.
+- Implementación: `include/controlcore/control/`, `integration/family_bench.hpp`, `integration/multi_axis.hpp`, `communication/`, `platform/`, `api/family_runtime.hpp`.
+- Registro: `docs/06-decisiones/registro-decisiones.md`.
+
+## 5. Límites
+
+La decisión no declara aptitud industrial, conformidad normativa, PL/SIL ni aceptación de riesgos. No autoriza energización ni pruebas físicas. Los parámetros del banco virtual no son límites industriales aprobados.

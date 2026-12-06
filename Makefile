@@ -8,7 +8,7 @@ PG_LIBDIR := $(shell pg_config --libdir 2>/dev/null)
 
 .PHONY: all test test-postgres clean b20-extension test-api test-ui test-postgres-api test-b21
 
-all: build/test_simulation build/test_motors build/test_power build/test_emulation build/test_peripherals build/test_drivers build/test_scenarios build/test_core build/test_motion build/test_protection build/test_state build/test_config build/test_diagnostics build/test_communication
+all: build/test_simulation build/test_motors build/test_power build/test_emulation build/test_peripherals build/test_drivers build/test_scenarios build/test_core build/test_motion build/test_protection build/test_state build/test_config build/test_diagnostics build/test_communication build/test_control build/test_protocols build/test_platform build/test_family_runtime
 
 build/test_simulation: tests/test_simulation.cpp $(HEADERS)
 	@mkdir -p build
@@ -66,6 +66,22 @@ build/test_communication: tests/test_communication.cpp $(HEADERS) tests/support/
 	@mkdir -p build
 	$(CXX) $(CPPFLAGS) -Itests $(CXXFLAGS) $< -o $@
 
+build/test_control: tests/test_control.cpp $(HEADERS)
+	@mkdir -p build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< -o $@
+
+build/test_protocols: tests/test_protocols.cpp $(HEADERS)
+	@mkdir -p build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< -o $@
+
+build/test_platform: tests/test_platform.cpp $(HEADERS) tests/support/family_fixtures.hpp
+	@mkdir -p build
+	$(CXX) $(CPPFLAGS) -Itests $(CXXFLAGS) $< -o $@
+
+build/test_family_runtime: tests/test_family_runtime.cpp $(HEADERS)
+	@mkdir -p build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< -o $@
+
 build/test_postgres: tests/test_postgres.cpp $(HEADERS) tests/support/libpq_session.hpp
 	@mkdir -p build
 	$(CXX) $(CPPFLAGS) -Itests -I$(PG_INCLUDEDIR) $(CXXFLAGS) $< -o $@ -L$(PG_LIBDIR) -lpq
@@ -88,6 +104,10 @@ test: all
 	./build/test_config
 	./build/test_diagnostics
 	./build/test_communication
+	./build/test_control
+	./build/test_protocols
+	./build/test_platform
+	./build/test_family_runtime
 	@if command -v pg_config >/dev/null 2>&1; then $(MAKE) test-postgres; else echo "test-postgres skipped: pg_config not found"; fi
 
 b20-extension:

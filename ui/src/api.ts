@@ -6,6 +6,9 @@ import type {
   ConfigurationView,
   ConfigChangeResult,
   EventRecord,
+  FamilyCatalogEntry,
+  FamilyCommandResult,
+  FamilySnapshot,
   Health,
   StateSnapshot,
   User,
@@ -67,6 +70,58 @@ export class ApiClient {
       );
     }
     return payload as T;
+  }
+
+  families() {
+    return this.request<FamilyCatalogEntry[]>("/api/v1/lab/families", {
+      token: this.token,
+    });
+  }
+
+  family() {
+    return this.request<FamilySnapshot>("/api/v1/lab/family", {
+      token: this.token,
+    });
+  }
+
+  selectFamily(family: string, variant: string) {
+    return this.request<FamilySnapshot>("/api/v1/lab/family/select", {
+      method: "POST",
+      token: this.token,
+      body: { family, variant },
+    });
+  }
+
+  familyCommand(type: string, referenceRpm = 0) {
+    return this.request<FamilyCommandResult>("/api/v1/lab/family/command", {
+      method: "POST",
+      token: this.token,
+      body: { type, reference_rpm: referenceRpm },
+    });
+  }
+
+  familyAdvance(milliseconds: number) {
+    return this.request<FamilySnapshot>("/api/v1/lab/family/advance", {
+      method: "POST",
+      token: this.token,
+      body: { milliseconds },
+    });
+  }
+
+  familySetSpeed(rpm: number) {
+    return this.request<FamilySnapshot>("/api/v1/lab/family/speed", {
+      method: "POST",
+      token: this.token,
+      body: { rpm },
+    });
+  }
+
+  familyFault(fault: string, active: boolean) {
+    return this.request<FamilySnapshot>("/api/v1/lab/family/fault", {
+      method: "POST",
+      token: this.token,
+      body: { fault, active },
+    });
   }
 
   login(username: string, password: string) {

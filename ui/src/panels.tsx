@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Badge,
   Banner,
@@ -9,6 +9,7 @@ import {
   toneForSeverity,
   type TrendPoint,
 } from "./components";
+import { api } from "./api";
 import { formatMeasurement, stateTone, timeLabel } from "./format";
 import type {
   AccessEntry,
@@ -714,6 +715,158 @@ export function UsersPanel({
         </button>
         {message ? <p className="form-message">{message}</p> : null}
       </div>
+    </section>
+  );
+}
+
+export function FamilyPanel() {
+  const [catalog, setCatalog] = useState<import("./types").FamilyCatalogEntry[]>([]);
+  const [family, setFamily] = useState<import("./types").FamilySnapshot | null>(null);
+  const [selection, setSelection] = useState("dc:pmdc");
+  const [reference, setReference] = useState("500");
+  const [error, setError] = useState("");
+
+  const refresh = useCallback(async () => {
+    try {
+      setFamily(await api.family());
+      setError("");
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Error de banco");
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .families()
+      .then((entries) => {
+        if (active) setCatalog(entries);
+      })
+      .catch((failure) => {
+        if (active) setError(failure instanceof Error ? failure.message : "Error de catálogo");
+      });
+    refresh();
+    return () => {
+      active = false;
+    };
+  }, [refresh]);
+
+  const run = async (action: () => Promise<import("./types").FamilySnapshot>) => {
+    try {
+      setFamily(await action());
+      setError("");
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Error de comando");
+    }
+  };
+
+  const send = async (type: string) => {
+    try {
+      await api.familyCommand(
+        type,
+        type === "start" ? Number(reference) || 0 : 0,
+      );
+      await refresh();
+      setError("");
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Error de comando");
+    }
+  };
+
+  return (
+    <section className="panel">
+      <h2>Banco multifamilia B7/B8/B14–B16</h2>
+      <p className="muted">
+        Siete familias y dieciséis variantes sobre planta y etapa de potencia simuladas.
+        Ninguna lectura de este panel sustituye una validación física.
+      </p>
+      {error ? <Banner tone="warning" title="Banco multifamilia" detail={error} /> : null}
+      <div className="control-row">
+        <label>
+          Variante
+          <select
+            value={selection}
+            onChange={async (event) => {
+              const value = event.target.value;
+              setSelection(value);
+              const [familyName, variant] = value.split(":");
+              await run(() => api.selectFamily(familyName, variant));
+            }}
+          >
+            {catalog.map((entry) => (
+              <option key={`${entry.family}:${entry.variant}`} value={`${entry.family}:${entry.variant}`}>
+                {entry.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Referencia (rpm)
+          <input
+            value={reference}
+            onChange={(event) => setReference(event.target.value)}
+            inputMode="decimal"
+          />
+        </label>
+      </div>
+      {family ? (
+        <>
+          <div className="command-buttons">
+            <button type="button" onClick={() => send("enable")}>Habilitar</button>
+            <button type="button" onClick={() => send("start")}>Arrancar</button>
+            <button type="button" onClick={() => send("stop")}>Parar</button>
+            <button type="button" onClick={() => send("reset")}>Restablecer</button>
+            <button type="button" onClick={() => run(() => api.familyAdvance(500))}>
+              Avanzar 500 ms
+            </button>
+            <button
+              type="button"
+              onClick={() => run(() => api.familyFault("phase_loss", !family.family_latched))}
+            >
+              Alternar pérdida de fase
+            </button>
+          </div>
+          <div className="measurement-grid">
+            <article className="measurement-card">
+              <div className="measurement-label">Estado</div>
+              <div className="measurement-value">{family.state}</div>
+              <div className="measurement-status">{family.mode}</div>
+            </article>
+            <article className="measurement-card">
+              <div className="measurement-label">Velocidad</div>
+              <div className="measurement-value">
+                {family.speed_rpm.toFixed(1)}
+                <span className="measurement-unit">rpm</span>
+              </div>
+              <div className="measurement-status">{family.valid ? "válida" : "inválida"}</div>
+            </article>
+            <article className="measurement-card">
+              <div className="measurement-label">Corriente</div>
+              <div className="measurement-value">
+                {family.current_a.toFixed(2)}
+                <span className="measurement-unit">A</span>
+              </div>
+              <div className="measurement-status">
+                {family.phase_count} fases
+              </div>
+            </article>
+            <article className="measurement-card">
+              <div className="measurement-label">Bus DC</div>
+              <div className="measurement-value">
+                {family.bus_voltage_v.toFixed(1)}
+                <span className="measurement-unit">V</span>
+              </div>
+              <div className="measurement-status">{family.label}</div>
+            </article>
+          </div>
+          <p className="muted">
+            Protección: {family.protection_latched ? "enclavada" : "sin enclavamiento"} ·
+            Guarda de familia: {family.family_latched ? family.family_fault : "sin falla"}
+          </p>
+        </>
+      ) : (
+        <EmptyState message="Sin banco seleccionado: seleccione una variante para comenzar." />
+      )}
     </section>
   );
 }

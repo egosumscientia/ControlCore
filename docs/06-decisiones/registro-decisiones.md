@@ -3,7 +3,7 @@
 **Proyecto:** ControlCore  
 **Empresa:** makeAutomatic  
 **Documento:** Registro formal de decisiones  
-**Versión del documento:** 0.8
+**Versión del documento:** 0.9
 **Estado:** Registro de decisiones de gobierno, gestión de requisitos, alcance conceptual, aprobación de requisitos, planificación, comportamiento conceptual y decisiones arquitectónicas — DEC-GOB hasta 032; ADR-001 a ADR-008; decisiones B2.4 y B2.5 en consolidaciones separadas
 **Fase:** Gobierno documental e ingeniería de requisitos
 **Fecha de incorporación:** 2026-10-19  
@@ -709,3 +709,7 @@ Los asuntos pendientes se mantienen en `docs/06-decisiones/decisiones-tecnicas-p
 
 **ControlCore — makeAutomatic**  
 *Ingeniería, automatización y desarrollo de soluciones industriales.*
+
+## 7. Decisión de fase virtual integral
+
+`DEC-B21-002` reabre B14–B21 en alcance multifamilia, reordena el alcance virtual de B33–B38 antes de B22 y suspende B22–B32. Conserva las evidencias previas y los identificadores. La decisión no aprueba B22, no autoriza compras ni energización y no declara la fase virtual completa. Documento: `docs/06-decisiones/decision-B21-002-fase-virtual-integral.md`.

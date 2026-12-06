@@ -3,9 +3,9 @@
 **Proyecto:** ControlCore
 **Empresa:** makeAutomatic
 **Documento:** Índice de especificaciones de módulos
-**Versión:** 0.19
-**Estado:** Índice — diseño técnico aprobado; B6–B21 implementados y validados en simulación; B22 en propuesta
-**Fase:** B4 — Diseño técnico y selección tecnológica; Fase II y Fase III completadas en simulación; B22 en propuesta
+**Versión:** 0.20
+**Estado:** Índice — B6–B21 implementados; B14–B21 reabiertos en alcance multifamilia; B33–B38 con alcance virtual; B22–B32 suspendidos
+**Fase:** Fase III-B — cierre virtual integral (DEC-B21-002); fase física suspendida
 **Fecha de revisión:** 2026-12-06
 **Aprobación:** Diseño técnico aprobado por DEC-GOB-033; B6–B21 autorizados e implementados
 
@@ -59,7 +59,13 @@ B20 implementó la aplicación y la interfaz descritas en `docs/04-modulos/aplic
 
 B21 validó integralmente B6–B20 en simulación y cerró la Fase III en alcance virtual; la evidencia, la matriz de 53 requisitos y las anomalías corregidas están en `docs/05-validacion/validacion-integral-B21.md` y `docs/05-validacion/matriz-cumplimiento-B21.md`. Incluye Playwright, persistencia de usuarios/sesiones, autonomía e indisponibilidad de PostgreSQL, determinismo y prioridad de protecciones. Sin validación física, industrial, PL/SIL ni aceptación de riesgos; B22–B38 pendientes de autorización.
 
-B22 elaboró la propuesta de selección de plataformas, arquitecturas, componentes y BOM en `docs/04-modulos/seleccion-componentes-B22.md` y `docs/04-modulos/bom-B22/`. Propone ESP32-S3 y Siemens S7-1200 G2, tres arquitecturas (A ESP32, B PLC, C híbrida recomendada), motor Dunkermotoren GR63x55, encoder de 4000 cuentas, VNH5019A-E, fuente de 24 V/20 A, chopper, protecciones y cadena de seguridad; resuelve documentalmente P-B35-01 a P-B35-23 y trata RF-019, RF-020, RNF-005 y SR-011. **No aprobada; sin compras, energización, pruebas físicas ni inicio de B23.**
+B14-002 implementó el control de las siete familias y dieciséis variantes en `docs/04-modulos/control-multifamilia-B14-002.md`; cabeceras en `include/controlcore/control/`, `protection/family_guard.hpp`, `integration/family_bench.hpp`, `integration/multi_axis.hpp` y `api/family_runtime.hpp`. Reabre B14–B21 sin invalidar evidencias y no declara la fase virtual completa.
+
+B19-002 implementó Ethernet, Modbus TCP, PROFINET RT y el subconjunto OPC UA en `docs/04-modulos/protocolos-B19-002.md`; cabeceras en `include/controlcore/communication/`.
+
+B19-003 implementó las plataformas virtuales ESP32-S3 y S7-1200 G2 en arquitecturas A, B y C en `docs/04-modulos/plataformas-B19-003.md`; cabecera en `include/controlcore/platform/`.
+
+B22 elaboró la propuesta de selección de plataformas, arquitecturas, componentes y BOM en `docs/04-modulos/seleccion-componentes-B22.md` y `docs/04-modulos/bom-B22/`. Propone ESP32-S3 y Siemens S7-1200 G2, tres arquitecturas (A ESP32, B PLC, C híbrida recomendada), motor Dunkermotoren GR63x55, encoder de 4000 cuentas, VNH5019A-E, fuente de 24 V/20 A, chopper, protecciones y cadena de seguridad; resuelve documentalmente P-B35-01 a P-B35-23 y trata RF-019, RF-020, RNF-005 y SR-011. **Suspendida por DEC-B21-002; conservada como referencia no aprobada; sin compras, energización, pruebas físicas ni inicio de B23.**
 
 Los archivos que se incorporen en el futuro deberán contar con la autorización correspondiente y no deberán interpretarse como especificaciones aprobadas por el solo hecho de encontrarse en el repositorio.
 

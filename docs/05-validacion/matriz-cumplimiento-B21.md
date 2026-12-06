@@ -133,3 +133,23 @@ Estas medidas **no cambian el estado parcial** de los cuatro requisitos: no se v
 ## 9. Conclusión
 
 La Fase III se cierra **en simulación**. B6–B21 satisfacen los criterios virtuales y la regresión integral final. No se declara aptitud industrial, conformidad normativa ni aceptación de riesgos. B22–B38 permanecen pendientes de autorización.
+
+## 8. Ampliación Fase III-B (DEC-B21-002)
+
+La matriz anterior conserva su validez para las evidencias B6–B21. La reapertura añade:
+
+| Requisito | Evidencia adicional | Estado |
+|---|---|---|
+| RF-005, RF-006, RF-007 | Perfiles, referencias y rampas en las siete familias (`tests/test_control.cpp`) | Cumplido virtual |
+| RF-008 | Transición y realimentación por familia | Cumplido virtual |
+| RF-009, RF-010 | PI, anti-windup y límites por familia | Cumplido virtual |
+| RF-011 | Medición y validación de velocidad/ángulo por familia | Cumplido virtual |
+| RF-012, RF-013 | Pérdida de realimentación y fallas de sensores en banco | Cumplido virtual |
+| RF-014 | Modbus TCP, Ethernet, PROFINET, OPC UA y plataformas A/B/C | Parcial: transporte/pila completa pendientes |
+| RF-015–RF-019 | Protecciones B15 + guarda de familia | Cumplido virtual |
+| RF-001–RF-004, RF-022 | Estados, comandos y parada en bancos multifamilia | Cumplido virtual |
+| RF-023–RF-027 | Configuración/diagnóstico multifamilia | Parcial: catálogo B17 y persistencia B18 pendientes |
+| RNF-001 | Márgenes y seguimiento por familia | Cumplido virtual con bandas documentadas |
+| RNF-005 | Fallas internas y watchdog | Cumplido virtual |
+
+Las brechas de configuración/diagnóstico persistido, transporte y pila completa mantienen abierta la fase virtual integral. No se modifican los criterios aprobados ni se declaran cumplidos los límites físicos.

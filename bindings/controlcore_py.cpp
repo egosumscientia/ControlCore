@@ -1,6 +1,7 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
+#include "controlcore/api/family_runtime.hpp"
 #include "controlcore/api/postgres_schema.hpp"
 #include "controlcore/api/runtime.hpp"
 
@@ -42,4 +43,27 @@ PYBIND11_MODULE(controlcore_core, module) {
         .def("inject_fault", &Runtime::inject_fault, py::arg("fault"),
              py::arg("active"))
         .def("clear_bench_faults", &Runtime::clear_bench_faults);
+
+    py::class_<controlcore::api::FamilyRuntime>(module, "FamilyRuntime")
+        .def(py::init<>())
+        .def("families", &controlcore::api::FamilyRuntime::families)
+        .def("select", &controlcore::api::FamilyRuntime::select,
+             py::arg("family"), py::arg("variant"))
+        .def("advance_ms", &controlcore::api::FamilyRuntime::advance_ms,
+             py::arg("milliseconds"))
+        .def("command", &controlcore::api::FamilyRuntime::command,
+             py::arg("type"), py::arg("reference_rpm") = 0.0)
+        .def("set_speed_reference",
+             &controlcore::api::FamilyRuntime::set_speed_reference,
+             py::arg("rpm"))
+        .def("set_position_reference",
+             &controlcore::api::FamilyRuntime::set_position_reference,
+             py::arg("position_rad"))
+        .def("set_torque_reference",
+             &controlcore::api::FamilyRuntime::set_torque_reference,
+             py::arg("torque_nm"))
+        .def("inject_fault", &controlcore::api::FamilyRuntime::inject_fault,
+             py::arg("fault"), py::arg("active"))
+        .def("clear_faults", &controlcore::api::FamilyRuntime::clear_faults)
+        .def("snapshot", &controlcore::api::FamilyRuntime::snapshot);
 }

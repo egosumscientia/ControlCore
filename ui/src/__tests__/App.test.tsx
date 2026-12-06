@@ -19,6 +19,12 @@ const mocks = vi.hoisted(() => ({
   createUser: vi.fn(),
   deactivateUser: vi.fn(),
   labCommunication: vi.fn(),
+  families: vi.fn(),
+  family: vi.fn(),
+  selectFamily: vi.fn(),
+  familyCommand: vi.fn(),
+  familyAdvance: vi.fn(),
+  familyFault: vi.fn(),
   validateConfiguration: vi.fn(),
   changeConfiguration: vi.fn(),
   setToken: vi.fn(),
@@ -138,6 +144,37 @@ beforeEach(() => {
   mocks.audit.mockResolvedValue([]);
   mocks.access.mockResolvedValue([]);
   mocks.users.mockResolvedValue([]);
+  mocks.families.mockResolvedValue([
+    { family: "dc", variant: "pmdc", label: "DC permanent magnet" },
+  ]);
+  mocks.family.mockResolvedValue({
+    family: "dc",
+    variant: "pmdc",
+    label: "DC permanent magnet",
+    mode: "speed",
+    state: "READY",
+    state_code: 3,
+    enabled: false,
+    speed_rpm: 0,
+    reference_rpm: 0,
+    position_rad: 0,
+    position_reference_rad: 0,
+    current_a: 0,
+    bus_voltage_v: 24,
+    d_current_a: 0,
+    q_current_a: 0,
+    field_current_a: 0,
+    motor_temperature_c: 25,
+    torque_reference_nm: 0,
+    valid: true,
+    saturated: false,
+    protection_trip: false,
+    protection_latched: false,
+    family_latched: false,
+    family_fault: "",
+    maximum_current_a: 10,
+    phase_count: 3,
+  });
 });
 
 describe("industrial UI", () => {
@@ -193,5 +230,24 @@ describe("industrial UI", () => {
     expect(
       screen.getByRole("button", { name: "Validar y aplicar" }),
     ).toBeDisabled();
+  });
+
+  it("shows the multifamily virtual bench for technicians", async () => {
+    mocks.me.mockResolvedValue({
+      username: "technician",
+      role: "technician",
+      role_level: 2,
+    });
+    render(<App />);
+    const tab = await screen.findByRole("button", { name: "Multifamilia" });
+    fireEvent.click(tab);
+    expect(
+      await screen.findByText("Banco multifamilia B7/B8/B14–B16"),
+    ).toBeInTheDocument();
+    expect((await screen.findAllByText("DC permanent magnet")).length).toBeGreaterThan(0);
+    fireEvent.click(await screen.findByRole("button", { name: "Habilitar" }));
+    await waitFor(() =>
+      expect(mocks.familyCommand).toHaveBeenCalledWith("enable", 0),
+    );
   });
 });

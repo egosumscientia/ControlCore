@@ -71,6 +71,43 @@ class LabCommunicationRequest(BaseModel):
     available: bool
 
 
+class FamilySelectRequest(BaseModel):
+    family: str
+    variant: str
+
+
+class FamilyCommandRequest(BaseModel):
+    type: Literal["enable", "start", "stop", "disable", "reset"]
+    reference_rpm: float = 0.0
+
+
+class FamilyAdvanceRequest(BaseModel):
+    milliseconds: int = Field(ge=0, le=60_000)
+
+
+class FamilySpeedRequest(BaseModel):
+    rpm: float
+
+
+class FamilyPositionRequest(BaseModel):
+    position_rad: float
+
+
+class FamilyTorqueRequest(BaseModel):
+    torque_nm: float
+
+
+class FamilyFaultRequest(BaseModel):
+    fault: Literal[
+        "bus_undervoltage",
+        "bus_overvoltage",
+        "motor_overtemperature",
+        "phase_loss",
+        "encoder_loss",
+    ]
+    active: bool
+
+
 class LabFaultRequest(BaseModel):
     fault: Literal[
         "overcurrent",
@@ -413,6 +450,95 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
             request.app.state.service.runtime.clear_bench_faults()
             request.app.state.service.sync_persistence()
             return request.app.state.service.state()
+
+    @app.get("/api/v1/lab/families")
+    def family_catalog(
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> list[dict[str, Any]]:
+        return current_service(request).family_catalog()
+
+    @app.get("/api/v1/lab/family")
+    def family_state(
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).family_state()
+
+    @app.post("/api/v1/lab/family/select")
+    def family_select(
+        payload: FamilySelectRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("technician")),
+    ) -> dict[str, Any]:
+        try:
+            return current_service(request).family_select(
+                payload.family, payload.variant
+            )
+        except ValueError as error:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={"code": "UNKNOWN_FAMILY", "message": str(error)},
+            ) from error
+
+    @app.post("/api/v1/lab/family/command")
+    def family_command(
+        payload: FamilyCommandRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).family_command(
+            payload.type, payload.reference_rpm
+        )
+
+    @app.post("/api/v1/lab/family/advance")
+    def family_advance(
+        payload: FamilyAdvanceRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).family_advance(payload.milliseconds)
+
+    @app.post("/api/v1/lab/family/speed")
+    def family_speed(
+        payload: FamilySpeedRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).family_set_speed(payload.rpm)
+
+    @app.post("/api/v1/lab/family/position")
+    def family_position(
+        payload: FamilyPositionRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).family_set_position(payload.position_rad)
+
+    @app.post("/api/v1/lab/family/torque")
+    def family_torque(
+        payload: FamilyTorqueRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).family_set_torque(payload.torque_nm)
+
+    @app.post("/api/v1/lab/family/fault")
+    def family_fault(
+        payload: FamilyFaultRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("admin")),
+    ) -> dict[str, Any]:
+        return current_service(request).family_inject_fault(
+            payload.fault, payload.active
+        )
+
+    @app.post("/api/v1/lab/family/clear-faults")
+    def family_clear_faults(
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("admin")),
+    ) -> dict[str, Any]:
+        return current_service(request).family_clear_faults()
 
     @app.websocket("/ws/v1/telemetry")
     async def telemetry_socket(websocket: WebSocket, token: str = "") -> None:

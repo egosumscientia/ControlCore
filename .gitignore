@@ -9,3 +9,5 @@ ui/*.tsbuildinfo
 .pytest_cache/
 ui/test-results/
 ui/playwright-report/
+
+.venv/

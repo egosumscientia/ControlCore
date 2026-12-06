@@ -1,0 +1,1015 @@
+#pragma once
+
+#include "../control/controller.hpp"
+#include "../diagnostics/alarm.hpp"
+#include "../diagnostics/task.hpp"
+#include "../power/common/semiconductor.hpp"
+#include "../power/dc_link/dc_link.hpp"
+#include "../power/h_bridges/h_bridge.hpp"
+#include "../power/integration/dc_motor_drive.hpp"
+#include "../power/integration/multiphase_drive.hpp"
+#include "../power/integration/three_phase_drive.hpp"
+#include "../power/inverters/inverter.hpp"
+#include "../power/inverters/multiphase_bridge.hpp"
+#include "../protection/family_guard.hpp"
+#include "../protection/supervisor.hpp"
+#include "../sim/simulation_engine.hpp"
+#include "../state/command.hpp"
+#include "../state/state_machine.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace controlcore::integration {
+
+struct FamilyBenchConfig {
+    std::shared_ptr<sim::PhysicalModel> motor;
+    control::ControllerConfig controller;
+    protection::ProtectionThresholds thresholds;
+    protection::FamilyGuardConfig guard;
+    state::CommandArbiterConfig commands;
+
+    double source_voltage_v = 24.0;
+    double source_resistance_ohm = 0.05;
+    double source_current_limit_a = 20.0;
+    double link_capacitance_f = 470.0e-6;
+    double link_esr_ohm = 0.01;
+    double link_bleed_resistance_ohm = 1000.0;
+    double initial_bus_voltage_v = 24.0;
+    double load_torque_nm = 0.0;
+    double overcurrent_threshold_a = 20.0;
+
+    sim::TimeNs simulation_step_ns = 5'000;
+    sim::TimeNs control_period_ns = 1'000'000;
+    std::uint64_t seed = 1000;
+
+    void validate() const {
+        if (!motor) throw std::invalid_argument("bench motor is null");
+        if (simulation_step_ns <= 0 || control_period_ns <= 0) {
+            throw std::invalid_argument("invalid bench timing");
+        }
+        if (control_period_ns % simulation_step_ns != 0) {
+            throw std::invalid_argument(
+                "control period must be a simulation-step multiple");
+        }
+        if (!(source_voltage_v > 0.0) || !(source_resistance_ohm > 0.0) ||
+            !(link_capacitance_f > 0.0) || !(initial_bus_voltage_v > 0.0)) {
+            throw std::invalid_argument("invalid bench power stage");
+        }
+        controller.validate();
+        guard.validate();
+    }
+};
+
+struct FamilyBenchSnapshot {
+    control::MotorFamily family = control::MotorFamily::Dc;
+    control::Variant variant = control::Variant::DcPermanentMagnet;
+    control::ControlMode mode = control::ControlMode::Idle;
+    state::State state = state::State::Boot;
+    bool enabled = false;
+    bool protection_trip = false;
+    bool protection_latched = false;
+    bool family_latched = false;
+    protection::FamilyFault family_fault = protection::FamilyFault::None;
+    double speed_rpm = 0.0;
+    double reference_rpm = 0.0;
+    double position_rad = 0.0;
+    double position_reference_rad = 0.0;
+    double current_a = 0.0;
+    double bus_voltage_v = 0.0;
+    double d_current_a = 0.0;
+    double q_current_a = 0.0;
+    double field_current_a = 0.0;
+    double motor_temperature_c = 0.0;
+    double torque_reference_nm = 0.0;
+    bool valid = false;
+    bool saturated = false;
+};
+
+// Family-independent virtual bench: B8 power stage + B7 plant + B14-style
+// regulation implemented by the new family controller + B15 generic
+// supervision + family guard + B16 state machine and command arbitration. The
+// only measurement source is the simulated plant; no expected values are
+// injected into the control path.
+class FamilyBench {
+public:
+    explicit FamilyBench(FamilyBenchConfig config)
+        : config_(std::move(config)),
+          controller_(config_.controller),
+          supervisor_(config_.thresholds),
+          guard_(config_.guard),
+          commands_(config_.commands) {
+        config_.validate();
+        build_drive();
+        bind_ports();
+        engine_ = std::make_unique<sim::SimulationEngine>(
+            sim::EngineConfig{0, config_.simulation_step_ns, config_.seed},
+            drive_);
+        engine_->set_input(port(LoadTorque), config_.load_torque_nm);
+        engine_->set_input(port(StageEnable), 0.0);
+        engine_->set_input(port(SourceEnable), 1.0);
+        engine_->set_input(port(BleedEnable), 1.0);
+        engine_->set_input(port(RegenAllowed), 1.0);
+        set_neutral_inputs();
+        engine_->add_periodic_task(
+            "family_control", config_.control_period_ns, 0, 0,
+            [this](sim::SimulationEngine& engine) { control_step(engine); });
+        state_.boot(0);
+        const bool self_test = state_.self_test(0, true, true);
+        if (!self_test) {
+            throw std::runtime_error("family bench self-test failed");
+        }
+        engine_->start();
+    }
+
+    void advance_ms(int milliseconds) {
+        if (milliseconds < 0) {
+            throw std::invalid_argument("advance requires non-negative ms");
+        }
+        engine_->advance(static_cast<sim::TimeNs>(milliseconds) * 1'000'000);
+    }
+
+    void enable() { submit(state::CommandType::Enable, 0.0); }
+    void start_speed(double rpm) {
+        submit(state::CommandType::Start, rpm);
+    }
+    void stop() { submit(state::CommandType::Stop, 0.0); }
+    void disable() { submit(state::CommandType::Disable, 0.0); }
+    void reset() { submit(state::CommandType::Reset, 0.0); }
+
+    void set_load_torque(double torque_nm) {
+        if (!std::isfinite(torque_nm)) {
+            throw std::invalid_argument("invalid load torque");
+        }
+        config_.load_torque_nm = torque_nm;
+        engine_->set_input(port(LoadTorque), torque_nm);
+    }
+
+    void set_mode(control::ControlMode mode) { controller_.set_mode(mode); }
+    void set_speed_reference(double rpm) {
+        controller_.set_mode(control::ControlMode::Speed);
+        controller_.set_speed_reference_rpm(rpm);
+    }
+    void set_position_target(double position_rad) {
+        controller_.set_position_reference_rad(position_rad);
+    }
+    void set_torque_reference(double torque_nm) {
+        controller_.set_torque_reference_nm(torque_nm);
+    }
+
+    // Virtual-bench fault injection. Only physical inputs are changed; the
+    // controller and protections produce the response.
+    void inject_bus_voltage(double voltage) {
+        bench_bus_override_ = std::isfinite(voltage);
+        bench_bus_voltage_ = voltage;
+    }
+    void inject_motor_temperature(double temperature_c) {
+        bench_motor_temperature_override_ = std::isfinite(temperature_c);
+        bench_motor_temperature_c_ = temperature_c;
+    }
+    void inject_phase_loss(int phase) {
+        bench_phase_loss_ = phase;
+    }
+    void inject_encoder_loss(bool active) { bench_encoder_loss_ = active; }
+    void clear_bench_faults() {
+        bench_bus_override_ = false;
+        bench_motor_temperature_override_ = false;
+        bench_phase_loss_ = -1;
+        bench_encoder_loss_ = false;
+    }
+
+    [[nodiscard]] FamilyBenchSnapshot snapshot() const {
+        FamilyBenchSnapshot result;
+        result.family = config_.controller.family;
+        result.variant = config_.controller.variant;
+        result.mode = controller_.config().mode;
+        result.state = state_.state();
+        result.enabled = state_.state() == state::State::Enabled ||
+                         state_.state() == state::State::Running;
+        result.protection_trip = status_.trip;
+        result.protection_latched = status_.latched;
+        result.family_latched = guard_.latched();
+        result.family_fault = guard_.output().fault;
+        result.speed_rpm = last_feedback_.speed_rpm;
+        result.reference_rpm = controller_.current_speed_reference_rpm();
+        result.position_rad = last_feedback_.mechanical_angle_rad;
+        result.position_reference_rad =
+            controller_.snapshot().position_reference_rad;
+        result.current_a = last_feedback_.current_magnitude_a();
+        result.bus_voltage_v = last_feedback_.bus_voltage_v;
+        result.d_current_a = last_feedback_.d_current_a;
+        result.q_current_a = last_feedback_.q_current_a;
+        result.field_current_a = last_feedback_.field_current_a;
+        result.motor_temperature_c = last_feedback_.motor_temperature_c;
+        result.torque_reference_nm = controller_.snapshot().torque_reference_nm;
+        result.valid = controller_.snapshot().valid;
+        result.saturated = controller_.snapshot().saturated;
+        return result;
+    }
+
+    [[nodiscard]] const control::MotorController& controller() const noexcept {
+        return controller_;
+    }
+    [[nodiscard]] const state::StateMachine& state_machine() const noexcept {
+        return state_;
+    }
+    [[nodiscard]] const state::CommandArbiter& commands() const noexcept {
+        return commands_;
+    }
+    [[nodiscard]] const protection::ProtectionOutput& protection() const noexcept {
+        return status_;
+    }
+    [[nodiscard]] const protection::FamilyGuard& family_guard() const noexcept {
+        return guard_;
+    }
+    [[nodiscard]] const diagnostics::EventLog& events() const noexcept {
+        return events_;
+    }
+    [[nodiscard]] const diagnostics::AlarmManager& alarms() const noexcept {
+        return alarms_;
+    }
+    [[nodiscard]] const control::FamilyFeedback& feedback() const noexcept {
+        return last_feedback_;
+    }
+    [[nodiscard]] const control::DriveOutput& drive_output() const noexcept {
+        return controller_.output();
+    }
+    [[nodiscard]] sim::TimeNs time_ns() const noexcept {
+        return engine_->time_ns();
+    }
+    [[nodiscard]] bool write_enabled() const noexcept { return stage_enabled_; }
+    [[nodiscard]] const sim::Inputs& raw_inputs() const noexcept {
+        return engine_->inputs();
+    }
+    [[nodiscard]] const sim::State& raw_state() const noexcept {
+        return engine_->state();
+    }
+    [[nodiscard]] const sim::Outputs& raw_outputs() const noexcept {
+        return engine_->outputs();
+    }
+
+private:
+    static constexpr std::size_t kMissing = static_cast<std::size_t>(-1);
+
+    enum InputPort {
+        LoadTorque,
+        Duty,
+        Modulation,
+        Angle,
+        StageEnable,
+        SourceEnable,
+        BrakeEnable,
+        RegenAllowed,
+        BleedEnable,
+        FieldVoltage,
+        SynchronousSpeed,
+        StatorFrequency,
+        RotorDVoltage,
+        RotorQVoltage,
+        ConverterDuty,
+        PhaseDutyBase,
+        PortCount = PhaseDutyBase + 8
+    };
+
+    static std::size_t find_port(const sim::ModelSchema& schema,
+                                 const std::string& name) {
+        for (std::size_t i = 0; i < schema.inputs.size(); ++i) {
+            if (schema.inputs[i].name == name) return i;
+        }
+        return kMissing;
+    }
+
+    static std::size_t find_state(const sim::ModelSchema& schema,
+                                  const std::string& name) {
+        for (std::size_t i = 0; i < schema.states.size(); ++i) {
+            if (schema.states[i].name == name) return i;
+        }
+        return kMissing;
+    }
+
+    static std::size_t find_output(const sim::ModelSchema& schema,
+                                   const std::string& name) {
+        for (std::size_t i = 0; i < schema.outputs.size(); ++i) {
+            if (schema.outputs[i].name == name) return i;
+        }
+        return kMissing;
+    }
+
+    [[nodiscard]] std::size_t port(InputPort item) const {
+        if (item >= PortCount) {
+            throw std::invalid_argument("invalid bench input port");
+        }
+        const std::size_t index = input_ports_[item];
+        if (index == kMissing) {
+            throw std::logic_error("bench input port is not mapped");
+        }
+        return index;
+    }
+
+    void build_drive() {
+        const control::MotorFamily family = config_.controller.family;
+        switch (family) {
+            case control::MotorFamily::Dc: {
+                power::DcDriveConfig config;
+                config.motor = config_.motor;
+                config.source = source();
+                config.link = link();
+                config.bridge.mode = power::BridgeMode::Averaged;
+                config.bridge.modulation = power::BridgeModulation::Unipolar;
+                config.bridge.switch_device = power::reference_ideal_switch();
+                config.bridge.diode_device = power::reference_ideal_switch();
+                config.overcurrent_threshold = config_.overcurrent_threshold_a;
+                config.simulation_step_s =
+                    static_cast<double>(config_.simulation_step_ns) * 1.0e-9;
+                drive_ = std::make_shared<power::DcMotorDriveModel>(config);
+                break;
+            }
+            case control::MotorFamily::Pmsm:
+            case control::MotorFamily::Induction:
+            case control::MotorFamily::Synchronous: {
+                power::ThreePhaseDriveConfig config;
+                config.motor = config_.motor;
+                config.front_end = power::DriveFrontEnd::DcDirect;
+                config.dc_source = source();
+                config.link = link();
+                config.inverter.mode = power::BridgeMode::Averaged;
+                config.inverter.modulation =
+                    power::PwmModulation::Sinusoidal;
+                config.inverter.switch_device =
+                    power::reference_ideal_switch();
+                config.inverter.diode_device = power::reference_ideal_switch();
+                config.motor_pole_pairs = config_.controller.pole_pairs;
+                config.overcurrent_threshold = config_.overcurrent_threshold_a;
+                config.simulation_step_s =
+                    static_cast<double>(config_.simulation_step_ns) * 1.0e-9;
+                drive_ =
+                    std::make_shared<power::ThreePhaseDriveModel>(config);
+                break;
+            }
+            case control::MotorFamily::Bldc:
+            case control::MotorFamily::Stepper:
+            case control::MotorFamily::Srm: {
+                power::MultiPhaseDriveConfig config;
+                config.motor = config_.motor;
+                config.source = source();
+                config.link = link();
+                config.bridge.phase_count = config_.controller.phase_count;
+                config.bridge.full_bridge = family !=
+                                            control::MotorFamily::Srm;
+                config.bridge.mode = power::BridgeMode::Averaged;
+                config.bridge.modulation = power::BridgeModulation::Unipolar;
+                config.bridge.switch_device =
+                    power::reference_ideal_switch();
+                config.bridge.diode_device = power::reference_ideal_switch();
+                config.overcurrent_threshold = config_.overcurrent_threshold_a;
+                config.simulation_step_s =
+                    static_cast<double>(config_.simulation_step_ns) * 1.0e-9;
+                drive_ =
+                    std::make_shared<power::MultiPhaseDriveModel>(config);
+                break;
+            }
+        }
+        schema_ = drive_->schema();
+    }
+
+    [[nodiscard]] power::DcSourceParameters source() const {
+        power::DcSourceParameters result;
+        result.open_circuit_voltage = config_.source_voltage_v;
+        result.series_resistance = config_.source_resistance_ohm;
+        result.current_limit = config_.source_current_limit_a;
+        result.foldback_resistance = 0.5;
+        return result;
+    }
+
+    [[nodiscard]] power::DcLinkParameters link() const {
+        power::DcLinkParameters result;
+        result.cell_capacitance = config_.link_capacitance_f;
+        result.cell_esr = config_.link_esr_ohm;
+        result.series_cells = 1;
+        result.parallel_cells = 1;
+        result.bleed_resistance = config_.link_bleed_resistance_ohm;
+        result.initial_voltage = config_.initial_bus_voltage_v;
+        result.overvoltage_threshold =
+            config_.thresholds.overvoltage_v * 1.2;
+        result.undervoltage_threshold = 10.0;
+        return result;
+    }
+
+    void bind_ports() {
+        input_ports_.fill(kMissing);
+        input_ports_[LoadTorque] = find_port(schema_, "external_load_torque");
+        input_ports_[Duty] = find_port(schema_, "duty");
+        input_ports_[Modulation] = find_port(schema_, "modulation_index");
+        input_ports_[Angle] = find_port(schema_, "electrical_angle");
+        input_ports_[StageEnable] = find_port(schema_, "stage_enable");
+        input_ports_[SourceEnable] = find_port(schema_, "source_enable");
+        input_ports_[BrakeEnable] = find_port(schema_, "brake_enable");
+        input_ports_[RegenAllowed] = find_port(schema_, "regen_allowed");
+        input_ports_[BleedEnable] = find_port(schema_, "bleed_enable");
+        input_ports_[FieldVoltage] = find_port(schema_, "field_voltage");
+        input_ports_[SynchronousSpeed] =
+            find_port(schema_, "synchronous_speed");
+        input_ports_[StatorFrequency] =
+            find_port(schema_, "stator_frequency");
+        input_ports_[RotorDVoltage] = find_port(schema_, "rotor_d_voltage");
+        input_ports_[RotorQVoltage] = find_port(schema_, "rotor_q_voltage");
+        input_ports_[ConverterDuty] = find_port(schema_, "converter_duty");
+        for (std::uint8_t k = 0; k < 8; ++k) {
+            input_ports_[static_cast<InputPort>(PhaseDutyBase + k)] =
+                find_port(schema_, "phase_" + std::to_string(k + 1) + "_duty");
+        }
+
+        bus_state_ = find_state(schema_, "bus_voltage");
+        speed_state_ = find_state(schema_, "rotor_speed");
+        rotor_angle_state_ = find_state(schema_, "rotor_angle");
+        stator_angle_state_ = find_state(schema_, "stator_angle");
+        field_current_state_ = find_state(schema_, "field_current");
+        field_current_output_ = find_output(schema_, "motor_field_current");
+        winding_temperature_state_ =
+            find_state(schema_, "winding_temperature");
+        if (winding_temperature_state_ == kMissing) {
+            winding_temperature_state_ =
+                find_state(schema_, "stator_temperature");
+        }
+        frame_temperature_state_ = find_state(schema_, "frame_temperature");
+        for (std::uint8_t k = 0; k < 8; ++k) {
+            phase_current_states_[k] = find_state(
+                schema_, "phase_" + std::string(1, static_cast<char>('a' + k)) +
+                             "_current");
+            if (phase_current_states_[k] == kMissing) {
+                phase_current_states_[k] = find_state(
+                    schema_, "phase_" + std::to_string(k + 1) + "_current");
+            }
+        }
+        d_current_state_ = find_state(schema_, "d_current");
+        q_current_state_ = find_state(schema_, "q_current");
+        stator_d_current_output_ =
+            find_output(schema_, "motor_stator_d_current");
+        stator_q_current_output_ =
+            find_output(schema_, "motor_stator_q_current");
+        armature_current_state_ = find_state(schema_, "armature_current");
+        if (speed_state_ == kMissing ||
+            bus_state_ == kMissing) {
+            throw std::logic_error(
+                "drive schema lacks speed or bus state");
+        }
+    }
+
+    void submit(state::CommandType type, double reference_rpm) {
+        state::Command command;
+        command.type = type;
+        command.source = state::CommandSource::Local;
+        command.authorized = true;
+        command.sequence = ++command_sequence_;
+        command.timestamp_ns = engine_->time_ns();
+        command.reference_rpm = reference_rpm;
+        command.reference_valid = std::isfinite(reference_rpm);
+        (void)commands_.submit(command, engine_->time_ns());
+    }
+
+    void set_neutral_inputs() {
+        if (port_if_valid(Duty) != kMissing) {
+            // The DC H-bridge is unipolar in signed-duty terms: 0.5 is zero
+            // voltage. Writing 0.0 would command full reverse.
+            engine_->set_input(port(Duty), 0.5);
+        }
+        if (port_if_valid(Modulation) != kMissing) {
+            engine_->set_input(port(Modulation), 0.0);
+            engine_->set_input(port(Angle), 0.0);
+        }
+        for (std::uint8_t k = 0; k < config_.controller.phase_count; ++k) {
+            if (port_if_valid(static_cast<InputPort>(PhaseDutyBase + k)) !=
+                kMissing) {
+                engine_->set_input(
+                    static_cast<std::size_t>(input_ports_
+                        [static_cast<InputPort>(PhaseDutyBase + k)]),
+                    0.5);
+            }
+        }
+        if (port_if_valid(FieldVoltage) != kMissing) {
+            engine_->set_input(port(FieldVoltage), 0.0);
+        }
+    }
+
+    [[nodiscard]] std::size_t port_if_valid(InputPort item) const {
+        return input_ports_[item];
+    }
+
+    void write_drive_output(const control::DriveOutput& output,
+                            bool enabled) {
+        const control::MotorFamily family = config_.controller.family;
+        engine_->set_input(port(StageEnable), enabled ? 1.0 : 0.0);
+        if (family == control::MotorFamily::Dc) {
+            engine_->set_input(port(Duty),
+                               enabled ? 0.5 + 0.5 * output.duty : 0.5);
+            if (input_ports_[FieldVoltage] != kMissing) {
+                engine_->set_input(port(FieldVoltage),
+                                   enabled ? output.field_voltage_v : 0.0);
+            }
+            stage_enabled_ = enabled;
+            return;
+        }
+        if (output.voltage_mode) {
+            engine_->set_input(port(Modulation),
+                               enabled ? output.modulation_index : 0.0);
+            engine_->set_input(port(Angle), output.electrical_angle_rad);
+            if (input_ports_[FieldVoltage] != kMissing) {
+                engine_->set_input(port(FieldVoltage),
+                                   enabled ? output.field_voltage_v : 0.0);
+            }
+            if (input_ports_[SynchronousSpeed] != kMissing) {
+                engine_->set_input(port(SynchronousSpeed),
+                                   output.synchronous_speed_rad_s);
+            }
+            if (input_ports_[StatorFrequency] != kMissing) {
+                engine_->set_input(port(StatorFrequency),
+                                   output.stator_frequency_rad_s);
+            }
+            if (input_ports_[RotorDVoltage] != kMissing) {
+                engine_->set_input(port(RotorDVoltage),
+                                   output.rotor_d_voltage_v);
+                engine_->set_input(port(RotorQVoltage),
+                                   output.rotor_q_voltage_v);
+            }
+        } else {
+            for (std::uint8_t k = 0; k < output.phase_count &&
+                                    k < output.phase_duty.size();
+                 ++k) {
+                const InputPort item =
+                    static_cast<InputPort>(PhaseDutyBase + k);
+                if (input_ports_[item] != kMissing) {
+                    const double neutral =
+                        config_.controller.family == control::MotorFamily::Srm
+                            ? 0.0
+                            : 0.5;
+                    engine_->set_input(static_cast<std::size_t>(
+                                           input_ports_[item]),
+                                       enabled ? output.phase_duty[k] : neutral);
+                }
+            }
+        }
+        stage_enabled_ = enabled;
+    }
+
+    [[nodiscard]] double state_value(std::size_t index,
+                                     double fallback = 0.0) const {
+        if (index == kMissing) return fallback;
+        return engine_->state().at(index);
+    }
+
+    [[nodiscard]] double output_value(std::size_t index,
+                                      double fallback = 0.0) const {
+        if (index == kMissing) return fallback;
+        return engine_->outputs().at(index);
+    }
+
+    control::FamilyFeedback read_feedback() {
+        control::FamilyFeedback feedback;
+        feedback.speed_rpm = control::rad_s_to_rpm(
+            state_value(speed_state_));
+        feedback.speed_valid = !bench_encoder_loss_;
+        feedback.bus_voltage_v = bench_bus_override_
+                                     ? bench_bus_voltage_
+                                     : state_value(bus_state_, 24.0);
+        feedback.bus_valid = true;
+        feedback.motor_temperature_c = bench_motor_temperature_override_
+                                           ? bench_motor_temperature_c_
+                                           : state_value(
+                                                 winding_temperature_state_,
+                                                 298.15) -
+                                                 273.15;
+        feedback.motor_temperature_valid = true;
+        feedback.power_temperature_c =
+            state_value(frame_temperature_state_, 303.15) - 273.15 + 5.0;
+        feedback.power_temperature_valid = true;
+
+        const control::MotorFamily family = config_.controller.family;
+        const int pole_pairs = config_.controller.pole_pairs;
+        if (family == control::MotorFamily::Dc) {
+            feedback.phase_count = 1;
+            feedback.phase_current_a[0] =
+                state_value(armature_current_state_);
+            feedback.field_current_a = state_value(field_current_state_);
+            feedback.field_valid = field_current_state_ != kMissing;
+            const double angle = state_value(rotor_angle_state_);
+            feedback.mechanical_angle_rad = angle;
+            feedback.mechanical_angle_valid = true;
+            feedback.electrical_angle_rad = angle;
+            feedback.electrical_angle_valid = true;
+            return feedback;
+        }
+
+        const double rotor_angle = state_value(rotor_angle_state_);
+        const double stator_angle = state_value(stator_angle_state_);
+        if (family == control::MotorFamily::Pmsm ||
+            family == control::MotorFamily::Bldc) {
+            feedback.mechanical_angle_rad = rotor_angle;
+            feedback.mechanical_angle_valid = true;
+            feedback.electrical_angle_rad =
+                static_cast<double>(pole_pairs) * rotor_angle;
+            feedback.electrical_angle_valid = true;
+        } else if (family == control::MotorFamily::Induction ||
+                   family == control::MotorFamily::Synchronous) {
+            feedback.mechanical_angle_rad = rotor_angle;
+            feedback.mechanical_angle_valid = true;
+            feedback.electrical_angle_rad = stator_angle;
+            feedback.electrical_angle_valid = true;
+        } else {
+            feedback.mechanical_angle_rad = rotor_angle;
+            feedback.mechanical_angle_valid = true;
+            feedback.electrical_angle_rad =
+                static_cast<double>(config_.controller.rotor_teeth) *
+                rotor_angle;
+            feedback.electrical_angle_valid = true;
+        }
+
+        if (family == control::MotorFamily::Pmsm) {
+            feedback.d_current_a = state_value(d_current_state_);
+            feedback.q_current_a = state_value(q_current_state_);
+            feedback.dq_valid = d_current_state_ != kMissing &&
+                                q_current_state_ != kMissing;
+        } else if (family == control::MotorFamily::Induction ||
+                   family == control::MotorFamily::Synchronous) {
+            feedback.d_current_a = output_value(stator_d_current_output_);
+            feedback.q_current_a = output_value(stator_q_current_output_);
+            feedback.dq_valid =
+                stator_d_current_output_ != kMissing;
+        }
+
+        if (family == control::MotorFamily::Bldc ||
+            family == control::MotorFamily::Stepper ||
+            family == control::MotorFamily::Srm) {
+            feedback.phase_count = config_.controller.phase_count;
+            for (std::uint8_t k = 0; k < feedback.phase_count; ++k) {
+                feedback.phase_current_a[k] =
+                    state_value(phase_current_states_[k]);
+            }
+        } else {
+            // Recover phase currents from dq quantities so the generic
+            // protection and family guard see real phase information.
+            feedback.phase_count = 3;
+            double a = 0.0;
+            double b = 0.0;
+            double c = 0.0;
+            const double angle = feedback.electrical_angle_rad;
+            motors::dq_to_abc(feedback.d_current_a, feedback.q_current_a,
+                              angle, a, b, c);
+            feedback.phase_current_a = {a, b, c};
+        }
+        if (field_current_state_ != kMissing) {
+            feedback.field_current_a = state_value(field_current_state_);
+            feedback.field_valid = true;
+        } else if (field_current_output_ != kMissing) {
+            feedback.field_current_a = output_value(field_current_output_);
+            feedback.field_valid = true;
+        } else {
+            feedback.field_current_a = 0.0;
+            feedback.field_valid = false;
+        }
+
+        if (bench_phase_loss_ >= 0 &&
+            bench_phase_loss_ < feedback.phase_count) {
+            feedback.phase_current_a[static_cast<std::size_t>(
+                bench_phase_loss_)] = 0.0;
+        }
+        return feedback;
+    }
+
+    void control_step(sim::SimulationEngine& engine) {
+        const sim::TimeNs now_ns = engine.time_ns();
+        const control::FamilyFeedback feedback = read_feedback();
+        last_feedback_ = feedback;
+
+        double dt_s = 0.001;
+        if (last_control_ns_ != 0 && now_ns > last_control_ns_) {
+            dt_s = static_cast<double>(now_ns - last_control_ns_) * 1.0e-9;
+        }
+        last_control_ns_ = now_ns;
+
+        protection::SupervisionInputs inputs;
+        inputs.now_ns = now_ns;
+        inputs.current_valid = true;
+        inputs.current_a = feedback.current_magnitude_a();
+        inputs.bus_valid = feedback.bus_valid;
+        inputs.bus_voltage_v = feedback.bus_voltage_v;
+        inputs.motor_temperature_valid = feedback.motor_temperature_valid;
+        inputs.motor_temperature_c = feedback.motor_temperature_c;
+        inputs.power_temperature_valid = feedback.power_temperature_valid;
+        inputs.power_temperature_c = feedback.power_temperature_c;
+        inputs.speed_valid = feedback.speed_valid;
+        inputs.speed_rpm = feedback.speed_rpm;
+        inputs.encoder_error = bench_encoder_loss_;
+        if (inputs.speed_valid && speed_history_valid_ && dt_s > 0.0) {
+            inputs.measured_acceleration_rpm_s =
+                (feedback.speed_rpm - last_speed_rpm_) / dt_s;
+            inputs.acceleration_valid = true;
+        }
+        last_speed_rpm_ = feedback.speed_rpm;
+        speed_history_valid_ = inputs.speed_valid;
+        inputs.reference_rpm = controller_.current_speed_reference_rpm();
+        inputs.profile_accel_rpm_s = control::rad_s_to_rpm(
+            config_.controller.position_profile.acceleration_rad_s2);
+        inputs.power_enabled_feedback = stage_enabled_;
+        inputs.enable_readback_ok = true;
+        inputs.internal_fault = false;
+        inputs.external_stop_request = external_stop_;
+        status_ = supervisor_.update(inputs);
+        // Phase balance is meaningful for the continuously excited stator
+        // machines whose phase currents are reconstructed from dq. The
+        // synchronous machine's field/load transients and the six-step /
+        // switched machines intentionally have zero-current phases.
+        const bool continuous_phase_supply =
+            config_.controller.family == control::MotorFamily::Pmsm ||
+            config_.controller.family == control::MotorFamily::Induction;
+        const protection::FamilyGuardOutput guard = guard_.update(
+            now_ns, feedback, stage_enabled_, field_expected(),
+            continuous_phase_supply);
+
+        state::SafetyView safety;
+        safety.protections_clear =
+            !status_.trip && !status_.latched && !guard.trip;
+        safety.supervision_valid =
+            status_.supervision_valid && feedback.speed_valid;
+        safety.enable_permitted =
+            status_.power_enable_permitted && !guard.trip;
+        safety.stop_requested = status_.stop_requested;
+        safety.stop_confirmed = status_.stop_confirmed;
+        safety.stop_not_confirmed = status_.stop_not_confirmed;
+        safety.speed_known = status_.speed_known;
+        safety.bus_stable = status_.bus_stable;
+        safety.configuration_valid = true;
+        safety.chain_verified = true;
+        safety.no_discrepancy = true;
+        safety.chain_fault = false;
+
+        state_.update(now_ns, safety);
+        state::CommandOutcome outcome;
+        (void)commands_.process_next(
+            now_ns,
+            [this, now_ns, &safety](const state::Command& command) {
+                return execute(command, now_ns, safety);
+            },
+            outcome);
+
+        if (status_.trip || status_.latched) {
+            record_protection(now_ns);
+            state_.force_fault(now_ns,
+                               state::TransitionCause::ProtectionFault);
+        }
+        if (guard.trip) {
+            record_family_fault(now_ns, guard);
+            state_.force_fault(now_ns,
+                               state::TransitionCause::ProtectionFault);
+        }
+
+        const state::State current = state_.state();
+        const bool run_permitted =
+            (current == state::State::Enabled ||
+             current == state::State::Running) &&
+            !status_.disable_power && !status_.latched && !status_.trip &&
+            status_.power_enable_permitted && status_.supervision_valid &&
+            !guard.trip;
+        controller_.set_enabled(run_permitted);
+        const control::DriveOutput output = controller_.update(feedback, dt_s);
+        write_drive_output(output, run_permitted);
+
+        if (current == state::State::Stopping) {
+            external_stop_ = false;
+        }
+        if (current != state::State::Enabled &&
+            current != state::State::Running &&
+            current != state::State::Stopping) {
+            external_stop_ = false;
+        }
+        record_state_changes(now_ns);
+    }
+
+    [[nodiscard]] bool field_expected() const noexcept {
+        return config_.controller.variant ==
+                   control::Variant::DcSeparatelyExcited ||
+               config_.controller.variant ==
+                   control::Variant::SynchronousSalient ||
+               config_.controller.variant ==
+                   control::Variant::SynchronousCylindrical;
+    }
+
+    state::ExecutionResult execute(const state::Command& command,
+                                   sim::TimeNs now_ns,
+                                   const state::SafetyView& safety) {
+        state::ExecutionResult result;
+        switch (command.type) {
+            case state::CommandType::Enable:
+                if (!state_.enable(now_ns, safety, command.authorized)) {
+                    result.reason = state::RejectionReason::SafetyBlocked;
+                    return result;
+                }
+                controller_.set_enabled(true);
+                controller_.set_mode(control::ControlMode::Speed);
+                result.executed = true;
+                result.verified = true;
+                return result;
+            case state::CommandType::Start:
+                if (!state_.start(now_ns, safety, command.reference_valid)) {
+                    result.reason = state::RejectionReason::SafetyBlocked;
+                    return result;
+                }
+                controller_.set_mode(control::ControlMode::Speed);
+                controller_.set_speed_reference_rpm(command.reference_rpm);
+                external_stop_ = false;
+                result.executed = true;
+                result.verified =
+                    std::abs(controller_.speed_reference_rpm() -
+                             command.reference_rpm) < 1.0e-9;
+                return result;
+            case state::CommandType::Stop:
+                if (!state_.stop(now_ns)) {
+                    result.reason = state::RejectionReason::InvalidState;
+                    return result;
+                }
+                external_stop_ = true;
+                controller_.set_speed_reference_rpm(0.0);
+                result.executed = true;
+                result.verified = true;
+                return result;
+            case state::CommandType::Disable:
+                if (!state_.disable(now_ns)) {
+                    result.reason = state::RejectionReason::InvalidState;
+                    return result;
+                }
+                external_stop_ = true;
+                controller_.set_speed_reference_rpm(0.0);
+                result.executed = true;
+                result.verified = true;
+                return result;
+            case state::CommandType::Reset: {
+                if (!command.authorized) {
+                    result.reason = state::RejectionReason::Unauthorized;
+                    return result;
+                }
+                protection::SupervisionInputs inputs;
+                inputs.now_ns = now_ns;
+                inputs.current_valid = true;
+                inputs.bus_valid = true;
+                if (!supervisor_.reset(inputs)) {
+                    result.reason = state::RejectionReason::SafetyBlocked;
+                    return result;
+                }
+                guard_.reset();
+                external_stop_ = false;
+                controller_.set_enabled(false);
+                if (!state_.reset(now_ns, command.authorized, true)) {
+                    result.reason = state::RejectionReason::InvalidState;
+                    return result;
+                }
+                result.executed = true;
+                result.verified = true;
+                diagnostics::Event event;
+                event.timestamp_ns = now_ns;
+                event.type = diagnostics::EventType::Recovery;
+                event.severity = protection::Severity::Info;
+                event.source = diagnostics::EventSource::Core;
+                event.state = diagnostics::EventState::Recorded;
+                event.code = "reset";
+                event.cause = "operator";
+                event.correlation = "bench-reset";
+                (void)events_.append(std::move(event));
+                return result;
+            }
+        }
+        result.reason = state::RejectionReason::InvalidFormat;
+        return result;
+    }
+
+    void record_protection(sim::TimeNs now_ns) {
+        const std::string code = diagnostics::protection_name(status_.latched_id);
+        if (code == last_protection_code_) return;
+        last_protection_code_ = code;
+        diagnostics::Event event;
+        event.timestamp_ns = now_ns;
+        event.type = diagnostics::EventType::Protection;
+        event.severity = protection::Severity::Trip;
+        event.source = diagnostics::EventSource::Protection;
+        event.state = diagnostics::EventState::Active;
+        event.code = code;
+        event.cause = "protection";
+        event.context = std::string("family=") +
+                        control::family_name(config_.controller.family);
+        event.correlation = "family-protection-" + code;
+        (void)events_.append(std::move(event));
+        (void)alarms_.activate(code, protection::Severity::Trip,
+                               diagnostics::EventSource::Protection,
+                               event.correlation, now_ns);
+    }
+
+    void record_family_fault(
+        sim::TimeNs now_ns,
+        const protection::FamilyGuardOutput& guard) {
+        const std::string code = protection::family_fault_name(guard.fault);
+        if (code == last_family_code_) return;
+        last_family_code_ = code;
+        diagnostics::Event event;
+        event.timestamp_ns = now_ns;
+        event.type = diagnostics::EventType::Fault;
+        event.severity = protection::Severity::Trip;
+        event.source = diagnostics::EventSource::Protection;
+        event.state = diagnostics::EventState::Active;
+        event.code = code;
+        event.cause = "family_guard";
+        event.context = std::string("family=") +
+                        control::family_name(config_.controller.family) +
+                        ";variant=" +
+                        control::variant_name(config_.controller.variant);
+        event.correlation = "family-guard-" + code;
+        (void)events_.append(std::move(event));
+        (void)alarms_.activate(code, protection::Severity::Trip,
+                               diagnostics::EventSource::Protection,
+                               event.correlation, now_ns);
+    }
+
+    void record_state_changes(sim::TimeNs now_ns) {
+        const std::size_t count = state_.transitions_count();
+        if (count == recorded_transitions_) return;
+        const std::size_t first =
+            count > state::StateMachine::kTransitionHistory
+                ? count - state::StateMachine::kTransitionHistory
+                : recorded_transitions_;
+        const auto& transitions = state_.transitions();
+        for (std::size_t i = first; i < count; ++i) {
+            const state::Transition& transition =
+                transitions[i % state::StateMachine::kTransitionHistory];
+            diagnostics::Event event;
+            event.timestamp_ns = now_ns;
+            event.type = diagnostics::EventType::StateTransition;
+            event.severity = protection::Severity::Info;
+            event.source = diagnostics::EventSource::StateMachine;
+            event.state = diagnostics::EventState::Recorded;
+            event.code = diagnostics::state_name(transition.to);
+            event.cause =
+                diagnostics::transition_cause_name(transition.cause);
+            event.context = std::string("from=") +
+                            diagnostics::state_name(transition.from);
+            event.correlation = "bench-state";
+            (void)events_.append(std::move(event));
+        }
+        recorded_transitions_ = count;
+    }
+
+    FamilyBenchConfig config_;
+    control::MotorController controller_;
+    protection::ProtectionSupervisor supervisor_;
+    protection::FamilyGuard guard_;
+    state::StateMachine state_;
+    state::CommandArbiter commands_;
+    std::shared_ptr<sim::PhysicalModel> drive_;
+    sim::ModelSchema schema_;
+    std::unique_ptr<sim::SimulationEngine> engine_;
+
+    std::array<std::size_t, PortCount> input_ports_{};
+    std::size_t bus_state_ = 0;
+    std::size_t speed_state_ = 0;
+    std::size_t rotor_angle_state_ = kMissing;
+    std::size_t stator_angle_state_ = kMissing;
+    std::size_t field_current_state_ = kMissing;
+    std::size_t field_current_output_ = kMissing;
+    std::size_t winding_temperature_state_ = kMissing;
+    std::size_t frame_temperature_state_ = kMissing;
+    std::array<std::size_t, 8> phase_current_states_{};
+    std::size_t d_current_state_ = kMissing;
+    std::size_t q_current_state_ = kMissing;
+    std::size_t stator_d_current_output_ = kMissing;
+    std::size_t stator_q_current_output_ = kMissing;
+    std::size_t armature_current_state_ = kMissing;
+
+    protection::ProtectionOutput status_{};
+    control::FamilyFeedback last_feedback_{};
+    diagnostics::EventLog events_;
+    diagnostics::AlarmManager alarms_{events_};
+
+    std::uint32_t command_sequence_ = 0;
+    sim::TimeNs last_control_ns_ = 0;
+    double last_speed_rpm_ = 0.0;
+    bool speed_history_valid_ = false;
+    bool stage_enabled_ = false;
+    bool external_stop_ = false;
+
+    bool bench_bus_override_ = false;
+    double bench_bus_voltage_ = 24.0;
+    bool bench_motor_temperature_override_ = false;
+    double bench_motor_temperature_c_ = 25.0;
+    int bench_phase_loss_ = -1;
+    bool bench_encoder_loss_ = false;
+
+    std::size_t recorded_transitions_ = 0;
+    std::string last_protection_code_;
+    std::string last_family_code_;
+};
+
+}  // namespace controlcore::integration

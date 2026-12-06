@@ -117,14 +117,17 @@ public:
             temperature_factor(winding_temperature,
                                parameters_.reference_temperature,
                                parameters_.copper_temperature_coefficient);
-        const double theta_e = parameters_.rotor_teeth * theta;
         double torque = 0.0;
         double copper = 0.0;
 
         for (std::size_t k = 0; k < phases; ++k) {
             const double offset = kTwoPi * static_cast<double>(k) /
                                   static_cast<double>(phases);
-            const double angle = theta_e - offset;
+            // The flux map expects mechanical angle and applies the rotor
+            // tooth factor internally. The phase displacement is electrical,
+            // so it is converted back to mechanical before the map call.
+            const double angle =
+                theta - offset / static_cast<double>(parameters_.rotor_teeth);
             const double current = state[k];
             const double dflux_di = parameters_.flux_map->dflux_dcurrent(current, angle);
             require_condition(dflux_di > 0.0,
@@ -160,13 +163,14 @@ public:
         const std::size_t phases = static_cast<std::size_t>(parameters_.phase_count);
         const double omega = state[phases];
         const double theta = state[phases + 1];
-        const double theta_e = parameters_.rotor_teeth * theta;
         double torque = 0.0;
         double electrical_power = 0.0;
         for (std::size_t k = 0; k < phases; ++k) {
             const double offset = kTwoPi * static_cast<double>(k) /
                                   static_cast<double>(phases);
-            torque += parameters_.flux_map->torque(state[k], theta_e - offset);
+            const double phase_theta =
+                theta - offset / static_cast<double>(parameters_.rotor_teeth);
+            torque += parameters_.flux_map->torque(state[k], phase_theta);
             electrical_power += inputs[k] * state[k];
         }
         outputs.assign(phases + 7, 0.0);

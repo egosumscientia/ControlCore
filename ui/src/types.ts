@@ -161,3 +161,50 @@ export interface AccessEntry {
   result: string;
   correlation_id: string;
 }
+
+
+export interface FamilyCatalogEntry {
+  family: string;
+  variant: string;
+  label: string;
+}
+
+export interface FamilySnapshot {
+  family: string;
+  variant: string;
+  label: string;
+  mode: string;
+  state: string;
+  state_code: number;
+  enabled: boolean;
+  speed_rpm: number;
+  reference_rpm: number;
+  position_rad: number;
+  position_reference_rad: number;
+  current_a: number;
+  bus_voltage_v: number;
+  d_current_a: number;
+  q_current_a: number;
+  field_current_a: number;
+  motor_temperature_c: number;
+  torque_reference_nm: number;
+  valid: boolean;
+  saturated: boolean;
+  protection_trip: boolean;
+  protection_latched: boolean;
+  family_latched: boolean;
+  family_fault: string;
+  maximum_current_a: number;
+  phase_count: number;
+}
+
+export interface FamilyCommandResult {
+  type: string;
+  received: boolean;
+  validated: boolean;
+  accepted: boolean;
+  executed: boolean;
+  verified: boolean;
+  reason: string;
+  state: string;
+}

@@ -1,0 +1,651 @@
+#include "controlcore/control/controller.hpp"
+#include "controlcore/control/modulation.hpp"
+#include "controlcore/control/position_profile.hpp"
+#include "controlcore/integration/family_bench.hpp"
+#include "controlcore/integration/multi_axis.hpp"
+#include "controlcore/motors/bldc/bldc_motor.hpp"
+#include "controlcore/motors/dc/dc_motor.hpp"
+#include "controlcore/motors/induction/induction_motor.hpp"
+#include "controlcore/motors/pmsm/pmsm_motor.hpp"
+#include "controlcore/motors/srm/srm_motor.hpp"
+#include "controlcore/motors/stepper/stepper_motor.hpp"
+#include "controlcore/motors/synchronous/synchronous_motor.hpp"
+#include "controlcore/protection/family_guard.hpp"
+
+#include <cmath>
+#include <cstdlib>
+#include <functional>
+#include <iostream>
+#include <memory>
+#include <string>
+#include <vector>
+
+using namespace controlcore;
+using controlcore::control::ControlMode;
+using controlcore::control::ControllerConfig;
+using controlcore::control::DriveOutput;
+using controlcore::control::FamilyFeedback;
+using controlcore::control::MotorController;
+using controlcore::control::MotorFamily;
+using controlcore::control::Variant;
+using controlcore::integration::FamilyBench;
+using controlcore::integration::FamilyBenchConfig;
+using controlcore::motors::BldcMotorModel;
+using controlcore::motors::BldcParameters;
+using controlcore::motors::DcMotorModel;
+using controlcore::motors::DcMotorParameters;
+using controlcore::motors::DcVariant;
+using controlcore::motors::InductionMotorModel;
+using controlcore::motors::InductionParameters;
+using controlcore::motors::InductionRotor;
+using controlcore::motors::MechanicalParameters;
+using controlcore::motors::PmsmMotorModel;
+using controlcore::motors::PmsmParameters;
+using controlcore::motors::PmsmVariant;
+using controlcore::motors::SrmMotorModel;
+using controlcore::motors::SrmParameters;
+using controlcore::motors::StepperMotorModel;
+using controlcore::motors::StepperParameters;
+using controlcore::motors::StepperVariant;
+using controlcore::motors::SynchronousMotorModel;
+using controlcore::motors::SynchronousParameters;
+using controlcore::motors::ThermalParameters;
+
+namespace {
+
+int g_failures = 0;
+int g_checks = 0;
+
+struct TestCase {
+    std::string name;
+    std::function<void()> fn;
+};
+std::vector<TestCase>& registry() {
+    static std::vector<TestCase> tests;
+    return tests;
+}
+struct Registrar {
+    Registrar(const char* name, std::function<void()> fn) {
+        registry().push_back({name, std::move(fn)});
+    }
+};
+
+#define TEST(name)                                                          \
+    void name();                                                            \
+    static Registrar registrar_##name(#name, name);                         \
+    void name()
+
+#define CHECK(condition)                                                    \
+    do {                                                                    \
+        ++g_checks;                                                         \
+        if (!(condition)) {                                                 \
+            std::cerr << "CHECK failed: " #condition " at line "          \
+                      << __LINE__ << "\n";                                \
+            ++g_failures;                                                   \
+        }                                                                   \
+    } while (false)
+
+#define CHECK_NEAR(actual, expected, tolerance)                             \
+    do {                                                                    \
+        ++g_checks;                                                         \
+        const double a_ = (actual);                                         \
+        const double e_ = (expected);                                       \
+        if (std::abs(a_ - e_) > (tolerance)) {                              \
+            std::cerr << "CHECK_NEAR failed: " #actual " = " << a_          \
+                      << ", expected " << e_ << " +/- " << (tolerance)      \
+                      << " at line " << __LINE__ << "\n";                   \
+            ++g_failures;                                                   \
+        }                                                                   \
+    } while (false)
+
+MechanicalParameters mechanical(double inertia, double viscous, double dry,
+                                double constant_load) {
+    MechanicalParameters parameters;
+    parameters.rotor_inertia = inertia;
+    parameters.viscous_friction = viscous;
+    parameters.dry_friction = dry;
+    parameters.constant_load_torque = constant_load;
+    parameters.stiction_epsilon = 1.0e-3;
+    return parameters;
+}
+
+ThermalParameters two_node_thermal() {
+    return ThermalParameters::two_node(80.0, 5.0, 2.5, 0.5, 293.15);
+}
+
+ThermalParameters three_node_thermal() {
+    return ThermalParameters::three_node(50.0, 20.0, 5.0, 1.0, 0.5, 0.5, 0.5,
+                                         293.15);
+}
+
+std::shared_ptr<DcMotorModel> dc_motor(double constant_load = 0.1) {
+    DcMotorParameters p;
+    p.variant = DcVariant::PermanentMagnet;
+    p.armature_resistance = 1.2;
+    p.armature_inductance = 0.004;
+    p.back_emf_constant = 0.055;
+    p.torque_constant = 0.055;
+    p.mechanical = mechanical(0.0005, 5.0e-5, 0.0, constant_load);
+    p.thermal = two_node_thermal();
+    return std::make_shared<DcMotorModel>(p);
+}
+
+std::shared_ptr<BldcMotorModel> bldc_motor() {
+    BldcParameters p;
+    p.phase_resistance = 0.5;
+    p.phase_inductance = 0.005;
+    p.mutual_inductance = 0.001;
+    p.back_emf_constant = 0.05;
+    p.torque_constant = 0.05;
+    p.pole_pairs = 2;
+    p.mechanical = mechanical(0.0002, 1.0e-5, 0.0, 0.0);
+    p.thermal = two_node_thermal();
+    return std::make_shared<BldcMotorModel>(p);
+}
+
+std::shared_ptr<PmsmMotorModel> pmsm_motor(PmsmVariant variant) {
+    PmsmParameters p;
+    p.variant = variant;
+    p.stator_resistance = 0.5;
+    p.d_inductance = variant == PmsmVariant::Interior ? 0.0015 : 0.002;
+    p.q_inductance = variant == PmsmVariant::Interior ? 0.0030 : 0.002;
+    p.permanent_magnet_flux = 0.05;
+    p.pole_pairs = 2;
+    p.mechanical = mechanical(0.0002, 1.0e-5, 0.0, 0.0);
+    p.thermal = three_node_thermal();
+    return std::make_shared<PmsmMotorModel>(p);
+}
+
+std::shared_ptr<InductionMotorModel> induction_motor(InductionRotor rotor) {
+    InductionParameters p;
+    p.rotor = rotor;
+    p.stator_resistance = 0.5;
+    p.rotor_resistance = 0.4;
+    p.stator_inductance = 0.08;
+    p.rotor_inductance = 0.08;
+    p.magnetizing_inductance = 0.075;
+    p.pole_pairs = 2;
+    p.mechanical = mechanical(0.001, 1.0e-4, 0.0, 0.0);
+    p.thermal = three_node_thermal();
+    return std::make_shared<InductionMotorModel>(p);
+}
+
+std::shared_ptr<SynchronousMotorModel> synchronous_motor() {
+    SynchronousParameters p;
+    p.stator_resistance = 0.5;
+    p.d_inductance = 0.02;
+    p.q_inductance = 0.02;
+    p.field_inductance = 0.04;
+    p.magnetizing_inductance = 0.018;
+    p.field_resistance = 2.0;
+    p.pole_pairs = 2;
+    p.mechanical = mechanical(0.001, 1.0e-4, 0.0, 0.0);
+    p.thermal = three_node_thermal();
+    return std::make_shared<SynchronousMotorModel>(p);
+}
+
+std::shared_ptr<StepperMotorModel> stepper_motor(StepperVariant variant,
+                                                 int phases = 2) {
+    StepperParameters p;
+    p.variant = variant;
+    p.phase_count = phases;
+    p.rotor_teeth = 50;
+    p.phase_resistance = 1.0;
+    p.inductance_base = 0.01;
+    p.inductance_amplitude = 0.005;
+    p.magnet_flux = variant == StepperVariant::VariableReluctance ? 0.0 : 0.001;
+    p.detent_torque =
+        variant == StepperVariant::VariableReluctance ? 0.0 : 0.01;
+    p.mechanical = mechanical(1.0e-5, 1.0e-4, 0.0, 0.0);
+    p.thermal = ThermalParameters::two_node(10.0, 3.0, 1.0, 0.5);
+    return std::make_shared<StepperMotorModel>(p);
+}
+
+std::shared_ptr<SrmMotorModel> srm_motor() {
+    SrmParameters p;
+    p.phase_count = 3;
+    p.rotor_teeth = 6;
+    p.phase_resistance = 0.5;
+    p.flux_map = std::make_shared<motors::AnalyticSrmFluxMap>(0.001, 0.01, 5.0,
+                                                              6);
+    p.mechanical = mechanical(0.001, 1.0e-4, 0.0, 0.0);
+    p.thermal = ThermalParameters::two_node(10.0, 3.0, 1.0, 0.5);
+    return std::make_shared<SrmMotorModel>(p);
+}
+
+ControllerConfig base_config(MotorFamily family, Variant variant) {
+    ControllerConfig config;
+    config.family = family;
+    config.variant = variant;
+    config.mode = ControlMode::Speed;
+    config.maximum_current_a = 5.0;
+    config.maximum_speed_rpm = 3000.0;
+    config.speed = motion::PiConfig{0.02, 0.4, 0.005, -1.0, 1.0};
+    config.position_profile.maximum_speed_rad_s = 200.0;
+    config.position_profile.acceleration_rad_s2 = 500.0;
+    config.position_profile.deceleration_rad_s2 = 500.0;
+    return config;
+}
+
+FamilyBenchConfig bench_config(std::shared_ptr<sim::PhysicalModel> motor,
+                               ControllerConfig controller) {
+    FamilyBenchConfig config;
+    config.motor = std::move(motor);
+    config.controller = std::move(controller);
+    config.thresholds.overvoltage_v = 30.0;
+    config.thresholds.undervoltage_v = 10.0;
+    config.thresholds.oc_timed_a = 12.0;
+    config.thresholds.oc_instantaneous_a = 18.0;
+    config.thresholds.oc_preventive_a = 10.0;
+    config.thresholds.motor_stop_c = 130.0;
+    config.thresholds.motor_warning_c = 110.0;
+    config.thresholds.power_stop_c = 110.0;
+    config.thresholds.power_warning_c = 100.0;
+    config.thresholds.power_loss_voltage_v = 8.0;
+    config.overcurrent_threshold_a = 20.0;
+    return config;
+}
+
+FamilyFeedback basic_feedback(MotorFamily family) {
+    FamilyFeedback feedback;
+    feedback.bus_voltage_v = 24.0;
+    feedback.bus_valid = true;
+    feedback.speed_valid = true;
+    feedback.mechanical_angle_valid = true;
+    feedback.electrical_angle_valid = true;
+    feedback.phase_count = family == MotorFamily::Dc ? 1 : 3;
+    return feedback;
+}
+
+void run_speed_bench(FamilyBench& bench, double rpm, int milliseconds) {
+    bench.enable();
+    bench.advance_ms(10);
+    bench.start_speed(rpm);
+    bench.advance_ms(milliseconds);
+}
+
+}  // namespace
+
+TEST(position_profile_reaches_target_without_overshoot) {
+    control::PositionProfileConfig config;
+    config.maximum_speed_rad_s = 10.0;
+    config.acceleration_rad_s2 = 20.0;
+    config.deceleration_rad_s2 = 20.0;
+    config.tolerance_rad = 0.001;
+    control::PositionProfile profile(config);
+    profile.set_target(5.0);
+    double maximum = 0.0;
+    for (int i = 0; i < 1000; ++i) {
+        const auto state = profile.update(0.001);
+        maximum = std::max(maximum, state.position_rad);
+    }
+    CHECK(profile.state().at_target);
+    CHECK_NEAR(profile.state().position_rad, 5.0, 0.001);
+    CHECK(maximum <= 5.0 + 1.0e-9);
+}
+
+TEST(six_step_commutation_sequence_is_120_degrees) {
+    const auto sector0 = control::six_step_duties(0.0, 1.0);
+    CHECK_NEAR(sector0[0], 1.0, 1.0e-12);
+    CHECK_NEAR(sector0[1], 0.0, 1.0e-12);
+    CHECK_NEAR(sector0[2], 0.5, 1.0e-12);
+    const auto sector1 = control::six_step_duties(motors::kPi / 3.0 + 0.01, 1.0);
+    CHECK_NEAR(sector1[0], 1.0, 1.0e-12);
+    CHECK_NEAR(sector1[2], 0.0, 1.0e-12);
+    CHECK_NEAR(sector1[1], 0.5, 1.0e-12);
+    const auto reversed = control::six_step_duties(0.0, -1.0);
+    bool complement = true;
+    for (std::size_t k = 0; k < 3; ++k) {
+        if (std::abs(reversed[k] - (1.0 - sector0[k])) > 1.0e-12) {
+            complement = false;
+        }
+    }
+    CHECK(complement);
+}
+
+TEST(stepper_microstep_vector_is_sinusoidal) {
+    const auto duties = control::stepper_phase_duties(0.0, 2, 1.0, false);
+    CHECK_NEAR(duties[0], 1.0, 1.0e-12);
+    CHECK_NEAR(duties[1], 0.5, 1.0e-12);
+    const auto quadrature =
+        control::stepper_phase_duties(motors::kPi / 2.0, 2, 1.0, false);
+    CHECK_NEAR(quadrature[0], 0.5, 1.0e-12);
+    CHECK_NEAR(quadrature[1], 1.0, 1.0e-12);
+    const auto unipolar =
+        control::stepper_phase_duties(-motors::kPi / 2.0, 2, 1.0, true);
+    CHECK_NEAR(unipolar[0], 0.0, 1.0e-9);
+    CHECK_NEAR(unipolar[1], 1.0, 1.0e-9);
+}
+
+TEST(srm_phase_window_selects_expected_phase) {
+    CHECK(control::srm_phase_active(0.0, 0, 3, 6, 0.0, motors::kPi / 3.0));
+    CHECK(!control::srm_phase_active(motors::kPi / 6.0, 0, 3, 6, 0.0,
+                                     motors::kPi / 3.0));
+    CHECK(control::srm_phase_active(0.0, 1, 3, 6, -motors::kTwoPi / 3.0,
+                                    -motors::kPi / 3.0 + 0.01));
+}
+
+TEST(mtpa_produces_negative_d_current_for_ipm) {
+    ControllerConfig config = base_config(MotorFamily::Pmsm, Variant::PmsmInterior);
+    config.current_loop.d_inductance_h = 0.0015;
+    config.current_loop.q_inductance_h = 0.0030;
+    config.current_loop.flux_linkage_wb = 0.05;
+    MotorController controller(config);
+    controller.set_enabled(true);
+    controller.set_speed_reference_rpm(1000.0);
+    FamilyFeedback feedback = basic_feedback(MotorFamily::Pmsm);
+    feedback.dq_valid = true;
+    const DriveOutput output = controller.update(feedback, 0.001);
+    CHECK(output.valid);
+    CHECK(controller.snapshot().d_current_reference_a < 0.0);
+}
+
+TEST(dc_bench_tracks_speed_with_protections_clear) {
+    FamilyBenchConfig config = bench_config(
+        dc_motor(), base_config(MotorFamily::Dc, Variant::DcPermanentMagnet));
+    config.controller.speed = motion::PiConfig{0.015, 0.0785, 0.0033, -1.0, 1.0};
+    config.controller.torque_constant_nm_per_a = 0.055;
+    config.controller.maximum_current_a = 10.0;
+    FamilyBench bench(config);
+    run_speed_bench(bench, 1000.0, 1500);
+    const auto snapshot = bench.snapshot();
+    CHECK(snapshot.state == state::State::Running);
+    CHECK(!snapshot.protection_latched);
+    CHECK(!snapshot.family_latched);
+    CHECK_NEAR(snapshot.speed_rpm, 1000.0, 60.0);
+    CHECK(bench.protection().supervision_valid);
+}
+
+TEST(bldc_bench_spins_with_six_step_commutation) {
+    ControllerConfig controller =
+        base_config(MotorFamily::Bldc, Variant::BldcTrapezoidal);
+    controller.pole_pairs = 2;
+    controller.phase_count = 3;
+    controller.speed = motion::PiConfig{0.01, 0.05, 0.01, -1.0, 1.0};
+    controller.maximum_current_a = 5.0;
+    FamilyBench bench(bench_config(bldc_motor(), controller));
+    run_speed_bench(bench, 600.0, 1200);
+    const auto snapshot = bench.snapshot();
+    CHECK(snapshot.state == state::State::Running);
+    CHECK(!snapshot.protection_latched);
+    CHECK(snapshot.speed_rpm > 100.0);
+    CHECK(snapshot.valid);
+}
+
+TEST(pmsm_bench_tracks_speed_with_field_oriented_control) {
+    ControllerConfig controller =
+        base_config(MotorFamily::Pmsm, Variant::PmsmSurfaceMounted);
+    controller.pole_pairs = 2;
+    controller.phase_count = 3;
+    controller.speed = motion::PiConfig{0.02, 0.2, 0.005, -1.0, 1.0};
+    controller.maximum_current_a = 4.0;
+    controller.torque_constant_nm_per_a = 0.15;
+    controller.current_loop.stator_resistance_ohm = 0.5;
+    controller.current_loop.d_inductance_h = 0.002;
+    controller.current_loop.q_inductance_h = 0.002;
+    controller.current_loop.flux_linkage_wb = 0.05;
+    controller.current_loop.maximum_voltage_v = 20.0;
+    controller.current_loop.d_axis = motion::PiConfig{0.4, 200.0, 0.002, -20.0, 20.0};
+    controller.current_loop.q_axis = motion::PiConfig{0.4, 200.0, 0.002, -20.0, 20.0};
+    FamilyBench bench(bench_config(pmsm_motor(PmsmVariant::SurfaceMounted),
+                                   controller));
+    run_speed_bench(bench, 800.0, 1500);
+    const auto snapshot = bench.snapshot();
+    CHECK(snapshot.state == state::State::Running);
+    CHECK(!snapshot.protection_latched);
+    CHECK(snapshot.speed_rpm > 100.0);
+    CHECK(snapshot.valid);
+}
+
+TEST(induction_bench_runs_with_vf_and_slip_compensation) {
+    ControllerConfig controller =
+        base_config(MotorFamily::Induction, Variant::InductionSquirrelCage);
+    controller.pole_pairs = 2;
+    controller.phase_count = 3;
+    controller.speed = motion::PiConfig{0.02, 0.2, 0.005, -1.0, 1.0};
+    controller.maximum_current_a = 5.0;
+    controller.vf_boost = 0.08;
+    controller.vf_nominal_frequency_hz = 50.0;
+    controller.slip_gain_rad_s_per_a = 2.0;
+    FamilyBench bench(bench_config(induction_motor(InductionRotor::SquirrelCage),
+                                   controller));
+    run_speed_bench(bench, 600.0, 1500);
+    const auto snapshot = bench.snapshot();
+    CHECK(snapshot.state == state::State::Running);
+    CHECK(!snapshot.protection_latched);
+    CHECK(snapshot.speed_rpm > 100.0);
+}
+
+TEST(synchronous_bench_regulates_field_and_spins) {
+    ControllerConfig controller =
+        base_config(MotorFamily::Synchronous, Variant::SynchronousCylindrical);
+    controller.pole_pairs = 2;
+    controller.phase_count = 3;
+    controller.speed = motion::PiConfig{0.02, 0.2, 0.005, -1.0, 1.0};
+    controller.maximum_current_a = 5.0;
+    controller.vf_boost = 0.08;
+    controller.vf_nominal_frequency_hz = 50.0;
+    controller.field_resistance_ohm = 2.0;
+    controller.field_current_reference_a = 1.0;
+    FamilyBench bench(bench_config(synchronous_motor(), controller));
+    run_speed_bench(bench, 600.0, 1500);
+    const auto snapshot = bench.snapshot();
+    CHECK(snapshot.state == state::State::Running);
+    CHECK(!snapshot.protection_latched);
+    CHECK(snapshot.speed_rpm > 50.0);
+    CHECK(snapshot.field_current_a > 0.2);
+}
+
+TEST(stepper_bench_moves_with_microstepping) {
+    ControllerConfig controller =
+        base_config(MotorFamily::Stepper, Variant::StepperHybrid);
+    controller.phase_count = 3;
+    controller.rotor_teeth = 50;
+    controller.maximum_speed_rpm = 600.0;
+    controller.speed = motion::PiConfig{0.02, 0.2, 0.005, -1.0, 1.0};
+    controller.maximum_current_a = 0.5;
+    controller.stepper_current = motion::PiConfig{0.1, 20.0, 0.002, -1.0, 1.0};
+    controller.stepper_amplitude = 0.9;
+    FamilyBenchConfig config = bench_config(
+        stepper_motor(StepperVariant::Hybrid, 3), controller);
+    config.control_period_ns = 1'000'000;
+    FamilyBench bench(config);
+    run_speed_bench(bench, 60.0, 1500);
+    const auto snapshot = bench.snapshot();
+    CHECK(snapshot.state == state::State::Running);
+    CHECK(!snapshot.protection_latched);
+    CHECK(std::abs(snapshot.speed_rpm) > 20.0);
+}
+
+TEST(two_phase_stepper_uses_full_step_sequence) {
+    ControllerConfig config =
+        base_config(MotorFamily::Stepper, Variant::StepperHybrid);
+    config.phase_count = 2;
+    config.rotor_teeth = 50;
+    config.maximum_speed_rpm = 600.0;
+    config.maximum_current_a = 1.0;
+    config.stepper_current = motion::PiConfig{0.1, 20.0, 0.002, -1.0, 1.0};
+    MotorController controller(config);
+    controller.set_enabled(true);
+    controller.set_speed_reference_rpm(30.0);
+    FamilyFeedback feedback = basic_feedback(MotorFamily::Stepper);
+    feedback.phase_count = 2;
+    feedback.mechanical_angle_valid = true;
+    feedback.electrical_angle_valid = true;
+    bool first_phase = false;
+    bool changed_phase = false;
+    for (int i = 0; i < 200; ++i) {
+        const DriveOutput output = controller.update(feedback, 0.001);
+        if (i == 5) first_phase = output.phase_duty[0] > output.phase_duty[1];
+        if (i == 20) {
+            changed_phase = output.phase_duty[1] > output.phase_duty[0];
+        }
+    }
+    CHECK(first_phase);
+    CHECK(changed_phase);
+}
+
+TEST(srm_bench_runs_with_angle_commutation) {
+    ControllerConfig controller =
+        base_config(MotorFamily::Srm, Variant::SrmAnalyticMap);
+    controller.phase_count = 3;
+    controller.rotor_teeth = 6;
+    controller.maximum_speed_rpm = 900.0;
+    controller.speed = motion::PiConfig{0.04, 0.4, 0.005, -1.0, 1.0};
+    controller.maximum_current_a = 1.0;
+    controller.srm_turn_on_rad = motors::kPi;
+    controller.srm_turn_off_rad = 1.95 * motors::kPi;
+    controller.srm_current_hysteresis_a = 0.1;
+    FamilyBenchConfig config = bench_config(srm_motor(), controller);
+    config.control_period_ns = 50'000;
+    FamilyBench bench(config);
+    run_speed_bench(bench, 60.0, 1500);
+    const auto snapshot = bench.snapshot();
+    CHECK(snapshot.state == state::State::Running);
+    CHECK(!snapshot.protection_latched);
+    CHECK(std::abs(snapshot.speed_rpm) > 20.0);
+}
+
+TEST(family_guard_detects_phase_loss_and_overspeed) {
+    protection::FamilyGuardConfig config;
+    config.instantaneous_balance = true;
+    config.confirmation_ns = 1'000'000;
+    config.phase_loss_fraction = 0.15;
+    protection::FamilyGuard guard(config);
+    control::FamilyFeedback feedback;
+    feedback.bus_valid = true;
+    feedback.bus_voltage_v = 24.0;
+    feedback.speed_valid = true;
+    feedback.speed_rpm = 100.0;
+    feedback.phase_count = 3;
+    feedback.phase_current_a = {2.0, 2.0, 0.0};
+    auto output = guard.update(1'000'000, feedback, true, false);
+    CHECK(output.phase_loss);
+    output = guard.update(2'000'000, feedback, true, false);
+    CHECK(output.trip);
+    CHECK(output.fault == protection::FamilyFault::PhaseLoss);
+    CHECK(guard.latched());
+    feedback.phase_current_a = {2.0, 2.0, 2.0};
+    feedback.speed_rpm = 4000.0;
+    CHECK(guard.reset());
+    output = guard.update(3'000'000, feedback, true, false);
+    output = guard.update(4'000'000, feedback, true, false);
+    CHECK(output.trip);
+    CHECK(output.fault == protection::FamilyFault::Overspeed);
+}
+
+TEST(bench_fault_injection_stops_and_latches) {
+    FamilyBenchConfig config = bench_config(
+        dc_motor(), base_config(MotorFamily::Dc, Variant::DcPermanentMagnet));
+    config.controller.speed = motion::PiConfig{0.015, 0.0785, 0.0033, -1.0, 1.0};
+    config.controller.maximum_current_a = 10.0;
+    FamilyBench bench(config);
+    run_speed_bench(bench, 800.0, 600);
+    bench.inject_bus_voltage(5.0);
+    bench.advance_ms(200);
+    const auto snapshot = bench.snapshot();
+    CHECK(snapshot.state == state::State::Fault);
+    CHECK(snapshot.protection_latched);
+    CHECK(!snapshot.enabled);
+    CHECK(bench.write_enabled() == false);
+}
+
+TEST(multi_axis_position_move_is_coordinated) {
+    ControllerConfig controller =
+        base_config(MotorFamily::Dc, Variant::DcPermanentMagnet);
+    controller.speed = motion::PiConfig{0.015, 0.0785, 0.0033, -1.0, 1.0};
+    controller.maximum_current_a = 10.0;
+    controller.position_profile.maximum_speed_rad_s = 8.0;
+    controller.position_profile.acceleration_rad_s2 = 20.0;
+    controller.position_profile.deceleration_rad_s2 = 20.0;
+    FamilyBenchConfig config_a = bench_config(dc_motor(0.0), controller);
+    FamilyBenchConfig config_b = bench_config(dc_motor(0.0), controller);
+    FamilyBenchConfig config_c = bench_config(dc_motor(0.0), controller);
+    FamilyBench axis_a(config_a);
+    FamilyBench axis_b(config_b);
+    FamilyBench axis_c(config_c);
+    integration::MultiAxisGroup group(5.0);
+    group.add_axis(axis_a, 1.0, 0.0);
+    group.add_axis(axis_b, 1.0, 0.5);
+    group.add_axis(axis_c, 1.0, 1.0);
+    group.enable_and_start(0.0);
+    group.move_master_to(2.0, 2000);
+    const auto snapshot = group.snapshot();
+    CHECK(!snapshot.faulted);
+    CHECK(snapshot.axis_count == 3);
+    CHECK_NEAR(snapshot.axes[0].position_rad, 2.0, 0.05);
+    CHECK_NEAR(snapshot.axes[1].position_rad, 2.5, 0.05);
+    CHECK_NEAR(snapshot.axes[2].position_rad, 3.0, 0.05);
+    CHECK(snapshot.maximum_position_error_rad < 0.6);
+}
+
+TEST(multi_axis_fault_stops_the_group) {
+    ControllerConfig controller =
+        base_config(MotorFamily::Dc, Variant::DcPermanentMagnet);
+    controller.speed = motion::PiConfig{0.015, 0.0785, 0.0033, -1.0, 1.0};
+    controller.maximum_current_a = 10.0;
+    FamilyBenchConfig config_a = bench_config(dc_motor(0.0), controller);
+    FamilyBenchConfig config_b = bench_config(dc_motor(0.0), controller);
+    FamilyBench axis_a(config_a);
+    FamilyBench axis_b(config_b);
+    integration::MultiAxisGroup group(100.0);
+    group.add_axis(axis_a, 1.0, 0.0);
+    group.add_axis(axis_b, 1.0, 0.0);
+    group.enable_and_start(300.0);
+    group.advance_ms(300);
+    CHECK(!group.faulted());
+    axis_b.inject_bus_voltage(5.0);
+    group.advance_ms(200);
+    CHECK(group.faulted());
+    CHECK(!group.snapshot().running);
+    CHECK(axis_a.snapshot().state != state::State::Running);
+    CHECK(axis_b.snapshot().state != state::State::Running);
+}
+
+TEST(controller_rejects_missing_feedback_without_inventing_speed) {
+    ControllerConfig config = base_config(MotorFamily::Pmsm, Variant::PmsmSurfaceMounted);
+    MotorController controller(config);
+    controller.set_enabled(true);
+    FamilyFeedback feedback = basic_feedback(MotorFamily::Pmsm);
+    feedback.speed_valid = false;
+    const DriveOutput output = controller.update(feedback, 0.001);
+    CHECK(!output.valid);
+    CHECK(output.neutral());
+}
+
+TEST(bench_is_deterministic) {
+    auto make_snapshot = [] {
+        FamilyBenchConfig config = bench_config(
+            dc_motor(), base_config(MotorFamily::Dc, Variant::DcPermanentMagnet));
+        config.controller.speed =
+            motion::PiConfig{0.015, 0.0785, 0.0033, -1.0, 1.0};
+        config.controller.maximum_current_a = 10.0;
+        FamilyBench bench(config);
+        run_speed_bench(bench, 500.0, 300);
+        const auto snapshot = bench.snapshot();
+        return std::tuple<double, double, double, double>(
+            snapshot.speed_rpm, snapshot.current_a, snapshot.bus_voltage_v,
+            snapshot.position_rad);
+    };
+    const auto first = make_snapshot();
+    const auto second = make_snapshot();
+    CHECK_NEAR(std::get<0>(first), std::get<0>(second), 1.0e-12);
+    CHECK_NEAR(std::get<1>(first), std::get<1>(second), 1.0e-12);
+    CHECK_NEAR(std::get<2>(first), std::get<2>(second), 1.0e-12);
+    CHECK_NEAR(std::get<3>(first), std::get<3>(second), 1.0e-12);
+}
+
+int main() {
+    for (const TestCase& test : registry()) {
+        try {
+            test.fn();
+        } catch (const std::exception& error) {
+            std::cerr << "EXCEPTION in " << test.name << ": " << error.what()
+                      << "\n";
+            ++g_failures;
+        }
+    }
+    std::cout << registry().size() << " cases, " << g_checks
+              << " checks, " << g_failures << " failures\n";
+    return g_failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+}

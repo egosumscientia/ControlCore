@@ -9,6 +9,7 @@ import {
   ConfigPanel,
   ControlPanel,
   EventsPanel,
+  FamilyPanel,
   SupervisionPanel,
   TrendsPanel,
   UsersPanel,
@@ -35,6 +36,7 @@ type Tab =
   | "config"
   | "audit"
   | "users"
+  | "family"
   | "lab";
 
 const ROLE_LEVEL: Record<string, number> = {
@@ -256,6 +258,7 @@ export default function App() {
     { id: "config", label: "Configuración", minimum: 2 },
     { id: "audit", label: "Auditoría", minimum: 2 },
     { id: "users", label: "Usuarios", minimum: 3 },
+    { id: "family", label: "Multifamilia", minimum: 2 },
     { id: "lab", label: "Laboratorio", minimum: 3 },
   ];
   const visibleTabs = tabs.filter((item) => roleLevel >= item.minimum);
@@ -399,6 +402,7 @@ export default function App() {
                 }}
               />
             ) : null}
+            {tab === "family" ? <FamilyPanel /> : null}
             {tab === "lab" ? (
               <section className="panel">
                 <h2>Laboratorio B19</h2>

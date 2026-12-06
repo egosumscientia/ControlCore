@@ -41,9 +41,10 @@ public:
           bridge_model_(config_.bridge),
           braking_model_(config_.braking) {
         if (adapter_.kind != MotorKind::Stepper &&
-            adapter_.kind != MotorKind::Srm) {
+            adapter_.kind != MotorKind::Srm &&
+            adapter_.kind != MotorKind::Bldc) {
             throw std::invalid_argument(
-                "MultiPhaseDriveModel requires a stepper or SRM model");
+                "MultiPhaseDriveModel requires a stepper, SRM or BLDC model");
         }
         if (adapter_.voltage_inputs.size() !=
             static_cast<std::size_t>(config_.bridge.phase_count)) {
