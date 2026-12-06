@@ -28,3 +28,14 @@
 **Presupuesto:** ajuste con 26 iteraciones en 0,105 s (límite 100 iteraciones ≤ 5 s, medición local).
 
 **Límites:** el PID no se aplica al núcleo; solo se propone. Sin PostgreSQL real; sin UI.
+
+## B44.3 — Estabilidad, transitorios y perturbaciones
+
+- Margen de fase por barrido frecuencial y margen de ganancia cuando existe cruce de −180°; se declara cuando no existe, sin inventar un valor.
+- Sobreimpulso, asentamiento y tiempo de subida calculados sobre respuesta al escalón.
+- Rechazo a perturbación con pico de desviación y tiempo de recuperación.
+- Rechazo de propuestas con margen de fase insuficiente o restricciones transitorias inalcanzables.
+
+**Pruebas:** 2 pruebas nuevas (5 acumuladas) — margen 30–180°, métricas transitorias, perturbación y rechazo de restricciones inalcanzables.
+
+**Límites:** márgenes calculados sobre el modelo identificado; no son una garantía de estabilidad física ni una certificación.

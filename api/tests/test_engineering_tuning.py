@@ -138,3 +138,31 @@ def test_tuning_is_deterministic_and_respects_constraints(client):
     assert canonical_json(preview.json()["document"]["results"]) == canonical_json(results)
     duplicate = client.post("/api/v1/engineering/tuning", json=payload, headers=headers(technician))
     assert duplicate.status_code == 409
+
+
+def test_stability_margins_transient_and_disturbance(client):
+    technician = seed_project(client)
+    payload = {"study": study(), "plant_model": plant(), "experiment": experiment(), "algorithm": algorithm()}
+    created = client.post("/api/v1/engineering/tuning", json=payload, headers=headers(technician))
+    assert created.status_code == 201, created.text
+    results = created.json()["document"]["results"]
+    phase = float(results["margins"]["phase_margin_deg"]["value"])
+    assert 30 <= phase < 180
+    assert results["margins"]["gain_margin_db"] is None or float(results["margins"]["gain_margin_db"]["value"]) > 0
+    assert 0 <= float(results["transient"]["overshoot_pct"]["value"]) <= 20
+    assert float(results["transient"]["settling_s"]["value"]) <= 5
+    assert float(results["transient"]["rise_s"]["value"]) > 0
+    assert float(results["disturbance"]["peak_deviation"]["value"]) >= 0
+    assert float(results["disturbance"]["recovery_s"]["value"]) >= 0
+    assert results["margins"]["note"]
+
+
+def test_tuning_rejects_unreachable_transient_constraints(client):
+    technician = seed_project(client)
+    tight = algorithm()
+    tight["constraints"]["settling_max_s"] = "0.001"
+    tight["constraints"]["overshoot_max_pct"] = "0.001"
+    payload = {"study": study(), "plant_model": plant(), "experiment": experiment(), "algorithm": tight}
+    rejected = client.post("/api/v1/engineering/tuning/preview", json=payload, headers=headers(technician))
+    assert rejected.status_code == 422
+    assert rejected.json()["error"]["code"] == "TUNING_UNSTABLE"
