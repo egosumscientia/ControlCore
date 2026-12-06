@@ -158,7 +158,10 @@ class EngineeringService:
         prepared["approved_at"] = None
         prepared["integrity"] = {"algorithm": "SHA-256", "digest": ""}
         prepared = seal_document(prepared)
-        validate_project(prepared, reference_index=self._reference_index(references))
+        validate_project(
+            prepared,
+            reference_index=self._reference_index(references) if references is not None else None,
+        )
         record = self.store.save("project", prepared, expected_revision, actor)
         self._persist_project_children(prepared, actor)
         return self._view(record)
@@ -248,6 +251,10 @@ class EngineeringService:
         self._authorize(role, "audit.read")
         return self.store.audit_entries(project_id, max(1, min(limit, 1000)))
 
+    def verify_audit(self, *, role: str) -> dict[str, Any]:
+        self._authorize(role, "audit.read")
+        return {"valid": self.store.verify_audit(), "entries": len(self.store.audit_entries(limit=1000))}
+
     def export_bundle(self, project_id: str, *, role: str, subject: str = "") -> dict[str, Any]:
         head = self._require(project_id)
         self._authorize(role, "project.read", head["payload"], subject)
@@ -311,13 +318,20 @@ class EngineeringService:
             artifact_id = artifact["record_id"]
             if not any(artifact_id == item[1] for item in covered):
                 gaps.append({"artifact_ref": {"kind": artifact["record_type"], "id": artifact_id}, "status": "sin_requisito"})
+        requirements = project.get("traceability", [])
+        covered_count = sum(1 for item in requirements if item.get("status") == "cubierto")
         return {
             "project_id": project_id,
             "revision": head["revision"],
-            "requirements": project.get("traceability", []),
+            "requirements": requirements,
             "artifacts": [{"kind": item["record_type"], "id": item["record_id"], "revision": item["revision"], "status": item["status"]} for item in artifacts],
+            "coverage": {
+                "requirements": len(requirements),
+                "covered": covered_count,
+                "ratio": (covered_count / len(requirements)) if requirements else None,
+            },
             "gaps": gaps,
-            "complete": not gaps,
+            "complete": not gaps and covered_count == len(requirements),
         }
 
     def _project_artifacts(self, project_id: str) -> list[dict[str, Any]]:
@@ -346,7 +360,10 @@ class EngineeringService:
         }
         if include_payload:
             view["document"] = payload
-            view["warnings"] = []
+            try:
+                view["warnings"] = validate_project(payload)["warnings"]
+            except EngineeringError:
+                view["warnings"] = ["validación no disponible"]
         return view
 
     def project_options(self) -> dict[str, Any]:

@@ -782,6 +782,21 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
             raise HTTPException(status_code=503, detail={"code": "SPATIAL_UNAVAILABLE", "message": str(error)}) from error
 
     # ---- Fase IX: ingeniería de proyectos (B41) -------------------------
+    @app.get("/api/v1/engineering/audit")
+    def engineering_audit_all(
+        request: Request,
+        limit: int = 100,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> list[dict[str, Any]]:
+        return current_service(request).engineering.audit(None, role=session["role"], limit=limit)
+
+    @app.get("/api/v1/engineering/audit/verify")
+    def engineering_audit_verify(
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.verify_audit(role=session["role"])
+
     @app.get("/api/v1/engineering/options")
     def engineering_options(
         request: Request,
@@ -801,7 +816,7 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
     def engineering_project_create(
         payload: EngineeringProjectCreateRequest,
         request: Request,
-        session: dict[str, Any] = Depends(require_role("technician")),
+        session: dict[str, Any] = Depends(require_role("operator")),
     ) -> dict[str, Any]:
         return current_service(request).engineering.create_project(
             payload.document, actor=session["username"], role=session["role"], references=payload.references
@@ -822,7 +837,7 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         project_id: str,
         payload: EngineeringProjectSaveRequest,
         request: Request,
-        session: dict[str, Any] = Depends(require_role("technician")),
+        session: dict[str, Any] = Depends(require_role("operator")),
     ) -> dict[str, Any]:
         return current_service(request).engineering.save_project(
             project_id, payload.document, expected_revision=payload.expected_revision,
@@ -862,7 +877,7 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         project_id: str,
         payload: EngineeringStatusRequest,
         request: Request,
-        session: dict[str, Any] = Depends(require_role("technician")),
+        session: dict[str, Any] = Depends(require_role("operator")),
     ) -> dict[str, Any]:
         return current_service(request).engineering.change_status(
             project_id, payload.status, actor=session["username"], role=session["role"]
@@ -872,7 +887,7 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
     def engineering_project_branch(
         project_id: str,
         request: Request,
-        session: dict[str, Any] = Depends(require_role("technician")),
+        session: dict[str, Any] = Depends(require_role("operator")),
     ) -> dict[str, Any]:
         return current_service(request).engineering.branch_project(
             project_id, actor=session["username"], role=session["role"]
@@ -883,7 +898,7 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         project_id: str,
         payload: EngineeringRollbackRequest,
         request: Request,
-        session: dict[str, Any] = Depends(require_role("technician")),
+        session: dict[str, Any] = Depends(require_role("operator")),
     ) -> dict[str, Any]:
         return current_service(request).engineering.rollback(
             project_id, payload.target_revision, actor=session["username"], role=session["role"]
@@ -894,7 +909,7 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         project_id: str,
         payload: EngineeringCloneRequest,
         request: Request,
-        session: dict[str, Any] = Depends(require_role("technician")),
+        session: dict[str, Any] = Depends(require_role("operator")),
     ) -> dict[str, Any]:
         return current_service(request).engineering.clone_project(
             project_id, project_id_new=payload.project_id, code=payload.code, name=payload.name,
@@ -905,7 +920,7 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
     def engineering_project_archive(
         project_id: str,
         request: Request,
-        session: dict[str, Any] = Depends(require_role("admin")),
+        session: dict[str, Any] = Depends(require_role("operator")),
     ) -> dict[str, Any]:
         return current_service(request).engineering.archive_project(
             project_id, actor=session["username"], role=session["role"]
@@ -916,7 +931,7 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         project_id: str,
         request: Request,
         limit: int = 100,
-        session: dict[str, Any] = Depends(require_role("admin")),
+        session: dict[str, Any] = Depends(require_role("operator")),
     ) -> list[dict[str, Any]]:
         return current_service(request).engineering.audit(project_id, role=session["role"], limit=limit)
 
@@ -933,7 +948,7 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         project_id: str,
         payload: EngineeringDocumentRequest,
         request: Request,
-        session: dict[str, Any] = Depends(require_role("technician")),
+        session: dict[str, Any] = Depends(require_role("operator")),
     ) -> dict[str, Any]:
         return current_service(request).engineering.add_document(
             project_id, payload.document, actor=session["username"], role=session["role"]
@@ -944,7 +959,7 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         project_id: str,
         payload: EngineeringPermissionRequest,
         request: Request,
-        session: dict[str, Any] = Depends(require_role("admin")),
+        session: dict[str, Any] = Depends(require_role("operator")),
     ) -> dict[str, Any]:
         return current_service(request).engineering.set_permissions(
             project_id, payload.permissions, actor=session["username"], role=session["role"]
@@ -964,7 +979,7 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
     def engineering_project_import(
         payload: EngineeringImportRequest,
         request: Request,
-        session: dict[str, Any] = Depends(require_role("technician")),
+        session: dict[str, Any] = Depends(require_role("operator")),
     ) -> dict[str, Any]:
         import base64
         try:

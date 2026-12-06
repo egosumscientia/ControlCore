@@ -271,3 +271,54 @@ def test_simulated_scenario_requires_seed(client):
     )
     assert rejected.status_code == 422
     assert rejected.json()["error"]["code"] == "PROJECT_SCHEMA_INVALID"
+
+
+def test_permissions_audit_documents_and_traceability(client):
+    technician = login(client, "technician")
+    operator = login(client, "operator")
+    admin = login(client, "admin")
+    _create(client, technician)
+
+    denied = client.put(
+        "/api/v1/engineering/projects/prj-line-1/permissions",
+        json={"permissions": [{"subject": "operator", "capabilities": ["project.write"]}]},
+        headers=headers(technician),
+    )
+    assert denied.status_code == 403
+    granted = client.put(
+        "/api/v1/engineering/projects/prj-line-1/permissions",
+        json={"permissions": [{"subject": "operator", "capabilities": ["project.write"]}]},
+        headers=headers(admin),
+    )
+    assert granted.status_code == 200, granted.text
+    document = project_document()
+    document["documents"] = []
+    written = client.put(
+        "/api/v1/engineering/projects/prj-line-1",
+        json={"document": document, "expected_revision": granted.json()["revision"], "references": references()},
+        headers=headers(operator),
+    )
+    assert written.status_code == 200, written.text
+
+    added = client.post(
+        "/api/v1/engineering/projects/prj-line-1/documents",
+        json={"document": {
+            "document_id": "doc-002", "name": "Esquema", "sha256": "b" * 64,
+            "bytes": 2048, "revision": 1, "media_type": "application/pdf",
+        }},
+        headers=headers(technician),
+    )
+    assert added.status_code == 200, added.text
+    assert any(item["document_id"] == "doc-002" for item in added.json()["document"]["documents"])
+
+    audit = client.get("/api/v1/engineering/projects/prj-line-1/audit", headers=headers(admin))
+    assert audit.status_code == 200
+    assert len(audit.json()) >= 4
+    verified = client.get("/api/v1/engineering/audit/verify", headers=headers(admin))
+    assert verified.status_code == 200
+    assert verified.json()["valid"] is True
+
+    trace = client.get("/api/v1/engineering/projects/prj-line-1/traceability", headers=headers(technician))
+    assert trace.status_code == 200
+    assert trace.json()["coverage"]["requirements"] == 1
+    assert trace.json()["coverage"]["covered"] == 1

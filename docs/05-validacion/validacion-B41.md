@@ -32,3 +32,11 @@
 **Presupuesto:** guardado de revisión por debajo de 1 s en la prueba local; no se declara un p95 estadístico.
 
 **Límites:** sin PostgreSQL real en esta etapa; sin UI; sin actividades físicas.
+
+## B41.3 — Documentación, permisos y trazabilidad
+
+**Implementación:** capacidades por rol y por proyecto, concesión solo por administrador; documentos con SHA-256 y tamaño que generan revisión; auditoría global y por proyecto con verificación de cadena; matriz de trazabilidad con cobertura y brechas; referencias externas se verifican al declararse y no se reinterpretan como nuevas.
+
+**Pruebas:** 1 prueba nueva (7 acumuladas) — denegación de permiso, concesión, escritura delegada, documento, auditoría verificada y cobertura de trazabilidad.
+
+**Límites:** sin PostgreSQL real en esta etapa; sin UI; sin actividades físicas.
