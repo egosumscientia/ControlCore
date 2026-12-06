@@ -130,3 +130,59 @@ def test_commissioning_precondition_failure_is_not_run(client):
     assert run.json()["verdict"]["status"] == "inconclusive"
     assert run.json()["results"][0]["status"] == "not_run"
     assert run.json()["coverage"]["run"] == 0
+
+
+def test_commissioning_fault_injection_tolerance_and_verdict(client):
+    technician = seed_project(client)
+    admin = login(client, "admin")
+    faulty = case()
+    faulty["simulation"]["faults"] = [{"at_ms": 1000, "fault": "sensor_loss", "active": True}]
+    payload = {"protocol": protocol(), "preconditions": [{"kind": "project", "record_id": "prj-line-1"}], "cases": [faulty]}
+    payload["protocol"]["protocol_id"] = "prt-fault"
+    created = client.post("/api/v1/engineering/commissioning", json=payload, headers=headers(technician))
+    assert created.status_code == 201, created.text
+    client.post("/api/v1/engineering/commissioning/prt-fault/status", json={"status": "en_revision"}, headers=headers(technician))
+    client.post("/api/v1/engineering/commissioning/prt-fault/status", json={"status": "aprobado"}, headers=headers(admin))
+    run = client.post("/api/v1/engineering/commissioning/prt-fault/run", json={"seed": 5}, headers=headers(technician))
+    assert run.status_code == 200, run.text
+    assert run.json()["verdict"]["status"] == "fail"
+    assert run.json()["results"][0]["status"] == "fail"
+    assert float(run.json()["results"][0]["deviation"]) < -0.9
+    assert run.json()["coverage"] == {"total": 1, "run": 1, "pass": 0, "fail": 1}
+
+    aborting = case()
+    aborting["case_id"] = "c-abort"
+    aborting["simulation"]["faults"] = [{"at_ms": 1000, "fault": "output_bias", "active": True, "bias": "20"}]
+    payload = {"protocol": protocol(), "preconditions": [{"kind": "project", "record_id": "prj-line-1"}], "cases": [aborting]}
+    payload["protocol"]["protocol_id"] = "prt-abort"
+    client.post("/api/v1/engineering/commissioning", json=payload, headers=headers(technician))
+    client.post("/api/v1/engineering/commissioning/prt-abort/status", json={"status": "en_revision"}, headers=headers(technician))
+    client.post("/api/v1/engineering/commissioning/prt-abort/status", json={"status": "aprobado"}, headers=headers(admin))
+    aborted = client.post("/api/v1/engineering/commissioning/prt-abort/run", json={"seed": 5}, headers=headers(technician))
+    assert aborted.status_code == 200, aborted.text
+    assert aborted.json()["results"][0]["status"] == "inconclusive"
+    assert aborted.json()["verdict"]["status"] == "inconclusive"
+    assert aborted.json()["results"][0]["abort"]
+
+
+def test_commissioning_hundred_cases_budget(client):
+    import time
+    technician = seed_project(client)
+    admin = login(client, "admin")
+    cases = []
+    for index in range(100):
+        item = case()
+        item["case_id"] = f"c{index:03d}"
+        cases.append(item)
+    payload = {"protocol": protocol(), "preconditions": [{"kind": "project", "record_id": "prj-line-1"}], "cases": cases}
+    payload["protocol"]["protocol_id"] = "prt-100"
+    created = client.post("/api/v1/engineering/commissioning", json=payload, headers=headers(technician))
+    assert created.status_code == 201, created.text
+    client.post("/api/v1/engineering/commissioning/prt-100/status", json={"status": "en_revision"}, headers=headers(technician))
+    client.post("/api/v1/engineering/commissioning/prt-100/status", json={"status": "aprobado"}, headers=headers(admin))
+    start = time.perf_counter()
+    run = client.post("/api/v1/engineering/commissioning/prt-100/run", json={"seed": 11}, headers=headers(technician))
+    elapsed = time.perf_counter() - start
+    assert run.status_code == 200, run.text
+    assert run.json()["coverage"]["total"] == 100
+    assert elapsed < 600

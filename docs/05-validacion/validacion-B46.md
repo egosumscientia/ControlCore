@@ -27,3 +27,15 @@
 **Pruebas:** 2 pruebas nuevas (3 acumuladas) — ejecución conforme, evidencia reproducible, historial de ejecuciones y precondición fallida.
 
 **Límites:** la ejecución usa un doble de prueba de primer orden, no B7/B9; sin PostgreSQL real; sin UI.
+
+## B46.3 — Inyección de fallas, tolerancias, veredicto y cobertura
+
+- Inyección virtual de pérdida de sensor, pérdida de actuador y sesgo de salida, solo en el doble de simulación.
+- Comparación cuantitativa contra tolerancia; desviación calculada, no estimada.
+- `pass` exige evidencia y tolerancia; `fail` conserva desviación; una condición de aborto produce `inconclusive`.
+- Cobertura por total, ejecutados, conformes y fallidos; un caso no ejecutado no se cuenta como conforme.
+- Un protocolo con fallas no se convierte en aceptación industrial.
+
+**Pruebas:** 2 pruebas nuevas (5 acumuladas) — pérdida de sensor con veredicto `fail`, aborto por sesgo con `inconclusive` y cobertura; 100 casos virtuales en 0,19 s (límite ≤ 10 min).
+
+**Límites:** fallas simuladas, no físicas; sin PostgreSQL real; sin UI.
