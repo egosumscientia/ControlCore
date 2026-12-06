@@ -14,5 +14,6 @@ export { createIndustrialCatalog, INDUSTRIAL_CATALOG, catalogCoverage, catalogEn
 export { generateSpatialDocument } from "./generation";
 export * from "./editor";
 export * from "./connectivity";
+export * from "./dynamics";
 export type { GenerationInput, GenerationResult, LayoutTemplate } from "./generation";
 export type * from "./types";

@@ -22,6 +22,13 @@ import {
 } from "./editor";
 import { portsForSymbol } from "./catalog";
 import {
+  SpatialTelemetryAdapter,
+  buildCommandIntent,
+  type CommandIntent,
+  type CommandRole,
+  type SpatialAlarm,
+} from "./dynamics";
+import {
   connectionReport,
   validateConnectivity,
   validateFunctionalReferences,
@@ -50,6 +57,11 @@ export interface SpatialWorkspaceProps {
   onSelectionChange?: (selection: SpatialSelection[]) => void;
   allowedModes?: SpatialMode[];
   topology?: FunctionalTopologyPort;
+  telemetry?: SpatialTelemetryAdapter;
+  telemetryTick?: number;
+  alarms?: SpatialAlarm[];
+  role?: CommandRole;
+  onCommandIntent?: (intent: CommandIntent) => void;
 }
 
 type Gesture = { ids: string[]; before: SpatialDocument; mode: "move" | "resize" } | null;
@@ -66,6 +78,11 @@ export function SpatialWorkspace({
   onSelectionChange,
   allowedModes = ["view", "edit", "operate", "simulate"],
   topology,
+  telemetry,
+  telemetryTick = 0,
+  alarms = [],
+  role = "operator",
+  onCommandIntent,
 }: SpatialWorkspaceProps) {
   const [current, setCurrent] = useState<SpatialDocument>(incoming);
   const [, setVersion] = useState(0);
@@ -97,6 +114,15 @@ export function SpatialWorkspace({
   const connectivity = useMemo(() => connectionReport(current, catalog), [current, catalog]);
   const connectivityErrors = useMemo(() => validateConnectivity(current, catalog), [current, catalog]);
 
+  useEffect(() => {
+    if (!telemetry) return;
+    telemetry.setAlarms(alarms);
+    const apply = () => componentRef.current?.applyPatches(telemetry.patches());
+    apply();
+    const timer = window.setInterval(apply, 50);
+    return () => window.clearInterval(timer);
+  }, [alarms, telemetry, telemetryTick]);
+
   const announce = useCallback((error: unknown) => {
     setMessage(error instanceof EditorError ? `${error.code}: ${error.message}` : error instanceof Error ? error.message : "Operación rechazada.");
   }, []);
@@ -126,6 +152,11 @@ export function SpatialWorkspace({
     () => selectedIds.map((id) => current.placements.find((placement) => placement.placement_id === id)).filter(Boolean) as SpatialPlacement[],
     [selectedIds, current],
   );
+  const selectedReadings = useMemo(() => {
+    if (!telemetry) return [];
+    const ids = new Set(selectedIds);
+    return telemetry.snapshot().filter((reading) => ids.has(reading.spatial_id));
+  }, [telemetry, telemetryTick, selectedIds]);
   const selectedRoute = useMemo(() => {
     if (selectedIds.length !== 1) return null;
     return current.routes.find((route) => route.route_id === selectedIds[0]) || null;
@@ -317,6 +348,25 @@ export function SpatialWorkspace({
               <label>Rotación °<input type="number" value={selectedPlacements[0].rotation_deg} onChange={(event) => updatePlacementField(selectedPlacements[0], "rotation", event.target.value)} /></label>
               <div className="cc-ws-muted">Símbolo: {selectedPlacements[0].symbol_id}</div>
               <div className="cc-ws-muted">Capa: {selectedPlacements[0].layer_id}</div>
+              {selectedReadings.map((reading) => (
+                <div key={`${reading.spatial_id}:${reading.quantity}`} className={`cc-ws-reading is-${reading.status}`}>
+                  {reading.quantity}: {reading.value === null ? "— sin datos" : `${reading.value} ${reading.unit}`} · {reading.status}
+                </div>
+              ))}
+              {mode === "operate" || mode === "simulate" ? (
+                <div className="cc-ws-commands">
+                  {(current.bindings.controls.find((entry) => entry.spatial_id === selectedPlacements[0].placement_id)?.commands || []).map((command) => (
+                    <button type="button" key={command} onClick={() => {
+                      try {
+                        const intent = buildCommandIntent(current, selection[0], command, mode, role);
+                        onCommandIntent?.(intent);
+                      } catch (error) {
+                        setMessage(error instanceof Error ? error.message : "Comando rechazado.");
+                      }
+                    }}>{command}</button>
+                  ))}
+                </div>
+              ) : <div className="cc-ws-muted">Los mandos se habilitan en operación o simulación.</div>}
             </div>
           ) : null}
           {selectedRoute ? (

@@ -3,7 +3,7 @@
 **Proyecto:** ControlCore
 **Empresa:** makeAutomatic
 **Documento:** Arquitectura y especificación de la estación espacial 2D
-**Versión:** 1.5
+**Versión:** 1.6
 **Estado:** Completado técnicamente — pendiente de aceptación formal (DEC-B39-001)
 **Fase:** Fase VII — Estación espacial 2D
 **Bloque:** B39.0 — exclusivamente documental y arquitectónico
@@ -725,6 +725,8 @@ Criterios de cierre:
 - Multieje y arquitecturas A/B/C representados sin duplicar lógica.
 - Prueba de que la estación no accede al núcleo ni a PostgreSQL.
 
+**Estado de implementación (2026-12-06):** completado técnicamente, pendiente de aceptación formal. Evidencia en `docs/05-validacion/validacion-B39.5.md`: telemetría con frescura, alarmas, comandos por API, escenarios reproducibles, ejes/arquitecturas y 8 pruebas nuevas (57 en total).
+
 ### B39.6 — Persistencia e interoperabilidad
 
 - Migraciones PostgreSQL y esquema de revisiones/cabeza/operaciones.
@@ -798,6 +800,7 @@ Criterios de cierre:
 
 - **1.0 — 2026-12-06 — B39.0:** arquitectura inicial de la estación espacial 2D; separación geometría/topología/simulación/control; estrategia de reutilización autónoma; cuatro contratos; componente React/TypeScript; catálogo 7/16 y ≥ 66 equipos; conectividad; dinámica; escenarios; persistencia PostgreSQL; seguridad; presupuestos de rendimiento; 26 requisitos derivados y criterios por etapa. Documental; sin código funcional ni actividades físicas.
 - **1.1 — 2026-12-06 — Corrección de estrategia de reutilización:** se sustituye la reimplementación conceptual por reutilización efectiva y adaptación selectiva del núcleo gráfico propio de makeAutomatic; inventario R-GEO/R-SCENE/R-RENDER/R-COMP/R-SYM/R-CSS/R-PATCH; reglas de renombrado, unidades, ejes, contratos, procedencia y pruebas; brechas verificadas y reimplementación justificada. B39.1 deberá incorporar el código compatible; B39.0 permanece pendiente de aceptación formal.
+- **1.6 — 2026-12-06 — B39.5:** telemetría, alarmas, comandos por API, escenarios y representación de ejes/arquitecturas; B39.5 pendiente de aceptación formal.
 - **1.5 — 2026-12-06 — B39.4:** conectividad estructural, puerto funcional de solo lectura, rebind e informe; B39.4 pendiente de aceptación formal.
 - **1.4 — 2026-12-06 — B39.3:** editor integrado, selección múltiple y marquesina, snapping, rutas, capas y deshacer/rehacer; B39.3 pendiente de aceptación formal.
 - **1.3 — 2026-12-06 — B39.2:** validadores completos, canonicalización SHA-256, catálogo de 66 entradas y generación determinista; 17 pruebas nuevas (28 en total); B39.2 pendiente de aceptación formal.
@@ -806,4 +809,4 @@ Criterios de cierre:
 ---
 
 **ControlCore — makeAutomatic**
-**Arquitectura espacial 2D — B39.0–B39.4 — v1.5**
+**Arquitectura espacial 2D — B39.0–B39.5 — v1.6**

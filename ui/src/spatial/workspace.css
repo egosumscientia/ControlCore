@@ -23,3 +23,9 @@
 .cc-ws-muted { color:#66717e; font-size:12px; }
 .cc-ws-message { margin-top:8px; padding:6px 8px; border-radius:6px; background:#fff4e5; border:1px solid #e0b46a; color:#6b4a08; font-size:12px; }
 @media (max-width: 900px) { .cc-ws-body { grid-template-columns:1fr; } }
+.cc-ws-reading { padding:4px 6px; border-radius:5px; background:#eef3f8; font-size:12px; }
+.cc-ws-reading.is-stale { background:#fff4e5; color:#6b4a08; }
+.cc-ws-reading.is-invalid { background:#fdecec; color:#8a1414; }
+.cc-ws-reading.is-unknown { background:#eef1f4; color:#4a5560; }
+.cc-ws-commands { display:flex; gap:4px; flex-wrap:wrap; margin-top:4px; }
+.cc-ws-commands button { border:1px solid #c8d0da; background:#f7f9fc; border-radius:5px; padding:3px 8px; cursor:pointer; }

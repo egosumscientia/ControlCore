@@ -332,6 +332,7 @@ export interface SpatialComponentLike {
   getLayers(): SpatialLayer[];
   getLevels(): RenderFrame[];
   getStats(): Record<string, unknown>;
+  patchItems(patches: Array<{ id: string; patch: Record<string, unknown> }>): string[];
   hitTest(clientX: number, clientY: number): SceneItem | null;
   hitTestWorld(point: PointMm): SceneItem | null;
   renderNow(): Record<string, unknown>;
@@ -377,6 +378,7 @@ export interface ControlCoreSpatial2DHandle {
   getSelection(): SpatialSelection | null;
   getSelectionList(): SpatialSelection[];
   setSelection(itemIds: string | string[]): void;
+  applyPatches(patches: Array<{ id: string; patch: Record<string, unknown> }>): void;
   renderNow(): void;
   panBy(dx: number, dy: number): void;
   hitTestWorld(x: number, y: number): SceneItem | null;

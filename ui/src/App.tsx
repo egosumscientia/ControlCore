@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, api } from "./api";
 import { Badge, Banner } from "./components";
 import type { TrendPoint } from "./components";
@@ -19,6 +19,7 @@ import { SpatialWorkspace } from "./spatial/SpatialWorkspace";
 import { INDUSTRIAL_CATALOG } from "./spatial/catalog";
 import { createDemoDocument } from "./spatial/demo/scenes";
 import type { SpatialMode } from "./spatial/types";
+import { SpatialTelemetryAdapter, executeCommandIntent, frameFromState, type CommandIntent } from "./spatial/dynamics";
 import type {
   AccessEntry,
   Alarm,
@@ -107,6 +108,28 @@ export default function App() {
   const [spatialMode, setSpatialMode] = useState<SpatialMode>("view");
   const [spatialDocument, setSpatialDocument] = useState(() => createDemoDocument({ equipment: 48, routes: 36, levels: 2 }));
   const spatialCatalog = useMemo(() => INDUSTRIAL_CATALOG, []);
+  const telemetryRef = useRef<SpatialTelemetryAdapter | null>(null);
+  const telemetrySeq = useRef(0);
+  const [telemetryTick, setTelemetryTick] = useState(0);
+  const [spatialCommand, setSpatialCommand] = useState<string>("");
+  const spatialAdapter = useMemo(() => {
+    const adapter = new SpatialTelemetryAdapter(spatialDocument);
+    telemetryRef.current = adapter;
+    return adapter;
+  }, [spatialDocument.spatial_id]);
+  useEffect(() => {
+    if (!state || !telemetryRef.current) return;
+    const motor = spatialDocument.bindings.equipment.find((entry) => entry.role === "motor");
+    if (!motor) return;
+    telemetrySeq.current += 1;
+    telemetryRef.current.ingest(frameFromState(state, motor.functional_id, telemetrySeq.current));
+    setTelemetryTick((value) => value + 1);
+  }, [state, spatialDocument]);
+  const onSpatialCommand = useCallback(async (intent: CommandIntent) => {
+    const result = await executeCommandIntent(intent, (type, reference) => api.command(type, reference));
+    setSpatialCommand(result.accepted ? `${intent.command}: ${result.stages.join(" → ")}` : `Rechazado: ${result.reason}`);
+    if (!result.accepted) setError(`Orden espacial rechazada: ${result.reason}`);
+  }, []);
 
   const applyState = useCallback((next: StateSnapshot) => {
     setState(next);
@@ -413,6 +436,8 @@ export default function App() {
             ) : null}
             {tab === "family" ? <FamilyPanel /> : null}
             {tab === "spatial" ? (
+              <>
+              {spatialCommand ? <div className="empty-state">{spatialCommand}</div> : null}
               <SpatialWorkspace
                 document={spatialDocument}
                 catalog={spatialCatalog}
@@ -420,8 +445,14 @@ export default function App() {
                 height={640}
                 onChange={(next) => setSpatialDocument(next)}
                 onModeChange={setSpatialMode}
+                telemetry={spatialAdapter}
+                telemetryTick={telemetryTick}
+                alarms={alarms.map((alarm) => ({ alarm_id: alarm.id, source: alarm.source, state: alarm.state, severity: alarm.severity }))}
+                role={(user?.role as "operator" | "technician" | "admin") || "none"}
+                onCommandIntent={(intent) => void onSpatialCommand(intent)}
                 allowedModes={roleLevel >= 2 ? ["view", "edit", "operate", "simulate"] : ["view", "operate"]}
               />
+              </>
             ) : null}
             {tab === "lab" ? (
               <section className="panel">

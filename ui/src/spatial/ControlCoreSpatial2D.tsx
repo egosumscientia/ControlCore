@@ -166,6 +166,9 @@ export const ControlCoreSpatial2D = forwardRef<ControlCoreSpatial2DHandle, Contr
       setSelection(itemIds) {
         componentRef.current?.setSelection(itemIds);
       },
+      applyPatches(patches) {
+        componentRef.current?.patchItems(patches as never);
+      },
       renderNow() {
         componentRef.current?.renderNow();
       },
