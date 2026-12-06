@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import base64
+import json
 import time
 
 import pytest
@@ -322,3 +324,54 @@ def test_permissions_audit_documents_and_traceability(client):
     assert trace.status_code == 200
     assert trace.json()["coverage"]["requirements"] == 1
     assert trace.json()["coverage"]["covered"] == 1
+
+
+def test_bundle_clone_archive_and_import_are_deterministic(client, app):
+    technician = login(client, "technician")
+    admin = login(client, "admin")
+    _create(client, technician)
+    first = client.get("/api/v1/engineering/projects/prj-line-1/export", headers=headers(technician))
+    second = client.get("/api/v1/engineering/projects/prj-line-1/export", headers=headers(technician))
+    assert first.status_code == 200, first.text
+    assert first.json()["sha256"] == second.json()["sha256"]
+    assert first.json()["bytes"] > 0
+
+    cloned = client.post(
+        "/api/v1/engineering/projects/prj-line-1/clone",
+        json={"project_id": "prj-line-2", "code": "LINEA-02", "name": "Copia"},
+        headers=headers(technician),
+    )
+    assert cloned.status_code == 201, cloned.text
+    assert cloned.json()["revision"] == 1
+    assert cloned.json()["document"]["project"]["name"] == "Copia"
+
+    archived = client.post("/api/v1/engineering/projects/prj-line-2/archive", headers=headers(admin))
+    assert archived.status_code == 200, archived.text
+    assert archived.json()["status"] == "archivado"
+    frozen = client.put(
+        "/api/v1/engineering/projects/prj-line-2",
+        json={"document": cloned.json()["document"], "expected_revision": 2},
+        headers=headers(technician),
+    )
+    assert frozen.status_code == 409
+
+    payload = first.json()
+    app.state.service.engineering.store = InMemoryEngineeringStore()
+    imported = client.post(
+        "/api/v1/engineering/projects/import",
+        json={"bundle_base64": payload["bundle_base64"]},
+        headers=headers(technician),
+    )
+    assert imported.status_code == 201, imported.text
+    assert imported.json()["project_id"] == "prj-line-1"
+    assert imported.json()["status"] == "borrador"
+
+    tampered = json.loads(base64.b64decode(payload["bundle_base64"]))
+    tampered["project"]["project"]["name"] = "Alterado"
+    rejected = client.post(
+        "/api/v1/engineering/projects/import",
+        json={"bundle_base64": base64.b64encode(json.dumps(tampered).encode()).decode()},
+        headers=headers(technician),
+    )
+    assert rejected.status_code == 422
+    assert rejected.json()["error"]["code"] == "PROJECT_BUNDLE_INTEGRITY"

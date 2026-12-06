@@ -407,6 +407,85 @@ export class ApiClient {
     };
   }
 
+
+  engineeringProjects() {
+    return this.request<Array<Record<string, any>>>("/api/v1/engineering/projects", {
+      token: this.token,
+    });
+  }
+
+  engineeringProject(projectId: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/projects/${encodeURIComponent(projectId)}`, {
+      token: this.token,
+    });
+  }
+
+  engineeringCreate(document: unknown, references: unknown) {
+    return this.request<Record<string, any>>("/api/v1/engineering/projects", {
+      method: "POST",
+      token: this.token,
+      body: { document, references },
+    });
+  }
+
+  engineeringSave(projectId: string, document: unknown, expectedRevision: number) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/projects/${encodeURIComponent(projectId)}`, {
+      method: "PUT",
+      token: this.token,
+      body: { document, expected_revision: expectedRevision },
+    });
+  }
+
+  engineeringRevisions(projectId: string) {
+    return this.request<Array<Record<string, any>>>(`/api/v1/engineering/projects/${encodeURIComponent(projectId)}/revisions`, {
+      token: this.token,
+    });
+  }
+
+  engineeringTraceability(projectId: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/projects/${encodeURIComponent(projectId)}/traceability`, {
+      token: this.token,
+    });
+  }
+
+  engineeringStatus(projectId: string, status: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/projects/${encodeURIComponent(projectId)}/status`, {
+      method: "POST",
+      token: this.token,
+      body: { status },
+    });
+  }
+
+  engineeringBranch(projectId: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/projects/${encodeURIComponent(projectId)}/branch`, {
+      method: "POST",
+      token: this.token,
+      body: {},
+    });
+  }
+
+  engineeringArchive(projectId: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/projects/${encodeURIComponent(projectId)}/archive`, {
+      method: "POST",
+      token: this.token,
+      body: {},
+    });
+  }
+
+  engineeringExport(projectId: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/projects/${encodeURIComponent(projectId)}/export`, {
+      token: this.token,
+    });
+  }
+
+  engineeringImport(bundleBase64: string) {
+    return this.request<Record<string, any>>("/api/v1/engineering/projects/import", {
+      method: "POST",
+      token: this.token,
+      body: { bundle_base64: bundleBase64 },
+    });
+  }
+
   telemetryUrl() {
     if (!this.token) return "";
     const protocol = window.location.protocol === "https:" ? "wss" : "ws";

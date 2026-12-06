@@ -40,3 +40,13 @@
 **Pruebas:** 1 prueba nueva (7 acumuladas) — denegación de permiso, concesión, escritura delegada, documento, auditoría verificada y cobertura de trazabilidad.
 
 **Límites:** sin PostgreSQL real en esta etapa; sin UI; sin actividades físicas.
+
+## B41.4 — Ciclo de vida, bundles e interfaz; validación B41
+
+**Implementación:** clonación con identidad nueva, archivo inmutable, bundle canónico `controlcore.project.bundle/1` con SHA-256, importación atómica y rechazo de contenido alterado; espacio de ingeniería React/TypeScript integrado en la pestaña «Ingeniería» con lista, creación, guardado, revisiones, aprobación, rama, archivo, exportación, importación y trazabilidad.
+
+**Pruebas:** 1 prueba de API nueva (8 acumuladas) y 1 prueba de componente — deterministicidad del bundle, clonación, archivo, importación, alteración rechazada y creación desde UI.
+
+**Presupuesto:** bundle de 50.041.807 bytes generado en 0,16 s (límite ≤ 10 s, medición local de una ejecución). Build de producción y tipado superados.
+
+**Límites:** sin PostgreSQL real en esta etapa; la interfaz no calcula ni ejecuta control; sin actividades físicas. B41 queda completado técnicamente y pendiente de aceptación formal.

@@ -1,0 +1,43 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  engineeringProjects: vi.fn(),
+  engineeringProject: vi.fn(),
+  engineeringCreate: vi.fn(),
+  engineeringSave: vi.fn(),
+  engineeringRevisions: vi.fn(),
+  engineeringTraceability: vi.fn(),
+  engineeringStatus: vi.fn(),
+  engineeringBranch: vi.fn(),
+  engineeringArchive: vi.fn(),
+  engineeringExport: vi.fn(),
+  engineeringImport: vi.fn(),
+}));
+
+vi.mock("../api", () => {
+  class ApiError extends Error {}
+  return { ApiError, api: mocks };
+});
+
+import { EngineeringWorkspace } from "../engineering/EngineeringWorkspace";
+
+describe("EngineeringWorkspace", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.engineeringProjects.mockResolvedValue([]);
+  });
+
+  it("shows the empty state and creates a project identity", async () => {
+    mocks.engineeringCreate.mockResolvedValue({ project_id: "prj-001", revision: 1, status: "borrador", code: "LINEA-01", name: "Nueva línea" });
+    mocks.engineeringProject.mockResolvedValue({ project_id: "prj-001", revision: 1, status: "borrador", code: "LINEA-01", name: "Nueva línea", document: { project: { code: "LINEA-01", name: "Nueva línea", timezone: "America/Bogota" }, permissions: [] } });
+    mocks.engineeringRevisions.mockResolvedValue([]);
+    mocks.engineeringTraceability.mockResolvedValue({ coverage: { requirements: 0, covered: 0, ratio: null }, gaps: [], complete: true });
+
+    render(<EngineeringWorkspace />);
+    expect(await screen.findByText("Sin proyectos.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Crear" }));
+    await waitFor(() => expect(mocks.engineeringCreate).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(/Proyecto prj-001 creado/)).toBeInTheDocument();
+  });
+});

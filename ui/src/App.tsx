@@ -15,6 +15,7 @@ import {
   UsersPanel,
   type History,
 } from "./panels";
+import { EngineeringWorkspace } from "./engineering/EngineeringWorkspace";
 import { ReportsPanel, type ReportContext } from "./reports";
 import { SpatialWorkspace } from "./spatial/SpatialWorkspace";
 import { INDUSTRIAL_CATALOG } from "./spatial/catalog";
@@ -45,7 +46,8 @@ type Tab =
   | "family"
   | "lab"
   | "spatial"
-  | "reports";
+  | "reports"
+  | "engineering";
 
 const ROLE_LEVEL: Record<string, number> = {
   operator: 1,
@@ -348,6 +350,7 @@ export default function App() {
     { id: "family", label: "Multifamilia", minimum: 2 },
     { id: "spatial", label: "Estación 2D", minimum: 1 },
     { id: "reports", label: "Reportes", minimum: 1 },
+    { id: "engineering", label: "Ingeniería", minimum: 1 },
     { id: "lab", label: "Laboratorio", minimum: 3 },
   ];
   const visibleTabs = tabs.filter((item) => roleLevel >= item.minimum);
@@ -534,6 +537,7 @@ export default function App() {
               />
               </>
             ) : null}
+            {tab === "engineering" ? <EngineeringWorkspace /> : null}
             {tab === "reports" ? (
               <ReportsPanel role={user.role} context={reportsContext} />
             ) : null}
