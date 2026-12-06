@@ -23,7 +23,7 @@ No implementa detección, diagnóstico ni respuesta de protección; aporta condi
 - **Modelos:** `run_scenario` construye un `sim::SimulationEngine` B6 con un `PhysicalModel` B7–B10 y aplica condiciones iniciales, estímulos y capturas mediante las interfaces existentes.
 - **Comunicaciones:** `run_communication_scenario` usa UART B10, esclavo/maestro Modbus B11 y el adaptador existente; no crea un transporte ni un protocolo alternativo.
 - **Periféricos:** los escenarios de `peripherals.hpp` operan los dispositivos B10 (UART, SPI, I2C, GPIO, ADC, PWM, decoder y watchdog) y registran la misma evidencia; no usan un modelo B6 porque el contrato bajo prueba es el periférico.
-- **Evidencia:** cada muestra contiene tiempo, etiquetas, valores y hash SHA-256. El registro incluye criterios, requisitos, peligros y un digest determinista.
+- **Evidencia:** cada muestra contiene tiempo, etiquetas, valores y hash SHA-256. El registro incluye criterios, requisitos, peligros y un digest determinista. `run_scenario` acepta un observador opcional, invocado en el arranque y tras cada paso, para integrar B13 sin modificar el modelo ni la evidencia.
 
 ## 3. Biblioteca de escenarios
 

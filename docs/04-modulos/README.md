@@ -3,11 +3,11 @@
 **Proyecto:** ControlCore
 **Empresa:** makeAutomatic
 **Documento:** Índice de especificaciones de módulos
-**Versión:** 0.11
-**Estado:** Índice — diseño técnico aprobado; B6–B12 implementados
-**Fase:** B4 — Diseño técnico y selección tecnológica; Fase II completada (B6–B12)
+**Versión:** 0.12
+**Estado:** Índice — diseño técnico aprobado; B6–B13 implementados
+**Fase:** B4 — Diseño técnico y selección tecnológica; Fase II completada; Fase III iniciada con B13
 **Fecha de revisión:** 2026-12-06
-**Aprobación:** Diseño técnico aprobado por DEC-GOB-033; B6–B12 autorizados e implementados
+**Aprobación:** Diseño técnico aprobado por DEC-GOB-033; B6–B13 autorizados e implementados
 
 ---
 
@@ -39,7 +39,9 @@ B10 implementó los periféricos, buses e interfaces descritos en `docs/04-modul
 
 B11 implementó los drivers y protocolos descritos en `docs/04-modulos/drivers-B11.md`; sus cabeceras están en `include/controlcore/drivers/`. Incluye Modbus RTU maestro/esclavo sobre UART/RS-485, mapa de registros, drivers de etapa de potencia, encoder, sensor analógico y dispositivo SPI/I2C, y adaptadores B10. Los drivers no dependen de simulación; no incluye hardware, control B13/B14, protecciones B15 ni validación física.
 
-B12 implementó los escenarios descritos en `docs/04-modulos/escenarios-B12.md`; sus cabeceras están en `include/controlcore/scenarios/`. Incluye plan de fallas B8–B10, ejecutor B6 con evidencias SHA-256, ejecutor Modbus/UART B10–B11, 35 escenarios nominales y de falla, y catálogo de cobertura 50/50 con criterios observables. No incluye control B13/B14, protecciones B15, B21, hardware ni validación física.
+B12 implementó los escenarios descritos en `docs/04-modulos/escenarios-B12.md`; sus cabeceras están en `include/controlcore/scenarios/`. Incluye plan de fallas B8–B10, ejecutor B6 con evidencias SHA-256, ejecutor Modbus/UART B10–B11, 35 escenarios nominales y de falla, y catálogo de cobertura 50/50 con criterios observables. No incluye control B14, protecciones B15, B21, hardware ni validación física.
+
+B13 implementó el núcleo y la HAL descritos en `docs/04-modulos/nucleo-B13.md`; sus cabeceras están en `include/controlcore/hal/`, `core/` e `integration/`. Incluye contratos de reloj, adquisición, encoder, actuación y comunicación, ejecutor determinista, kernel portable, adaptadores B10/B11 y enganche a B6; no incluye control B14, protección B15, estados/comandos B16, configuración B17, diagnóstico B18, comunicaciones B19, hardware ni validación física.
 
 Los archivos que se incorporen en el futuro deberán contar con la autorización correspondiente y no deberán interpretarse como especificaciones aprobadas por el solo hecho de encontrarse en el repositorio.
 

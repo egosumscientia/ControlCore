@@ -21,6 +21,10 @@ struct ScenarioSpec;
 using ModelFactory =
     std::function<std::shared_ptr<sim::PhysicalModel>(const ScenarioSpec&)>;
 
+// Optional integration hook. It runs at the start boundary and after every
+// engine step; it must not modify the model or the evidence path.
+using ScenarioObserver = std::function<void(sim::SimulationEngine&)>;
+
 // Model-based scenario definition. Fault events are converted to B8/B9/B10
 // schedules by the model factory (see fault_plan.hpp), so the same records
 // drive both the executed schedule and the documented coverage.
@@ -117,7 +121,8 @@ struct ResolvedSignal {
     return sample;
 }
 
-[[nodiscard]] inline EvidenceRecord run_scenario(const ScenarioSpec& spec) {
+[[nodiscard]] inline EvidenceRecord run_scenario(
+    const ScenarioSpec& spec, const ScenarioObserver& observer = {}) {
     if (!spec.model_factory) {
         throw std::invalid_argument("scenario requires a model factory");
     }
@@ -214,6 +219,7 @@ struct ResolvedSignal {
     record.hazards = spec.hazards;
 
     engine.start();
+    if (observer) observer(engine);
     std::size_t next_capture = 0;
     while (true) {
         const sim::TimeNs now_ns = engine.time_ns();
@@ -224,6 +230,7 @@ struct ResolvedSignal {
         }
         if (now_ns >= end_ns) break;
         engine.step();
+        if (observer) observer(engine);
     }
 
     for (const Criterion& criterion : spec.criteria) {

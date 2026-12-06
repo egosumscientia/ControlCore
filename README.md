@@ -3,8 +3,8 @@
 **Plataforma modular de control y supervisión industrial**
 
 **Empresa:** makeAutomatic  
-**Estado:** Ingeniería; B1–B5 documentados, B6–B12 implementados; Fase II completada en simulación; cobertura B12 50/50<br>
-**Versión de documentación:** 0.7
+**Estado:** Ingeniería; B1–B5 documentados, B6–B13 implementados; Fase II completada y Fase III iniciada con B13<br>
+**Versión de documentación:** 0.8
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 
 ---
@@ -103,8 +103,8 @@ El repositorio separa las reglas de gobierno, las especificaciones técnicas, la
 | `docs/06-decisiones/` | Registro de decisiones y asuntos pendientes |
 | `docs/07-roadmap/` | Fases y planificación de implementación |
 | `docs/08-prompts/` | Contratos e instrucciones de trabajo para agentes |
-| `include/controlcore/` | Núcleo C++20; simulación B6, motores B7, potencia B8, emulación B9, periféricos B10, drivers/protocolos B11 y escenarios B12 |
-| `tests/` | Pruebas unitarias de los componentes implementados (B6–B12) |
+| `include/controlcore/` | Núcleo C++20; simulación B6, motores B7, potencia B8, emulación B9, periféricos B10, drivers/protocolos B11, escenarios B12 y núcleo/HAL B13 |
+| `tests/` | Pruebas unitarias e integración de los componentes implementados (B6–B13) |
 
 Los documentos inicialmente vacíos se completarán progresivamente a medida que avance la ingeniería.
 
@@ -144,7 +144,7 @@ Las decisiones no documentadas no deberán considerarse automáticamente aprobad
 
 ## 9. Estado actual
 
-**Fase:** Ingeniería de requisitos, arquitectura, diseño técnico y seguridad; Fase II completada en simulación (B6–B12).
+**Fase:** Ingeniería de requisitos, arquitectura, diseño técnico y seguridad; Fase II completada en simulación (B6–B12) y Fase III iniciada con B13.
 
 En esta etapa:
 
@@ -152,7 +152,7 @@ En esta etapa:
 - Hay 13 requisitos aprobados y 26 candidatos; no existe línea base de requisitos concretos.
 - La arquitectura de referencia está propuesta y sus decisiones ADR-001 a ADR-008 están aprobadas.
 - El diseño técnico, la escala de riesgos y la estrategia de validación están aprobados.
-- B6, B7, B8, B9, B10, B11 y B12 están implementados y probados en simulación; la Fase II está completada en alcance virtual; no hay validación física ni autorización de energización.
+- B6, B7, B8, B9, B10, B11, B12 y B13 están implementados y probados en simulación; la Fase II está completada y la Fase III iniciada con el núcleo/HAL; no hay validación física ni autorización de energización.
 - Las especificaciones técnicas se desarrollan mediante rondas de decisiones documentadas.
 
 El estado actualizado debe consultarse en `docs/07-roadmap/plan-maestro.md`.
