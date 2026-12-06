@@ -28,3 +28,12 @@
 **Pruebas:** 1 prueba nueva (4 acumuladas) — valores de referencia de frenado 5,2 J / 0,26 s, `T_rms` 0,063169 N·m, elevación térmica positiva y rechazo de selección fuera de dominio.
 
 **Límites:** modelo térmico de primer orden declarado; no es un modelo térmico validado ni una medición.
+
+## B42.3 — Selección, márgenes, alternativas y comparación
+
+- Selección declarada desde B22 con comprobaciones de par, `T_rms`, velocidad, potencia y corriente; el par requerido se convierte con `Kt` declarado.
+- Margen calculado en cada comprobación; cualquier `no_cumple` impide declarar la selección como válida.
+- Alternativas evaluadas solo si el catálogo declara candidatos compatibles; el catálogo B22 actual no declara un segundo motor completo, por lo que la lista queda vacía y no se inventan componentes.
+- Comparación de estudios con diferencias numéricas y declaración de si las entradas son idénticas.
+
+**Pruebas:** 1 prueba nueva (5 acumuladas) — comprobaciones, márgenes, ausencia justificada de alternativas, `no_cumple` y comparación.

@@ -411,6 +411,32 @@ class EngineeringService:
         record = self.store.status("sizing", sizing_id, updated, actor, f"status:{target}")
         return self._artifact_view(record)
 
+    def compare_sizing(self, left_id: str, right_id: str, *, role: str) -> dict[str, Any]:
+        self._authorize(role, "project.read")
+        left = self.store.get("sizing", left_id)
+        right = self.store.get("sizing", right_id)
+        if left is None or right is None:
+            raise EngineeringError("SIZING_REFERENCE_MISSING", "Estudio inexistente", status_code=404)
+        left_results = left["payload"].get("results", {})
+        right_results = right["payload"].get("results", {})
+        differences = []
+        for key in sorted(set(left_results) | set(right_results)):
+            left_value = left_results.get(key, {}).get("value")
+            right_value = right_results.get(key, {}).get("value")
+            if left_value != right_value:
+                differences.append({
+                    "field": key,
+                    "left": left_value,
+                    "right": right_value,
+                    "unit": left_results.get(key, {}).get("unit") or right_results.get(key, {}).get("unit", ""),
+                })
+        return {
+            "left": {"study_id": left_id, "status": left["payload"].get("selection", {}).get("status"), "results": left_results},
+            "right": {"study_id": right_id, "status": right["payload"].get("selection", {}).get("status"), "results": right_results},
+            "differences": differences,
+            "same_inputs": left["payload"].get("inputs") == right["payload"].get("inputs"),
+        }
+
     def sizing_sensitivity(self, sizing_id: str, *, role: str) -> dict[str, Any]:
         record = self.store.get("sizing", sizing_id)
         if record is None:

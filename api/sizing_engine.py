@@ -324,6 +324,16 @@ def _selection(inputs: dict[str, Any], computed: dict[str, Any], *, voltage: Dec
     ]
     if voltage is not None:
         checks.append({"check_id": "voltage", "required": _text(voltage), "offered": motor["rated_voltage_v"], "unit": "V", "margin": _text(Decimal(motor["rated_voltage_v"]) / voltage if voltage else Decimal("999")), "verdict": "cumple" if voltage <= Decimal(motor["rated_voltage_v"]) else "no_cumple"})
+    torque_constant = Decimal(motor["torque_constant_nm_per_a"])
+    required_current = max(required_torque, rms_torque) / torque_constant
+    checks.append({
+        "check_id": "current_margin",
+        "required": _text(required_current),
+        "offered": motor["rated_current_a"],
+        "unit": "A",
+        "margin": _text(Decimal(motor["rated_current_a"]) / required_current if required_current > 0 else Decimal("999")),
+        "verdict": "cumple" if required_current <= Decimal(motor["rated_current_a"]) else "no_cumple",
+    })
     status = "propuesta" if all(item["verdict"] == "cumple" for item in checks) else "no_cumple"
     component = {
         "role": "motor",
@@ -332,6 +342,27 @@ def _selection(inputs: dict[str, Any], computed: dict[str, Any], *, voltage: Dec
         "selection_class": "seleccionado",
         "limitations": ["Propuesta calculada; no es compra, certificación ni validación física."],
     }
+    alternatives = []
+    for candidate_id in inputs.get("catalog_candidates", []):
+        if not isinstance(candidate_id, str) or candidate_id == "b22-motor-dc-gr63x55":
+            continue
+        candidate = B22_CATALOG["components"].get(candidate_id)
+        if candidate is None or candidate.get("kind") != "motor":
+            continue
+        candidate_torque = Decimal(candidate.get("rated_torque_nm", "0"))
+        candidate_speed = Decimal(candidate.get("rated_speed_rpm", "0")) * Decimal("0.10471975511965977")
+        candidate_checks = [
+            {"check_id": "torque_margin", "required": _text(required_torque), "offered": _text(candidate_torque), "unit": "N*m", "margin": _text(candidate_torque / required_torque if required_torque > 0 else Decimal("999")), "verdict": "cumple" if candidate_torque >= required_torque else "no_cumple"},
+            {"check_id": "speed_margin", "required": _text(required_speed), "offered": _text(candidate_speed), "unit": "rad/s", "margin": _text(candidate_speed / required_speed if required_speed > 0 else Decimal("999")), "verdict": "cumple" if candidate_speed >= required_speed else "no_cumple"},
+        ]
+        alternatives.append({
+            "role": "motor",
+            "catalog_ref": {"kind": "catalog_component", "id": candidate_id, "revision": "3"},
+            "checks": candidate_checks,
+            "selection_class": "seleccionado",
+            "limitations": ["Alternativa declarada en el catálogo; no es una recomendación de compra."],
+            "verdict": "cumple" if all(item["verdict"] == "cumple" for item in candidate_checks) else "no_cumple",
+        })
     drive_check = {
         "role": "drive",
         "catalog_ref": {"kind": "catalog_component", "id": "b22-drive-vnh5019", "revision": "3"},
@@ -342,7 +373,7 @@ def _selection(inputs: dict[str, Any], computed: dict[str, Any], *, voltage: Dec
     return {
         "status": status,
         "components": [component, drive_check],
-        "alternatives": [],
+        "alternatives": alternatives,
         "approved_by": None,
         "source": B22_CATALOG["source"],
         "note": "La selección es una propuesta calculada sujeta a revisión.",

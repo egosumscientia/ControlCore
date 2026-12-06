@@ -55,8 +55,9 @@ B22_CATALOG: dict[str, Any] = {
             "kind": "motor", "family": "dc", "variant": "pm",
             "rated_voltage_v": "24", "rated_current_a": "4.9",
             "rated_speed_rpm": "3350", "rated_torque_nm": "0.27",
-            "derated_current_40c_a": "4.4",
-            "source_ref": "B22 §7.3 GR63x55",
+            "derated_current_40c_a": "4.4", "torque_constant_nm_per_a": "0.064",
+            "rotor_inertia_kg_m2": "0.000075",
+            "source_ref": "B22 §7.3 y P-B35-01 GR63x55",
         },
         "b22-drive-vnh5019": {
             "kind": "drive", "family": "dc", "variant": "h_bridge",

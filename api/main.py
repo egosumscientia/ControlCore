@@ -193,6 +193,11 @@ class EngineeringSizingSaveRequest(BaseModel):
     expected_revision: int = Field(ge=1)
 
 
+class EngineeringSizingCompareRequest(BaseModel):
+    left: str
+    right: str
+
+
 class EngineeringCloneRequest(BaseModel):
     project_id: str
     code: str
@@ -820,6 +825,14 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         return current_service(request).engineering.create_sizing(
             payload.study, payload.inputs, actor=session["username"], role=session["role"]
         )
+
+    @app.post("/api/v1/engineering/sizing/compare")
+    def engineering_sizing_compare(
+        payload: EngineeringSizingCompareRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.compare_sizing(payload.left, payload.right, role=session["role"])
 
     @app.get("/api/v1/engineering/sizing/{sizing_id}")
     def engineering_sizing_get(

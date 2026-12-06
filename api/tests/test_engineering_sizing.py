@@ -156,3 +156,30 @@ def test_braking_rms_cycle_and_thermal_reference(client):
     assert preview.status_code == 200
     assert preview.json()["document"]["validity"]["domain"] == "fuera_de_dominio"
     assert preview.json()["document"]["selection"]["status"] == "no_cumple"
+
+
+def test_selection_margins_alternatives_and_study_comparison(client):
+    technician = seed_project(client)
+    first = client.post("/api/v1/engineering/sizing", json={"study": study(), "inputs": inputs()}, headers=headers(technician))
+    assert first.status_code == 201, first.text
+    selection = first.json()["document"]["selection"]
+    check_ids = {item["check_id"] for item in selection["components"][0]["checks"]}
+    assert {"torque_margin", "rms_torque_margin", "speed_margin", "power_margin", "current_margin"}.issubset(check_ids)
+    assert all(item["margin"] for item in selection["components"][0]["checks"])
+    assert selection["alternatives"] == []
+    assert "B22" in selection["source"]
+
+    larger = study()
+    larger["study_id"] = "siz-002"
+    heavier = inputs()
+    heavier["load"]["static_torque_nm"]["value"] = "0.5"
+    second = client.post("/api/v1/engineering/sizing", json={"study": larger, "inputs": heavier}, headers=headers(technician))
+    assert second.status_code == 201, second.text
+    assert second.json()["document"]["selection"]["status"] == "no_cumple"
+    comparison = client.post(
+        "/api/v1/engineering/sizing/compare",
+        json={"left": "siz-001", "right": "siz-002"}, headers=headers(technician),
+    )
+    assert comparison.status_code == 200, comparison.text
+    assert comparison.json()["same_inputs"] is False
+    assert any(item["field"] == "required_torque_nm" for item in comparison.json()["differences"])
