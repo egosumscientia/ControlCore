@@ -11,6 +11,7 @@ ui/test-results/
 ui/playwright-report/
 
 .venv/
+.controlcore/
 
 # ESP-IDF build outputs and generated configuration
 firmware/esp32s3/build/

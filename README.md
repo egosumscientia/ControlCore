@@ -160,7 +160,42 @@ En esta etapa:
 
 El estado actualizado debe consultarse en `docs/07-roadmap/plan-maestro.md`.
 
-## 10. Responsabilidad del producto
+## 10. Ciclo de vida local (macOS)
+
+ControlCore se inicia y detiene con herramientas nativas de macOS ARM64, sin `sudo`, Docker ni gestores externos. El script `scripts/controlcore.sh` es idempotente y solo actúa sobre su propia instancia.
+
+```sh
+make start     # inicia y espera disponibilidad HTTP
+make status    # muestra estado, PID, URL, HTTP y PostgreSQL
+make restart   # detiene la instancia propia y la inicia de nuevo
+make stop      # terminación ordenada de la instancia propia
+```
+
+La interfaz y la API quedan en `http://127.0.0.1:8000/`. El puerto se configura con `CONTROLCORE_PORT`; el host solo admite `127.0.0.1`, `localhost` o `::1`.
+
+Variables principales:
+
+| Variable | Uso |
+|---|---|
+| `CONTROLCORE_PORT` | Puerto local; 8000 por defecto |
+| `CONTROLCORE_HOST` | Host de bucle local; 127.0.0.1 por defecto |
+| `CONTROLCORE_PG_URI` | URI de PostgreSQL; sin ella la API arranca degradada |
+| `CONTROLCORE_PYTHON` | Intérprete; `.venv/bin/python` por defecto |
+| `CONTROLCORE_START_TIMEOUT` | Espera de arranque en segundos; 30 por defecto |
+| `CONTROLCORE_STOP_TIMEOUT` | Espera de parada ordenada; 15 por defecto |
+| `CONTROLCORE_STATE_DIR` | Directorio local de estado; `.controlcore/` por defecto |
+| `CONTROLCORE_ENV_FILE` | Archivo local de variables; `.controlcore/controlcore.env` por defecto |
+
+El archivo `CONTROLCORE_ENV_FILE` es local, está excluido de Git y debe tener permisos restringidos. Puede contener la URI de PostgreSQL; no se registra en logs ni se imprime. Si se inicia con `CONTROLCORE_PG_URI`, el script conserva la URI en `.controlcore/run/pg_uri` (modo 600, ignorado por Git) para que `make restart` mantenga la conexión; para cambiarla, actualice el entorno o elimine ese archivo. Ejemplo de contenido con marcadores, nunca con credenciales reales:
+
+```sh
+CONTROLCORE_PG_URI=postgresql://usuario:clave@127.0.0.1:5432/controlcore
+CONTROLCORE_PORT=8000
+```
+
+PID, estado y logs se guardan en `.controlcore/` (ignorado por Git): `run/state`, `logs/controlcore.log` y `lock/`. `make start` verifica dependencias, extensión pybind11, `ui/dist`, herramientas nativas y conectividad PostgreSQL, pero no instala dependencias ni recompila. `make stop` envía SIGTERM, espera hasta `CONTROLCORE_STOP_TIMEOUT` para el cierre ordenado y el vaciado de escrituras; solo fuerza el PID propio si expira. No detiene PostgreSQL ni procesos ajenos.
+
+## 11. Responsabilidad del producto
 
 ControlCore es un proyecto de **makeAutomatic**.
 

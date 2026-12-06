@@ -29,6 +29,20 @@ La interfaz compilada se sirve en `http://127.0.0.1:8000/`; la API en
 `http://127.0.0.1:8000/api/v1`. Sin PostgreSQL la API arranca degradada y B17
 bloquea cambios de configuración; el control continúa.
 
+En macOS ARM64, el ciclo de vida local se gestiona desde la raíz del repositorio:
+
+```sh
+make start
+make status
+make restart
+make stop
+```
+
+`scripts/controlcore.sh` usa `.venv/bin/python`, verifica la extensión pybind11 y
+`ui/dist`, escribe PID y logs en `.controlcore/` (excluido de Git) y solo detiene
+la instancia propia. No instala dependencias, no recompila, no usa `sudo` y no
+detiene PostgreSQL. Consulte la sección «Ciclo de vida local» del README raíz.
+
 Variables:
 
 - `CONTROLCORE_PG_URI`: URI de PostgreSQL. Sin ella, modo degradado.
