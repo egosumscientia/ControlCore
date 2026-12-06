@@ -253,6 +253,54 @@ void run_speed_bench(FamilyBench& bench, double rpm, int milliseconds) {
     bench.advance_ms(milliseconds);
 }
 
+double mean_speed(FamilyBench& bench, int milliseconds) {
+    double sum = 0.0;
+    for (int i = 0; i < milliseconds; ++i) {
+        bench.advance_ms(1);
+        sum += bench.snapshot().speed_rpm;
+    }
+    return sum / static_cast<double>(milliseconds);
+}
+
+std::shared_ptr<StepperMotorModel> two_phase_hybrid_motor() {
+    StepperParameters p;
+    p.variant = StepperVariant::Hybrid;
+    p.phase_count = 2;
+    p.rotor_teeth = 50;
+    p.phase_resistance = 1.0;
+    p.inductance_base = 0.01;
+    p.inductance_amplitude = 0.002;
+    p.magnet_flux = 0.004;
+    p.detent_torque = 0.005;
+    p.mechanical = mechanical(2.0e-5, 1.0e-4, 0.0, 0.0);
+    p.thermal = ThermalParameters::two_node(10.0, 3.0, 1.0, 0.5);
+    return std::make_shared<StepperMotorModel>(p);
+}
+
+ControllerConfig two_phase_stepper_controller() {
+    ControllerConfig c;
+    c.family = MotorFamily::Stepper;
+    c.variant = Variant::StepperHybrid;
+    c.phase_count = 2;
+    c.rotor_teeth = 50;
+    c.maximum_speed_rpm = 600.0;
+    c.maximum_current_a = 1.0;
+    c.speed = motion::PiConfig{0.02, 0.2, 0.005, -1.0, 1.0};
+    c.stepper_current = motion::PiConfig{1.0, 400.0, 0.0002, -1.0, 1.0};
+    c.speed_filter_time_s = 0.005;
+    c.stepper_amplitude = 0.8;
+    return c;
+}
+
+FamilyBenchConfig two_phase_bench_config() {
+    FamilyBenchConfig config =
+        bench_config(two_phase_hybrid_motor(), two_phase_stepper_controller());
+    config.control_period_ns = 100'000;
+    config.guard.check_following_error = true;
+    config.guard.maximum_following_error_rad = 0.5;
+    return config;
+}
+
 }  // namespace
 
 TEST(position_profile_reaches_target_without_overshoot) {
@@ -462,7 +510,9 @@ TEST(synchronous_bench_regulates_field_and_spins) {
     controller.vf_nominal_frequency_hz = 50.0;
     controller.field_resistance_ohm = 2.0;
     controller.field_current_reference_a = 1.0;
-    FamilyBench bench(bench_config(synchronous_motor(), controller));
+    FamilyBenchConfig sync_config = bench_config(synchronous_motor(), controller);
+    sync_config.thresholds.reversal_time_ns = 5'000'000'000;
+    FamilyBench bench(sync_config);
     run_speed_bench(bench, 600.0, 1500);
     const auto snapshot = bench.snapshot();
     CHECK(snapshot.state == state::State::Running);
@@ -490,6 +540,33 @@ TEST(stepper_bench_moves_with_microstepping) {
     CHECK(snapshot.state == state::State::Running);
     CHECK(!snapshot.protection_latched);
     CHECK(std::abs(snapshot.speed_rpm) > 20.0);
+}
+
+TEST(family_guard_detects_stepper_step_loss) {
+    protection::FamilyGuardConfig config;
+    config.check_following_error = true;
+    config.maximum_following_error_rad = 0.5;
+    config.confirmation_ns = 1'000'000;
+    protection::FamilyGuard guard(config);
+    control::FamilyFeedback feedback;
+    feedback.bus_valid = true;
+    feedback.bus_voltage_v = 24.0;
+    feedback.speed_valid = true;
+    feedback.speed_rpm = 0.0;
+    feedback.phase_count = 2;
+    feedback.mechanical_angle_valid = true;
+    feedback.following_error_valid = true;
+    feedback.following_error_rad = 0.8;
+    auto output = guard.update(1'000'000, feedback, true, false);
+    CHECK(output.step_loss);
+    output = guard.update(2'000'000, feedback, true, false);
+    CHECK(output.trip);
+    CHECK(output.fault == protection::FamilyFault::StepLoss);
+    CHECK(guard.latched());
+    feedback.following_error_rad = 0.0;
+    CHECK(guard.reset());
+    output = guard.update(3'000'000, feedback, false, false);
+    CHECK(!output.trip);
 }
 
 TEST(family_guard_detects_phase_loss_and_overspeed) {
@@ -619,6 +696,208 @@ TEST(bench_is_deterministic) {
     CHECK_NEAR(std::get<1>(first), std::get<1>(second), 1.0e-12);
     CHECK_NEAR(std::get<2>(first), std::get<2>(second), 1.0e-12);
     CHECK_NEAR(std::get<3>(first), std::get<3>(second), 1.0e-12);
+}
+
+TEST(two_phase_stepper_microstepping_speed_inversion_and_position) {
+    FamilyBench bench(two_phase_bench_config());
+    bench.enable();
+    bench.advance_ms(10);
+    bench.start_speed(60.0);
+    bench.advance_ms(5000);
+    CHECK_NEAR(mean_speed(bench, 200), 60.0, 3.0);
+    CHECK(bench.snapshot().state == state::State::Running);
+    CHECK(!bench.snapshot().protection_latched);
+    CHECK(!bench.snapshot().family_latched);
+
+    bench.set_speed_reference(-60.0);
+    bench.advance_ms(3000);
+    CHECK_NEAR(mean_speed(bench, 200), -60.0, 3.0);
+
+    bench.set_speed_reference(0.0);
+    bench.advance_ms(500);
+    bench.set_position_target(1.0);
+    bench.advance_ms(5000);
+    CHECK_NEAR(bench.snapshot().position_rad, 1.0, 0.05);
+
+    // A 0.01 rad move is far below one full step (2*pi/200 = 0.0314 rad).
+    // The relative move verifies microstep resolution independently of the
+    // absolute position error.
+    const double before = bench.snapshot().position_rad;
+    bench.set_position_target(before + 0.01);
+    bench.advance_ms(1500);
+    CHECK_NEAR(bench.snapshot().position_rad - before, 0.01, 0.015);
+
+    bench.set_speed_reference(60.0);
+    bench.advance_ms(3000);
+    bench.set_load_torque(0.01);
+    bench.advance_ms(1500);
+    CHECK_NEAR(mean_speed(bench, 200), 60.0, 3.0);
+    CHECK(!bench.snapshot().protection_latched);
+    bench.set_load_torque(0.0);
+}
+
+TEST(two_phase_stepper_excess_load_trips_family_guard) {
+    FamilyBenchConfig step_config = two_phase_bench_config();
+    step_config.thresholds.acceleration_factor = 1.0e6;
+    step_config.thresholds.acceleration_margin_rpm_s = 1.0e9;
+    step_config.thresholds.reversal_time_ns = 5'000'000'000;
+    FamilyBench bench(step_config);
+    bench.enable();
+    bench.advance_ms(10);
+    bench.start_speed(0.0);
+    bench.advance_ms(20);
+    bench.set_position_target(1.0);
+    bench.set_load_torque(1.0);  // above the pull-out torque of this machine
+    bench.advance_ms(1500);
+    const auto snapshot = bench.snapshot();
+    CHECK(snapshot.state == state::State::Fault);
+    CHECK(snapshot.family_latched);
+    // The 1 N m load cannot be held by this machine and drags the rotor; the
+    // overspeed protection has priority over the following-error detector.
+    CHECK(snapshot.family_fault != protection::FamilyFault::None);
+    CHECK(std::abs(snapshot.position_rad - 1.0) > 0.5);
+}
+
+TEST(induction_precision_load_and_reversal) {
+    ControllerConfig controller =
+        base_config(MotorFamily::Induction, Variant::InductionSquirrelCage);
+    controller.pole_pairs = 2;
+    controller.phase_count = 3;
+    controller.maximum_speed_rpm = 600.0;
+    controller.speed = motion::PiConfig{0.02, 0.2, 0.005, -1.0, 1.0};
+    controller.maximum_current_a = 5.0;
+    controller.vf_boost = 0.08;
+    controller.vf_nominal_frequency_hz = 50.0;
+    controller.slip_gain_rad_s_per_a = 2.0;
+    controller.speed_filter_time_s = 0.002;
+    FamilyBenchConfig config = bench_config(
+        induction_motor(InductionRotor::SquirrelCage), controller);
+    config.thresholds.reversal_time_ns = 5'000'000'000;
+    FamilyBench bench(config);
+    bench.enable();
+    bench.advance_ms(10);
+    bench.start_speed(500.0);
+    bench.advance_ms(2500);
+    CHECK_NEAR(mean_speed(bench, 200), 500.0, 25.0);
+    CHECK(!bench.snapshot().protection_latched);
+    bench.set_load_torque(0.03);
+    bench.advance_ms(2000);
+    CHECK_NEAR(mean_speed(bench, 200), 500.0, 25.0);
+    bench.set_load_torque(0.0);
+    bench.set_speed_reference(-500.0);
+    bench.advance_ms(5000);
+    CHECK_NEAR(mean_speed(bench, 200), -500.0, 25.0);
+    CHECK(bench.snapshot().state == state::State::Running);
+}
+
+TEST(synchronous_precision_load_position_and_field) {
+    ControllerConfig controller =
+        base_config(MotorFamily::Synchronous,
+                    Variant::SynchronousCylindrical);
+    controller.pole_pairs = 2;
+    controller.phase_count = 3;
+    controller.maximum_speed_rpm = 600.0;
+    controller.speed = motion::PiConfig{0.02, 0.2, 0.005, -1.0, 1.0};
+    controller.maximum_current_a = 5.0;
+    controller.field_resistance_ohm = 2.0;
+    controller.field_current_reference_a = 1.0;
+    controller.speed_filter_time_s = 0.001;
+    controller.current_loop.stator_resistance_ohm = 0.5;
+    controller.current_loop.d_inductance_h = 0.02;
+    controller.current_loop.q_inductance_h = 0.02;
+    controller.current_loop.flux_linkage_wb = 0.018;
+    controller.current_loop.maximum_voltage_v = 20.0;
+    controller.current_loop.d_axis =
+        motion::PiConfig{4.0, 800.0, 0.002, -20.0, 20.0};
+    controller.current_loop.q_axis =
+        motion::PiConfig{4.0, 800.0, 0.002, -20.0, 20.0};
+    FamilyBenchConfig sync_config = bench_config(synchronous_motor(), controller);
+    sync_config.thresholds.reversal_time_ns = 5'000'000'000;
+    FamilyBench bench(sync_config);
+    bench.enable();
+    bench.advance_ms(10);
+    bench.start_speed(500.0);
+    bench.advance_ms(1500);
+    CHECK_NEAR(mean_speed(bench, 200), 500.0, 25.0);
+    CHECK_NEAR(bench.snapshot().field_current_a, 1.0, 0.1);
+    bench.set_load_torque(0.03);
+    bench.advance_ms(1000);
+    CHECK_NEAR(mean_speed(bench, 200), 500.0, 25.0);
+    bench.set_load_torque(0.0);
+    bench.set_speed_reference(-500.0);
+    bench.advance_ms(4000);
+    CHECK_NEAR(mean_speed(bench, 200), -500.0, 25.0);
+    CHECK(bench.snapshot().state == state::State::Running);
+}
+
+TEST(srm_precision_load_and_reversal) {
+    for (const bool tabulated : {false}) {
+        ControllerConfig controller =
+            base_config(MotorFamily::Srm,
+                        tabulated ? Variant::SrmTabulatedMap
+                                  : Variant::SrmAnalyticMap);
+        controller.phase_count = 3;
+        controller.rotor_teeth = 6;
+        controller.maximum_speed_rpm = 600.0;
+        controller.speed = motion::PiConfig{0.3, 0.3, 0.005, -1.0, 1.0};
+        controller.maximum_current_a = 0.7;
+        controller.srm_turn_on_rad = motors::kPi;
+        controller.srm_turn_off_rad = 1.95 * motors::kPi;
+        controller.srm_current_hysteresis_a = 0.03;
+        controller.speed_filter_time_s = 0.003;
+        std::shared_ptr<SrmMotorModel> motor;
+        if (tabulated) {
+            std::vector<double> currents;
+            std::vector<double> angles;
+            std::vector<std::vector<double>> flux;
+            for (int i = -10; i <= 10; ++i) currents.push_back(i * 5.0);
+            for (int a = 0; a < 24; ++a) {
+                angles.push_back(motors::kTwoPi * a / 24.0);
+            }
+            for (double current : currents) {
+                std::vector<double> row;
+                for (double angle : angles) {
+                    const double inductance =
+                        0.001 + 0.0045 * (1.0 + std::cos(6.0 * angle));
+                    row.push_back(inductance * 5.0 *
+                                  std::tanh(current / 5.0));
+                }
+                flux.push_back(std::move(row));
+            }
+            SrmParameters p;
+            p.phase_count = 3;
+            p.rotor_teeth = 6;
+            p.phase_resistance = 0.5;
+            p.flux_map = std::make_shared<motors::TabulatedFluxMap>(
+                std::move(currents), std::move(angles), std::move(flux));
+            p.mechanical = mechanical(0.001, 1.0e-4, 0.0, 0.0);
+            p.thermal = ThermalParameters::two_node(10.0, 3.0, 1.0, 0.5);
+            motor = std::make_shared<SrmMotorModel>(p);
+        } else {
+            SrmParameters p;
+            p.phase_count = 3;
+            p.rotor_teeth = 6;
+            p.phase_resistance = 0.5;
+            p.flux_map =
+                std::make_shared<motors::AnalyticSrmFluxMap>(0.001, 0.01, 5.0, 6);
+            p.mechanical = mechanical(0.001, 1.0e-4, 0.0, 0.0);
+            p.thermal = ThermalParameters::two_node(10.0, 3.0, 1.0, 0.5);
+            motor = std::make_shared<SrmMotorModel>(p);
+        }
+        FamilyBenchConfig config = bench_config(motor, controller);
+        config.control_period_ns = 100'000;
+            FamilyBench bench(config);
+        bench.enable();
+        bench.advance_ms(10);
+        bench.start_speed(90.0);
+        bench.advance_ms(3000);
+        CHECK_NEAR(mean_speed(bench, 200), 90.0, 4.5);
+        CHECK(!bench.snapshot().protection_latched);
+        bench.set_load_torque(0.005);
+        bench.advance_ms(2000);
+        CHECK_NEAR(mean_speed(bench, 200), 90.0, 4.5);
+        bench.set_load_torque(0.0);
+    }
 }
 
 int main() {

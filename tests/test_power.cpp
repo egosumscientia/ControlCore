@@ -991,9 +991,16 @@ TEST(synchronous_drive_with_ac_rectifier) {
     engine.set_input(7, 1.0);
     engine.set_input(8, 10.0);
     engine.set_input(10, kTwoPi * 50.0);
+    // The synchronous model is expressed in the rotor reference frame; the
+    // applied voltage must follow the rotor electrical angle, not an
+    // independent stator angle, or the machine is not synchronised.
     engine.add_periodic_task(
-        "angle", 10'000, 0, 0, [](sim::SimulationEngine& e) {
-            e.set_input(2, kTwoPi * 50.0 * e.time_s());
+        "angle", 10'000, 0, 0, [pole_pairs = p.pole_pairs](
+                                   sim::SimulationEngine& e) {
+            const double rotor_speed = e.state()[4];
+            const double rotor_angle = e.state()[5];
+            e.set_input(10, pole_pairs * rotor_speed);
+            e.set_input(2, pole_pairs * rotor_angle + 0.4);
         });
     engine.start();
     engine.advance(100'000'000);

@@ -633,11 +633,20 @@ private:
             feedback.electrical_angle_rad =
                 static_cast<double>(pole_pairs) * rotor_angle;
             feedback.electrical_angle_valid = true;
-        } else if (family == control::MotorFamily::Induction ||
-                   family == control::MotorFamily::Synchronous) {
+        } else if (family == control::MotorFamily::Induction) {
+            // The induction model is expressed in the stator frame, so the
+            // dq currents are recovered with the stator angle.
             feedback.mechanical_angle_rad = rotor_angle;
             feedback.mechanical_angle_valid = true;
             feedback.electrical_angle_rad = stator_angle;
+            feedback.electrical_angle_valid = true;
+        } else if (family == control::MotorFamily::Synchronous) {
+            // The synchronous model is rotor-referenced (field on the rotor);
+            // field-oriented control needs the rotor electrical angle.
+            feedback.mechanical_angle_rad = rotor_angle;
+            feedback.mechanical_angle_valid = true;
+            feedback.electrical_angle_rad =
+                static_cast<double>(pole_pairs) * rotor_angle;
             feedback.electrical_angle_valid = true;
         } else {
             feedback.mechanical_angle_rad = rotor_angle;
@@ -745,9 +754,15 @@ private:
         // switched machines intentionally have zero-current phases.
         const bool continuous_phase_supply =
             config_.controller.family == control::MotorFamily::Pmsm ||
-            config_.controller.family == control::MotorFamily::Induction;
+            config_.controller.family == control::MotorFamily::Induction ||
+            config_.controller.family == control::MotorFamily::Synchronous;
+        control::FamilyFeedback guard_feedback = feedback;
+        guard_feedback.following_error_valid =
+            controller_.snapshot().following_error_valid;
+        guard_feedback.following_error_rad =
+            controller_.snapshot().following_error_rad;
         const protection::FamilyGuardOutput guard = guard_.update(
-            now_ns, feedback, stage_enabled_, field_expected(),
+            now_ns, guard_feedback, stage_enabled_, field_expected(),
             continuous_phase_supply);
 
         state::SafetyView safety;

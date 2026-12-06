@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <deque>
 #include <functional>
 #include <map>
 #include <optional>
@@ -15,11 +16,12 @@
 
 namespace controlcore::communication::opcua {
 
-// OPC UA binary encoding primitives for the subset executed in the virtual
-// phase: SecurityPolicy None, anonymous sessions, numeric/string NodeIds,
-// scalar Variants, Read/Write/Browse and session lifecycle. Encrypted
-// policies, subscriptions, method calls and third-party interoperation remain
-// pending physical/conformance work.
+// OPC UA binary encoding primitives for the functional virtual profile:
+// SecurityPolicy None with explicit negotiation, anonymous or username
+// sessions, role-based access, numeric/string NodeIds, scalar Variants,
+// Read/Write/Browse, subscriptions, events and method calls. Encrypted
+// policies (Basic128Rsa15/Basic256Sha256), schema conformance and third-party
+// interoperation remain normative/tooling work and are not claimed.
 class Writer {
 public:
     void u8(std::uint8_t value) { data_.push_back(value); }
@@ -139,6 +141,11 @@ inline constexpr std::uint32_t kStatusBadAttributeInvalid = 0x80350000;
 inline constexpr std::uint32_t kStatusBadNotWritable = 0x803B0000;
 inline constexpr std::uint32_t kStatusBadUserAccessDenied = 0x801F0000;
 inline constexpr std::uint32_t kStatusBadServiceUnsupported = 0x800B0000;
+inline constexpr std::uint32_t kStatusBadInvalidArgument = 0x80AB0000;
+inline constexpr std::uint32_t kStatusBadIdentityTokenInvalid = 0x80200000;
+inline constexpr std::uint32_t kStatusBadSessionIdInvalid = 0x80250000;
+inline constexpr std::uint32_t kStatusBadSecurityPolicyRejected = 0x80550000;
+inline constexpr std::uint32_t kStatusBadSubscriptionIdInvalid = 0x80280000;
 
 struct NodeId {
     std::uint16_t namespace_index = 0;
@@ -356,28 +363,51 @@ struct Node {
     std::string display_name;
     Variant value;
     bool writable = false;
+    std::uint8_t minimum_read_role = 0;
+    std::uint8_t minimum_write_role = 0;
 };
 
 // Address space for the virtual PLC/ESP32 OPC UA server. It is an explicit
 // node table; no value is synthesized for an unknown NodeId.
 class AddressSpace {
 public:
+    using MethodHandler = std::function<bool(const std::vector<Variant>&,
+                                             std::vector<Variant>&)>;
+
     void add_variable(const NodeId& id, const std::string& name,
-                      Variant value, bool writable = false) {
+                      Variant value, bool writable = false,
+                      std::uint8_t minimum_write_role = 0) {
         Node node;
         node.id = id;
         node.browse_name.name = name;
         node.display_name = name;
         node.value = std::move(value);
         node.writable = writable;
+        node.minimum_write_role = minimum_write_role;
         nodes_[id.key()] = std::move(node);
     }
 
+    void add_method(const NodeId& id, const std::string& name,
+                    MethodHandler handler) {
+        Node node;
+        node.id = id;
+        node.browse_name.name = name;
+        node.display_name = name;
+        node.value = Variant::make_bool(true);
+        nodes_[id.key()] = std::move(node);
+        methods_[id.key()] = {id, name, std::move(handler)};
+    }
+
     [[nodiscard]] bool read(const NodeId& id, Variant& value,
-                            std::uint32_t& status) const {
+                            std::uint32_t& status,
+                            std::uint8_t role = 0) const {
         const auto found = nodes_.find(id.key());
         if (found == nodes_.end()) {
             status = kStatusBadNodeIdUnknown;
+            return false;
+        }
+        if (role < found->second.minimum_read_role) {
+            status = kStatusBadUserAccessDenied;
             return false;
         }
         value = found->second.value;
@@ -395,7 +425,8 @@ public:
     }
 
     [[nodiscard]] bool write(const NodeId& id, const Variant& value,
-                             std::uint32_t& status) {
+                             std::uint32_t& status,
+                             std::uint8_t role = 0) {
         const auto found = nodes_.find(id.key());
         if (found == nodes_.end()) {
             status = kStatusBadNodeIdUnknown;
@@ -405,6 +436,10 @@ public:
             status = kStatusBadNotWritable;
             return false;
         }
+        if (role < found->second.minimum_write_role) {
+            status = kStatusBadUserAccessDenied;
+            return false;
+        }
         if (found->second.value.type != value.type) {
             status = kStatusBadAttributeInvalid;
             return false;
@@ -412,6 +447,50 @@ public:
         found->second.value = value;
         status = kStatusGood;
         return true;
+    }
+
+    [[nodiscard]] bool has_node(const NodeId& id) const {
+        return nodes_.find(id.key()) != nodes_.end();
+    }
+
+    [[nodiscard]] bool call_method(const NodeId& method,
+                                   const std::vector<Variant>& inputs,
+                                   std::vector<Variant>& outputs,
+                                   std::uint32_t& status) const {
+        const auto found = methods_.find(method.key());
+        if (found == methods_.end()) {
+            status = kStatusBadNodeIdUnknown;
+            return false;
+        }
+        if (!found->second.handler) {
+            status = kStatusBadServiceUnsupported;
+            return false;
+        }
+        if (!found->second.handler(inputs, outputs)) {
+            status = kStatusBadInvalidArgument;
+            return false;
+        }
+        status = kStatusGood;
+        return true;
+    }
+
+    void emit_event(std::map<std::string, Variant> fields) {
+        events_.push_back(std::move(fields));
+        while (events_.size() > 256) events_.pop_front();
+    }
+
+    [[nodiscard]] std::vector<std::map<std::string, Variant>> drain_events(
+        std::size_t maximum) {
+        std::vector<std::map<std::string, Variant>> result;
+        while (!events_.empty() && result.size() < maximum) {
+            result.push_back(std::move(events_.front()));
+            events_.pop_front();
+        }
+        return result;
+    }
+
+    [[nodiscard]] std::size_t pending_events() const noexcept {
+        return events_.size();
     }
 
     [[nodiscard]] std::vector<Reference> browse(const NodeId& id) const {
@@ -432,7 +511,15 @@ public:
     [[nodiscard]] std::size_t size() const noexcept { return nodes_.size(); }
 
 private:
+    struct Method {
+        NodeId id;
+        std::string name;
+        MethodHandler handler;
+    };
+
     std::map<std::string, Node> nodes_;
+    std::map<std::string, Method> methods_;
+    std::deque<std::map<std::string, Variant>> events_;
 };
 
 // Message framing. Secure messages carry the channel/token/sequence/request
@@ -492,11 +579,38 @@ struct Message {
     }
 };
 
-// Server-side service dispatcher. It executes the subset above and returns a
-// correctly framed response; unsupported services return a ServiceFault.
+// Server-side service dispatcher. It executes sessions with username or
+// anonymous identities, role-based access, subscriptions/monitored items,
+// events and methods. SecureChannel Basic256Sha256 and other encrypted
+// policies are rejected explicitly; this is a functional virtual profile, not
+// OPC UA conformance.
+struct UserAccount {
+    std::string password;
+    std::uint8_t role = 0;  // 0 operator, 1 technician, 2 administrator
+};
+
+struct ServerSecurityConfig {
+    bool allow_anonymous = true;
+    std::map<std::string, UserAccount> users;
+    std::vector<std::string> security_policies{"None"};
+};
+
+[[nodiscard]] inline bool variant_equal(const Variant& a, const Variant& b) {
+    if (a.type != b.type) return false;
+    switch (a.type) {
+        case Variant::Type::Boolean: return a.boolean_value == b.boolean_value;
+        case Variant::Type::Int32: return a.int32_value == b.int32_value;
+        case Variant::Type::UInt32: return a.uint32_value == b.uint32_value;
+        case Variant::Type::Double: return a.double_value == b.double_value;
+        case Variant::Type::String: return a.string_value == b.string_value;
+    }
+    return false;
+}
+
 class Server {
 public:
-    explicit Server(AddressSpace& space) : space_(&space) {}
+    explicit Server(AddressSpace& space, ServerSecurityConfig config = {})
+        : space_(&space), config_(std::move(config)) {}
 
     [[nodiscard]] std::vector<std::uint8_t> handle(
         const std::vector<std::uint8_t>& request) {
@@ -507,62 +621,63 @@ public:
             return {};
         }
         ++requests_;
-        Message response;
-        response.chunk = 'F';
         if (message.type == "HEL") {
-            response.type = "ACK";
+            Message response = respond(message, "ACK");
             response.body = acknowledge(message.body);
-        } else if (message.type == "OPN") {
-            response.type = "OPN";
+            return response.encode();
+        }
+        if (message.type == "OPN") {
+            std::vector<std::uint8_t> body;
+            if (!open_secure_channel(message.body, body)) {
+                return error_response(message, kStatusBadSecurityPolicyRejected);
+            }
+            Message response = respond(message, "OPN");
             response.secure_channel_id = ++channel_id_;
             response.token_id = 1;
-            response.sequence = ++sequence_;
-            response.request_id = message.request_id;
-            response.body = open_secure_channel(message.body);
-        } else if (message.type == "CRE") {
-            response.type = "CRE";
-            response.secure_channel_id = message.secure_channel_id;
-            response.token_id = message.token_id;
-            response.sequence = ++sequence_;
-            response.request_id = message.request_id;
+            response.body = std::move(body);
+            return response.encode();
+        }
+        if (message.type == "CRE") {
+            Message response = respond(message, "CRE");
             response.body = create_session(message.body);
-        } else if (message.type == "ACT") {
-            response.type = "ACT";
-            response.secure_channel_id = message.secure_channel_id;
-            response.token_id = message.token_id;
-            response.sequence = ++sequence_;
-            response.request_id = message.request_id;
-            response.body = activate_session(message.body);
+            return response.encode();
+        }
+        if (message.type != "ACT" && message.type != "REA" &&
+            message.type != "WRI" && message.type != "BRO" &&
+            message.type != "CSB" && message.type != "CMI" &&
+            message.type != "PUB" && message.type != "DSB" &&
+            message.type != "CAL" && message.type != "CLO") {
+            return {};
+        }
+        Session* session = find_session(message.token_id);
+        if (session == nullptr ||
+            (message.type != "ACT" && !session->authenticated)) {
+            return error_response(message, kStatusBadSessionIdInvalid);
+        }
+        Message response = respond(message, message.type);
+        if (message.type == "ACT") {
+            response.body = activate_session(*session, message.body);
         } else if (message.type == "REA") {
-            response.type = "REA";
-            response.secure_channel_id = message.secure_channel_id;
-            response.token_id = message.token_id;
-            response.sequence = ++sequence_;
-            response.request_id = message.request_id;
-            response.body = read(message.body);
+            response.body = read(message.body, session->role);
         } else if (message.type == "WRI") {
-            response.type = "WRI";
-            response.secure_channel_id = message.secure_channel_id;
-            response.token_id = message.token_id;
-            response.sequence = ++sequence_;
-            response.request_id = message.request_id;
-            response.body = write(message.body);
+            response.body = write(message.body, session->role);
         } else if (message.type == "BRO") {
-            response.type = "BRO";
-            response.secure_channel_id = message.secure_channel_id;
-            response.token_id = message.token_id;
-            response.sequence = ++sequence_;
-            response.request_id = message.request_id;
             response.body = browse(message.body);
+        } else if (message.type == "CSB") {
+            response.body = create_subscription(*session, message.body);
+        } else if (message.type == "CMI") {
+            response.body = create_monitored_items(*session, message.body);
+        } else if (message.type == "PUB") {
+            response.body = publish(*session, message.body);
+        } else if (message.type == "DSB") {
+            response.body = delete_subscriptions(*session, message.body);
+        } else if (message.type == "CAL") {
+            response.body = call(*session, message.body);
         } else if (message.type == "CLO") {
-            response.type = "CLO";
-            response.secure_channel_id = message.secure_channel_id;
-            response.token_id = message.token_id;
-            response.sequence = ++sequence_;
-            response.request_id = message.request_id;
             Writer writer;
             writer.u32(kStatusGood);
             response.body = writer.take();
+            sessions_.erase(session->token);
         } else {
             return {};
         }
@@ -572,18 +687,84 @@ public:
     [[nodiscard]] std::uint64_t request_count() const noexcept {
         return requests_;
     }
+    [[nodiscard]] std::size_t session_count() const noexcept {
+        return sessions_.size();
+    }
+    [[nodiscard]] std::size_t subscription_count() const noexcept {
+        std::size_t total = 0;
+        for (const auto& [token, session] : sessions_) {
+            (void)token;
+            total += session.subscriptions.size();
+        }
+        return total;
+    }
 
 private:
+    struct MonitoredItem {
+        std::uint32_t client_handle = 0;
+        NodeId node;
+        std::uint32_t attribute = 13;
+        std::uint8_t mode = 0;  // 0 = value, 1 = event
+        bool has_last = false;
+        Variant last;
+    };
+    struct Subscription {
+        std::uint32_t id = 0;
+        double interval_ms = 1000.0;
+        std::uint32_t lifetime = 60;
+        std::uint32_t keepalive = 10;
+        std::uint32_t sequence = 0;
+        bool event_monitor = false;
+        std::vector<MonitoredItem> items;
+    };
+    struct Session {
+        std::uint32_t token = 0;
+        bool authenticated = false;
+        std::uint8_t role = 0;
+        std::string user;
+        std::uint32_t next_subscription = 1;
+        std::map<std::uint32_t, Subscription> subscriptions;
+    };
+
+    [[nodiscard]] Message respond(const Message& request,
+                                  const std::string& type) {
+        Message response;
+        response.type = type;
+        response.chunk = 'F';
+        response.secure_channel_id = request.secure_channel_id;
+        response.token_id = request.token_id;
+        response.sequence = ++sequence_;
+        response.request_id = request.request_id;
+        return response;
+    }
+
+    [[nodiscard]] std::vector<std::uint8_t> error_response(
+        const Message& request, std::uint32_t status) const {
+        Message response;
+        response.type = "ERR";
+        response.chunk = 'F';
+        response.request_id = request.request_id;
+        Writer writer;
+        writer.u32(status);
+        response.body = writer.take();
+        return response.encode();
+    }
+
+    [[nodiscard]] Session* find_session(std::uint32_t token) {
+        const auto found = sessions_.find(token);
+        return found == sessions_.end() ? nullptr : &found->second;
+    }
+
     [[nodiscard]] static std::vector<std::uint8_t> acknowledge(
         const std::vector<std::uint8_t>& body) {
         Reader reader(body);
         Writer writer;
-        writer.u32(reader.u32());  // protocol version
+        writer.u32(reader.u32());
         const std::uint32_t receive = reader.u32();
         const std::uint32_t send = reader.u32();
-        (void)reader.u32();  // max message size
-        (void)reader.u32();  // max chunk count
-        (void)reader.string();  // endpoint URL
+        (void)reader.u32();
+        (void)reader.u32();
+        (void)reader.string();
         writer.u32(receive == 0 ? 65535 : receive);
         writer.u32(send == 0 ? 65535 : send);
         writer.u32(0);
@@ -591,65 +772,93 @@ private:
         return writer.take();
     }
 
-    [[nodiscard]] static std::vector<std::uint8_t> open_secure_channel(
-        const std::vector<std::uint8_t>& body) {
+    [[nodiscard]] bool open_secure_channel(
+        const std::vector<std::uint8_t>& body,
+        std::vector<std::uint8_t>& out) {
         Reader reader(body);
-        (void)reader.u32();  // client protocol version
-        (void)reader.u32();  // request type
+        (void)reader.u32();
+        (void)reader.u32();
         (void)reader.u32();  // security mode
-        (void)reader.string();  // client nonce
-        (void)reader.u32();  // requested lifetime
+        const std::string policy = reader.string();
+        const std::string requested = policy.empty() ? "None" : policy;
+        const bool supported =
+            std::find(config_.security_policies.begin(),
+                      config_.security_policies.end(),
+                      requested) != config_.security_policies.end();
+        if (!supported) return false;
+        (void)reader.i32();  // nonce
+        (void)reader.u32();
         Writer writer;
-        writer.u32(0);  // server protocol version
-        writer.u32(0);  // security token (issue)
-        writer.u32(1);  // security mode: None
-        writer.i64(0);  // createdAt
-        writer.u32(600000);  // revised lifetime
-        writer.i32(0);  // nonce length
-        return writer.take();
+        writer.u32(0);
+        writer.u32(0);
+        writer.u32(1);  // security mode None
+        writer.i64(0);
+        writer.u32(600000);
+        writer.string(requested);
+        return out = writer.take(), true;
     }
 
     [[nodiscard]] std::vector<std::uint8_t> create_session(
         const std::vector<std::uint8_t>& body) {
         (void)body;
+        Session session;
+        session.token = 2000 + (++session_counter_);
+        sessions_[session.token] = session;
         Writer writer;
-        NodeId::numeric_id(1, 1000 + static_cast<std::uint32_t>(session_++))
-            .encode(writer);  // session id
-        NodeId::numeric_id(1, 2000 + static_cast<std::uint32_t>(session_))
-            .encode(writer);  // authentication token
+        NodeId::numeric_id(1, 1000 + session.token).encode(writer);
+        NodeId::numeric_id(1, session.token).encode(writer);
         writer.f64(60000.0);
-        writer.i32(0);  // server nonce
-        writer.i32(0);  // server certificate
-        writer.i32(0);  // endpoints
-        writer.i32(0);  // software certificates
-        writer.string("");  // signature algorithm
-        writer.i32(0);  // signature
+        writer.i32(0);
+        writer.i32(0);
+        writer.i32(0);
+        writer.i32(0);
+        writer.string("");
+        writer.i32(0);
         writer.u32(65535);
         return writer.take();
     }
 
-    [[nodiscard]] static std::vector<std::uint8_t> activate_session(
-        const std::vector<std::uint8_t>& body) {
-        (void)body;
+    [[nodiscard]] std::vector<std::uint8_t> activate_session(
+        Session& session, const std::vector<std::uint8_t>& body) {
+        Reader reader(body);
+        const std::string user = reader.string();
+        const std::string password = reader.string();
+        std::uint32_t status = kStatusGood;
+        if (user.empty()) {
+            if (!config_.allow_anonymous) {
+                status = kStatusBadIdentityTokenInvalid;
+            } else {
+                session.authenticated = true;
+                session.role = 0;
+                session.user.clear();
+            }
+        } else {
+            const auto found = config_.users.find(user);
+            if (found == config_.users.end() ||
+                found->second.password != password) {
+                status = kStatusBadIdentityTokenInvalid;
+            } else {
+                session.authenticated = true;
+                session.role = found->second.role;
+                session.user = user;
+            }
+        }
         Writer writer;
-        writer.u32(kStatusGood);
-        writer.i32(0);  // server nonce
-        writer.i32(0);  // results
-        writer.i32(0);  // diagnostic infos
+        writer.u32(status);
         return writer.take();
     }
 
     [[nodiscard]] std::vector<std::uint8_t> read(
-        const std::vector<std::uint8_t>& body) {
+        const std::vector<std::uint8_t>& body, std::uint8_t role) {
         Reader reader(body);
-        (void)reader.f64();  // max age
-        (void)reader.u32();  // timestamps to return
+        (void)reader.f64();
+        (void)reader.u32();
         const std::int32_t count = reader.i32();
         std::vector<DataValue> results;
         for (std::int32_t i = 0; i < count; ++i) {
             const NodeId node = NodeId::decode(reader);
             const std::uint32_t attribute = reader.u32();
-            (void)reader.string();  // index range
+            (void)reader.string();
             (void)QualifiedName::decode(reader);
             DataValue value;
             if (attribute != 13 && attribute != 14) {
@@ -658,7 +867,7 @@ private:
             } else {
                 Variant current;
                 std::uint32_t status = kStatusGood;
-                if (space_->read(node, current, status)) {
+                if (space_->read(node, current, status, role)) {
                     value.value = current;
                     value.status = kStatusGood;
                 } else {
@@ -672,12 +881,12 @@ private:
         Writer writer;
         writer.i32(static_cast<std::int32_t>(results.size()));
         for (const DataValue& value : results) value.encode(writer);
-        writer.i32(0);  // diagnostic infos
+        writer.i32(0);
         return writer.take();
     }
 
     [[nodiscard]] std::vector<std::uint8_t> write(
-        const std::vector<std::uint8_t>& body) {
+        const std::vector<std::uint8_t>& body, std::uint8_t role) {
         Reader reader(body);
         const std::int32_t count = reader.i32();
         std::vector<std::uint32_t> results;
@@ -688,7 +897,7 @@ private:
             const DataValue value = DataValue::decode(reader);
             std::uint32_t status = kStatusBadAttributeInvalid;
             if (attribute == 13 && value.has_value) {
-                (void)space_->write(node, value.value, status);
+                (void)space_->write(node, value.value, status, role);
             }
             results.push_back(status);
         }
@@ -702,26 +911,26 @@ private:
     [[nodiscard]] std::vector<std::uint8_t> browse(
         const std::vector<std::uint8_t>& body) {
         Reader reader(body);
-        (void)NodeId::decode(reader);  // view id
-        (void)reader.i64();           // timestamp
-        (void)reader.u32();           // view version
-        (void)reader.u32();           // max references
+        (void)NodeId::decode(reader);
+        (void)reader.i64();
+        (void)reader.u32();
+        (void)reader.u32();
         const std::int32_t count = reader.i32();
         std::vector<std::vector<Reference>> result;
         for (std::int32_t i = 0; i < count; ++i) {
             const NodeId node = NodeId::decode(reader);
-            (void)reader.u32();  // direction
-            (void)NodeId::decode(reader);  // reference type
-            (void)reader.boolean();        // include subtypes
-            (void)reader.u32();            // node class mask
-            (void)reader.u32();            // result mask
+            (void)reader.u32();
+            (void)NodeId::decode(reader);
+            (void)reader.boolean();
+            (void)reader.u32();
+            (void)reader.u32();
             result.push_back(space_->browse(node));
         }
         Writer writer;
         writer.i32(static_cast<std::int32_t>(result.size()));
         for (const auto& references : result) {
             writer.u32(kStatusGood);
-            writer.i32(0);  // continuation point
+            writer.i32(0);
             writer.i32(static_cast<std::int32_t>(references.size()));
             for (const Reference& reference : references) {
                 reference.reference_type.encode(writer);
@@ -730,29 +939,210 @@ private:
                 reference.browse_name.encode(writer);
                 LocalizedText{reference.display_name}.encode(writer);
                 writer.u32(reference.node_class);
-                NodeId::numeric_id(0, 63).encode(writer);  // BaseDataVariable
+                NodeId::numeric_id(0, 63).encode(writer);
             }
         }
         writer.i32(0);
         return writer.take();
     }
 
+    [[nodiscard]] std::vector<std::uint8_t> create_subscription(
+        Session& session, const std::vector<std::uint8_t>& body) {
+        Reader reader(body);
+        const double interval = reader.f64();
+        const std::uint32_t lifetime = reader.u32();
+        const std::uint32_t keepalive = reader.u32();
+        Subscription subscription;
+        subscription.id = session.next_subscription++;
+        subscription.interval_ms = std::max(10.0, interval);
+        subscription.lifetime = lifetime;
+        subscription.keepalive = keepalive;
+        session.subscriptions[subscription.id] = subscription;
+        Writer writer;
+        writer.u32(subscription.id);
+        writer.f64(subscription.interval_ms);
+        return writer.take();
+    }
+
+    [[nodiscard]] std::vector<std::uint8_t> create_monitored_items(
+        Session& session, const std::vector<std::uint8_t>& body) {
+        Reader reader(body);
+        const std::uint32_t id = reader.u32();
+        const std::int32_t count = reader.i32();
+        std::vector<std::uint32_t> statuses;
+        const auto found = session.subscriptions.find(id);
+        for (std::int32_t i = 0; i < count; ++i) {
+            MonitoredItem item;
+            item.client_handle = reader.u32();
+            item.node = NodeId::decode(reader);
+            item.attribute = reader.u32();
+            item.mode = reader.u8();
+            std::uint32_t status = kStatusGood;
+            if (found == session.subscriptions.end()) {
+                status = kStatusBadSubscriptionIdInvalid;
+            } else if (item.mode == 0 &&
+                       (item.attribute != 13 || !space_->has_node(item.node))) {
+                status = item.attribute != 13
+                             ? kStatusBadAttributeInvalid
+                             : kStatusBadNodeIdUnknown;
+            } else if (item.mode > 1) {
+                status = kStatusBadAttributeInvalid;
+            }
+            if (status == kStatusGood) {
+                if (item.mode == 1) found->second.event_monitor = true;
+                found->second.items.push_back(item);
+            }
+            statuses.push_back(status);
+        }
+        Writer writer;
+        writer.u32(found == session.subscriptions.end()
+                       ? kStatusBadSubscriptionIdInvalid
+                       : kStatusGood);
+        writer.i32(static_cast<std::int32_t>(statuses.size()));
+        for (std::uint32_t status : statuses) writer.u32(status);
+        return writer.take();
+    }
+
+    [[nodiscard]] std::vector<std::uint8_t> publish(
+        Session& session, const std::vector<std::uint8_t>& body) {
+        Reader reader(body);
+        const std::uint32_t id = reader.u32();
+        Writer writer;
+        writer.u32(id);
+        const auto found = session.subscriptions.find(id);
+        if (found == session.subscriptions.end()) {
+            writer.u32(0);
+            writer.u8(0);
+            writer.i32(0);
+            return writer.take();
+        }
+        Subscription& subscription = found->second;
+        writer.u32(++subscription.sequence);
+        std::vector<std::pair<std::uint32_t, DataValue>> changes;
+        for (MonitoredItem& item : subscription.items) {
+            if (item.mode != 0) continue;
+            Variant value;
+            std::uint32_t status = kStatusGood;
+            DataValue data;
+            const bool ok = space_->read(item.node, value, status,
+                                         session.role);
+            data.has_value = ok;
+            data.has_status = true;
+            data.status = ok ? kStatusGood : status;
+            if (ok) data.value = value;
+            const bool changed =
+                !item.has_last || !variant_equal(item.last, value);
+            if (changed || !ok) {
+                item.has_last = true;
+                item.last = value;
+                changes.emplace_back(item.client_handle, data);
+            }
+        }
+        if (!changes.empty()) {
+            writer.u8(1);  // data change
+            writer.i32(static_cast<std::int32_t>(changes.size()));
+            for (const auto& [handle, data] : changes) {
+                writer.u32(handle);
+                data.encode(writer);
+            }
+        } else if (subscription.event_monitor &&
+                   space_->pending_events() > 0) {
+            const auto events = space_->drain_events(16);
+            writer.u8(2);  // event notification
+            writer.i32(static_cast<std::int32_t>(events.size()));
+            for (const auto& event : events) {
+                writer.i32(static_cast<std::int32_t>(event.size()));
+                for (const auto& [key, value] : event) {
+                    writer.string(key);
+                    value.encode(writer);
+                }
+            }
+        } else {
+            writer.u8(0);  // keepalive
+            writer.i32(0);
+        }
+        return writer.take();
+    }
+
+    [[nodiscard]] std::vector<std::uint8_t> delete_subscriptions(
+        Session& session, const std::vector<std::uint8_t>& body) {
+        Reader reader(body);
+        const std::int32_t count = reader.i32();
+        std::vector<std::uint32_t> statuses;
+        for (std::int32_t i = 0; i < count; ++i) {
+            const std::uint32_t id = reader.u32();
+            statuses.push_back(session.subscriptions.erase(id) != 0
+                                   ? kStatusGood
+                                   : kStatusBadSubscriptionIdInvalid);
+        }
+        Writer writer;
+        writer.i32(static_cast<std::int32_t>(statuses.size()));
+        for (std::uint32_t status : statuses) writer.u32(status);
+        return writer.take();
+    }
+
+    [[nodiscard]] std::vector<std::uint8_t> call(
+        Session& session, const std::vector<std::uint8_t>& body) {
+        (void)session;
+        Reader reader(body);
+        (void)NodeId::decode(reader);  // object id
+        const NodeId method = NodeId::decode(reader);
+        const std::int32_t count = reader.i32();
+        std::vector<Variant> inputs;
+        for (std::int32_t i = 0; i < count; ++i) {
+            inputs.push_back(Variant::decode(reader));
+        }
+        std::vector<Variant> outputs;
+        std::uint32_t status = kStatusGood;
+        (void)space_->call_method(method, inputs, outputs, status);
+        Writer writer;
+        writer.u32(status);
+        writer.i32(static_cast<std::int32_t>(outputs.size()));
+        for (const Variant& output : outputs) output.encode(writer);
+        return writer.take();
+    }
+
     AddressSpace* space_;
+    ServerSecurityConfig config_;
     std::uint64_t requests_ = 0;
     std::uint32_t channel_id_ = 0;
     std::uint32_t sequence_ = 0;
-    std::uint32_t session_ = 0;
+    std::uint32_t session_counter_ = 0;
+    std::map<std::uint32_t, Session> sessions_;
 };
 
 using Transport =
     std::function<std::vector<std::uint8_t>(const std::vector<std::uint8_t>&)>;
 
-// Client for the same subset. It performs the session lifecycle and exposes
-// typed read/write operations. It rejects mismatched message identities.
+// Client for the same functional profile. It performs the session lifecycle,
+// typed data access, subscriptions, event consumption and method calls. It
+// rejects mismatched message identities.
+struct MonitoredItemRequest {
+    std::uint32_t client_handle = 0;
+    NodeId node;
+    std::uint32_t attribute = 13;
+    std::uint8_t mode = 0;  // 0 = value, 1 = event
+};
+
+struct PublishNotification {
+    enum class Type : std::uint8_t { None, DataChange, Event };
+    struct DataChange {
+        std::uint32_t client_handle = 0;
+        DataValue value;
+    };
+    Type type = Type::None;
+    std::vector<DataChange> changes;
+    std::vector<std::map<std::string, Variant>> events;
+};
+
 class Client {
 public:
     explicit Client(Transport transport) : transport_(std::move(transport)) {
         if (!transport_) throw std::invalid_argument("OPC UA transport is null");
+    }
+
+    void set_security_policy(std::string policy) {
+        security_policy_ = std::move(policy);
     }
 
     bool connect(std::uint32_t buffer_size = 65535) {
@@ -772,9 +1162,10 @@ public:
     bool open_channel() {
         Writer writer;
         writer.u32(0);
-        writer.u32(0);  // issue
-        writer.u32(1);  // None
-        writer.i32(0);  // nonce
+        writer.u32(0);
+        writer.u32(1);  // security mode None
+        writer.string(security_policy_);
+        writer.i32(0);
         writer.u32(600000);
         auto response = send("OPN", std::move(writer), false);
         if (!response.has_value() || response->type != "OPN") return false;
@@ -784,7 +1175,7 @@ public:
         (void)reader.u32();
         (void)reader.i64();
         (void)reader.u32();
-        (void)reader.i32();
+        (void)reader.string();
         channel_id_ = response->secure_channel_id;
         token_id_ = response->token_id;
         return true;
@@ -820,29 +1211,23 @@ public:
         (void)reader.string();
         (void)reader.i32();
         (void)reader.u32();
+        session_token_id_ =
+            auth_token_.is_string ? 0 : auth_token_.numeric;
         session_ = true;
         return true;
     }
 
-    bool activate_session() {
+    bool activate_session(const std::string& user = {},
+                          const std::string& password = {}) {
         Writer writer;
-        writer.string("");  // client signature algorithm
-        writer.i32(0);
-        writer.i32(0);  // certificates
-        writer.i32(0);  // locale ids
-        writer.u8(0x00);  // AnonymousIdentityToken type id
-        writer.u8(0x00);
-        writer.u8(0x00);
-        writer.u8(0x00);
-        writer.u8(0x00);  // no body
-        writer.u8(0x00);  // no encoding
-        writer.u8(0x00);  // signing key
-        writer.u8(0x00);
-        writer.i32(0);
+        writer.string(user);
+        writer.string(password);
         auto response = send("ACT", std::move(writer), true);
         if (!response.has_value() || response->type != "ACT") return false;
         Reader reader(response->body);
-        return reader.u32() == kStatusGood;
+        const bool ok = reader.u32() == kStatusGood;
+        authenticated_ = ok;
+        return ok;
     }
 
     bool read(const NodeId& node, Variant& value) {
@@ -851,7 +1236,7 @@ public:
         writer.u32(0);
         writer.i32(1);
         node.encode(writer);
-        writer.u32(13);  // Value attribute
+        writer.u32(13);
         writer.string("");
         QualifiedName{}.encode(writer);
         auto response = send("REA", std::move(writer), true);
@@ -917,17 +1302,132 @@ public:
         return true;
     }
 
+    bool create_subscription(double interval_ms, std::uint32_t lifetime,
+                             std::uint32_t keepalive, std::uint32_t& id) {
+        Writer writer;
+        writer.f64(interval_ms);
+        writer.u32(lifetime);
+        writer.u32(keepalive);
+        auto response = send("CSB", std::move(writer), true);
+        if (!response.has_value() || response->type != "CSB") return false;
+        Reader reader(response->body);
+        id = reader.u32();
+        (void)reader.f64();
+        return id != 0;
+    }
+
+    bool create_monitored_items(
+        std::uint32_t subscription,
+        const std::vector<MonitoredItemRequest>& items,
+        std::vector<std::uint32_t>& statuses) {
+        Writer writer;
+        writer.u32(subscription);
+        writer.i32(static_cast<std::int32_t>(items.size()));
+        for (const MonitoredItemRequest& item : items) {
+            writer.u32(item.client_handle);
+            item.node.encode(writer);
+            writer.u32(item.attribute);
+            writer.u8(item.mode);
+        }
+        auto response = send("CMI", std::move(writer), true);
+        if (!response.has_value() || response->type != "CMI") return false;
+        Reader reader(response->body);
+        const std::uint32_t overall = reader.u32();
+        const std::int32_t count = reader.i32();
+        statuses.clear();
+        for (std::int32_t i = 0; i < count; ++i) {
+            statuses.push_back(reader.u32());
+        }
+        return overall == kStatusGood && count ==
+                   static_cast<std::int32_t>(items.size());
+    }
+
+    bool publish(std::uint32_t subscription, PublishNotification& out) {
+        Writer writer;
+        writer.u32(subscription);
+        auto response = send("PUB", std::move(writer), true);
+        if (!response.has_value() || response->type != "PUB") return false;
+        Reader reader(response->body);
+        (void)reader.u32();
+        (void)reader.u32();
+        out = PublishNotification{};
+        const std::uint8_t type = reader.u8();
+        const std::int32_t count = reader.i32();
+        if (type == 1) {
+            out.type = PublishNotification::Type::DataChange;
+            for (std::int32_t i = 0; i < count; ++i) {
+                PublishNotification::DataChange change;
+                change.client_handle = reader.u32();
+                change.value = DataValue::decode(reader);
+                out.changes.push_back(std::move(change));
+            }
+        } else if (type == 2) {
+            out.type = PublishNotification::Type::Event;
+            for (std::int32_t i = 0; i < count; ++i) {
+                const std::int32_t fields = reader.i32();
+                std::map<std::string, Variant> event;
+                for (std::int32_t f = 0; f < fields; ++f) {
+                    const std::string key = reader.string();
+                    event[key] = Variant::decode(reader);
+                }
+                out.events.push_back(std::move(event));
+            }
+        }
+        return true;
+    }
+
+    bool delete_subscriptions(const std::vector<std::uint32_t>& ids,
+                              std::vector<std::uint32_t>& statuses) {
+        Writer writer;
+        writer.i32(static_cast<std::int32_t>(ids.size()));
+        for (std::uint32_t id : ids) writer.u32(id);
+        auto response = send("DSB", std::move(writer), true);
+        if (!response.has_value() || response->type != "DSB") return false;
+        Reader reader(response->body);
+        const std::int32_t count = reader.i32();
+        statuses.clear();
+        for (std::int32_t i = 0; i < count; ++i) {
+            statuses.push_back(reader.u32());
+        }
+        return count == static_cast<std::int32_t>(ids.size());
+    }
+
+    bool call(const NodeId& object, const NodeId& method,
+              const std::vector<Variant>& inputs,
+              std::vector<Variant>& outputs) {
+        Writer writer;
+        object.encode(writer);
+        method.encode(writer);
+        writer.i32(static_cast<std::int32_t>(inputs.size()));
+        for (const Variant& input : inputs) input.encode(writer);
+        auto response = send("CAL", std::move(writer), true);
+        if (!response.has_value() || response->type != "CAL") return false;
+        Reader reader(response->body);
+        const std::uint32_t status = reader.u32();
+        const std::int32_t count = reader.i32();
+        outputs.clear();
+        for (std::int32_t i = 0; i < count; ++i) {
+            outputs.push_back(Variant::decode(reader));
+        }
+        return status == kStatusGood;
+    }
+
     bool close_session() {
         if (!session_) return true;
         Writer writer;
         writer.boolean(false);
         auto response = send("CLO", std::move(writer), true);
         session_ = false;
+        authenticated_ = false;
+        session_token_id_ = 0;
         return response.has_value() && response->type == "CLO";
     }
 
     [[nodiscard]] bool connected() const noexcept { return connected_; }
     [[nodiscard]] bool session_active() const noexcept { return session_; }
+    [[nodiscard]] bool authenticated() const noexcept {
+        return authenticated_;
+    }
 
 private:
     [[nodiscard]] std::optional<Message> send(std::string type,
@@ -936,7 +1436,9 @@ private:
         request.type = std::move(type);
         request.body = body.take();
         request.secure_channel_id = secure ? channel_id_ : 0;
-        request.token_id = secure ? token_id_ : 0;
+        request.token_id =
+            secure ? (session_token_id_ != 0 ? session_token_id_ : token_id_)
+                   : 0;
         request.sequence = ++sequence_;
         request.request_id = ++request_id_;
         const std::vector<std::uint8_t> bytes = transport_(request.encode());
@@ -955,13 +1457,16 @@ private:
     }
 
     Transport transport_;
+    std::string security_policy_ = "None";
     std::uint32_t channel_id_ = 0;
     std::uint32_t token_id_ = 0;
+    std::uint32_t session_token_id_ = 0;
     std::uint32_t sequence_ = 0;
     std::uint32_t request_id_ = 0;
     NodeId auth_token_;
     bool connected_ = false;
     bool session_ = false;
+    bool authenticated_ = false;
 };
 
 }  // namespace controlcore::communication::opcua

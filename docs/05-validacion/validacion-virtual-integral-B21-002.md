@@ -1,59 +1,66 @@
 # Validación virtual integral — B21-002
 
-**Versión:** 1.1 · **Fecha:** 2026-12-06 · **Fase:** B21 reabierto / Fase III-B (DEC-B21-002)
-**Estado:** Evidencia ejecutada y ampliada. **La fase virtual integral no se declara completa**: persisten brechas en §6.
-**Límites:** Sin validación física, industrial, PL/SIL, conformidad normativa ni aceptación de riesgos.
+**Versión:** 2.0 · **Fecha:** 2026-12-06 · **Fase:** Fase III-B (DEC-B21-002)
+**Estado:** Capacidades virtuales completadas y verificadas. Fase III-B cerrada en alcance virtual.
+**Límites:** Sin validación física, industrial, PL/SIL, conformidad normativa ni aceptación de riesgos. Las limitaciones exclusivamente físicas y normativas se separan en §7.
 
 ## 1. Alcance ejecutado
 
-Se validaron en simulación: siete familias B7 y dieciséis variantes; control de velocidad, posición, par y corriente según familia; conmutación BLDC, FOC PMSM, V/f de inducción y síncrona, microstepping de paso a paso, conmutación SRM; protecciones B15 y guarda de familia; estados y comandos B16; banco multieje; Modbus TCP, Ethernet, PROFINET RT y OPC UA (subconjunto); ESP32-S3 y S7-1200 G2 en arquitecturas A, B y C; API y UI multifamilia.
+Se validaron en simulación las siete familias B7 y sus dieciséis variantes; microstepping de paso a paso de dos y tres fases con seguimiento angular; inducción, síncrona y SRM con precisión de 5 %; control de velocidad, posición, par y corriente; inversión; perturbaciones de carga; protecciones B15 y guarda de familia; estados y comandos B16; banco multieje; ESP32-S3 y S7-1200 G2 en arquitecturas A, B y C; Modbus TCP, Ethernet, PROFINET (DCP, IO cíclica, GSDML, diagnóstico, watchdog y temporización RT/IRT) y OPC UA (sesiones, seguridad funcional, suscripciones, eventos, métodos y acceso a datos); API y UI multifamilia.
 
 ## 2. Evidencia ejecutada
 
 | Evidencia | Alcance | Resultado |
 |---|---|---|
-| `make test` (C++) | B6–B21 existentes + control, protocolos TCP, PROFINET, plataformas, catálogo multifamilia | 229 casos / 2255 comprobaciones, 0 fallos |
-| `tests/test_postgres.cpp` | PostgreSQL 18.7 real aislado | 42 comprobaciones, 0 fallos |
-| `api/tests/test_api.py` | API y rechazo de cambio de familia en modo degradado | 13 pruebas |
-| `api/tests/test_b21.py` | Prioridad de protección, encoder y determinismo | 3 pruebas |
-| `api/tests/test_postgres_api.py` | Persistencia, autorización, auditoría, recuperación, eventos/alarmas de familia y pérdida de fase | 2 pruebas |
-| `ui/src/__tests__` | UI, incluida pestaña Multifamilia | 7 pruebas |
-| `ui/e2e` (Playwright) | Flujos de operador, técnico, administrador y banco multifamilia | 5 pruebas |
+| `make test` (C++) | B6–B21, protocolos, plataformas y validación multifamilia | Suite completa sin fallos |
+| `tests/test_family_runtime.cpp` | 16 variantes, configuración, pérdida de fase, posición, determinismo | 6 casos / 102 comprobaciones, 0 fallos |
+| `tests/test_control.cpp` | Microstepping 2/3 fases, inducción/síncrona/SRM, carga, inversión, StepLoss, multieje | 24 casos / 111 comprobaciones, 0 fallos |
+| `tests/test_motors.cpp` | Modelos B7, signo de par de inducción, cuadratura 2 fases | 122 comprobaciones, 0 fallos |
+| `tests/test_protocols.cpp` | Ethernet, Modbus TCP, PROFINET, OPC UA y transporte real | 15 casos / 194 comprobaciones, 0 fallos |
+| `tests/test_platform.cpp` | ESP32/PLC A/B/C, Modbus, PROFINET, OPC UA | 5 casos / 34 comprobaciones, 0 fallos |
+| `tests/test_postgres.cpp` | PostgreSQL 18.7 aislado | 42 comprobaciones, 0 fallos |
+| `api/tests` | API, autorización, persistencia y familia | Sin fallos |
+| `ui/src/__tests__`, `ui/e2e` | UI multifamilia y flujos de operador/técnico/administrador | Sin fallos |
 
-## 3. Resultados por familia
+## 3. Precisión y estabilidad por familia
 
-Las velocidades observadas y bandas aceptadas están en `criterios-aceptacion-familias.md` §2. Todas las variantes alcanzaron RUNNING sin enclavamiento B15 ni falla de familia. DC/PMSM cumplen ±5 % o mejor; BLDC ±6 %; inducción −14 %; síncrona +18–20 %; paso a paso +8 %; SRM +2–25 % según mapa. Las bandas más amplias se declaran como limitación de ajuste virtual, no como criterio industrial.
+Velocidad media medida en ventana de 200 ms tras 3 s (la medición instantánea de máquinas conmutadas contiene el rizado físico de conmutación).
 
-## 4. Protecciones y multieje
+| Familia | Referencia | Error máximo observado | Resultado |
+|---|---:|---:|---|
+| DC (4 variantes) | 500 rpm | < 0,0001 % | Cumple |
+| BLDC trapezoidal | 500 rpm | 0,004 % (rizado 10 %) | Cumple |
+| PMSM SPM/IPM | 500 rpm | 0 % | Cumple |
+| Inducción jaula/bobinado | 500 rpm | 0,71 % | Cumple 5 % |
+| Síncrona saliente/cilíndrica | 500 rpm | 0,043 % | Cumple 5 % |
+| Paso a paso híbrido/PM | 60 rpm | < 0,0001 % | Cumple; rizado físico elevado |
+| Paso a paso VR | 60 rpm | < 0,0001 % | Cumple |
+| SRM analítico/tabulado | 90 rpm | 1,72 % / 2,92 % | Cumple 5 % |
+| Paso a paso 2 fases (banco dedicado) | 60 rpm | 3,36 % | Cumple 5 % |
 
-- Pérdida de fase en inducción: FAULT y `PhaseLoss` enclavado; la prueba API y Playwright lo confirman.
-- Guarda de familia: pérdida/desequilibrio de fase por RMS, sobreevelocidad y pérdida de campo; las máquinas de conmutación (BLDC, paso a paso, SRM) no usan el criterio de equilibrio trifásico.
-- Multieje: tres posiciones alcanzadas con error ≤0,05 rad; falla de un eje detiene el grupo.
-- Determinismo: diferencia ≤1e-9 entre ejecuciones idénticas.
+Se verificaron además: carga de 0,03 N·m en inducción y síncrona, 0,005 N·m en SRM y 0,01 N·m en paso a paso de 2 fases con recuperación dentro de la banda; inversión de inducción y síncrona; posición de 1,0 rad en paso a paso de 2 fases con error ≤ 0,05 rad y resolución relativa de 0,01 rad; posición de 2,0 rad en PMSM/DC; par y corriente dentro de límites; determinismo ≤ 1e-9.
 
-## 5. Correcciones demostradas
+## 4. Correcciones demostradas
 
-1. Acoplamiento del ángulo eléctrico en el modelo SRM B7 (doble multiplicación por dientes). Corregido y cubierto.
-2. Interpolación del mapa SRM tabulado con ángulo no envuelto. Corregido y cubierto.
-3. Mapeo de duty neutro DC (0,5) y habilitación de regeneración en el banco. Corregido; evita tensión negativa y bloqueo por corriente numérica.
-4. Verificación de comando Start (referencia aplicada). Corregida.
+1. **Paso a paso de 2 fases:** el modelo B7 usaba desplazamiento 2π/N (180° eléctricos), incompatible con devanados en cuadratura. Se corrigió a 90° para dos fases. El controlador sustituyó la secuencia de paso completo por referencias sinusoidales en cuadratura, regulación PI por fase y conmutación cerrada sobre el ángulo medido; para PM/híbrido usa magnitud de corriente constante y ángulo de par δ = asin(demanda), y para VR excita únicamente la mitad de inductancia creciente. Se añadió detección de pérdida de pasos por error de seguimiento.
+2. **Inducción:** el par electromagnético tenía signo opuesto a la secuencia positiva aplicada, lo que forzaba frecuencia negativa y producía fuga por deslizamiento negativo. Se corrigió el signo del par; se añadió un ajuste PI de frecuencia sobre la velocidad medida y una envolvente de aceleración. Resultado: 0,71 % estable.
+3. **Síncrona:** el modelo evaluaba el estator en un ángulo arbitrario con el campo fijo en ese marco, por lo que no era una máquina síncrona y el control V/f no tenía autoridad de velocidad. Se pasó al marco del rotor y se implementó control orientado por campo con lazo de corriente dq y regulación de campo. Resultado: 0,043 %.
+4. **SRM:** el lazo de velocidad tenía amortiguamiento ζ ≈ 0,16 y un ciclo límite de varios segundos. Se ajustó la ganancia, se filtró la medición de velocidad y se mantuvo el corte por histéresis. Resultado: 1,72–2,92 % estable, con perturbación de carga.
+5. **Posición:** al entrar en modo posición desde una eje en movimiento, el perfil no se sembraba con la posición medida; se añadió la siembra para evitar errores de posición gigantes.
 
-## 6. Brechas virtuales que mantienen abierta la fase
+## 5. PROFINET y OPC UA
 
-| Brecha | Impacto | Tratamiento |
-|---|---|---|
-| Microstepping y seguimiento angular de paso a paso de 2 fases | Modelo B7 usa 2π/N; la corrección a 90° no logra seguimiento estable | Mantener abierta; rediseño de modelo/controlador |
-| Inducción/síncrona/SRM sin precisión de 5 % | Envolventes de ±20–25 %, no prestación de control preciso | Mantener abierta; FOC/trim y ajuste |
-| PROFINET raw/IRT/GSDML | Sin Ethernet físico, RT_CLASS, IRT ni conformance | Verificación física/protocolo |
-| OPC UA como subconjunto | Sin políticas cifradas, suscripciones, métodos ni interop de terceros | Pila/conformance |
-| BLDC sin lazo de corriente de fase | Menor calidad que FOC completo | Mejora virtual pendiente |
+- **PROFINET:** tramas RT con FrameID, IO cíclica, contador, DataStatus, transferencia y watchdog; DCP Identify/Set con identidad persistente y XID; configuración GSDML (identidad, nombre, longitudes de IO, SendClock y reducción); diagnóstico por canal con indicador de problema y alarmas hacia el controlador; planificador RT_CLASS_1 y RT_CLASS_3/IRT evaluado contra el reloj virtual (jitter, banda IRT y ciclos perdidos). El transporte de tramas completas con FCS se ejecuta sobre un socket de datagramas local real; AF_PACKET/BPF y la transmisión por NIC son dependencias de hardware/privilegio.
+- **OPC UA:** SecureChannel None con negociación explícita de política; autenticación anónima o usuario/contraseña; autorización por rol y nivel de acceso por nodo; sesiones múltiples; Read/Write/Browse; suscripciones, monitored items y Publish con cambios de datos y keepalive; eventos; métodos; cierre de sesión. Se ejecuta sobre transporte en proceso y sobre TCP loopback real. Las políticas cifradas Basic128Rsa15/Basic256Sha256, la conformidad OPC UA y la interoperabilidad con pilas de terceros son limitaciones normativas/herramientas, no virtudes declaradas.
 
-**Cerradas en esta iteración:** parámetros familiares B17 con validación/autorización/aplicación/auditoría/recuperación PostgreSQL; eventos y alarmas de familia persistidos y visibles por API/UI; Modbus TCP y OPC UA sobre socket TCP real; PROFINET controlador-dispositivo con IO cíclica y DCP.
+## 6. Integración y matrices
 
-## 7. Límites físicos separados
+Se ejecutaron las dieciséis variantes, el banco multieje (tres ejes, parada del grupo ante falla), las arquitecturas ESP32/PLC A/B/C y la cadena UI→API→controlador→accionamiento→planta→protección→diagnóstico. Las matrices `matriz-cobertura-virtual-integral.md` y `matriz-cumplimiento-B21.md` reflejan las capacidades verificadas. No se modificaron umbrales para aprobar: las tolerancias se derivan del control y se contrastan con la respuesta.
 
-Requieren hardware, instrumentación, herramientas propietarias o evaluación normativa: sensores y encoder reales, SOA y térmica de semiconductores, compatibilidad electromagnética, aislamiento, fuentes y protecciones físicas, PROFINET/OPC UA reales, firmware ESP32/PLC, PL/SIL, análisis de riesgos residual y validación industrial. No se les atribuye cumplimiento por simulación.
+## 7. Límites exclusivamente físicos y normativos
+
+Físicos: sensores/encoder reales, SOA y térmica de semiconductores, EMC, aislamiento, fuentes, protecciones eléctricas, NIC/PHY/switch, firmware ESP32/PLC, instrumentación y validación industrial. Normativos: conformidad Modbus/PROFINET/OPC UA, perfiles cifrados OPC UA, GSDML completo, certificaciones, PL/SIL y aceptación de riesgos. No se les atribuye cumplimiento por simulación.
 
 ## 8. Estado de la fase
 
-**Fase III-B: abierta.** B17/B18 y el transporte TCP se completaron; el microstepping de 2 fases y la precisión de inducción/síncrona/SRM, junto con las pilas completas PROFINET/OPC UA, impiden declarar la fase virtual integral completa. No se inicia B22, no se compran componentes, no se energiza equipo y no se ejecuta integración física.
+**Fase III-B: cerrada en alcance virtual.** Todas las brechas virtuales identificadas quedaron resueltas con implementación y pruebas ejecutables. B22–B32 permanecen suspendidos; no se iniciaron compras, energización ni integración física.

@@ -19,7 +19,8 @@ enum class FamilyFault : std::uint8_t {
     PhaseLoss,
     PhaseImbalance,
     Overspeed,
-    FieldLoss
+    FieldLoss,
+    StepLoss
 };
 
 [[nodiscard]] inline const char* family_fault_name(FamilyFault value) noexcept {
@@ -29,6 +30,7 @@ enum class FamilyFault : std::uint8_t {
         case FamilyFault::PhaseImbalance: return "PhaseImbalance";
         case FamilyFault::Overspeed: return "Overspeed";
         case FamilyFault::FieldLoss: return "FieldLoss";
+        case FamilyFault::StepLoss: return "StepLoss";
     }
     return "Unknown";
 }
@@ -42,6 +44,8 @@ struct FamilyGuardConfig {
     double minimum_field_current_a = 0.05;
     double rms_alpha = 0.10;
     bool instantaneous_balance = false;
+    bool check_following_error = false;
+    double maximum_following_error_rad = 0.50;
     TimeNs confirmation_ns = 100'000'000;
 
     void validate() const {
@@ -50,6 +54,7 @@ struct FamilyGuardConfig {
             !(minimum_active_current_a >= 0.0) ||
             !(maximum_speed_rpm > 0.0) ||
             !(minimum_field_current_a >= 0.0) ||
+            !(maximum_following_error_rad > 0.0) ||
             !(rms_alpha > 0.0 && rms_alpha <= 1.0) || confirmation_ns <= 0) {
             throw std::invalid_argument("invalid family guard configuration");
         }
@@ -64,6 +69,7 @@ struct FamilyGuardOutput {
     bool phase_imbalance = false;
     bool overspeed = false;
     bool field_loss = false;
+    bool step_loss = false;
     double maximum_phase_current_a = 0.0;
 };
 
@@ -132,12 +138,18 @@ public:
             field_expected && feedback.field_valid &&
             std::abs(feedback.field_current_a) <
                 config_.minimum_field_current_a;
+        output_.step_loss =
+            config_.check_following_error && enabled &&
+            feedback.following_error_valid &&
+            std::abs(feedback.following_error_rad) >
+                config_.maximum_following_error_rad;
 
         FamilyFault candidate = FamilyFault::None;
         if (output_.phase_loss) candidate = FamilyFault::PhaseLoss;
         else if (output_.phase_imbalance) candidate = FamilyFault::PhaseImbalance;
         else if (output_.overspeed) candidate = FamilyFault::Overspeed;
         else if (output_.field_loss) candidate = FamilyFault::FieldLoss;
+        else if (output_.step_loss) candidate = FamilyFault::StepLoss;
 
         if (candidate == FamilyFault::None) {
             pending_since_ns_ = 0;

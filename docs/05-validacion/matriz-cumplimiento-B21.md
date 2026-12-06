@@ -1,8 +1,12 @@
 # Matriz de cumplimiento y cierre virtual — B21
 
-**Versión:** 1.0 · **Fecha:** 2026-12-06 · **Fase:** B21
-**Estado:** Validación integral virtual ejecutada. Cierre de Fase III en simulación; sin validación física, industrial, PL/SIL ni aceptación de riesgos.
-**Decisiones:** DEC-GOB-033; P-B35-01 a P-B35-23; DEC-B14-001 a DEC-B20-001.
+**Versión:** 1.1 · **Fecha:** 2026-12-06 · **Fase:** B21 / III-B
+**Estado:** Validación integral virtual ejecutada; Fase III-B cerrada en alcance virtual tras DEC-B21-002. Sin validación física, industrial, PL/SIL ni aceptación de riesgos.
+**Decisiones:** DEC-GOB-033; P-B35-01 a P-B35-23; DEC-B14-001 a DEC-B20-001; DEC-B21-002.
+
+## 0. Ampliación 2026-12-06 — Fase III-B
+
+La validación virtual se amplió a las dieciséis variantes, microstepping de 2 fases, precisión ≤5 % de inducción/síncrona/SRM, PROFINET (DCP, GSDML, diagnóstico, watchdog, RT/IRT temporal), OPC UA (sesiones, roles, suscripciones, eventos, métodos), multieje y plataformas ESP32/PLC. Las evidencias están en `validacion-virtual-integral-B21-002.md` y `matriz-cobertura-virtual-integral.md`. La Fase III-B se cierra en alcance virtual; los límites físicos/normativos se mantienen separados.
 
 ## 1. Criterio de cierre
 

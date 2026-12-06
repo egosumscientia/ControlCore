@@ -46,3 +46,15 @@ La decisión no declara aptitud industrial, conformidad normativa, PL/SIL ni ace
 Se completaron y verificaron: configuración multifamilia persistente (B17) con validación, autorización, aplicación, auditoría y recuperación PostgreSQL; diagnóstico de familia persistido y visible por API/UI (B18); Modbus TCP y OPC UA sobre socket TCP real; PROFINET controlador-dispositivo virtual con IO cíclica, DCP y watchdog; corrección de la dependencia circular B21/B33–B38.
 
 La fase III-B **no se cierra**: persisten el microstepping y seguimiento angular de paso a paso de dos fases, la precisión de inducción/síncrona/SRM y las pilas completas PROFINET/OPC UA. Estas brechas se documentan en `docs/05-validacion/matriz-cobertura-virtual-integral.md`. B22–B32 permanecen suspendidos; no hay compras, energización ni integración física.
+
+## 7. Cierre 2026-12-06 — Fase III-B en alcance virtual
+
+Se completaron y verificaron las brechas virtuales restantes:
+
+1. Paso a paso de dos fases con referencias sinusoidales en cuadratura, regulación por fase, conmutación cerrada sobre el ángulo medido, seguimiento angular, resolución relativa de 0,01 rad y detección de pérdida de pasos.
+2. Corrección demostrada de los modelos y reguladores: signo del par de inducción, modelo síncrono en el marco del rotor con control orientado por campo, ajuste de frecuencia y amortiguamiento del SRM. Los errores medios quedan en 0,71 % (inducción), 0,043 % (síncrona) y 1,72–2,92 % (SRM), con carga, inversión y estabilidad verificadas.
+3. PROFINET: IO cíclica, DCP Identify/Set, GSDML, diagnóstico/alarmas, watchdog, RT/IRT temporal y transporte de tramas completas sobre socket local real.
+4. OPC UA: sesiones, autenticación y autorización por rol, suscripciones, eventos, métodos, datos y transporte TCP real; las políticas cifradas y la conformidad se separan como límites normativos.
+5. Validación integral de las dieciséis variantes, multieje, arquitecturas ESP32/PLC y cadena B13–B20.
+
+La Fase III-B queda **cerrada en alcance virtual**. Las limitaciones exclusivamente físicas y normativas se mantienen separadas y no se les atribuye cumplimiento. B22–B32 siguen suspendidos; no hay compras, energización ni integración física.

@@ -1,10 +1,10 @@
 # Registro de validaciones — ControlCore
 
-**Versión:** 0.15 · **Estado:** Validación virtual multifamilia B14–B21/B33–B38; fase virtual integral abierta; sin validación física · **Fase:** Fase III-B (DEC-B21-002) · **Fecha:** 2026-12-06
+**Versión:** 0.16 · **Estado:** Validación virtual multifamilia B14–B21/B33–B38; Fase III-B cerrada en alcance virtual; sin validación física · **Fase:** Fase III-B (DEC-B21-002) · **Fecha:** 2026-12-06
 
 ## 1. Estado
 
-No se ha ejecutado ninguna validación física. B6–B21 disponen de pruebas de simulación reproducibles y B17/B18/B20/B21 de integración PostgreSQL real aislada. La Fase III original se conserva como evidencia; DEC-B21-002 reabre el alcance multifamilia y mantiene abierta la Fase III-B por brechas virtuales documentadas. No existe banco físico autorizado ni declaración de aptitud industrial.
+No se ha ejecutado ninguna validación física. B6–B21 disponen de pruebas de simulación reproducibles y B17/B18/B20/B21 de integración PostgreSQL real aislada. La Fase III original se conserva como evidencia; DEC-B21-002 reabrió el alcance multifamilia y la Fase III-B, que se cierra en alcance virtual tras resolver las brechas documentadas. No existe banco físico autorizado ni declaración de aptitud industrial.
 
 ## 2. Formato
 
@@ -14,6 +14,7 @@ No se ha ejecutado ninguna validación física. B6–B21 disponen de pruebas de 
 
 | ID | Fecha | Tipo | Requisitos | Resultado | Evidencia |
 |---|---|---|---|---|---|
+| T-B21-002 | 2026-12-06 | Integral virtual | B14–B21; B33–B38 | Superado: microstepping 2 fases, inducción/síncrona/SRM ≤5 %, PROFINET (DCP/GSDML/diagnóstico/watchdog/RT-IRT) y OPC UA (sesiones/roles/suscripciones/eventos/métodos); suite completa sin fallos | `tests/`; `make test`; `validacion-virtual-integral-B21-002.md`; `matriz-cobertura-virtual-integral.md` |
 | T-B8-001 | 2026-12-06 | Unitaria e integración virtual | B8 P01–P07; B7 | Superado: 29 casos, 177 comprobaciones, 0 fallos | `tests/test_power.cpp`; `make test`; `docs/04-modulos/electronica-potencia-B8.md` |
 | T-B9-001 | 2026-12-06 | Unitaria e integración virtual | B9; B6–B8 | Superado: 15 casos, 110 comprobaciones, 0 fallos | `tests/test_emulation.cpp`; `make test`; `docs/04-modulos/emulacion-B9.md` |
 | T-B10-001 | 2026-12-06 | Unitaria e integración virtual | B10; B6/B8/B9 | Superado: 13 casos, 108 comprobaciones, 0 fallos | `tests/test_peripherals.cpp`; `make test`; `docs/04-modulos/perifericos-B10.md` |
@@ -54,3 +55,4 @@ Toda falla se registra y gestiona. Sin evidencia no hay prueba superada. La simu
 - 0.13 — 2026-12-06 — B21: validación integral virtual y cierre de Fase III en simulación; Playwright, persistencia de usuarios/sesiones, autonomía e indisponibilidad PostgreSQL, determinismo, prioridad de protecciones y ausencia de reanudación; anomalías corregidas; regresión final y matriz de 53 requisitos; sin validación física.
 - 0.14 — 2026-12-06 — Fase III-B (DEC-B21-002): control multifamilia, multieje, protocolos y plataformas; 226 casos/2217 comprobaciones C++, 42 PostgreSQL, 18 API, 7 UI y 5 Playwright; fase virtual integral abierta por brechas documentadas; sin validación física.
 - 0.15 — 2026-12-06 — B17/B18/B19: configuración multifamilia persistente, diagnóstico de familia en PostgreSQL/UI, TCP real y PROFINET virtual; 229 casos/2255 comprobaciones C++, 18 API, 7 UI, 5 Playwright; fase abierta por brechas de microstepping de 2 fases, precisión y pilas completas.
+- 0.16 — 2026-12-06 — Cierre virtual de Fase III-B: correcciones demostradas de modelos/reguladores (paso a paso 2 fases, signo de par de inducción, síncrona en marco del rotor, amortiguamiento SRM); precisión ≤5 %; PROFINET y OPC UA ampliados; suite completa sin fallos; brechas físicas/normativas separadas; sin validación física.

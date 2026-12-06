@@ -712,4 +712,4 @@ Los asuntos pendientes se mantienen en `docs/06-decisiones/decisiones-tecnicas-p
 
 ## 7. Decisión de fase virtual integral
 
-`DEC-B21-002` reabre B14–B21 en alcance multifamilia, reordena el alcance virtual de B33–B38 antes de B22 y suspende B22–B32. Conserva las evidencias previas y los identificadores. La decisión no aprueba B22, no autoriza compras ni energización y no declara la fase virtual completa. Documento: `docs/06-decisiones/decision-B21-002-fase-virtual-integral.md`.
+`DEC-B21-002` reabre B14–B21 en alcance multifamilia, reordena el alcance virtual de B33–B38 antes de B22 y suspende B22–B32. Conserva las evidencias previas y los identificadores. La decisión no aprueba B22 ni autoriza compras o energización. Ampliación 2026-12-06: la Fase III-B queda cerrada en alcance virtual tras resolver microstepping de 2 fases, precisión ≤5 % de inducción/síncrona/SRM y capacidades virtuales PROFINET/OPC UA. Documento: `docs/06-decisiones/decision-B21-002-fase-virtual-integral.md`.

@@ -47,40 +47,31 @@ Ambas correcciones son mínimas, conservan las interfaces y están cubiertas por
 
 ## 5. Verificación
 
-`tests/test_control.cpp` (19 casos/77 comprobaciones), `tests/test_family_runtime.cpp` (5/92), `tests/test_protocols.cpp` y `tests/test_platform.cpp`. Resultados de velocidad en régimen (referencia 500 rpm; paso a paso 60; SRM 90):
+`tests/test_control.cpp` (24 casos/111 comprobaciones), `tests/test_family_runtime.cpp` (6/102), `tests/test_motors.cpp`, `tests/test_protocols.cpp` y `tests/test_platform.cpp`. Velocidad media en ventana de 200 ms tras 3 s (referencia 500 rpm; paso a paso 60; SRM 90):
 
-| Variante | Velocidad observada (rpm) | Banda aceptada |
-|---|---:|---|
-| dc/pmdc | 499,98 | ±3 % |
-| dc/separately_excited | 499,98 | ±3 % |
-| dc/shunt | 499,99 | ±3 % |
-| dc/series | 499,94 | ±3 % |
-| bldc/trapezoidal | 474,11 | ±10 % |
-| pmsm/spm | 500,00 | ±5 % |
-| pmsm/ipm | 500,00 | ±5 % |
-| induction/squirrel_cage | 430,06 | ±20 % |
-| induction/wound_rotor | 430,06 | ±20 % |
-| synchronous/salient | 589,94 | ±25 % |
-| synchronous/cylindrical | 598,74 | ±25 % |
-| stepper/hybrid | 64,73 | ±15 % |
-| stepper/permanent_magnet | 64,73 | ±15 % |
-| stepper/variable_reluctance | 60,41 | ±15 % |
-| srm/analytic_map | 112,20 | ±25 % |
-| srm/tabulated_map | 95,56 | ±25 % |
+| Variante | Velocidad media (rpm) | Error |
+|---|---:|---:|
+| dc/pmdc, separately_excited, shunt, series | 500,00 | <0,0001 % |
+| bldc/trapezoidal | 499,98 | 0,004 % |
+| pmsm/spm, ipm | 500,00 | 0 % |
+| induction/squirrel_cage, wound_rotor | 503,54 | 0,71 % |
+| synchronous/salient, cylindrical | 500,21 | 0,043 % |
+| stepper/hybrid, permanent_magnet | 60,00 | <0,0001 % |
+| stepper/variable_reluctance | 60,00 | <0,0001 % |
+| srm/analytic_map / tabulated_map | 91,55 / 92,63 | 1,72 % / 2,92 % |
+| paso a paso 2 fases (banco dedicado) | 57,98 | 3,36 % |
 
-Además: posición DC a 2 rad con error ≤0,05 rad; pérdida de fase en inducción enclava en ≤0,4 s; parada de grupo multieje ante falla; determinismo 1e-9; protección B15 prioritaria.
+Además: posición de 1,0 rad en paso a paso de 2 fases con error ≤0,05 rad y resolución relativa de 0,01 rad; posición de 2 rad en DC/PMSM con error ≤0,05 rad; carga de 0,03 N·m en inducción/síncrona, 0,005 N·m en SRM y 0,01 N·m en paso a paso de 2 fases; inversión de inducción y síncrona; pérdida de fase en inducción enclava en ≤0,4 s; StepLoss confirmado por guarda; parada de grupo multieje ante falla; determinismo 1e-9; protección B15 prioritaria.
 
-## 6. Limitaciones virtuales demostradas
+## 6. Correcciones y límites
 
-- Paso a paso de 2 fases: el modelo B7 usa desplazamiento 2π/N (180°). La corrección a 90° y el lazo cerrado no logran seguimiento angular estable en el banco virtual; se conserva paso completo y se declara **brecha virtual** de B33.
-- Regulación de velocidad de inducción, síncrona y SRM con envolventes de ±20–25 %, no precisión de 5 %; se declaran brechas de precisión.
-- BLDC usa amplitud de modulación, no lazo de corriente de fase.
-- Inducción/síncrona en V/f; no se implementa FOC indirecto completo.
-- Sin datos de fabricante, identificación experimental, límites térmicos reales ni validación física.
+Correcciones demostradas: desplazamiento en cuadratura del paso a paso de 2 fases y microstepping cerrado sobre el ángulo medido; signo del par de inducción y ajuste PI de frecuencia; modelo síncrono en el marco del rotor con FOC; amortiguamiento y filtrado del lazo SRM; siembra del perfil de posición desde la posición medida.
+
+Límites: BLDC sigue usando amplitud de modulación sin lazo de corriente de fase (mejora no bloqueante); no hay datos de fabricante, identificación experimental, límites térmicos reales ni validación física. Las envolventes de 20–25 % quedaron sustituidas por la banda de precisión de 5 % en los regímenes evaluados.
 
 ## 7. Calidad y reutilización
 
 - Reutilizado: B6 `PhysicalModel`/`SimulationEngine`, B7 modelos, B8 drives/puentes/inversores, B14 PI/perfil/envolvente, B15 supervisor, B16 estados/arbitraje, B18 EventLog/AlarmManager.
 - Nuevo: `control/` (types, modulation, position_profile, current_loop, controller), `protection/family_guard.hpp`, `integration/family_bench.hpp`, `integration/multi_axis.hpp`, `api/family_runtime.hpp`.
 - Sin duplicación de árbitro, supervisor, almacén de alarmas ni mapas de registros.
-- B17 integra los parámetros familiares con autorización, aplicación verificada, auditoría y recuperación PostgreSQL. B18 persiste eventos y alarmas de familia. Riesgos pendientes: microstepping de 2 fases y precisión de inducción/síncrona/SRM.
+- B17 integra los parámetros familiares con autorización, aplicación verificada, auditoría y recuperación PostgreSQL. B18 persiste eventos y alarmas de familia. Riesgos pendientes: límites físicos/normativos y mejora opcional del lazo de corriente BLDC.

@@ -89,6 +89,11 @@ struct FamilyFeedback {
     double power_temperature_c = 0.0;
     bool power_temperature_valid = false;
 
+    // Position-controlled steppers report the deviation from the commanded
+    // position. It is invalid for families/modes where it has no meaning.
+    bool following_error_valid = false;
+    double following_error_rad = 0.0;
+
     [[nodiscard]] double current_magnitude_a() const noexcept {
         if (dq_valid) {
             return std::sqrt(d_current_a * d_current_a +

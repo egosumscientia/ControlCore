@@ -63,14 +63,20 @@ double reference_speed(const std::string& family) {
     return 500.0;
 }
 
-double tolerance_fraction(const std::string& family) {
-    if (family == "dc") return 0.03;
-    if (family == "bldc") return 0.10;
-    if (family == "pmsm") return 0.05;
-    if (family == "induction") return 0.20;
-    if (family == "synchronous") return 0.25;
-    if (family == "stepper") return 0.15;
-    return 0.25;
+double tolerance_fraction(const std::string&) { return 0.05; }
+
+// Speed acceptance is evaluated as the mean over a 200 ms window. The
+// instantaneous measurement of a switched machine (BLDC, stepper, SRM)
+// contains the physical commutation ripple; the regulator controls the mean,
+// as a filtered industrial speed measurement does.
+double mean_speed(controlcore::api::FamilyRuntime& runtime,
+                  int milliseconds = 200) {
+    double sum = 0.0;
+    for (int i = 0; i < milliseconds; ++i) {
+        runtime.advance_ms(1);
+        sum += std::stod(runtime.snapshot().at("speed_rpm"));
+    }
+    return sum / static_cast<double>(milliseconds);
 }
 
 std::map<std::string, std::string> run_variant(
@@ -79,8 +85,11 @@ std::map<std::string, std::string> run_variant(
     runtime.select(family, variant);
     (void)runtime.command("enable", 0.0);
     (void)runtime.command("start", reference_speed(family));
-    runtime.advance_ms(1500);
-    return runtime.snapshot();
+    runtime.advance_ms(3000);
+    std::map<std::string, std::string> snapshot = runtime.snapshot();
+    snapshot["measured_mean_speed"] =
+        std::to_string(mean_speed(runtime));
+    return snapshot;
 }
 
 }  // namespace
@@ -110,8 +119,8 @@ TEST(all_sixteen_variants_run_within_family_acceptance_bands) {
             const double expected = reference_speed(family);
             const double tolerance =
                 std::abs(expected) * tolerance_fraction(family);
-            CHECK_NEAR(std::stod(snapshot.at("speed_rpm")), expected,
-                       tolerance);
+            CHECK_NEAR(std::stod(snapshot.at("measured_mean_speed")),
+                       expected, tolerance);
         } catch (const std::exception& error) {
             std::cerr << "EXCEPTION " << family << "/" << variant << ": "
                       << error.what() << "\n";

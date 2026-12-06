@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -185,22 +186,65 @@ struct ProfinetDcpMessage {
     }
 };
 
+enum class ProfinetDiagnosisSeverity : std::uint8_t { Maintenance, Fault };
+
+[[nodiscard]] inline const char* profinet_severity_name(
+    ProfinetDiagnosisSeverity value) noexcept {
+    return value == ProfinetDiagnosisSeverity::Fault ? "fault" : "maintenance";
+}
+
+struct ProfinetDiagnosis {
+    std::uint16_t channel = 0;
+    std::uint16_t error_type = 0x0001;  // manufacturer-specific
+    ProfinetDiagnosisSeverity severity = ProfinetDiagnosisSeverity::Fault;
+    std::string text;
+};
+
+enum class ProfinetAlarmType : std::uint8_t {
+    Diagnosis,
+    Process,
+    Pull,
+    Plug
+};
+
+struct ProfinetAlarm {
+    ProfinetAlarmType type = ProfinetAlarmType::Diagnosis;
+    std::uint16_t sequence = 0;
+    std::uint16_t channel = 0;
+    ProfinetDiagnosis diagnosis;
+};
+
 struct ProfinetDeviceConfig {
     std::uint16_t frame_id = kProfinetRtFrameIdBase;
     std::size_t input_size = 8;   // bytes produced by the device
     std::size_t output_size = 8;  // bytes consumed from the controller
     std::int64_t watchdog_ns = 100'000'000;
     std::vector<std::uint8_t> safe_output;
+    std::string station_name = "device";
+    Ipv4Address ip = Ipv4Address::parse("192.168.0.10");
+    Ipv4Address netmask = Ipv4Address::parse("255.255.255.0");
+    Ipv4Address gateway = Ipv4Address::parse("192.168.0.1");
+    MacAddress station_mac = MacAddress::parse("02:00:00:00:00:10");
+    MacAddress controller_mac = MacAddress::parse("02:00:00:00:00:01");
 
     void validate() const {
         if (input_size == 0 || output_size == 0) {
             throw std::invalid_argument("invalid PROFINET IO size");
+        }
+        if (input_size > 1440 || output_size > 1440) {
+            throw std::invalid_argument("PROFINET IO data exceeds frame");
         }
         if (watchdog_ns <= 0) {
             throw std::invalid_argument("invalid PROFINET watchdog");
         }
         if (!safe_output.empty() && safe_output.size() != output_size) {
             throw std::invalid_argument("PROFINET safe output size mismatch");
+        }
+        if (station_name.empty() || station_name.size() > 240) {
+            throw std::invalid_argument("invalid PROFINET station name");
+        }
+        if (ip.octets[0] == 0) {
+            throw std::invalid_argument("invalid PROFINET IP address");
         }
     }
 };
@@ -224,10 +268,83 @@ public:
         ProfinetRtFrame frame;
         frame.frame_id = config_.frame_id;
         frame.cycle_counter = static_cast<std::uint16_t>(cycle_++);
-        frame.data_status = 0x35;
+        // 0x35 = primary / valid / run. Bit 0x80 is used as the virtual
+        // problem indicator while the device has an active diagnosis; it is
+        // a virtual-lab convention, not a conformance claim.
+        frame.data_status =
+            static_cast<std::uint8_t>(diagnosis_.empty() ? 0x35 : 0x35 | 0x80);
         frame.io_data = input_image_;
         last_produce_ns_ = now_ns;
         return frame;
+    }
+
+    // DCP responder: Identify (0x05) returns the commissioned identity,
+    // Set (0x04) applies a new station name and/or IP parameters, and Hello
+    // (0x06) answers with Identify. Requests with an unexpected XID are
+    // ignored rather than answered with stale identities.
+    [[nodiscard]] std::optional<ProfinetDcpMessage> handle_dcp(
+        const ProfinetDcpMessage& request, std::uint32_t expected_xid) {
+        if (request.frame_id != kProfinetDcpFrameId ||
+            request.service_type != 0x00) {
+            return std::nullopt;
+        }
+        if (expected_xid != 0 && request.xid != expected_xid) {
+            return std::nullopt;
+        }
+        if (request.service_id == 0x04) {
+            if (!request.station_name.empty()) {
+                if (request.station_name.size() > 240) return std::nullopt;
+                config_.station_name = request.station_name;
+            }
+            if (request.ip.octets[0] != 0) {
+                config_.ip = request.ip;
+                config_.netmask = request.netmask;
+                config_.gateway = request.gateway;
+            }
+            ++set_requests_;
+        } else if (request.service_id != 0x05 &&
+                   request.service_id != 0x06) {
+            return std::nullopt;
+        }
+        ProfinetDcpMessage response;
+        response.service_id = 0x05;
+        response.service_type = 0x01;
+        response.xid = request.xid;
+        response.station_name = config_.station_name;
+        response.ip = config_.ip;
+        response.netmask = config_.netmask;
+        response.gateway = config_.gateway;
+        return response;
+    }
+
+    void raise_diagnosis(ProfinetDiagnosis diagnosis) {
+        diagnosis_.push_back(diagnosis);
+        ProfinetAlarm alarm;
+        alarm.type = ProfinetAlarmType::Diagnosis;
+        alarm.sequence = alarm_sequence_++;
+        alarm.channel = diagnosis.channel;
+        alarm.diagnosis = diagnosis;
+        alarms_.push_back(alarm);
+    }
+
+    void clear_diagnosis() { diagnosis_.clear(); }
+
+    [[nodiscard]] const std::vector<ProfinetDiagnosis>& diagnosis() const noexcept {
+        return diagnosis_;
+    }
+    [[nodiscard]] std::vector<ProfinetAlarm> take_alarms() {
+        std::vector<ProfinetAlarm> result;
+        result.swap(alarms_);
+        return result;
+    }
+    [[nodiscard]] std::uint64_t set_requests() const noexcept {
+        return set_requests_;
+    }
+    [[nodiscard]] const std::string& station_name() const noexcept {
+        return config_.station_name;
+    }
+    [[nodiscard]] const Ipv4Address& ip_address() const noexcept {
+        return config_.ip;
     }
 
     bool consume(const ProfinetRtFrame& frame, std::int64_t now_ns) {
@@ -298,6 +415,10 @@ private:
     std::int64_t last_consume_ns_ = 0;
     bool data_valid_ = false;
     std::uint64_t lost_cycles_ = 0;
+    std::vector<ProfinetDiagnosis> diagnosis_;
+    std::vector<ProfinetAlarm> alarms_;
+    std::uint16_t alarm_sequence_ = 0;
+    std::uint64_t set_requests_ = 0;
 };
 
 // PROFINET IO controller (RT_CLASS_1 virtual subset). It produces cyclic
@@ -308,6 +429,8 @@ struct ProfinetControllerConfig {
     std::size_t output_size = 8;
     std::size_t input_size = 8;
     std::int64_t watchdog_ns = 100'000'000;
+    MacAddress controller_mac = MacAddress::parse("02:00:00:00:00:01");
+    MacAddress device_mac = MacAddress::parse("02:00:00:00:00:10");
 };
 
 class ProfinetIoController {
@@ -358,11 +481,16 @@ public:
     [[nodiscard]] const ProfinetControllerConfig& config() const noexcept {
         return config_;
     }
+    void consume_alarm(const ProfinetAlarm& alarm) { alarms_.push_back(alarm); }
+    [[nodiscard]] const std::vector<ProfinetAlarm>& alarms() const noexcept {
+        return alarms_;
+    }
 
 private:
     ProfinetControllerConfig config_;
     std::vector<std::uint8_t> output_image_;
     std::vector<std::uint8_t> input_image_;
+    std::vector<ProfinetAlarm> alarms_;
     std::uint16_t cycle_ = 0;
     bool data_valid_ = false;
     std::int64_t last_produce_ns_ = 0;
@@ -385,6 +513,9 @@ public:
         const bool received = controller_.consume(input, now_ns);
         controller_.tick(now_ns);
         device_.tick(now_ns);
+        for (const ProfinetAlarm& alarm : device_.take_alarms()) {
+            controller_.consume_alarm(alarm);
+        }
         return consumed && received;
     }
 
@@ -394,9 +525,109 @@ public:
         return device_.dcp_identify(station_name, ip, netmask, gateway);
     }
 
+    // Commissioning exchange: Set applies name/IP, Identify reads them back.
+    [[nodiscard]] std::optional<ProfinetDcpMessage> dcp(
+        const ProfinetDcpMessage& request, std::uint32_t expected_xid = 0) {
+        return device_.handle_dcp(request, expected_xid);
+    }
+
 private:
     ProfinetIoController& controller_;
     ProfinetIoDevice& device_;
+};
+
+// RT/IRT timing model. Execution of the schedule is real (it is evaluated
+// against the virtual monotonic clock) but it is temporal emulation: it does
+// not claim wire-level determinism, hardware timestamping or an IRT-capable
+// controller. RT_CLASS_1 uses an isochronous cycle; RT_CLASS_3_IRT reserves a
+// band inside that cycle.
+enum class ProfinetRtClass : std::uint8_t { RtClass1, RtClass3Irt };
+
+struct ProfinetCycleTiming {
+    std::int64_t send_clock_ns = 1'000'000;  // 1 ms
+    std::uint16_t reduction_ratio = 1;
+    std::int64_t irt_band_ns = 0;  // 0 for RT_CLASS_1
+    ProfinetRtClass rt_class = ProfinetRtClass::RtClass1;
+    std::int64_t watchdog_factor = 3;
+
+    void validate() const {
+        if (send_clock_ns <= 0 || reduction_ratio == 0 ||
+            watchdog_factor <= 0) {
+            throw std::invalid_argument("invalid PROFINET cycle timing");
+        }
+        if (rt_class == ProfinetRtClass::RtClass3Irt &&
+            (irt_band_ns <= 0 || irt_band_ns >= cycle_ns())) {
+            throw std::invalid_argument("invalid PROFINET IRT band");
+        }
+        if (rt_class == ProfinetRtClass::RtClass1 && irt_band_ns != 0) {
+            throw std::invalid_argument(
+                "RT_CLASS_1 does not reserve an IRT band");
+        }
+    }
+
+    [[nodiscard]] std::int64_t cycle_ns() const noexcept {
+        return send_clock_ns * static_cast<std::int64_t>(reduction_ratio);
+    }
+    [[nodiscard]] std::int64_t watchdog_ns() const noexcept {
+        return cycle_ns() * watchdog_factor;
+    }
+};
+
+class ProfinetCycleScheduler {
+public:
+    explicit ProfinetCycleScheduler(ProfinetCycleTiming timing)
+        : timing_(timing) {
+        timing_.validate();
+    }
+
+    [[nodiscard]] std::int64_t cycle_index(std::int64_t now_ns) const noexcept {
+        return now_ns / timing_.cycle_ns();
+    }
+    [[nodiscard]] bool at_boundary(std::int64_t now_ns) const noexcept {
+        return now_ns % timing_.cycle_ns() == 0;
+    }
+    [[nodiscard]] std::int64_t phase_ns(std::int64_t now_ns) const noexcept {
+        const std::int64_t remainder = now_ns % timing_.cycle_ns();
+        return remainder < 0 ? remainder + timing_.cycle_ns() : remainder;
+    }
+    [[nodiscard]] std::int64_t jitter_ns(std::int64_t now_ns) const noexcept {
+        return phase_ns(now_ns);
+    }
+    [[nodiscard]] bool in_irt_band(std::int64_t now_ns) const noexcept {
+        return timing_.rt_class == ProfinetRtClass::RtClass3Irt &&
+               phase_ns(now_ns) < timing_.irt_band_ns;
+    }
+    // Records a missed send instant. It reports the number of whole cycles
+    // skipped without synthesising a frame, so the caller can apply its
+    // watchdog/safe-output policy.
+    std::uint64_t observe(std::int64_t now_ns) {
+        if (!started_) {
+            started_ = true;
+            last_cycle_ = cycle_index(now_ns);
+            return 0;
+        }
+        const std::int64_t current = cycle_index(now_ns);
+        std::uint64_t missed = 0;
+        if (current > last_cycle_ + 1) {
+            missed = static_cast<std::uint64_t>(current - last_cycle_ - 1);
+            missed_cycles_ += missed;
+        }
+        if (current > last_cycle_) last_cycle_ = current;
+        return missed;
+    }
+
+    [[nodiscard]] const ProfinetCycleTiming& timing() const noexcept {
+        return timing_;
+    }
+    [[nodiscard]] std::uint64_t missed_cycles() const noexcept {
+        return missed_cycles_;
+    }
+
+private:
+    ProfinetCycleTiming timing_;
+    std::int64_t last_cycle_ = 0;
+    bool started_ = false;
+    std::uint64_t missed_cycles_ = 0;
 };
 
 }  // namespace controlcore::communication

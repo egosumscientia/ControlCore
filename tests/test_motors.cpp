@@ -251,6 +251,62 @@ TEST(pmsm_saliency_and_reluctance_torque) {
     CHECK_NEAR(spm_out[4], 0.15, 1e-12);
 }
 
+TEST(induction_positive_sequence_produces_positive_rotation_and_power) {
+    InductionParameters p;
+    p.rotor = InductionRotor::SquirrelCage;
+    p.stator_resistance = 0.5;
+    p.rotor_resistance = 0.4;
+    p.stator_inductance = 0.08;
+    p.rotor_inductance = 0.08;
+    p.magnetizing_inductance = 0.075;
+    p.pole_pairs = 2;
+    p.mechanical = mechanical(0.001, 1.0e-4, 0.0, 0.0);
+    p.thermal = three_node_thermal();
+    auto model = std::make_shared<InductionMotorModel>(p);
+    sim::SimulationEngine engine({0, sim::kDefaultStepNs, 21}, model);
+    engine.inputs()[5] = kTwoPi * 10.0;
+    engine.add_periodic_task("stator_voltage", sim::kDefaultStepNs, 0, 0,
+        [](sim::SimulationEngine& e) {
+            const double theta = e.state()[6];
+            e.inputs()[0] = 10.0 * std::cos(theta);
+            e.inputs()[1] = 10.0 * std::cos(theta - kTwoPi / 3.0);
+            e.inputs()[2] = 10.0 * std::cos(theta + kTwoPi / 3.0);
+        });
+    engine.start();
+    engine.advance(200'000'000);
+    const auto out = outputs_of(*model, engine.state(), engine.inputs());
+    CHECK(engine.state()[4] > 0.0);  // positive sequence -> positive rotation
+    CHECK(out[6] > 0.0);             // electromagnetic torque
+    CHECK(out[9] > 0.0);             // mechanical power
+    CHECK(out[8] > 0.0);             // electrical power
+}
+
+TEST(stepper_two_phase_quadrature_current_produces_torque) {
+    StepperParameters p;
+    p.variant = StepperVariant::Hybrid;
+    p.phase_count = 2;
+    p.rotor_teeth = 50;
+    p.phase_resistance = 1.0;
+    p.inductance_base = 0.01;
+    p.inductance_amplitude = 0.002;
+    p.magnet_flux = 0.004;
+    p.detent_torque = 0.005;
+    p.mechanical = mechanical(2.0e-5, 1.0e-4, 0.0, 0.0);
+    p.thermal = ThermalParameters::two_node(10.0, 3.0, 1.0, 0.5);
+    StepperMotorModel model(p);
+    sim::State state = initial_state(model);
+    sim::Inputs inputs(p.phase_count + 1, 0.0);
+    const double mechanical_angle = 0.3;
+    const double electrical = p.rotor_teeth * mechanical_angle;
+    const double command = electrical + kPi / 2.0;
+    const double amplitude = 0.5;
+    state[p.phase_count + 1] = mechanical_angle;
+    state[0] = amplitude * std::cos(command);
+    state[1] = amplitude * std::cos(command - kPi / 2.0);
+    const auto out = outputs_of(model, state, inputs);
+    CHECK(out[p.phase_count + 2] > 0.0);
+}
+
 TEST(induction_cage_and_dynamic_response) {
     InductionParameters p;
     p.rotor = InductionRotor::SquirrelCage;

@@ -4,9 +4,9 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Plan maestro de desarrollo
-**Versión:** 0.24
-**Estado:** Aprobado — B2–B5 cerrados; B6–B21 reabiertos en alcance multifamilia; B33–B38 reordenados a la fase virtual integral; B22–B32 suspendidos
-**Fase:** Fase III-B — cierre virtual integral en curso (DEC-B21-002); integración física B22–B32 suspendida; B33–B38 con alcance virtual reordenado
+**Versión:** 0.25
+**Estado:** Aprobado — B2–B5 cerrados; B6–B21, B33–B38 virtuales completados; Fase III-B cerrada en alcance virtual; B22–B32 suspendidos
+**Fase:** Fase III-B — cerrada en alcance virtual (DEC-B21-002); integración física B22–B32 suspendida
 **Fecha de aprobación:** 2026-12-06
 **Fecha de actualización:** 2026-12-06
 **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic
@@ -141,12 +141,12 @@ B29 puede iniciarse en paralelo con B28 cuando B2 y B5 estén suficientemente de
 
 | Bloque | Objetivo | Dependencias | Entregable | Criterio de cierre | Estado |
 |---|---|---|---|---|---|
-| B33 | Integración de paso a paso. | B14–B20; B32 | Control, integración y validación de paso a paso sobre modelos B7. | Familia integrada y validada con los criterios del producto. | **Alcance virtual reordenado a Fase III-B (DEC-B21-002)**; integración física pendiente |
-| B34 | Integración de BLDC. | B14–B20; B32 | Control, integración y validación de BLDC sobre modelos B7. | Familia integrada y validada con los criterios del producto. | **Alcance virtual reordenado a Fase III-B (DEC-B21-002)**; integración física pendiente |
-| B35 | Servomotores. | B14–B20; B32 | Integración de servomotores a partir de PMSM/BLDC de B7, sensores y controladores. | Conjunto de accionamiento integrado y validado. | **Alcance virtual reordenado a Fase III-B (DEC-B21-002)**; integración física pendiente |
-| B36 | Integración de motores AC. | B14–B20; B32 | Control, integración y validación de inducción y síncronos sobre modelos B7. | Familias integradas y validadas con los criterios del producto. | **Alcance virtual reordenado a Fase III-B (DEC-B21-002)**; integración física pendiente |
-| B37 | Control multieje. | B33–B36; B32 | Control coordinado multieje. | Control multieje validado. | **Alcance virtual reordenado a Fase III-B (DEC-B21-002)**; integración física pendiente |
-| B38 | Ampliación de interfaces e integración industrial. | B19–B20; B32 | Interfaces e integraciones adicionales. | Interfaces integradas y validadas. | Suspendido por DEC-B21-002 |
+| B33 | Integración de paso a paso. | B14–B20; B32 | Control, integración y validación de paso a paso sobre modelos B7. | Familia integrada y validada con los criterios del producto. | **Virtual completado (DEC-B21-002)**; integración física pendiente |
+| B34 | Integración de BLDC. | B14–B20; B32 | Control, integración y validación de BLDC sobre modelos B7. | Familia integrada y validada con los criterios del producto. | **Virtual completado (DEC-B21-002)**; integración física pendiente |
+| B35 | Servomotores. | B14–B20; B32 | Integración de servomotores a partir de PMSM/BLDC de B7, sensores y controladores. | Conjunto de accionamiento integrado y validado. | **Virtual completado (DEC-B21-002)**; integración física pendiente |
+| B36 | Integración de motores AC. | B14–B20; B32 | Control, integración y validación de inducción y síncronos sobre modelos B7. | Familias integradas y validadas con los criterios del producto. | **Virtual completado (DEC-B21-002)**; integración física pendiente |
+| B37 | Control multieje. | B33–B36; B32 | Control coordinado multieje. | Control multieje validado. | **Virtual completado (DEC-B21-002)**; integración física pendiente |
+| B38 | Ampliación de interfaces e integración industrial. | B19–B20; B32 | Interfaces e integraciones adicionales. | Interfaces integradas y validadas. | **Virtual completado (DEC-B21-002)**; integración física pendiente |
 
 B33–B36 pueden ejecutarse en paralelo. B37 requiere las familias que coordine. El **alcance virtual** de B33–B38 depende de B14–B20 y se ejecuta antes de B22; B21 es la validación final de todas las capacidades virtuales y no es un prerrequisito de B33–B38. La **integración física** de esos bloques continúa dependiendo de B32 y permanece pendiente.
 
@@ -204,7 +204,7 @@ La resolución de cada grupo se registra como decisión aprobada antes de cerrar
 - **B20 — Completado:** API FastAPI L3 sobre runtime pybind11 B13–B19; interfaz React/TypeScript L4 servida en `/`; autenticación local PBKDF2, token con expiración, bloqueo y roles Operador/Técnico/Administrador; comandos con etapas solicitada/aceptada/ejecutada/verificada; mediciones válidas, obsoletas, inválidas y desconocidas sin valores ficticios; configuración por criticidad y auditoría mediante B17; alarmas y eventos B18; pérdida de comunicación B19 y degradación PostgreSQL visibles; persistencia PostgreSQL 18.7 incremental con append-only; 12 pruebas API, 1 de integración PostgreSQL real aislado y 6 de UI; laboratorio en `http://127.0.0.1:8000/`; especificación en `docs/04-modulos/aplicacion-B20.md`. Sin B21–B38, hardware, validación física, PL/SIL ni aceptación de riesgos.
 - **B21 — Completado:** validación integral virtual B6–B20; Playwright sobre flujos de operador, técnico y administrador; persistencia PostgreSQL de usuarios y sesiones con tokens SHA-256 y revocación; inyección de fallas del banco virtual; determinismo, prioridad de protecciones, confirmación de actuaciones y ausencia de reanudación automática; autonomía del controlador e indisponibilidad/recuperación de PostgreSQL; 190 casos/1953 comprobaciones C++, 42 comprobaciones PostgreSQL B18, 15 pruebas API B20/B21, 1 prueba PostgreSQL API/auth, 6 pruebas UI y 4 Playwright; matriz de 53 requisitos y anomalías corregidas; especificación en `docs/05-validacion/validacion-integral-B21.md`. Sin B22–B38, validación física, PL/SIL ni aceptación de riesgos.
 - **Fase III — Reabierta (DEC-B21-002):** B14–B21 conservan sus evidencias y reabren su alcance multifamilia y de validación integral; la Fase III original no se considera cerrada para el alcance ampliado.
-- **Fase III-B — En curso (DEC-B21-002):** B33–B38 aportan su alcance virtual antes de B22; B22–B32 quedan suspendidos. La fase virtual integral no se declara completa hasta cubrir todas las capacidades previstas.
+- **Fase III-B — Cerrada en alcance virtual (DEC-B21-002):** B33–B38 completaron su alcance virtual; microstepping de 2 fases, precisión de inducción/síncrona/SRM ≤5 %, PROFINET (IO, DCP, GSDML, diagnóstico, watchdog, RT/IRT temporal) y OPC UA (sesiones, seguridad funcional, suscripciones, eventos, métodos) verificados. B22–B32 permanecen suspendidos; validación física pendiente.
 - **B22 — Suspendido:** la propuesta de plataformas y BOM se conserva como referencia no aprobada; sin compras, energización, pruebas físicas ni inicio de B23.
 - **B22 — Suspendido por DEC-B21-002 (propuesta conservada):** selección de plataformas ESP32-S3 y Siemens S7-1200 G2; arquitecturas A (ESP32), B (PLC) y C (PLC + ESP32, recomendada); motor Dunkermotoren GR63x55, encoder 4000 cuentas, VNH5019A-E, fuente 24 V/20 A, chopper, protecciones y cadena de seguridad; BOM A/B/C en `docs/04-modulos/bom-B22/`; resolución documental de P-B35-01 a P-B35-23; tratamiento de RF-019, RF-020, RNF-005 y SR-011; costos estimados A 17,97 M COP, B 29,06 M COP, C 28,17 M COP. **No aprobada; sin compras, energización, pruebas físicas ni inicio de B23.**
 

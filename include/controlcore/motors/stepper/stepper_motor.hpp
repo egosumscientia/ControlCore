@@ -144,8 +144,7 @@ public:
         double copper = 0.0;
 
         for (std::size_t k = 0; k < phases; ++k) {
-            const double offset = kTwoPi * static_cast<double>(k) /
-                                  static_cast<double>(phases);
+            const double offset = phase_offset(k, phases);
             const double angle = theta_e - offset;
             const double inductance =
                 parameters_.inductance_base +
@@ -195,8 +194,7 @@ public:
         double torque = 0.0;
         double electrical_power = 0.0;
         for (std::size_t k = 0; k < phases; ++k) {
-            const double offset = kTwoPi * static_cast<double>(k) /
-                                  static_cast<double>(phases);
+            const double offset = phase_offset(k, phases);
             const double angle = theta_e - offset;
             const double d_inductance =
                 -parameters_.inductance_amplitude * parameters_.rotor_teeth *
@@ -223,6 +221,17 @@ public:
     }
 
 private:
+    // Two-phase PM/hybrid steppers have orthogonal windings (90 electrical
+    // degrees); three or more phases are spatially distributed over a full
+    // electrical period. The B7 model uses the actual winding displacement so
+    // a quadrature current vector can produce torque in a two-phase machine.
+    [[nodiscard]] static double phase_offset(std::size_t phase,
+                                             std::size_t phases) {
+        const double span = phases == 2 ? kPi : kTwoPi;
+        return span * static_cast<double>(phase) /
+               static_cast<double>(phases);
+    }
+
     [[nodiscard]] std::size_t thermal_index() const {
         return static_cast<std::size_t>(parameters_.phase_count) + 2;
     }

@@ -127,10 +127,15 @@ public:
         const double psif = state[2];
         const double omega = state[3];
         const double theta = state[4];
-        const double theta_s = state[5];
         const double omega_s = inputs[4];
+        // The field winding and the magnetic saliency are fixed to the rotor.
+        // The stator equations must therefore be evaluated in the rotor
+        // reference frame; using an arbitrary "stator angle" here makes the
+        // field appear stationary and destroys synchronous operation.
+        const double theta_r =
+            static_cast<double>(parameters_.pole_pairs) * theta;
 
-        const Dq voltage = abc_to_dq(inputs[0], inputs[1], inputs[2], theta_s);
+        const Dq voltage = abc_to_dq(inputs[0], inputs[1], inputs[2], theta_r);
         const double determinant =
             parameters_.d_inductance * parameters_.field_inductance -
             1.5 * parameters_.magnetizing_inductance *
@@ -200,8 +205,12 @@ public:
         outputs[3] = omega;
         outputs[4] = omega * kRadPerSecondToRpm;
         outputs[5] = torque;
-        outputs[6] = wrap_angle(state[5] - parameters_.pole_pairs * state[4]);
-        const Dq voltage = abc_to_dq(inputs[0], inputs[1], inputs[2], state[5]);
+        // Load angle between the rotor field (d axis) and the stator flux
+        // vector, evaluated in the rotor frame.
+        outputs[6] = std::atan2(psiq, psid);
+        const double theta_r =
+            static_cast<double>(parameters_.pole_pairs) * state[4];
+        const Dq voltage = abc_to_dq(inputs[0], inputs[1], inputs[2], theta_r);
         outputs[7] = 1.5 * (voltage.d * id + voltage.q * iq) + inputs[3] * ifield;
         outputs[8] = torque * omega;
         outputs[9] = state[6];

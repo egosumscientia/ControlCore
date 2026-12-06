@@ -170,7 +170,7 @@ public:
         derivative[2] = vdr - rr * idr + slip_omega * psiqr;
         derivative[3] = vqr - rr * iqr - slip_omega * psidr;
 
-        const double torque = 1.5 * parameters_.pole_pairs *
+        const double torque = -1.5 * parameters_.pole_pairs *
             (psidr * iqr - psiqr * idr);
         double domega = 0.0;
         double dtheta = 0.0;
@@ -211,7 +211,7 @@ public:
                             parameters_.magnetizing_inductance * psid) / det;
         const double iqr = (parameters_.stator_inductance * psiqr -
                             parameters_.magnetizing_inductance * psiq) / det;
-        const double torque = 1.5 * parameters_.pole_pairs *
+        const double torque = -1.5 * parameters_.pole_pairs *
             (psidr * iqr - psiqr * idr);
         const double omega_s = inputs[5];
         const Dq voltage = abc_to_dq(inputs[0], inputs[1], inputs[2], state[6]);

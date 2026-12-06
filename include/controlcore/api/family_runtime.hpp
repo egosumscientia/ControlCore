@@ -584,6 +584,7 @@ private:
             config.controller.vf_boost = 0.08;
             config.controller.vf_nominal_frequency_hz = 50.0;
             config.controller.slip_gain_rad_s_per_a = 2.0;
+            config.controller.speed_filter_time_s = 0.002;
         } else if (family == "synchronous") {
             motors::SynchronousParameters p;
             p.stator_resistance = 0.5;
@@ -609,6 +610,19 @@ private:
             config.controller.vf_nominal_frequency_hz = 50.0;
             config.controller.field_resistance_ohm = 2.0;
             config.controller.field_current_reference_a = 1.0;
+            config.controller.speed_filter_time_s = 0.001;
+            // Rotor-referenced current control. The d axis carries the field
+            // flux, so the torque current is the q axis.
+            config.controller.current_loop.stator_resistance_ohm = 0.5;
+            config.controller.current_loop.d_inductance_h = p.d_inductance;
+            config.controller.current_loop.q_inductance_h = p.q_inductance;
+            config.controller.current_loop.flux_linkage_wb =
+                p.magnetizing_inductance * 1.0;
+            config.controller.current_loop.maximum_voltage_v = 20.0;
+            config.controller.current_loop.d_axis =
+                motion::PiConfig{4.0, 800.0, 0.002, -20.0, 20.0};
+            config.controller.current_loop.q_axis =
+                motion::PiConfig{4.0, 800.0, 0.002, -20.0, 20.0};
         } else if (family == "stepper") {
             motors::StepperParameters p;
             p.phase_count = 3;
@@ -640,8 +654,16 @@ private:
             config.controller.speed =
                 motion::PiConfig{0.02, 0.2, 0.005, -1.0, 1.0};
             config.controller.maximum_current_a = 0.5;
+            // Per-phase current regulation must track the sinusoidal
+            // microstep vector at the electrical frequency (50 Hz at 60 rpm
+            // with 50 rotor teeth). The loop is sampled at 20 kHz and has
+            // enough bandwidth for that reference.
             config.controller.stepper_current =
-                motion::PiConfig{0.1, 20.0, 0.002, -1.0, 1.0};
+                motion::PiConfig{1.0, 400.0, 0.0002, -1.0, 1.0};
+            config.controller.speed_filter_time_s = 0.005;
+            config.control_period_ns = 50'000;
+            config.guard.check_following_error = true;
+            config.guard.maximum_following_error_rad = 0.50;
         } else {
             motors::SrmParameters p;
             p.phase_count = 3;
@@ -681,8 +703,13 @@ private:
             config.controller.family = control::MotorFamily::Srm;
             config.controller.phase_count = 3;
             config.controller.rotor_teeth = 6;
+            // Damping of the speed loop against the SRM inertia: with the
+            // former kp the closed loop had zeta ~= 0.16 and a multi-second
+            // limit cycle. kp = 0.15 gives a damped response without
+            // reducing current or torque limits.
             config.controller.speed =
-                motion::PiConfig{0.04, 0.3, 0.005, -1.0, 1.0};
+                motion::PiConfig{0.3, 0.3, 0.005, -1.0, 1.0};
+            config.controller.speed_filter_time_s = 0.003;
             config.controller.maximum_current_a = 0.7;
             config.controller.srm_turn_on_rad = motors::kPi;
             config.controller.srm_turn_off_rad = 1.95 * motors::kPi;
