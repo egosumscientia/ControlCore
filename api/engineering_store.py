@@ -9,6 +9,7 @@ chain. A record's approved revision is never overwritten.
 from __future__ import annotations
 
 import json
+import threading
 from contextlib import contextmanager, nullcontext
 from typing import Any
 
@@ -264,6 +265,10 @@ class InMemoryEngineeringStore:
         return list(reversed(rows[-max(1, min(limit, 1000)):]))
 
     @synchronized
+    def audit_count(self) -> int:
+        return len(self.audit)
+
+    @synchronized
     def verify_audit(self) -> bool:
         previous = ""
         for row in self.audit:
@@ -303,6 +308,7 @@ class PostgresEngineeringStore:
         self.uri = uri or ""
         self.last_error = ""
         self._initialized = False
+        self._local = threading.local()
 
     def _connect(self):
         if psycopg is None:
@@ -345,13 +351,33 @@ class PostgresEngineeringStore:
         return self._insert(record_type, payload, actor, "save", expected=expected_revision)
 
     @contextmanager
+    def _connection(self, connection=None):
+        if connection is not None:
+            yield connection
+            return
+        bound = getattr(self._local, "connection", None)
+        if bound is not None:
+            yield bound
+            return
+        with self._connect() as owned:
+            yield owned
+
+    @contextmanager
     def transaction(self):
+        bound = getattr(self._local, "connection", None)
+        if bound is not None:
+            yield bound
+            return
         with self._connect() as connection:
             connection.isolation_level = psycopg.IsolationLevel.READ_COMMITTED
             # Acquire before any engineering or spatial head locks. The global
             # tail and its successor must be read and inserted under one lock.
             connection.execute("LOCK TABLE engineering_audit IN SHARE ROW EXCLUSIVE MODE")
-            yield connection
+            self._local.connection = connection
+            try:
+                yield connection
+            finally:
+                self._local.connection = None
 
     def branch(self, record_type: str, record_id: str, document: dict[str, Any], actor: str, *, connection=None) -> dict[str, Any]:
         return self._advance(record_type, record_id, document, actor, "branch", connection)
@@ -436,7 +462,7 @@ class PostgresEngineeringStore:
         }
 
     def get(self, record_type: str, record_id: str, *, connection=None) -> dict[str, Any] | None:
-        with self._connect() if connection is None else nullcontext(connection) as connection:
+        with self._connection(connection) as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
                     """SELECT record_type, record_id, revision, previous_revision, status, digest, content_hash, payload, created_at, actor, operation
@@ -447,7 +473,7 @@ class PostgresEngineeringStore:
         return self._row(row) if row else None
 
     def get_revision(self, record_type: str, record_id: str, revision: int, *, connection=None) -> dict[str, Any] | None:
-        with self._connect() if connection is None else nullcontext(connection) as connection:
+        with self._connection(connection) as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
                     """SELECT record_type, record_id, revision, previous_revision, status, digest, content_hash, payload, created_at, actor, operation
@@ -458,7 +484,7 @@ class PostgresEngineeringStore:
         return self._row(row) if row else None
 
     def list(self, record_type: str, *, status: str | None = None) -> list[dict[str, Any]]:
-        with self._connect() as connection:
+        with self._connection() as connection:
             with connection.cursor() as cursor:
                 if status is None:
                     cursor.execute(
@@ -475,7 +501,7 @@ class PostgresEngineeringStore:
                 return [self._row(row) for row in cursor.fetchall()]
 
     def revisions(self, record_type: str, record_id: str, limit: int = 50) -> list[dict[str, Any]]:
-        with self._connect() as connection:
+        with self._connection() as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
                     """SELECT revision, digest, content_hash, status, actor, operation, created_at
@@ -488,7 +514,7 @@ class PostgresEngineeringStore:
                 ]
 
     def audit_entries(self, record_id: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
-        with self._connect() as connection:
+        with self._connection() as connection:
             with connection.cursor() as cursor:
                 if record_id is None:
                     cursor.execute("SELECT record_type, record_id, revision, actor, operation, result, digest, previous_entry_hash, entry_hash, occurred_at, detail FROM engineering_audit ORDER BY id DESC LIMIT %s", (limit,))
@@ -500,17 +526,39 @@ class PostgresEngineeringStore:
                 ]
 
     def verify_audit(self) -> bool:
-        rows = list(reversed(self.audit_entries(limit=1000)))
-        previous = ""
-        for row in rows:
-            body = {key: row[key] for key in ("record_type", "record_id", "revision", "actor", "operation", "result", "digest", "detail", "previous_entry_hash")}
-            if row["previous_entry_hash"] != previous or row["entry_hash"] != sha256_hex(canonical_json(body)):
-                return False
-            previous = row["entry_hash"]
-        return True
+        with self._connection() as connection:
+            connection.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
+            with connection.cursor(name="engineering_audit_verify") as cursor:
+                cursor.execute(
+                    "SELECT record_type, record_id, revision, actor, operation, "
+                    "result, digest, previous_entry_hash, entry_hash, detail "
+                    "FROM engineering_audit ORDER BY id ASC"
+                )
+                previous = ""
+                while True:
+                    rows = cursor.fetchmany(500)
+                    if not rows:
+                        break
+                    for row in rows:
+                        body = {
+                            "record_type": row[0], "record_id": row[1],
+                            "revision": row[2], "actor": row[3],
+                            "operation": row[4], "result": row[5],
+                            "digest": row[6], "detail": row[9],
+                            "previous_entry_hash": row[7],
+                        }
+                        if row[7] != previous or row[8] != sha256_hex(canonical_json(body)):
+                            return False
+                        previous = row[8]
+                return True
+
+    def audit_count(self) -> int:
+        with self._connection() as connection:
+            row = connection.execute("SELECT count(*) FROM engineering_audit").fetchone()
+            return int(row[0])
 
     def add_document(self, project_id: str, document: dict[str, Any], content: bytes | None = None) -> None:
-        with self._connect() as connection:
+        with self._connection() as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
                     """INSERT INTO engineering_document (project_id, document_id, revision, sha256, bytes, media_type, name, content)
@@ -519,10 +567,9 @@ class PostgresEngineeringStore:
                                   name=EXCLUDED.name, content=COALESCE(EXCLUDED.content, engineering_document.content)""",
                     (project_id, document["document_id"], int(document.get("revision", 1)), document["sha256"], int(document["bytes"]), document.get("media_type", "application/octet-stream"), document.get("name", ""), content),
                 )
-            connection.commit()
 
     def get_document(self, project_id: str, document_id: str) -> dict[str, Any] | None:
-        with self._connect() as connection:
+        with self._connection() as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
                     """SELECT document_id, revision, sha256, bytes, media_type, name, content
@@ -536,8 +583,21 @@ class PostgresEngineeringStore:
                 "media_type": row[4], "name": row[5], "content": bytes(row[6]) if row[6] is not None else None}
 
     def set_permissions(self, project_id: str, permissions: list[dict[str, Any]], actor: str) -> None:
-        with self._connect() as connection:
+        with self._connection() as connection:
             with connection.cursor() as cursor:
+                # Replace the whole set: omitted subjects are revoked.
+                subjects = [item["subject"] for item in permissions]
+                if subjects:
+                    cursor.execute(
+                        "DELETE FROM engineering_permission WHERE project_id=%s "
+                        "AND NOT (subject = ANY(%s))",
+                        (project_id, subjects),
+                    )
+                else:
+                    cursor.execute(
+                        "DELETE FROM engineering_permission WHERE project_id=%s",
+                        (project_id,),
+                    )
                 for item in permissions:
                     cursor.execute(
                         """INSERT INTO engineering_permission (project_id, subject, capabilities, granted_by)
@@ -545,4 +605,3 @@ class PostgresEngineeringStore:
                         DO UPDATE SET capabilities=EXCLUDED.capabilities, granted_by=EXCLUDED.granted_by, granted_at=now()""",
                         (project_id, item["subject"], _jsonb(item["capabilities"]), actor),
                     )
-            connection.commit()

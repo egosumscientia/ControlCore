@@ -7,7 +7,8 @@ C++ no enlaza PostgreSQL; esta capa es la única autoridad de persistencia.
 from __future__ import annotations
 
 import json
-from contextlib import nullcontext
+import threading
+from contextlib import contextmanager, nullcontext
 from typing import Any
 
 from memory_transaction import synchronized
@@ -162,6 +163,7 @@ class PostgresSpatialStore:
         self.uri = uri or ""
         self.last_error = ""
         self._initialized = False
+        self._local = threading.local()
 
     def _connect(self):
         if psycopg is None:
@@ -169,6 +171,27 @@ class PostgresSpatialStore:
         if not self.uri:
             raise RuntimeError("CONTROLCORE_PG_URI is not configured")
         return psycopg.connect(self.uri, connect_timeout=2)
+
+    @contextmanager
+    def _connection(self, connection=None):
+        if connection is not None:
+            yield connection
+            return
+        bound = getattr(self._local, "connection", None)
+        if bound is not None:
+            yield bound
+            return
+        with self._connect() as owned:
+            yield owned
+
+    @contextmanager
+    def bind_connection(self, connection):
+        previous = getattr(self._local, "connection", None)
+        self._local.connection = connection
+        try:
+            yield
+        finally:
+            self._local.connection = previous
 
     def initialize(self) -> bool:
         try:
@@ -196,28 +219,27 @@ class PostgresSpatialStore:
             return False
 
     def list(self) -> list[dict[str, Any]]:
-        with self._connect() as connection:
+        with self._connection() as connection:
             with connection.cursor() as cursor:
-                cursor.execute("SELECT spatial_id, title, revision, digest, updated_at FROM spatial_document JOIN spatial_head USING (spatial_id) ORDER BY spatial_id")
+                cursor.execute("SELECT d.spatial_id, d.title, h.revision, h.digest, d.updated_at FROM spatial_document d JOIN spatial_head h USING (spatial_id) ORDER BY d.spatial_id")
                 return [{"spatial_id": row[0], "title": row[1], "revision": row[2], "digest": row[3], "updated_at": row[4].isoformat()} for row in cursor.fetchall()]
 
     def get(self, spatial_id: str, *, connection=None) -> dict[str, Any] | None:
-        if connection is not None:
+        with self._connection(connection) as connection:
             connection.execute("SELECT revision FROM spatial_head WHERE spatial_id=%s FOR UPDATE", (spatial_id,))
-        with self._connect() if connection is None else nullcontext(connection) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT revision, digest, payload, catalog, actor, operation, created_at FROM spatial_revision WHERE spatial_id=%s ORDER BY revision DESC LIMIT 1", (spatial_id,))
                 row = cursor.fetchone()
                 return self._record(row) if row else None
 
     def revisions(self, spatial_id: str, limit: int = 50) -> list[dict[str, Any]]:
-        with self._connect() as connection:
+        with self._connection() as connection:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT revision, digest, actor, operation, created_at FROM spatial_revision WHERE spatial_id=%s ORDER BY revision DESC LIMIT %s", (spatial_id, limit))
                 return [{"revision": row[0], "digest": row[1], "actor": row[2], "operation": row[3], "created_at": row[4].isoformat()} for row in cursor.fetchall()]
 
     def get_revision(self, spatial_id: str, revision: int, *, connection=None) -> dict[str, Any] | None:
-        with self._connect() if connection is None else nullcontext(connection) as connection:
+        with self._connection(connection) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT revision, digest, payload, catalog, actor, operation, created_at FROM spatial_revision WHERE spatial_id=%s AND revision=%s", (spatial_id, revision))
                 row = cursor.fetchone()
@@ -248,18 +270,17 @@ class PostgresSpatialStore:
         )
         return {"revision": revision, "digest": digest, "payload": sealed, "catalog": catalog, "actor": actor, "operation": operation}
 
-    def create(self, document: dict[str, Any], catalog: dict[str, Any], actor: str) -> dict[str, Any]:
-        with self._connect() as connection:
+    def create(self, document: dict[str, Any], catalog: dict[str, Any], actor: str, *, connection=None) -> dict[str, Any]:
+        with self._connection(connection) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT 1 FROM spatial_head WHERE spatial_id=%s", (document.get("spatial_id"),))
                 if cursor.fetchone():
                     raise SpatialConflict("documento existente")
                 result = self._insert(cursor, document, catalog, 1, actor, "create")
-            connection.commit()
             return result
 
     def save(self, document: dict[str, Any], catalog: dict[str, Any], expected_revision: int, actor: str, *, connection=None) -> dict[str, Any]:
-        with self._connect() if connection is None else nullcontext(connection) as connection:
+        with self._connection(connection) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT revision FROM spatial_head WHERE spatial_id=%s FOR UPDATE", (document.get("spatial_id"),))
                 row = cursor.fetchone()
@@ -270,19 +291,18 @@ class PostgresSpatialStore:
                 result = self._insert(cursor, document, catalog, expected_revision + 1, actor, "save")
             return result
 
-    def import_revision(self, document: dict[str, Any], catalog: dict[str, Any], actor: str, detail: dict[str, Any]) -> dict[str, Any]:
-        with self._connect() as connection:
+    def import_revision(self, document: dict[str, Any], catalog: dict[str, Any], actor: str, detail: dict[str, Any], *, connection=None) -> dict[str, Any]:
+        with self._connection(connection) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT revision FROM spatial_head WHERE spatial_id=%s FOR UPDATE", (document.get("spatial_id"),))
                 row = cursor.fetchone()
                 revision = (row[0] + 1) if row else 1
                 result = self._insert(cursor, document, catalog, revision, actor, "import")
                 cursor.execute("UPDATE spatial_audit SET detail=%s WHERE id=currval(pg_get_serial_sequence('spatial_audit','id'))", (_jsonb(detail),))
-            connection.commit()
             return result
 
     def audit_entries(self, spatial_id: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
-        with self._connect() as connection:
+        with self._connection() as connection:
             with connection.cursor() as cursor:
                 if spatial_id:
                     cursor.execute("SELECT spatial_id, revision, actor, operation, result, digest, occurred_at, detail FROM spatial_audit WHERE spatial_id=%s ORDER BY id DESC LIMIT %s", (spatial_id, limit))

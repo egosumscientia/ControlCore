@@ -29,6 +29,18 @@ def login(client: TestClient, username: str) -> str:
     return response.json()["token"]
 
 
+def ensure_history_session(store, session_id: str, installation_id: str) -> None:
+    with store._connect() as connection:
+        connection.execute(
+            """INSERT INTO history_session
+               (session_id, installation_id, clock_domain, time_scale, seed,
+                origin, started_ns, started_at)
+               VALUES (%s, %s, 'real', '1', NULL, 'simulado', 0, now())
+               ON CONFLICT (session_id) DO NOTHING""",
+            (session_id, installation_id),
+        )
+
+
 def test_postgres_history_persists_across_service_restart():
     user_directory.reset()
     session_store.clear()
@@ -126,14 +138,15 @@ def test_archive_streaming_concurrency_and_failed_sync(tmp_path, monkeypatch):
     store = PostgresHistoryStore(PG_URI)
     assert store.initialize()
     installation = "archive-efficiency"
+    ensure_history_session(store, "eff", installation)
     with store._connect() as connection:
         connection.execute(
             """INSERT INTO history_sample
                (sample_id, session_id, installation_id, asset_id, magnitude, unit,
-                time_ns, wall_time, sequence, value, sample_status, quality, data_mode,
-                source_kind, source_ref)
+                time_ns, wall_time, sequence, value, value_numeric, sample_status,
+                quality, data_mode, source_kind, source_ref)
                SELECT 'eff-' || n, 'eff', %s, 'asset', 'current_a', 'A', n, now(), n,
-                      '1', 'valid', 'valida', 'simulado', 'test', 'eff'
+                      '1', 1, 'valid', 'valida', 'simulado', 'test', 'eff'
                FROM generate_series(1, 1002) AS n""",
             (installation,),
         )
@@ -200,6 +213,7 @@ def test_archive_streaming_concurrency_and_failed_sync(tmp_path, monkeypatch):
 def test_writer_connection_reuse_and_recovery():
     store = PostgresHistoryStore(PG_URI)
     assert store.initialize()
+    ensure_history_session(store, "eff-writer", "eff-writer")
     gap = {
         "session_id": "eff-writer", "installation_id": "eff-writer", "asset_id": "asset",
         "start_ns": 0, "end_ns": 1, "cause": "test", "quality": "no_valida", "dropped": 1,
@@ -238,15 +252,16 @@ def test_archive_commit_result_uncertain(tmp_path, monkeypatch, persisted, verif
     store = PostgresHistoryStore(PG_URI)
     assert store.initialize()
     installation = f"archive-uncertain-{persisted}-{verify}"
+    ensure_history_session(store, "eff", installation)
     connect = store._connect
     with connect() as connection:
         connection.execute(
             """INSERT INTO history_sample
                (sample_id, session_id, installation_id, asset_id, magnitude, unit,
-                time_ns, wall_time, sequence, value, sample_status, quality, data_mode,
-                source_kind, source_ref)
+                time_ns, wall_time, sequence, value, value_numeric, sample_status,
+                quality, data_mode, source_kind, source_ref)
                VALUES (%s, 'eff', %s, 'asset', 'current_a', 'A', 1, now(), 1,
-                       '1', 'valid', 'valida', 'simulado', 'test', 'eff')""",
+                       '1', 1, 'valid', 'valida', 'simulado', 'test', 'eff')""",
             (installation, installation),
         )
 
@@ -328,6 +343,8 @@ def test_ivc_quantiles_and_power_identity_match_memory_and_postgres():
                 "sequence": 0, "value": value, "sample_status": "valid", "quality": "valida",
                 "data_mode": "simulado", "source_kind": "test", "source_ref": "ivc",
             })
+    for session in ("ivc", "ivc-a", "ivc-b"):
+        ensure_history_session(postgres, session, installation)
     postgres.append_samples(samples)
     memory.append_samples(samples)
     kwargs = {

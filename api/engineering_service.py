@@ -10,7 +10,9 @@ from __future__ import annotations
 import hashlib
 import json
 import time
+from contextlib import nullcontext
 from decimal import Decimal
+from functools import wraps
 from typing import Any
 
 from engineering_contract import (
@@ -96,6 +98,19 @@ def _prepare_study_revision(
     return seal_document(updated)
 
 
+def _transactional(method):
+    @wraps(method)
+    def wrapped(self, *args, **kwargs):
+        atomic = (
+            self.store.transaction()
+            if isinstance(self.store, PostgresEngineeringStore)
+            else nullcontext()
+        )
+        with atomic:
+            return method(self, *args, **kwargs)
+    return wrapped
+
+
 class EngineeringService:
     def __init__(self, runtime_service: Any | None = None) -> None:
         self.runtime = runtime_service
@@ -160,6 +175,7 @@ class EngineeringService:
         prepared = seal_document(prepared)
         return prepared
 
+    @_transactional
     def create_project(self, document: dict[str, Any], *, actor: str, role: str, references: dict[str, Any] | None = None) -> dict[str, Any]:
         self._authorize(role, "project.write")
         prepared = self._prepare_new(document, actor)
@@ -189,6 +205,7 @@ class EngineeringService:
             raise EngineeringError("PROJECT_REFERENCE_MISSING", f"Proyecto '{project_id}' inexistente", status_code=404)
         return record
 
+    @_transactional
     def save_project(
         self, project_id: str, document: dict[str, Any], *, expected_revision: int, actor: str, role: str,
         references: dict[str, Any] | None = None,
@@ -270,6 +287,7 @@ class EngineeringService:
         record = self.store.status("project", project_id, updated, actor, f"status:{target}")
         return self._view(record)
 
+    @_transactional
     def clone_project(self, project_id: str, *, project_id_new: str, code: str, name: str, actor: str, role: str) -> dict[str, Any]:
         head = self._require(project_id)
         self._authorize(role, "project.write", head["payload"], actor)
@@ -308,7 +326,11 @@ class EngineeringService:
 
     def verify_audit(self, *, role: str) -> dict[str, Any]:
         self._authorize(role, "audit.read")
-        return {"valid": self.store.verify_audit(), "entries": len(self.store.audit_entries(limit=1000))}
+        valid = self.store.verify_audit()
+        count = (self.store.audit_count()
+                 if hasattr(self.store, "audit_count")
+                 else len(self.store.audit_entries(limit=1000)))
+        return {"valid": valid, "entries": count}
 
     def export_bundle(self, project_id: str, *, role: str, subject: str = "") -> dict[str, Any]:
         head = self._require(project_id)
@@ -324,6 +346,7 @@ class EngineeringService:
             "revision": head["revision"],
         }
 
+    @_transactional
     def import_bundle(self, data: bytes, *, actor: str, role: str) -> dict[str, Any]:
         self._authorize(role, "project.write")
         project, artifacts = import_project_bundle(data)
@@ -363,6 +386,7 @@ class EngineeringService:
             self.store.create(record_type, payload, actor)
         return self._view(record)
 
+    @_transactional
     def add_document(self, project_id: str, document: dict[str, Any], *, actor: str, role: str) -> dict[str, Any]:
         import base64
         import hashlib
@@ -406,6 +430,7 @@ class EngineeringService:
             "content_base64": __import__("base64").b64encode(content).decode("ascii") if content else None,
         }
 
+    @_transactional
     def set_permissions(self, project_id: str, permissions: list[dict[str, Any]], *, actor: str, role: str) -> dict[str, Any]:
         self._authorize(role, "project.approve")
         head = self._require(project_id)

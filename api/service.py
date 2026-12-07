@@ -14,6 +14,7 @@ import controlcore_core
 from engineering_service import EngineeringService
 from history_acquisition import HistoryAcquisition
 from history_store import InMemoryHistoryStore, PostgresHistoryStore
+from migrations import apply_migrations
 from persistence import PostgresStore
 from portfolio_service import PortfolioService
 from report_contract import ReportValidationError, catalog as report_catalog_contract
@@ -223,6 +224,8 @@ class RuntimeService:
                 self.history_store = InMemoryHistoryStore()
         self.history = HistoryAcquisition(self, self.history_store)
         self.engineering = EngineeringService(self)
+        if self.db_available:
+            apply_migrations(self.store.uri)
         self.portfolio = PortfolioService(self.engineering, self.spatial_store, self)
         self.history_autostart = os.environ.get("CONTROLCORE_HISTORY_AUTOSTART", "1") != "0"
         self.last_sync_error = ""

@@ -27,7 +27,7 @@ class PostgresStore:
             raise RuntimeError("psycopg is not installed")
         if not self.uri:
             raise RuntimeError("CONTROLCORE_PG_URI is not configured")
-        return psycopg.connect(self.uri, autocommit=True, connect_timeout=2)
+        return psycopg.connect(self.uri, connect_timeout=2)
 
     def available(self) -> bool:
         try:

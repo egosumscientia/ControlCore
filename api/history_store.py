@@ -20,6 +20,7 @@ from typing import Any
 
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation
 
 from history_contract import (
     bucket_start,
@@ -135,6 +136,7 @@ CREATE TABLE IF NOT EXISTS history_sample (
     wall_time TIMESTAMPTZ NOT NULL,
     sequence BIGINT NOT NULL,
     value TEXT,
+    value_numeric NUMERIC,
     sample_status TEXT NOT NULL,
     quality TEXT NOT NULL,
     data_mode TEXT NOT NULL,
@@ -240,6 +242,7 @@ CREATE TABLE IF NOT EXISTS report_export (
     manifest JSONB NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE history_sample ADD COLUMN IF NOT EXISTS value_numeric NUMERIC;
 CREATE INDEX IF NOT EXISTS history_sample_scope_time
     ON history_sample (installation_id, asset_id, magnitude, time_ns);
 CREATE INDEX IF NOT EXISTS history_sample_session_time
@@ -939,8 +942,9 @@ class PostgresHistoryStore:
                     INSERT INTO history_sample
                         (sample_id, session_id, installation_id, asset_id, axis_id,
                          magnitude, unit, time_ns, wall_time, sequence, value,
-                         sample_status, quality, data_mode, source_kind, source_ref)
-                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                         value_numeric, sample_status, quality, data_mode,
+                         source_kind, source_ref)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                     ON CONFLICT (sample_id) DO NOTHING
                     """,
                     [
@@ -948,8 +952,11 @@ class PostgresHistoryStore:
                             item["sample_id"], item["session_id"], item["installation_id"],
                             item["asset_id"], item.get("axis_id", ""), item["magnitude"],
                             item["unit"], int(item["time_ns"]), item["wall_time"],
-                            int(item["sequence"]), item.get("value"), item["sample_status"],
-                            item["quality"], item["data_mode"], item["source_kind"],
+                            int(item["sequence"]), item.get("value"),
+                            (None if item.get("value") is None
+                             else Decimal(str(item["value"]))),
+                            item["sample_status"], item["quality"],
+                            item["data_mode"], item["source_kind"],
                             item["source_ref"],
                         )
                         for item in samples
@@ -1236,12 +1243,12 @@ class PostgresHistoryStore:
                    count(*) FILTER (WHERE sample_status = 'stale') AS stale,
                    count(*) FILTER (WHERE sample_status = 'invalid') AS invalid,
                    count(*) FILTER (WHERE sample_status = 'absent') AS absent,
-                   min(value::numeric) FILTER (WHERE sample_status = 'valid') AS minimum,
-                   max(value::numeric) FILTER (WHERE sample_status = 'valid') AS maximum,
-                   avg(value::numeric) FILTER (WHERE sample_status = 'valid') AS mean,
-                   percentile_cont(0.5) WITHIN GROUP (ORDER BY value::numeric)
+                   min(value_numeric) FILTER (WHERE sample_status = 'valid') AS minimum,
+                   max(value_numeric) FILTER (WHERE sample_status = 'valid') AS maximum,
+                   avg(value_numeric) FILTER (WHERE sample_status = 'valid') AS mean,
+                   percentile_cont(0.5) WITHIN GROUP (ORDER BY value_numeric)
                        FILTER (WHERE sample_status = 'valid') AS p50,
-                   percentile_cont(0.95) WITHIN GROUP (ORDER BY value::numeric)
+                   percentile_cont(0.95) WITHIN GROUP (ORDER BY value_numeric)
                        FILTER (WHERE sample_status = 'valid') AS p95,
                    mode() WITHIN GROUP (ORDER BY data_mode) AS data_mode
             FROM history_sample
@@ -1287,12 +1294,12 @@ class PostgresHistoryStore:
         method: str = "mean",
     ) -> list[dict[str, Any]]:
         method_sql = {
-            "sum": "sum(value::numeric)",
-            "max": "max(value::numeric)",
-            "min": "min(value::numeric)",
+            "sum": "sum(value_numeric)",
+            "max": "max(value_numeric)",
+            "min": "min(value_numeric)",
             "count": "count(*)",
-            "mean": "avg(value::numeric)",
-        }.get(method, "avg(value::numeric)")
+            "mean": "avg(value_numeric)",
+        }.get(method, "avg(value_numeric)")
         where = ["installation_id=%s", "wall_time >= %s", "wall_time < %s", "magnitude = ANY(%s)"]
         params: list[Any] = [installation_id, start_wall, end_wall, magnitudes]
         if asset_ids:
@@ -1354,9 +1361,9 @@ class PostgresHistoryStore:
             params.extend([asset_ids, asset_ids])
         sql = f"""
             SELECT a.session_id, a.axis_id, a.asset_id, a.time_ns, a.wall_time,
-                   (b.value::numeric * a.value::numeric) AS power_w,
-                   b.value::numeric AS voltage_v,
-                   a.value::numeric AS current_a,
+                   (b.value_numeric * a.value_numeric) AS power_w,
+                   b.value_numeric AS voltage_v,
+                   a.value_numeric AS current_a,
                    a.data_mode AS data_mode
             FROM history_sample a
             JOIN history_sample b

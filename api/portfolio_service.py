@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import copy
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
 from typing import Any
 from uuid import uuid4
@@ -30,6 +30,21 @@ class PortfolioService:
         self.engineering = engineering
         self.spatial_store = spatial_store
         self.spatial_service = spatial_service
+
+    @contextmanager
+    def _atomic_stores(self):
+        store = self.engineering.store
+        spatial = self.spatial_store
+        if (
+            isinstance(store, PostgresEngineeringStore)
+            and isinstance(spatial, PostgresSpatialStore)
+            and store.uri == spatial.uri
+        ):
+            with store.transaction() as connection:
+                with spatial.bind_connection(connection):
+                    yield
+        else:
+            yield
 
     # ---- views ----------------------------------------------------------
     def list(self) -> list[dict[str, Any]]:
@@ -82,19 +97,20 @@ class PortfolioService:
         if role not in {"technician", "admin"}:
             raise EngineeringError("PROJECT_PERMISSION_DENIED", "Se requiere rol técnico o administrador", status_code=403)
         results = []
-        for entry in entries:
-            code = str(entry.get("code") or entry.get("id") or "")
-            if code not in PROJECT_IDS:
-                raise EngineeringError("PORTFOLIO_CODE_INVALID", f"Proyecto desconocido '{code}'", path="/projects")
-            document = entry.get("document") or {}
-            catalog = entry.get("catalog") or {}
-            if not document.get("spatial_id"):
-                raise EngineeringError("PORTFOLIO_SPATIAL_MISSING", f"Falta documento espacial para {code}", path="/projects")
-            existing = self.engineering.store.get("project", f"prj-{code}")
-            if existing is not None:
-                results.append({"code": code, "status": "existing", "revision": existing["revision"]})
-                continue
-            results.append(self._install_one(code, document, catalog, actor=actor, role=role))
+        with self._atomic_stores():
+            for entry in entries:
+                code = str(entry.get("code") or entry.get("id") or "")
+                if code not in PROJECT_IDS:
+                    raise EngineeringError("PORTFOLIO_CODE_INVALID", f"Proyecto desconocido '{code}'", path="/projects")
+                document = entry.get("document") or {}
+                catalog = entry.get("catalog") or {}
+                if not document.get("spatial_id"):
+                    raise EngineeringError("PORTFOLIO_SPATIAL_MISSING", f"Falta documento espacial para {code}", path="/projects")
+                existing = self.engineering.store.get("project", f"prj-{code}")
+                if existing is not None:
+                    results.append({"code": code, "status": "existing", "revision": existing["revision"]})
+                    continue
+                results.append(self._install_one(code, document, catalog, actor=actor, role=role))
         return {"projects": results, "installed": [item for item in results if item["status"] == "installed"]}
 
     def _spatial_record(self, document: dict[str, Any], catalog: dict[str, Any], actor: str) -> dict[str, Any]:
@@ -368,26 +384,27 @@ class PortfolioService:
         spatial_id_new = f"spatial:{new_code}"
         installation = next((row for row in head["payload"].get("installations", [])), {})
         old_spatial_id = installation.get("spatial_id")
-        record = self.spatial_store.get(old_spatial_id) if old_spatial_id else None
-        if record is not None:
-            clone_doc = copy.deepcopy(record["payload"])
-            clone_doc["spatial_id"] = spatial_id_new
-            clone_doc["title"] = name
-            clone_doc = require_valid(clone_doc, record["catalog"])
-            clone_doc["revision"] = 1
-            self.spatial_store.create(clone_doc, record["catalog"], actor)
-        cloned = self.engineering.clone_project(
-            item["project_id"], project_id_new=project_id_new, code=new_code, name=name, actor=actor, role=role,
-        )
-        cloned_document = copy.deepcopy(cloned["document"])
-        cloned_document["project"]["code"] = new_code
-        cloned_document["project"]["name"] = name
-        for row in cloned_document.get("installations", []):
-            if row.get("spatial_id") == old_spatial_id:
-                row["spatial_id"] = spatial_id_new
-        references = {"spatial_ids": [spatial_id_new], "configuration_ids": [], "scenario_ids": [entry["id"] for entry in cloned_document.get("scenarios", [])]}
-        saved = self.engineering.save_project(
-            project_id_new, cloned_document, expected_revision=cloned["revision"],
-            actor=actor, role=role, references=references,
-        )
+        with self._atomic_stores():
+            record = self.spatial_store.get(old_spatial_id) if old_spatial_id else None
+            if record is not None:
+                clone_doc = copy.deepcopy(record["payload"])
+                clone_doc["spatial_id"] = spatial_id_new
+                clone_doc["title"] = name
+                clone_doc = require_valid(clone_doc, record["catalog"])
+                clone_doc["revision"] = 1
+                self.spatial_store.create(clone_doc, record["catalog"], actor)
+            cloned = self.engineering.clone_project(
+                item["project_id"], project_id_new=project_id_new, code=new_code, name=name, actor=actor, role=role,
+            )
+            cloned_document = copy.deepcopy(cloned["document"])
+            cloned_document["project"]["code"] = new_code
+            cloned_document["project"]["name"] = name
+            for row in cloned_document.get("installations", []):
+                if row.get("spatial_id") == old_spatial_id:
+                    row["spatial_id"] = spatial_id_new
+            references = {"spatial_ids": [spatial_id_new], "configuration_ids": [], "scenario_ids": [entry["id"] for entry in cloned_document.get("scenarios", [])]}
+            saved = self.engineering.save_project(
+                project_id_new, cloned_document, expected_revision=cloned["revision"],
+                actor=actor, role=role, references=references,
+            )
         return {"code": new_code, "project_id": project_id_new, "revision": saved["revision"], "spatial_id": spatial_id_new}

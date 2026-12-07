@@ -18,6 +18,10 @@ except ImportError:  # pragma: no cover
     psycopg = None
 
 MIGRATION_SQL = """
+CREATE TABLE IF NOT EXISTS schema_migration (
+    version integer PRIMARY KEY,
+    applied_at timestamptz NOT NULL DEFAULT now()
+);
 INSERT INTO schema_migration (version) VALUES (3)
     ON CONFLICT (version) DO NOTHING;
 
@@ -56,7 +60,7 @@ class PostgresAuthStore:
             raise RuntimeError("psycopg is not installed")
         if not self.uri:
             raise RuntimeError("CONTROLCORE_PG_URI is not configured")
-        return psycopg.connect(self.uri, autocommit=True, connect_timeout=2)
+        return psycopg.connect(self.uri, connect_timeout=2)
 
     def initialize(self) -> bool:
         try:
@@ -179,9 +183,11 @@ class PostgresAuthStore:
                 with connection.cursor() as cursor:
                     cursor.execute(
                         """
-                        SELECT username, role, extract(epoch FROM expires_at)
-                        FROM api_session
-                        WHERE token_hash = %s AND expires_at > now()
+                        SELECT u.username, u.role, extract(epoch FROM s.expires_at)
+                        FROM api_session s
+                        JOIN api_user u ON u.username = s.username
+                        WHERE s.token_hash = %s AND s.expires_at > now()
+                          AND u.active
                         """,
                         (token_hash(token),),
                     )
