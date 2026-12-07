@@ -709,3 +709,45 @@ TEST(synchronous_rotor_frame_and_copper_power_balance) {
     CHECK_NEAR(derivative[6], 1.5 * p.stator_resistance * (id * id + iq * iq), 1e-12);
     CHECK_NEAR(derivative[7], p.field_resistance * ifield * ifield, 1e-12);
 }
+
+TEST(srm_logcosh_stability_and_flux_map_boundaries) {
+    AnalyticSrmFluxMap analytic(0.001, 0.01, 5.0, 6);
+    const double large_current = 1.0e6;
+    CHECK(std::isfinite(analytic.coenergy(large_current, 0.3)));
+    CHECK(std::isfinite(analytic.torque(large_current, 0.3)));
+    CHECK(analytic.dflux_dcurrent(large_current, 0.3) >= 0.0);
+    const double x = large_current / 5.0;
+    CHECK_NEAR(log_cosh(x), x - std::log(2.0), 1e-12);
+    CHECK_NEAR(analytic.flux(2.0, 0.3), analytic.flux(2.0, 0.3 + kTwoPi), 1e-12);
+
+    std::vector<double> currents = {0.0, 1.0, 2.0, 3.0, 4.0};
+    std::vector<double> angles(128);
+    for (std::size_t i = 0; i < angles.size(); ++i) angles[i] = kTwoPi * i / 128.0;
+    std::vector<std::vector<double>> flux(currents.size(),
+                                          std::vector<double>(angles.size()));
+    for (std::size_t i = 0; i < currents.size(); ++i)
+        for (std::size_t j = 0; j < angles.size(); ++j)
+            flux[i][j] = analytic.flux(currents[i], angles[j]);
+    TabulatedFluxMap table(currents, angles, flux);
+    CHECK(table.dflux_dcurrent(0.0, 0.3) > 0.0);
+    CHECK(table.dflux_dcurrent(4.0, 0.3) > 0.0);
+    CHECK_NEAR(table.flux(2.0, 0.3), table.flux(2.0, 0.3 + kTwoPi), 1e-12);
+    CHECK_THROWS_AS(table.flux(-0.01, 0.3), std::out_of_range);
+    CHECK_THROWS_AS(table.flux(4.01, 0.3), std::out_of_range);
+
+    auto flat = flux;
+    flat[2][0] = flat[1][0];
+    CHECK_THROWS_AS(TabulatedFluxMap(currents, angles, flat), std::invalid_argument);
+    std::vector<double> shifted = {0.1, 1.0, 2.0, 3.0, 4.0};
+    CHECK_THROWS_AS(TabulatedFluxMap(shifted, angles, flux), std::invalid_argument);
+
+    std::vector<double> signed_currents = {-2.0, -1.0, 0.0, 1.0, 2.0};
+    std::vector<std::vector<double>> signed_flux(signed_currents.size(),
+                                                 std::vector<double>(angles.size()));
+    for (std::size_t i = 0; i < signed_currents.size(); ++i)
+        for (std::size_t j = 0; j < angles.size(); ++j)
+            signed_flux[i][j] = analytic.flux(signed_currents[i], angles[j]);
+    TabulatedFluxMap signed_table(signed_currents, angles, signed_flux);
+    CHECK(signed_table.dflux_dcurrent(-2.0, 0.3) > 0.0);
+    CHECK_NEAR(signed_table.coenergy(-1.0, 0.3), signed_table.coenergy(1.0, 0.3), 1e-12);
+}

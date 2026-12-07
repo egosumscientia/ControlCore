@@ -29,6 +29,8 @@
 
 **Límites:** modelo térmico de primer orden declarado; no es un modelo térmico validado ni una medición.
 
+**Actualización IV-B (2026-12-07):** pérdida de transmisión por sentido de flujo; límite de velocidad por magnitud; frenado por energía cinética con cruce por cero condicional; pérdida de cobre en retención por familia declarada (dc/bldc/pmsm) y RC por tramos con régimen periódico. Evidencia en `docs/05-validacion/matriz-cientifica-fundamento-iv.md#intervencion-iv-b`.
+
 ## B42.3 — Selección, márgenes, alternativas y comparación
 
 - Selección declarada desde B22 con comprobaciones de par, `T_rms`, velocidad, potencia y corriente; el par requerido se convierte con `Kt` declarado.

@@ -333,6 +333,7 @@ La trazabilidad no se inventa: cada vínculo apunta a un identificador existente
 | Ciclo de trabajo | `segments[]` con `duration_s`, `speed_rad_s`, `torque_nm` | Segmentos contiguos y positivos |
 | Ambiente | `ambient_temperature_c`, `altitude_m`, `cooling` | Condiciones declaradas; no supuestas |
 | Alimentación | `voltage_v`, `frequency_hz`, `phases` | Solo cuando aplique; sin valores por defecto no aprobados |
+| Térmica | `resistance_k_per_w`, `time_constant_s`, `motor_efficiency`; opcional `motor_family`, `winding_resistance_ohm`, `torque_constant_nm_per_a` | La terna eléctrica es conjunta; `motor_family` en `dc`, `bldc`, `pmsm`. Sin ella, la pérdida en retención se declara insuficiente |
 
 Cada entrada declara:
 
@@ -355,11 +356,11 @@ Cada entrada declara:
 | `torque_acceleration` | Par de aceleración | `T = J·dω/dt` | N·m |
 | `torque_total` | Par total | `T = T_aceleración + T_carga + T_fricción` | N·m |
 | `inertia_reflected` | Inercia reflejada | `J_ref = J_motor + J_carga/i²` | kg·m² |
-| `transmission_loss` | Pérdida de transmisión | `P_pérdida = P_entrada·(1−η)` | W |
-| `braking_energy` | Energía de frenado | `E = ½·J·(ω₁²−ω₂²)` | J |
-| `braking_time` | Tiempo de frenado | `t = J·(ω₁−ω₂)/T_freno` | s |
+| `transmission_loss` | Pérdida de transmisión | Motorización: `P_salida·(1/η−1)`; generación: `|P|·(1−η)` | W |
+| `braking_energy` | Energía de frenado | Misma dirección: `½J(ω₁²−ω₂²)`; cruce por cero: `½Jω₁²` | J |
+| `braking_time` | Tiempo de frenado | `t = J(|ω₁|−|ω₂|)/T_freno`; cruce por cero hasta detención | s |
 | `rms_torque` | Par eficaz | `T_rms = √(ΣT_k²·t_k/Σt_k)` | N·m |
-| `thermal_rise` | Elevación térmica | Modelo de primer orden declarado | K |
+| `thermal_rise` | Elevación térmica | RC de un nodo por tramos; primera pasada y régimen periódico | K |
 
 La fórmula se identifica por `formula_ref`; **no se transporta código ejecutable**. El motor de cálculo implementa la fórmula versionada y registra su versión.
 

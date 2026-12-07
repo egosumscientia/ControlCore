@@ -14,6 +14,14 @@
 
 namespace controlcore::motors {
 
+// Numerically stable log(cosh(x)) for coenergy and torque. The direct
+// expression overflows for large |x| even though log(cosh(x)) ~ |x| - log 2.
+[[nodiscard]] inline double log_cosh(double x) {
+    const double magnitude = std::abs(x);
+    return magnitude + std::log1p(std::exp(-2.0 * magnitude)) -
+           0.69314718055994530942;
+}
+
 // Flux-linkage map psi(i, theta). Torque is the derivative of coenergy with
 // respect to position at constant current. Implementations may be analytic
 // reference maps or interpolated manufacturer/experimental data.
@@ -58,8 +66,12 @@ public:
     }
 
     [[nodiscard]] double dflux_dcurrent(double current, double theta) const override {
-        const double sech = 1.0 / std::cosh(current / saturation_current_);
-        return inductance(theta) * sech * sech;
+        // 1/cosh(x)^2 written through the decaying exponential; avoids
+        // overflow and preserves the positive incremental inductance.
+        const double magnitude = std::abs(current / saturation_current_);
+        const double decay = std::exp(-2.0 * magnitude);
+        const double sech_squared = 4.0 * decay / ((1.0 + decay) * (1.0 + decay));
+        return inductance(theta) * sech_squared;
     }
 
     [[nodiscard]] double dflux_dtheta(double current, double theta) const override {
@@ -69,12 +81,12 @@ public:
 
     [[nodiscard]] double coenergy(double current, double theta) const override {
         return inductance(theta) * saturation_current_ * saturation_current_ *
-               std::log(std::cosh(current / saturation_current_));
+               log_cosh(current / saturation_current_);
     }
 
     [[nodiscard]] double torque(double current, double theta) const override {
         return d_inductance(theta) * saturation_current_ * saturation_current_ *
-               std::log(std::cosh(current / saturation_current_));
+               log_cosh(current / saturation_current_);
     }
 
     [[nodiscard]] const ParameterMetadata& metadata() const noexcept {
@@ -114,12 +126,25 @@ public:
         require_condition(currents_.size() >= 2, "flux map needs at least two currents");
         require_condition(angles_.size() >= 3, "flux map needs at least three angles");
         require_size(flux_.size(), currents_.size(), "flux rows");
+        require_condition(currents_.front() <= 0.0 && currents_.back() >= 0.0,
+                          "flux map current grid must contain zero");
+        require_condition(currents_.back() > currents_.front(),
+                          "flux map current grid must have positive span");
         for (std::size_t i = 0; i < currents_.size(); ++i) {
             require_finite(currents_[i], "flux map current");
             if (i > 0) require_condition(currents_[i] > currents_[i - 1],
                                          "flux map currents must increase");
             require_size(flux_[i].size(), angles_.size(), "flux columns");
-            for (double value : flux_[i]) require_finite(value, "flux value");
+            for (std::size_t j = 0; j < flux_[i].size(); ++j) {
+                require_finite(flux_[i][j], "flux value");
+                // F15: incremental inductance must be positive everywhere
+                // inside the declared table; a non-monotonic or flat map is
+                // rejected instead of being hidden by boundary clamping.
+                if (i > 0) {
+                    require_condition(flux_[i][j] > flux_[i - 1][j],
+                                      "flux must increase strictly with current");
+                }
+            }
         }
         require_condition(std::abs(angles_.front()) <= 1.0e-12,
                           "angle grid must start at zero");
@@ -132,15 +157,14 @@ public:
     }
 
     [[nodiscard]] double flux(double current, double theta) const override {
+        require_current(current);
         const auto ci = current_bracket(current);
         const double wrapped = wrap_angle(theta);
         const auto ai = angle_bracket(wrapped);
-        const double clamped_current =
-            std::clamp(current, currents_.front(), currents_.back());
         const double i0 = currents_[ci.first], i1 = currents_[ci.second];
         const double a0 = angles_[ai.first];
         const double a1 = ai.second == 0 ? kTwoPi : angles_[ai.second];
-        const double ti = (clamped_current - i0) / (i1 - i0);
+        const double ti = (current - i0) / (i1 - i0);
         const double ta = (wrapped - a0) / (a1 - a0);
         const double f00 = flux_[ci.first][ai.first];
         const double f01 = flux_[ci.first][ai.second];
@@ -151,19 +175,38 @@ public:
     }
 
     [[nodiscard]] double dflux_dcurrent(double current, double theta) const override {
-        const double delta = std::max(1.0e-6, 0.01 * (currents_[1] - currents_[0]));
+        require_current(current);
+        const double minimum = currents_.front();
+        const double maximum = currents_.back();
+        const double base_delta =
+            std::max(1.0e-6, 0.01 * (currents_[1] - currents_[0]));
+        if (current >= maximum) {
+            const double delta = std::min(base_delta, maximum - minimum);
+            return (flux(maximum, theta) - flux(maximum - delta, theta)) / delta;
+        }
+        if (current <= minimum) {
+            const double delta = std::min(base_delta, maximum - minimum);
+            return (flux(minimum + delta, theta) - flux(minimum, theta)) / delta;
+        }
+        // Stay inside the table for boundary cells.
+        const double delta = std::min({base_delta, maximum - current, current - minimum});
+        if (!(delta > 0.0)) return 0.0;
         return (flux(current + delta, theta) - flux(current - delta, theta)) /
                (2.0 * delta);
     }
 
     [[nodiscard]] double dflux_dtheta(double current, double theta) const override {
+        require_current(current);
         const double delta = 1.0e-5;
         return (flux(current, theta + delta) - flux(current, theta - delta)) /
                (2.0 * delta);
     }
 
     [[nodiscard]] double coenergy(double current, double theta) const override {
-        if (current <= 0.0) return 0.0;
+        require_current(current);
+        if (current == 0.0) return 0.0;
+        // Signed integration from zero: for an odd flux map the product of
+        // negative flux and negative step keeps coenergy non-negative.
         constexpr int kSteps = 64;
         const double step = current / kSteps;
         double sum = 0.5 * flux(0.0, theta);
@@ -185,15 +228,23 @@ public:
         return metadata_;
     }
 
+    [[nodiscard]] double minimum_current() const noexcept { return currents_.front(); }
+    [[nodiscard]] double maximum_current() const noexcept { return currents_.back(); }
+
 private:
+    void require_current(double current) const {
+        if (!(current >= currents_.front() && current <= currents_.back())) {
+            throw std::out_of_range("flux map current outside declared grid");
+        }
+    }
+
     [[nodiscard]] std::pair<std::size_t, std::size_t> current_bracket(
         double current) const {
-        const double clamped = std::clamp(current, currents_.front(), currents_.back());
-        auto it = std::lower_bound(currents_.begin(), currents_.end(), clamped);
+        auto it = std::lower_bound(currents_.begin(), currents_.end(), current);
         if (it == currents_.begin()) return {0, 1};
         if (it == currents_.end()) return {currents_.size() - 2, currents_.size() - 1};
         const std::size_t upper = static_cast<std::size_t>(it - currents_.begin());
-        if (*it == clamped) {
+        if (*it == current) {
             if (upper + 1 < currents_.size()) return {upper, upper + 1};
             return {upper - 1, upper};
         }

@@ -42,7 +42,7 @@ Comunes: `mechanical/mechanical.hpp`, `thermal/thermal.hpp`, `common/transforms.
 
 **Paso a paso.** `L_k = L_0 + L_1 cos(θ_e−offset)`; `ψ_k = L_k i_k + ψ_m cos(θ_e−offset)`; `di_k/dt = (v_k − R i_k − i_k dL_k/dθ ω − dψ_m/dθ ω)/L_k`; `T = Σ[0.5i_k² dL_k/dθ + i_k dψ_m/dθ] − T_det sin(N_r θ)`. El modelo es gobernado por tensión: no impone la secuencia de pasos.
 
-**SRM.** `ψ = ψ(i,θ)` desde `FluxMap`; `di/dt = (v − R i − ∂ψ/∂θ ω)/(∂ψ/∂i)`; `T = Σ ∂W'/∂θ`, con coenergía `W' = ∫ψ di`. `AnalyticSrmFluxMap` usa `ψ = L(θ) i_sat tanh(i/i_sat)` y `L(θ)=L_min+(L_max−L_min)(1+cos(N_rθ))/2`. `TabulatedFluxMap` interpola datos bilinealmente; derivadas y coenergía son numéricas.
+**SRM.** `ψ = ψ(i,θ)` desde `FluxMap`; `di/dt = (v − R i − ∂ψ/∂θ ω)/(∂ψ/∂i)`; `T = Σ ∂W'/∂θ`, con coenergía `W' = ∫ψ di`. `AnalyticSrmFluxMap` usa `ψ = L(θ) i_sat tanh(i/i_sat)` y `L(θ)=L_min+(L_max−L_min)(1+cos(N_rθ))/2`. `TabulatedFluxMap` interpola datos bilinealmente; derivadas y coenergía son numéricas. La coenergía y el par usan `log cosh` estable (`|x|+log1p(e^(−2|x|))−log 2`); el mapa tabulado exige flujo estrictamente creciente con la corriente, contiene el cero, rechaza corrientes fuera del dominio y calcula `dψ/di` unidireccional en las fronteras.
 
 **Mecánica.** `J_eq dω/dt = T_em − T_carga − Bω − T_seca tanh(ω/ε)`; `dθ/dt=ω`. `J_eq = J_rotor + J_carga/relación²`. Cargas constante, lineal, cuadrática, dependiente de posición y par externo configurables.
 

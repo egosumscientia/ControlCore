@@ -16,11 +16,11 @@ def val(value, unit, source="test:declared", data_class="declarado"):
     return {"value": str(value), "unit": unit, "data_class": data_class, "source_ref": source, "validity": "nominal"}
 
 
-def synthetic_samples(gain=2.0, tau=0.5, dt=0.01, count=1000):
+def synthetic_samples(gain=2.0, tau=0.5, dt=0.01, count=1000, step_at=50):
     y = 0.0
     samples = []
     for index in range(count):
-        u = 0.0 if index < 50 else 1.0
+        u = 0.0 if index < step_at else 1.0
         samples.append({"input": f"{u:.6f}", "output": f"{y:.9f}"})
         y += dt / tau * (gain * u - y)
     return samples
@@ -227,3 +227,119 @@ def test_tuning_rejects_experiment_outside_application_envelope(client):
     rejected = client.post("/api/v1/engineering/tuning/preview", json=payload, headers=headers(technician))
     assert rejected.status_code == 422
     assert rejected.json()["error"]["code"] == "TUNING_UNSAFE_MODE"
+
+
+def zoh_samples(gain=2.0, tau=0.5, dt=0.01, count=400, noise=0.0, step_at=50, initial=0.0, target=1.0):
+    a = math.exp(-dt / tau)
+    b = gain * (1.0 - a)
+    y = 0.0
+    samples = []
+    for index in range(count):
+        u = initial if index < step_at else target
+        shown = y + noise * math.sin(0.7 * index)
+        samples.append({"input": f"{u:.9f}", "output": f"{shown:.12f}"})
+        y = a * y + b * u
+    return samples
+
+
+def test_arx_alignment_and_covariance_uncertainty(client):
+    technician = seed_project(client)
+    response = client.post(
+        "/api/v1/engineering/tuning/identify",
+        json={"samples": zoh_samples(step_at=50, initial=1.0, target=0.0), "sample_period_s": "0.01", "seed": 7},
+        headers=headers(technician),
+    )
+    assert response.status_code == 200, response.text
+    model = response.json()
+    assert abs(float(model["parameters"]["gain"]["value"]) - 2.0) < 1e-6
+    assert abs(float(model["parameters"]["tau_s"]["value"]) - 0.5) < 1e-6
+    # The one-step prediction is aligned with u[k-1]; exact ZOH data leaves
+    # essentially zero residual. The previous shifted prediction was not.
+    assert float(model["validity"]["rmse"]) < 1e-6
+    assert model["parameters"]["gain"]["uncertainty"]["status"] == "covarianza"
+    assert model["parameters"]["gain"]["uncertainty"]["unit"] == "1"
+    assert model["parameters"]["tau_s"]["uncertainty"]["unit"] == "s"
+
+    noisy = client.post(
+        "/api/v1/engineering/tuning/identify",
+        json={"samples": zoh_samples(noise=1e-3), "sample_period_s": "0.01", "seed": 8},
+        headers=headers(technician),
+    )
+    assert noisy.status_code == 200, noisy.text
+    uncertainty = noisy.json()["parameters"]["gain"]["uncertainty"]
+    assert float(uncertainty["value"]) > 0
+    assert uncertainty["coverage"] == "1 sigma"
+
+
+def test_discrete_poles_margins_and_delay():
+    from decimal import Decimal
+    from tuning_engine import margins
+    stable = margins(Decimal("0.5"), Decimal("1"), Decimal(0), Decimal(2), Decimal("0.5"), dt=Decimal("0.01"))
+    assert stable["domain"] == "discrete_z"
+    assert stable["stable"] is True
+    assert stable["spectral_radius"] < 1.0
+    assert len(stable["poles"]) == 2
+    assert stable["phase_margin_deg"] > 0
+
+    unstable = margins(Decimal("100"), Decimal("500"), Decimal(0), Decimal(2), Decimal("0.5"), dt=Decimal("0.01"))
+    assert unstable["stable"] is False
+    assert unstable["spectral_radius"] > 1.0
+
+    delayed = margins(Decimal("0.5"), Decimal("1"), Decimal(0), Decimal(2), Decimal("0.5"),
+                      dt=Decimal("0.01"), delay_samples=5)
+    assert len(delayed["poles"]) == 7
+    assert delayed["phase_margin_deg"] < stable["phase_margin_deg"]
+    assert delayed["gain_margin_db"] < stable["gain_margin_db"]
+    assert delayed["phase_crossings"] and delayed["gain_crossings"]
+
+
+def test_runtime_anti_windup_and_zoh_sampling():
+    from decimal import Decimal
+    from tuning_engine import _simulate
+    kp, ki, gain, tau, dt, duration, setpoint, limit, tracking = 0.1, 10.0, 1.0, 0.5, 0.01, 10.0, 1.0, 1.1, 0.01
+    result = _simulate(
+        Decimal(str(kp)), Decimal(str(ki)), Decimal(0), Decimal(str(gain)), Decimal(str(tau)),
+        dt=Decimal(str(dt)), duration=Decimal(str(duration)), setpoint=Decimal(str(setpoint)),
+        actuator_max=Decimal(str(limit)), tracking_time_s=Decimal(str(tracking)),
+    )
+    # Independent reference with the same ZOH plant but no anti-windup.
+    a = math.exp(-dt / tau)
+    b = gain * (1.0 - a)
+    y = 0.0
+    integral = 0.0
+    peak = 0.0
+    for _ in range(int(duration / dt)):
+        error = setpoint - y
+        integral += ki * error * dt
+        command = max(-limit, min(limit, kp * error + integral))
+        y = a * y + b * command
+        peak = max(peak, y)
+    reference_overshoot = (peak - setpoint) / setpoint * 100.0
+    assert result["overshoot_pct"] < reference_overshoot * 0.6
+    assert abs(result["final"] - setpoint) < 0.01
+
+    # Exact ZOH sampling remains stable when dt >> tau (Euler would not).
+    stiff = _simulate(Decimal("0.01"), Decimal("0.01"), Decimal(0), Decimal(1), Decimal("0.1"),
+                      dt=Decimal("2"), duration=Decimal("20"), setpoint=Decimal("1"),
+                      actuator_max=Decimal("10"), tracking_time_s=Decimal("0.1"))
+    assert math.isfinite(stiff["final"])
+
+
+def test_tuning_reports_discrete_stability(client):
+    technician = seed_project(client)
+    payload = {"study": study(), "plant_model": plant(), "experiment": experiment(), "algorithm": algorithm()}
+    response = client.post("/api/v1/engineering/tuning/preview", json=payload, headers=headers(technician))
+    assert response.status_code == 200, response.text
+    margins_result = response.json()["document"]["results"]["margins"]
+    assert margins_result["domain"] == "discrete_z"
+    assert margins_result["stable"] is True
+    assert float(margins_result["spectral_radius"]["value"]) < 1.0
+    assert len(margins_result["poles"]) == 2
+    assert float(margins_result["phase_margin_deg"]["value"]) >= 30
+
+    slower = experiment()
+    slower["sample_period_s"] = "0.02"
+    slower["duration_s"] = "10"
+    preview = client.post("/api/v1/engineering/tuning/preview", json={"study": study(), "plant_model": plant(), "experiment": slower, "algorithm": algorithm()}, headers=headers(technician))
+    assert preview.status_code == 200, preview.text
+    assert preview.json()["document"]["results"]["margins"]["stable"] is True

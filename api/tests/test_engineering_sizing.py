@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import math
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -269,3 +271,139 @@ def test_standstill_copper_loss_is_flagged_not_invented(client):
     assert float(_thermal_calculation(document, "loss_power")["value"]) == 0.0
     assert document["results"]["thermal_rise_k"]["validity"] == "condicional"
     assert any("retención" in warning for warning in document["validity"]["warnings"])
+
+
+def _with_copper(cycle: dict, family: str = "dc", resistance: str = "1.2", torque_constant: str = "0.064") -> dict:
+    data = inputs()
+    data["cycle"] = cycle
+    data["thermal"]["motor_family"] = family
+    data["thermal"]["winding_resistance_ohm"] = val(resistance, "ohm")
+    data["thermal"]["torque_constant_nm_per_a"] = val(torque_constant, "N*m/A")
+    return data
+
+
+def test_standstill_copper_loss_uses_declared_electrical_model(client):
+    technician = seed_project(client)
+    stall = {"segments": [{"duration_s": val("1", "s"), "speed_rad_s": val("0", "rad/s"), "torque_nm": val("0.1", "N*m")}]}
+    data = _with_copper(stall)
+    response = client.post("/api/v1/engineering/sizing/preview", json={"study": study(), "inputs": data}, headers=headers(technician))
+    assert response.status_code == 200, response.text
+    document = response.json()["document"]
+    # Independent oracle: I = (0.1/(2*0.9))/0.064; P = I^2 * 1.2.
+    current = 0.1 / (2 * 0.9) / 0.064
+    expected = current * current * 1.2
+    assert abs(float(_thermal_calculation(document, "loss_power")["value"]) - expected) < 1e-6
+    assert abs(float(_thermal_calculation(document, "standstill_copper_energy")["value"]) - expected) < 1e-6
+    expected_rise = expected * 2.0 * (1.0 - math.exp(-1.0 / 60.0))
+    assert abs(float(_thermal_calculation(document, "thermal_rise")["value"]) - expected_rise) < 1e-6
+    assert abs(float(_thermal_calculation(document, "thermal_rise_periodic")["value"]) - expected * 2.0) < 1e-6
+    assert document["results"]["thermal_rise_k"]["validity"] == "nominal"
+
+    # Heating, an idle cooling segment and heating again: the first-cycle
+    # response must follow the analytic piecewise RC solution.
+    mixed = _with_copper({"segments": [
+        {"duration_s": val("1", "s"), "speed_rad_s": val("0", "rad/s"), "torque_nm": val("0.1", "N*m")},
+        {"duration_s": val("1", "s"), "speed_rad_s": val("0", "rad/s"), "torque_nm": val("0", "N*m")},
+        {"duration_s": val("1", "s"), "speed_rad_s": val("0", "rad/s"), "torque_nm": val("0.1", "N*m")},
+    ]})
+    cooling = client.post("/api/v1/engineering/sizing/preview", json={"study": study(), "inputs": mixed}, headers=headers(technician))
+    assert cooling.status_code == 200, cooling.text
+    rise = 0.0
+    for loss in (expected, 0.0, expected):
+        steady = loss * 2.0
+        rise = steady + (rise - steady) * math.exp(-1.0 / 60.0)
+    observed = float(_thermal_calculation(cooling.json()["document"], "thermal_rise")["value"])
+    assert abs(observed - rise) < 1e-6
+
+    idle = _with_copper({"segments": [{"duration_s": val("1", "s"), "speed_rad_s": val("0", "rad/s"), "torque_nm": val("0", "N*m")}]})
+    preview = client.post("/api/v1/engineering/sizing/preview", json={"study": study(), "inputs": idle}, headers=headers(technician))
+    assert preview.status_code == 200, preview.text
+    idle_document = preview.json()["document"]
+    assert float(_thermal_calculation(idle_document, "loss_power")["value"]) == 0.0
+    assert idle_document["results"]["thermal_rise_k"]["validity"] == "nominal"
+    assert not any("retención" in warning for warning in idle_document["validity"]["warnings"])
+
+
+def test_pmsm_copper_convention_and_mixed_cycle(client):
+    technician = seed_project(client)
+    stall = {"segments": [{"duration_s": val("1", "s"), "speed_rad_s": val("0", "rad/s"), "torque_nm": val("0.1", "N*m")}]}
+    data = _with_copper(stall, family="pmsm", resistance="0.4", torque_constant="0.05")
+    response = client.post("/api/v1/engineering/sizing/preview", json={"study": study(), "inputs": data}, headers=headers(technician))
+    assert response.status_code == 200, response.text
+    current = 0.1 / (2 * 0.9) / 0.05
+    expected = 1.5 * current * current * 0.4
+    assert abs(float(_thermal_calculation(response.json()["document"], "loss_power")["value"]) - expected) < 1e-6
+
+    mixed = _with_copper({"segments": [
+        {"duration_s": val("1", "s"), "speed_rad_s": val("0", "rad/s"), "torque_nm": val("0.1", "N*m")},
+        {"duration_s": val("1", "s"), "speed_rad_s": val("50", "rad/s"), "torque_nm": val("0.1", "N*m")},
+    ]})
+    preview = client.post("/api/v1/engineering/sizing/preview", json={"study": study(), "inputs": mixed}, headers=headers(technician))
+    assert preview.status_code == 200, preview.text
+    document = preview.json()["document"]
+    dc_current = 0.1 / (2 * 0.9) / 0.064
+    copper = dc_current * dc_current * 1.2
+    moving = (0.1 / (2 * 0.9) * 100.0) * (1.0 / 0.8 - 1.0)
+    assert abs(float(_thermal_calculation(document, "cycle_loss_energy")["value"]) - (copper + moving)) < 1e-6
+
+    bad_unit = _with_copper(stall)
+    bad_unit["thermal"]["winding_resistance_ohm"]["unit"] = "K/W"
+    rejected = client.post("/api/v1/engineering/sizing/preview", json={"study": study(), "inputs": bad_unit}, headers=headers(technician))
+    assert rejected.status_code == 422
+    assert rejected.json()["error"]["code"] == "SIZING_UNIT_INVALID"
+
+
+def test_transmission_loss_uses_output_definition_and_direction(client):
+    technician = seed_project(client)
+    response = client.post("/api/v1/engineering/sizing/preview", json={"study": study(), "inputs": inputs()}, headers=headers(technician))
+    assert response.status_code == 200, response.text
+    document = response.json()["document"]
+    # mechanical power = (0.1 + 0.01) * 100 = 11 W (load side).
+    assert abs(float(_thermal_calculation(document, "transmission_loss")["value"]) - 11.0 * (1.0 / 0.9 - 1.0)) < 1e-6
+
+    reverse = inputs()
+    reverse["motion"]["final_speed_rad_s"] = val("-100", "rad/s")
+    reverse["braking"]["initial_speed_rad_s"] = val("-100", "rad/s")
+    reverse["braking"]["final_speed_rad_s"] = val("0", "rad/s")
+    preview = client.post("/api/v1/engineering/sizing/preview", json={"study": study(), "inputs": reverse}, headers=headers(technician))
+    assert preview.status_code == 200, preview.text
+    reverse_document = preview.json()["document"]
+    assert abs(float(_thermal_calculation(reverse_document, "transmission_loss")["value"]) - 11.0 * (1.0 - 0.9)) < 1e-6
+
+
+def test_speed_limit_uses_magnitude_and_braking_quadrants(client):
+    technician = seed_project(client)
+    reverse = inputs()
+    reverse["motion"]["final_speed_rad_s"] = val("-400", "rad/s")
+    reverse["limits"]["max_speed_rad_s"] = val("300", "rad/s")
+    preview = client.post("/api/v1/engineering/sizing/preview", json={"study": study(), "inputs": reverse}, headers=headers(technician))
+    assert preview.status_code == 200, preview.text
+    assert preview.json()["document"]["validity"]["domain"] == "fuera_de_dominio"
+
+    inertia = 1.0e-5 + 1.0e-3 / 4.0
+    crossing = inputs()
+    crossing["braking"]["initial_speed_rad_s"] = val("100", "rad/s")
+    crossing["braking"]["final_speed_rad_s"] = val("-100", "rad/s")
+    preview = client.post("/api/v1/engineering/sizing/preview", json={"study": study(), "inputs": crossing}, headers=headers(technician))
+    assert preview.status_code == 200, preview.text
+    document = preview.json()["document"]
+    assert abs(float(document["results"]["braking_energy_j"]["value"]) - 0.5 * inertia * 200.0 ** 2) < 1e-9
+    assert abs(float(document["results"]["braking_time_s"]["value"]) - inertia * 200.0 / 0.2) < 1e-9
+    assert document["results"]["braking_energy_j"]["validity"] == "condicional"
+    assert any("cruce por cero" in warning for warning in document["validity"]["warnings"])
+
+    negative = inputs()
+    negative["braking"]["initial_speed_rad_s"] = val("-100", "rad/s")
+    negative["braking"]["final_speed_rad_s"] = val("-50", "rad/s")
+    preview = client.post("/api/v1/engineering/sizing/preview", json={"study": study(), "inputs": negative}, headers=headers(technician))
+    document = preview.json()["document"]
+    assert abs(float(document["results"]["braking_energy_j"]["value"]) - 0.5 * inertia * (200.0 ** 2 - 100.0 ** 2)) < 1e-9
+    assert abs(float(document["results"]["braking_time_s"]["value"]) - inertia * (200.0 - 100.0) / 0.2) < 1e-9
+
+    accelerating = inputs()
+    accelerating["braking"]["initial_speed_rad_s"] = val("0", "rad/s")
+    accelerating["braking"]["final_speed_rad_s"] = val("100", "rad/s")
+    preview = client.post("/api/v1/engineering/sizing/preview", json={"study": study(), "inputs": accelerating}, headers=headers(technician))
+    document = preview.json()["document"]
+    assert float(document["results"]["braking_energy_j"]["value"]) == 0.0
+    assert float(document["results"]["braking_time_s"]["value"]) == 0.0

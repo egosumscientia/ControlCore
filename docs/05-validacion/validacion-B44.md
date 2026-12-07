@@ -40,6 +40,8 @@
 
 **Límites:** márgenes calculados sobre el modelo identificado; no son una garantía de estabilidad física ni una certificación.
 
+**Actualización IV-B (2026-12-07):** predicción ARX alineada y covarianza LS; planta ZOH, anti-windup equivalente al runtime y permanencia mínima; estabilidad por polos del lazo discreto con retardo, fase desenrollada y todos los cruces. Evidencia en `docs/05-validacion/matriz-cientifica-fundamento-iv.md#intervencion-iv-b`.
+
 ## B44.4 — Comparación, aplicación B17, reversión y validación B44
 
 - Comparación de estudios con ganancias, márgenes, transitorios y declaración de condiciones equivalentes.

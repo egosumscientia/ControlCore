@@ -46,6 +46,25 @@ def _val(value: Decimal | float, unit: str, data_class: str = "calculado") -> di
     return {"value": _fmt(value), "unit": unit, "data_class": data_class, "validity": "nominal"}
 
 
+def _inverse3(matrix: list[list[Decimal]]) -> list[list[Decimal]]:
+    augmented = [row[:] + [Decimal(1) if i == j else Decimal(0) for j in range(3)]
+                 for i, row in enumerate(matrix)]
+    for column in range(3):
+        pivot = max(range(column, 3), key=lambda row: abs(augmented[row][column]))
+        if abs(augmented[pivot][column]) < Decimal("1e-24"):
+            _error("TUNING_IDENTIFICATION_FAILED", "Matriz de información singular", "/samples")
+        augmented[column], augmented[pivot] = augmented[pivot], augmented[column]
+        divisor = augmented[column][column]
+        augmented[column] = [value / divisor for value in augmented[column]]
+        for row in range(3):
+            if row == column:
+                continue
+            factor = augmented[row][column]
+            if factor:
+                augmented[row] = [augmented[row][i] - factor * augmented[column][i] for i in range(6)]
+    return [row[3:] for row in augmented]
+
+
 def identify(samples: list[dict[str, Any]], *, sample_period_s: str, seed: int | None = None) -> dict[str, Any]:
     if len(samples) < 10:
         _error("TUNING_IDENTIFICATION_FAILED", "Se requieren al menos 10 muestras", "/samples")
@@ -75,6 +94,7 @@ def identify(samples: list[dict[str, Any]], *, sample_period_s: str, seed: int |
         t2 += x2 * target
         t3 += target
     matrix = [[s11, s12, s13, t1], [s12, s22, s23, t2], [s13, s23, s33, t3]]
+    normal = [[s11, s12, s13], [s12, s22, s23], [s13, s23, s33]]
     for column in range(3):
         pivot = max(range(column, 3), key=lambda row: abs(matrix[row][column]))
         if abs(matrix[pivot][column]) < Decimal("1e-24"):
@@ -88,21 +108,32 @@ def identify(samples: list[dict[str, Any]], *, sample_period_s: str, seed: int |
             factor = matrix[row][column]
             if factor:
                 matrix[row] = [matrix[row][i] - factor * matrix[column][i] for i in range(4)]
-    a, b, _c = matrix[0][3], matrix[1][3], matrix[2][3]
+    a, b, c = matrix[0][3], matrix[1][3], matrix[2][3]
     if not Decimal(0) < a < Decimal(1) or b == 0:
         _error("TUNING_IDENTIFICATION_FAILED", "El modelo identificado no es estable o no es identificable", "/samples")
     gain = b / (Decimal(1) - a)
     tau = -dt / Decimal(str(math.log(float(a))))
     if tau <= 0:
         _error("TUNING_IDENTIFICATION_FAILED", "Constante de tiempo inválida", "/samples")
-    y0 = Decimal(0)
-    u0 = Decimal(0)
-    c = _c
-    predicted = [a * y[0] + b * u[0] + c]
-    for index in range(1, len(samples)):
-        predicted.append(a * predicted[-1] + b * u[index - 1] + c)
-    residuals = [float(y[i] - predicted[i]) for i in range(1, len(y))]
-    rmse = math.sqrt(sum(value * value for value in residuals) / len(residuals))
+    # One-step prediction for k = 1..split-1: y[k] = a y[k-1] + b u[k-1] + c.
+    residuals = [float(y[k] - (a * y[k - 1] + b * u[k - 1] + c)) for k in range(1, split)]
+    rss = sum(value * value for value in residuals)
+    dof = len(residuals) - 3
+    if dof <= 0:
+        _error("TUNING_IDENTIFICATION_FAILED", "Muestras insuficientes para la covarianza", "/samples")
+    sigma2 = rss / dof
+    covariance = [[Decimal(str(sigma2)) * value for value in row] for row in _inverse3(normal)]
+    variance_gain = (
+        (b / (Decimal(1) - a) ** 2) ** 2 * covariance[0][0]
+        + (Decimal(1) / (Decimal(1) - a)) ** 2 * covariance[1][1]
+        + Decimal(2) * (b / (Decimal(1) - a) ** 2) * (Decimal(1) / (Decimal(1) - a)) * covariance[0][1]
+    )
+    log_a = Decimal(str(math.log(float(a))))
+    dtau_da = dt / (a * log_a * log_a)
+    variance_tau = (dtau_da * dtau_da) * covariance[0][0]
+    uncertainty_gain = variance_gain.sqrt() if variance_gain > 0 else Decimal(0)
+    uncertainty_tau = variance_tau.sqrt() if variance_tau > 0 else Decimal(0)
+    rmse = math.sqrt(rss / len(residuals))
     span = float(max(y) - min(y)) or 1.0
     train = samples[:split]
     test = samples[split:]
@@ -117,8 +148,8 @@ def identify(samples: list[dict[str, Any]], *, sample_period_s: str, seed: int |
         "structure": "first_order",
         "order": 1,
         "parameters": {
-            "gain": {**_val(gain, "1", "estimado"), "uncertainty": {"status": "residual", "value": _fmt(rmse), "unit": "", "method_ref": "RMSE"}},
-            "tau_s": {**_val(tau, "s", "estimado"), "uncertainty": {"status": "residual", "value": _fmt(rmse), "unit": "", "method_ref": "RMSE"}},
+            "gain": {**_val(gain, "1", "estimado"), "uncertainty": {"status": "covarianza", "value": _fmt(uncertainty_gain), "unit": "1", "method_ref": "LS covariance + delta method", "coverage": "1 sigma"}},
+            "tau_s": {**_val(tau, "s", "estimado"), "uncertainty": {"status": "covarianza", "value": _fmt(uncertainty_tau), "unit": "s", "method_ref": "LS covariance + delta method", "coverage": "1 sigma"}},
         },
         "source": "identificado",
         "validity": {
@@ -136,47 +167,76 @@ def identify(samples: list[dict[str, Any]], *, sample_period_s: str, seed: int |
 
 def _simulate(kp: Decimal, ki: Decimal, kd: Decimal, gain: Decimal, tau: Decimal, *,
               dt: Decimal, duration: Decimal, setpoint: Decimal, actuator_max: Decimal,
+              tracking_time_s: Decimal, settling_hold_samples: int = 5,
               disturbance: Decimal = Decimal(0), disturbance_start: Decimal | None = None) -> dict[str, Any]:
     steps = max(1, int(duration / dt))
+    # Exact zero-order-hold discretisation of dx/dt = (K u - x - load)/tau.
+    # a_d is inside (0,1) for every positive dt, so the sampled plant is
+    # stable by construction; Euler is not used.
+    a_d = Decimal(str(math.exp(-float(dt / tau))))
+    one_minus_a = Decimal(1) - a_d
     y = Decimal(0)
     integral = Decimal(0)
     previous_error = Decimal(0)
     trace: list[float] = []
     iae = Decimal(0)
     peak = Decimal(0)
-    settle_start: int | None = None
+    settle_index: int | None = None
+    band_since: int | None = None
     rise_index: int | None = None
     disturb_peak = Decimal(0)
     disturb_recovered: int | None = None
+    disturb_band_since: int | None = None
+    hold = max(1, settling_hold_samples)
     for index in range(steps):
         t = dt * index
         load = disturbance if disturbance_start is not None and t >= disturbance_start else Decimal(0)
         error = setpoint - y
-        integral += error * dt
+        # Same PI and back-calculation anti-windup as motion/pi.hpp.
+        integral += ki * error * dt
         derivative = (error - previous_error) / dt if index else Decimal(0)
         if kd == 0:
             derivative = Decimal(0)
-        command = kp * error + ki * integral + kd * derivative
-        command = max(-actuator_max, min(actuator_max, command))
+        unsaturated = kp * error + kd * derivative + integral
+        command = max(-actuator_max, min(actuator_max, unsaturated))
+        if command != unsaturated:
+            # Exact ZOH of the back-calculation dI/dt = (u_sat-u)/Tt. For
+            # dt << Tt this equals the runtime rule (u_sat-u)*dt/Tt; unlike
+            # the raw Euler factor it stays bounded for any sampling period.
+            correction = Decimal(1) - Decimal(str(math.exp(-float(dt / tracking_time_s))))
+            integral += (command - unsaturated) * correction
         previous_error = error
         iae += abs(error) * dt
-        y += dt / tau * (gain * command - y - load)
+        y = a_d * y + one_minus_a * (gain * command - load)
         trace.append(float(y))
         peak = max(peak, y)
         if rise_index is None and y >= setpoint * Decimal("0.9"):
             rise_index = index
-        if abs(y - setpoint) <= abs(setpoint) * Decimal("0.02"):
-            if settle_start is None:
-                settle_start = index
+        in_band = abs(y - setpoint) <= abs(setpoint) * Decimal("0.02")
+        if in_band:
+            if band_since is None:
+                band_since = index
+            if index - band_since + 1 >= hold and settle_index is None:
+                settle_index = band_since
         else:
-            settle_start = None
+            band_since = None
+            settle_index = None
         if disturbance_start is not None and t >= disturbance_start:
             disturb_peak = max(disturb_peak, abs(setpoint - y))
-            if disturb_recovered is None and abs(setpoint - y) <= abs(setpoint) * Decimal("0.02"):
-                disturb_recovered = index
+            if abs(setpoint - y) <= abs(setpoint) * Decimal("0.02"):
+                if disturb_band_since is None:
+                    disturb_band_since = index
+                if index - disturb_band_since + 1 >= hold and disturb_recovered is None:
+                    disturb_recovered = disturb_band_since
+            else:
+                disturb_band_since = None
     overshoot = (peak - setpoint) / setpoint * Decimal(100) if setpoint else Decimal(0)
-    settling = (Decimal(settle_start) * dt) if settle_start is not None else duration
+    settling = (Decimal(settle_index) * dt) if settle_index is not None else duration
     rise = (Decimal(rise_index) * dt) if rise_index is not None else duration
+    recovery = (
+        float(Decimal(disturb_recovered) * dt) if disturb_recovered is not None
+        else float(duration)
+    ) if disturbance_start is not None else 0.0
     return {
         "iae": float(iae),
         "overshoot_pct": float(max(overshoot, Decimal(0))),
@@ -184,57 +244,133 @@ def _simulate(kp: Decimal, ki: Decimal, kd: Decimal, gain: Decimal, tau: Decimal
         "rise_s": float(rise),
         "final": float(y),
         "disturbance_peak": float(disturb_peak),
-        "disturbance_recovery_s": float((disturb_recovered or steps) * dt) if disturbance_start is not None else 0.0,
+        "disturbance_recovery_s": recovery,
         "trace_sha256": hashlib.sha256(canonical_json([_fmt(Decimal(str(item)), 6) for item in trace[::max(1, len(trace)//200)]]).encode()).hexdigest(),
     }
 
 
-def _loop(kp: Decimal, ki: Decimal, kd: Decimal, gain: Decimal, tau: Decimal, omega: float) -> tuple[float, float]:
-    s = complex(0, omega)
-    controller = complex(kp) + complex(ki) / s + complex(kd) * s
-    plant = complex(gain) / (complex(tau) * s + 1)
-    loop = complex(controller) * complex(plant)
-    magnitude = abs(loop)
-    phase = math.degrees(math.atan2(loop.imag, loop.real))
-    return magnitude, phase
+def _poly_roots(coefficients: list[float]) -> list[complex]:
+    """Durand-Kerner roots for a real polynomial (descending coefficients)."""
+    while len(coefficients) > 1 and abs(coefficients[0]) < 1e-18:
+        coefficients = coefficients[1:]
+    degree = len(coefficients) - 1
+    if degree <= 0:
+        return []
+    lead = coefficients[0]
+    normalised = [value / lead for value in coefficients]
+    radius = 1.0 + max(abs(value) for value in normalised[1:])
+    roots = [radius * complex(math.cos(2 * math.pi * k / degree + 0.4),
+                              math.sin(2 * math.pi * k / degree + 0.4))
+             for k in range(degree)]
+    for _ in range(300):
+        updated = []
+        for index, root in enumerate(roots):
+            value = normalised[0]
+            for coefficient in normalised[1:]:
+                value = value * root + coefficient
+            denominator = complex(1.0, 0.0)
+            for other_index, other in enumerate(roots):
+                if other_index != index:
+                    denominator *= root - other
+            if abs(denominator) < 1e-18:
+                updated.append(root)
+            else:
+                updated.append(root - value / denominator)
+        change = max(abs(updated[i] - roots[i]) for i in range(degree))
+        roots = updated
+        if change < 1e-13:
+            break
+    return roots
 
 
-def margins(kp: Decimal, ki: Decimal, kd: Decimal, gain: Decimal, tau: Decimal) -> dict[str, Any]:
+def margins(kp: Decimal, ki: Decimal, kd: Decimal, gain: Decimal, tau: Decimal, *,
+            dt: Decimal, delay_samples: int = 0) -> dict[str, Any]:
+    """Discrete-loop stability: poles, spectral radius and all crossings."""
+    if dt <= 0 or delay_samples < 0:
+        _error("TUNING_VALUE_INVALID", "Muestreo o retardo inválido", "/experiment")
+    a = math.exp(-float(dt / tau))
+    b = float(gain) * (1.0 - a)
+    kp_f, ki_f, kd_f, dt_f = float(kp), float(ki), float(kd), float(dt)
+    delay = int(delay_samples)
+    # Characteristic polynomial of PI(D) + ZOH plant with d delay samples:
+    # (z-1)(z-a) z^d + b[kp(z-1) + ki dt + kd (z-1)^2/dt] = 0.
+    degree = delay + 2
+    coefficients = [0.0] * (degree + 1)
+    coefficients[0] += 1.0                      # z^(d+2)
+    coefficients[1] += -(1.0 + a)               # z^(d+1)
+    coefficients[2] += a                        # z^d
+    coefficients[degree - 1] += b * kp_f        # z
+    coefficients[degree] += -b * kp_f + b * ki_f * dt_f
+    if kd_f:
+        coefficients[degree - 2] += b * kd_f / dt_f
+        coefficients[degree - 1] -= 2.0 * b * kd_f / dt_f
+        coefficients[degree] += b * kd_f / dt_f
+    roots = _poly_roots(coefficients)
+    poles = [{"real": root.real, "imag": root.imag, "magnitude": abs(root)} for root in roots]
+    spectral_radius = max((abs(root) for root in roots), default=0.0)
+
     points = []
-    for index in range(260):
-        omega = 10 ** (-3 + index * 6 / 259)
-        magnitude, phase = _loop(kp, ki, kd, gain, tau, omega)
-        points.append((omega, magnitude, phase))
-    crossover = None
+    count = 512
+    low, high = 1e-6, math.pi / dt_f
+    for index in range(count):
+        omega = low * (high / low) ** (index / (count - 1))
+        z = complex(math.cos(omega * dt_f), math.sin(omega * dt_f))
+        controller = kp_f + ki_f * dt_f / (z - 1.0)
+        if kd_f:
+            controller += kd_f * (z - 1.0) / dt_f
+        plant = b * z ** (-delay) / (z - a)
+        loop = controller * plant
+        points.append((omega, abs(loop), math.degrees(math.atan2(loop.imag, loop.real))))
+    phases = [points[0][2]]
     for index in range(1, len(points)):
-        if (points[index - 1][1] - 1) * (points[index][1] - 1) <= 0:
-            crossover = index
-            break
-    if crossover is None:
-        phase_margin = None
-    else:
-        w0, m0, p0 = points[crossover - 1]
-        w1, m1, p1 = points[crossover]
-        fraction = (1 - m0) / (m1 - m0) if m1 != m0 else 0
-        phase = p0 + fraction * (p1 - p0)
-        phase_margin = 180 + phase
-    phase_cross = None
+        delta = points[index][2] - points[index - 1][2]
+        while delta > 180.0:
+            delta -= 360.0
+        while delta < -180.0:
+            delta += 360.0
+        phases.append(phases[-1] + delta)
+    points = [(points[i][0], points[i][1], phases[i]) for i in range(len(points))]
+
+    gain_crossings = []
+    phase_margin = None
+    gain_crossover = None
     for index in range(1, len(points)):
-        if (points[index - 1][2] + 180) * (points[index][2] + 180) <= 0 and points[index][2] < -90:
-            phase_cross = index
-            break
+        if (points[index - 1][1] - 1.0) * (points[index][1] - 1.0) <= 0:
+            w0, m0, p0 = points[index - 1]
+            w1, m1, p1 = points[index]
+            fraction = (1.0 - m0) / (m1 - m0) if m1 != m0 else 0.0
+            omega = w0 + fraction * (w1 - w0)
+            phase = p0 + fraction * (p1 - p0)
+            margin = 180.0 + phase
+            gain_crossings.append({"omega_rad_s": omega, "phase_margin_deg": margin})
+            if phase_margin is None or margin < phase_margin:
+                phase_margin = margin
+                gain_crossover = omega
+    phase_crossings = []
     gain_margin_db = None
-    if phase_cross is not None:
-        w0, m0, p0 = points[phase_cross - 1]
-        w1, m1, p1 = points[phase_cross]
-        fraction = (-180 - p0) / (p1 - p0) if p1 != p0 else 0
-        magnitude = m0 + fraction * (m1 - m0)
-        gain_margin_db = -20 * math.log10(magnitude) if magnitude > 0 else 0.0
+    for index in range(1, len(points)):
+        if (points[index - 1][2] + 180.0) * (points[index][2] + 180.0) <= 0:
+            w0, m0, p0 = points[index - 1]
+            w1, m1, p1 = points[index]
+            fraction = (-180.0 - p0) / (p1 - p0) if p1 != p0 else 0.0
+            omega = w0 + fraction * (w1 - w0)
+            magnitude = m0 + fraction * (m1 - m0)
+            margin = -20.0 * math.log10(magnitude) if magnitude > 0 else 0.0
+            phase_crossings.append({"omega_rad_s": omega, "gain_margin_db": margin})
+            if gain_margin_db is None or margin < gain_margin_db:
+                gain_margin_db = margin
     return {
         "gain_margin_db": gain_margin_db,
         "phase_margin_deg": phase_margin,
-        "gain_crossover_rad_s": points[crossover][0] if crossover is not None else None,
-        "note": "Margen de fase calculado numéricamente; el margen de ganancia puede no existir en un PI con planta de primer orden.",
+        "gain_crossover_rad_s": gain_crossover,
+        "spectral_radius": spectral_radius,
+        "stable": spectral_radius < 1.0,
+        "poles": poles,
+        "gain_crossings": gain_crossings,
+        "phase_crossings": phase_crossings,
+        "delay_samples": delay,
+        "domain": "discrete_z",
+        "note": "Estabilidad evaluada con polos del lazo discreto (planta ZOH y retardo entero); los márgenes se obtienen de la respuesta en frecuencia discreta sin desenrollado discontinuo.",
     }
 
 
@@ -257,6 +393,15 @@ def tune(plant_model: dict[str, Any], experiment: dict[str, Any], algorithm: dic
     ki_max = _dec(constraints.get("ki_max", "10000"), "/algorithm/constraints/ki_max")
     overshoot_max = _dec(constraints.get("overshoot_max_pct", "20"), "/algorithm/constraints/overshoot_max_pct")
     settling_max = _dec(constraints.get("settling_max_s", str(duration)), "/algorithm/constraints/settling_max_s")
+    tracking_time = _dec(constraints.get("tracking_time_s", "0.0033"), "/algorithm/constraints/tracking_time_s")
+    if tracking_time <= 0:
+        _error("TUNING_VALUE_INVALID", "Tiempo de seguimiento anti-windup positivo requerido", "/algorithm/constraints/tracking_time_s")
+    delay_samples = constraints.get("feedback_delay_samples", 0)
+    if not isinstance(delay_samples, int) or delay_samples < 0 or delay_samples > 50:
+        _error("TUNING_VALUE_INVALID", "Retardo de realimentación entero entre 0 y 50 muestras", "/algorithm/constraints/feedback_delay_samples")
+    hold_samples = constraints.get("settling_hold_samples", 5)
+    if not isinstance(hold_samples, int) or hold_samples < 1:
+        _error("TUNING_VALUE_INVALID", "Muestras de permanencia positivas requeridas", "/algorithm/constraints/settling_hold_samples")
     setpoint = Decimal(experiment.get("amplitude", {}).get("value", "1"))
 
     lambda_imc = max(tau * Decimal("0.2"), dt * 10)
@@ -267,7 +412,9 @@ def tune(plant_model: dict[str, Any], experiment: dict[str, Any], algorithm: dic
         kd = Decimal(0)
 
     def cost(kp: Decimal, ki: Decimal) -> tuple[float, dict[str, Any]]:
-        result = _simulate(kp, ki, kd, gain, tau, dt=dt, duration=duration, setpoint=setpoint, actuator_max=actuator_max)
+        result = _simulate(kp, ki, kd, gain, tau, dt=dt, duration=duration, setpoint=setpoint,
+                           actuator_max=actuator_max, tracking_time_s=tracking_time,
+                           settling_hold_samples=hold_samples)
         penalty = 0.0
         if result["overshoot_pct"] > float(overshoot_max):
             penalty += (result["overshoot_pct"] - float(overshoot_max)) * 100
@@ -294,18 +441,20 @@ def tune(plant_model: dict[str, Any], experiment: dict[str, Any], algorithm: dic
         if not improved:
             converged = True
             break
-    stability = margins(best_kp, best_ki, kd, gain, tau)
+    stability = margins(best_kp, best_ki, kd, gain, tau, dt=dt, delay_samples=delay_samples)
+    if not stability["stable"]:
+        _error("TUNING_UNSTABLE", "Polos del lazo discreto fuera del círculo unitario", "/results/margins")
     phase_margin = stability["phase_margin_deg"]
-    if phase_margin is None:
-        _error("TUNING_UNSTABLE", "No se pudo establecer margen de fase", "/results/margins")
-    if phase_margin < 30:
-        _error("TUNING_UNSTABLE", "Margen de fase insuficiente", "/results/margins")
+    if phase_margin is not None and phase_margin < 30:
+        _error("TUNING_UNSTABLE", "Margen de fase discreto insuficiente", "/results/margins")
     if best["overshoot_pct"] > float(overshoot_max):
         _error("TUNING_UNSTABLE", "Restricción de sobreimpulso violada", "/algorithm/constraints/overshoot_max_pct")
     if best["settling_s"] > float(settling_max):
         _error("TUNING_UNSTABLE", "Restricción de asentamiento violada", "/algorithm/constraints/settling_max_s")
     disturbance = _simulate(best_kp, best_ki, kd, gain, tau, dt=dt, duration=duration, setpoint=setpoint,
-                            actuator_max=actuator_max, disturbance=setpoint * Decimal("0.2"),
+                            actuator_max=actuator_max, tracking_time_s=tracking_time,
+                            settling_hold_samples=hold_samples,
+                            disturbance=setpoint * Decimal("0.2"),
                             disturbance_start=duration / 2)
     return {
         "gains": {
@@ -315,8 +464,15 @@ def tune(plant_model: dict[str, Any], experiment: dict[str, Any], algorithm: dic
         },
         "margins": {
             "gain_margin_db": None if stability["gain_margin_db"] is None else _val(stability["gain_margin_db"], "dB"),
-            "phase_margin_deg": _val(phase_margin, "deg"),
+            "phase_margin_deg": None if phase_margin is None else _val(phase_margin, "deg"),
             "gain_crossover_rad_s": None if stability["gain_crossover_rad_s"] is None else _val(stability["gain_crossover_rad_s"], "rad/s"),
+            "spectral_radius": _val(stability["spectral_radius"], "1"),
+            "stable": stability["stable"],
+            "delay_samples": stability["delay_samples"],
+            "poles": [{"real": _fmt(pole["real"], 9), "imag": _fmt(pole["imag"], 9), "magnitude": _fmt(pole["magnitude"], 9)} for pole in stability["poles"]],
+            "gain_crossings": [{"omega_rad_s": _fmt(item["omega_rad_s"], 9), "phase_margin_deg": _fmt(item["phase_margin_deg"], 9)} for item in stability["gain_crossings"]],
+            "phase_crossings": [{"omega_rad_s": _fmt(item["omega_rad_s"], 9), "gain_margin_db": _fmt(item["gain_margin_db"], 9)} for item in stability["phase_crossings"]],
+            "domain": stability["domain"],
             "note": stability["note"],
         },
         "transient": {
@@ -397,6 +553,8 @@ def validate_tuning(document: dict[str, Any], *, project: dict[str, Any] | None 
     stability = results.get("margins")
     if not isinstance(stability, dict) or "phase_margin_deg" not in stability:
         _error("TUNING_UNSTABLE", "Márgenes de estabilidad requeridos", "/results/margins")
+    if stability.get("stable") is False:
+        _error("TUNING_UNSTABLE", "Polos discretos fuera del círculo unitario", "/results/margins")
     if results.get("convergence", {}).get("converged") is not True:
         _error("TUNING_UNSTABLE", "El ajuste no convergió", "/results/convergence")
     application = document.get("application")

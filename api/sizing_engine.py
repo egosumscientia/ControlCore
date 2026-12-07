@@ -29,7 +29,14 @@ UNITS = {
     "torque": "N*m", "speed": "rad/s", "inertia": "kg*m2", "power": "W",
     "energy": "J", "time": "s", "temperature": "C", "ratio": "1",
     "efficiency": "1", "voltage": "V", "current": "A", "temperature_rise": "K",
+    "resistance": "ohm", "torque_constant": "N*m/A",
 }
+# F05: copper-loss convention per declared motor family. The declared
+# winding resistance is the one seen by the current used with the torque
+# constant: armature resistance for dc, line-to-line resistance for bldc
+# (two phases conducting) and per-phase resistance for pmsm in the
+# amplitude-invariant dq frame (P_cu = 1.5 R i_q^2 with i_d = 0).
+COPPER_LOSS_FACTORS = {"dc": Decimal(1), "bldc": Decimal(1), "pmsm": Decimal("1.5")}
 REQUIRED_INPUTS = {
     "load.static_torque_nm": ("N*m", "torque"),
     "load.friction_torque_nm": ("N*m", "torque"),
@@ -181,6 +188,58 @@ def _motor_torque(load_torque: Decimal, ratio: Decimal, efficiency: Decimal) -> 
     return load_torque / (ratio * efficiency)
 
 
+def _standstill_copper_model(thermal: dict[str, Any]) -> tuple[Decimal, Decimal, Decimal] | None:
+    """Return (copper factor, resistance, torque constant) when declared.
+
+    The three fields are optional as a group. A partial declaration is
+    rejected rather than silently ignored; an absent group means that
+    standstill copper loss is not quantified (never assumed to be zero).
+    """
+    names = ("motor_family", "winding_resistance_ohm", "torque_constant_nm_per_a")
+    present = [name for name in names if name in thermal]
+    if not present:
+        return None
+    if len(present) != len(names):
+        _error(
+            "SIZING_INPUT_MISSING",
+            "El modelo de cobre en retención requiere motor_family, winding_resistance_ohm y torque_constant_nm_per_a",
+            "/inputs/thermal",
+        )
+    family = thermal.get("motor_family")
+    if family not in COPPER_LOSS_FACTORS:
+        _error(
+            "SIZING_VALUE_INVALID",
+            "Familia sin convención de pérdida de cobre declarada",
+            "/inputs/thermal/motor_family",
+        )
+    resistance_value = thermal["winding_resistance_ohm"]
+    torque_constant_value = thermal["torque_constant_nm_per_a"]
+    if not isinstance(resistance_value, dict) or not isinstance(torque_constant_value, dict):
+        _error("SIZING_VALUE_INVALID", "Objeto de valor requerido", "/inputs/thermal")
+    if resistance_value.get("unit") != UNITS["resistance"]:
+        _error("SIZING_UNIT_INVALID", "Unidad esperada ohm", "/inputs/thermal/winding_resistance_ohm/unit")
+    if torque_constant_value.get("unit") != UNITS["torque_constant"]:
+        _error("SIZING_UNIT_INVALID", "Unidad esperada N*m/A", "/inputs/thermal/torque_constant_nm_per_a/unit")
+    resistance = _value_object(resistance_value, "/inputs/thermal/winding_resistance_ohm")
+    torque_constant = _value_object(torque_constant_value, "/inputs/thermal/torque_constant_nm_per_a")
+    if resistance <= 0:
+        _error("SIZING_VALUE_INVALID", "Resistencia positiva requerida", "/inputs/thermal/winding_resistance_ohm")
+    if torque_constant <= 0:
+        _error("SIZING_VALUE_INVALID", "Constante de par positiva requerida", "/inputs/thermal/torque_constant_nm_per_a")
+    return COPPER_LOSS_FACTORS[family], resistance, torque_constant
+
+
+def _rc_cycle_rise(segment_losses: list[tuple[Decimal, Decimal]], resistance: Decimal,
+                   time_constant: Decimal, initial_rise: Decimal = Decimal(0)) -> Decimal:
+    """Analytic one-node RC response to piecewise-constant losses."""
+    rise = initial_rise
+    for loss, duration in segment_losses:
+        steady = loss * resistance
+        decay = Decimal(str(math.exp(-float(duration / time_constant))))
+        rise = steady + (rise - steady) * decay
+    return rise
+
+
 def _calculate(inputs: dict[str, Any]) -> dict[str, Any]:
     static = _value_object(inputs["load"]["static_torque_nm"], "/inputs/load/static_torque_nm")
     friction = _value_object(inputs["load"]["friction_torque_nm"], "/inputs/load/friction_torque_nm")
@@ -200,7 +259,12 @@ def _calculate(inputs: dict[str, Any]) -> dict[str, Any]:
     motor_speed = final * ratio
     power = torque_total * motor_speed
     mechanical_power = (static + friction) * final
-    transmission_loss = mechanical_power * (Decimal(1) - efficiency)
+    # F07: efficiency is defined as output/input. Motoring (P_out >= 0):
+    # P_loss = P_out(1/eta - 1). Regenerating: P_loss = |P|(1 - eta).
+    if mechanical_power >= 0:
+        transmission_loss = mechanical_power * (Decimal(1) / efficiency - Decimal(1))
+    else:
+        transmission_loss = (-mechanical_power) * (Decimal(1) - efficiency)
 
     calculations = [
         _calc("inertia_reflected", inertia_reflected, "kg*m2", {"motor_inertia": _text(motor_inertia), "load_inertia": _text(load_inertia), "ratio": _text(ratio)}),
@@ -209,7 +273,7 @@ def _calculate(inputs: dict[str, Any]) -> dict[str, Any]:
         _calc("torque_load", load_motor, "N*m", {"static_and_friction": _text(static + friction), "ratio": _text(ratio), "efficiency": _text(efficiency)}),
         _calc("torque_total", torque_total, "N*m", {"acceleration": _text(torque_acceleration), "load": _text(load_motor)}),
         _calc("power_required", power, "W", {"torque": _text(torque_total), "speed": _text(motor_speed)}),
-        _calc("transmission_loss", transmission_loss, "W", {"mechanical_power": _text(mechanical_power), "efficiency": _text(efficiency)}),
+        _calc("transmission_loss", transmission_loss, "W", {"mechanical_power": _text(mechanical_power), "efficiency": _text(efficiency)}, version=2),
     ]
 
     segments = inputs["cycle"]["segments"]
@@ -235,16 +299,31 @@ def _calculate(inputs: dict[str, Any]) -> dict[str, Any]:
 
     braking_energy = Decimal(0)
     braking_time = Decimal(0)
+    braking_crossing = False
+    braking_domain = "nominal"
     braking = inputs.get("braking")
     if isinstance(braking, dict) and "torque_nm" in braking:
         brake_torque = _value_object(braking["torque_nm"], "/inputs/braking/torque_nm")
         speed_high = _value_object(braking.get("initial_speed_rad_s", inputs["motion"]["final_speed_rad_s"]), "/inputs/braking/initial_speed_rad_s") * ratio
         speed_low = _value_object(braking.get("final_speed_rad_s", inputs["motion"]["initial_speed_rad_s"]), "/inputs/braking/final_speed_rad_s") * ratio
-        if speed_high > speed_low:
-            braking_energy = Decimal("0.5") * inertia_reflected * (speed_high * speed_high - speed_low * speed_low)
-            braking_time = inertia_reflected * (speed_high - speed_low) / brake_torque
-        calculations.append(_calc("braking_energy", braking_energy, "J", {"inertia_reflected": _text(inertia_reflected), "speed_high": _text(speed_high), "speed_low": _text(speed_low)}))
-        calculations.append(_calc("braking_time", braking_time, "s", {"delta_speed": _text(speed_high - speed_low), "torque": _text(brake_torque)}))
+        braking_domain = "nominal"
+        if speed_high * speed_low < 0:
+            # Direction reversal: a passive brake opposes motion and stops
+            # at zero; it cannot drive the opposite quadrant. The
+            # calculation covers the stop, and the drive supplies the
+            # reverse acceleration.
+            braking_energy = Decimal("0.5") * inertia_reflected * speed_high * speed_high
+            braking_time = inertia_reflected * abs(speed_high) / brake_torque
+            braking_domain = "condicional"
+            braking_crossing = True
+        elif abs(speed_high) > abs(speed_low):
+            # Same direction: the brake removes the kinetic-energy
+            # difference at constant torque.
+            braking_energy = Decimal("0.5") * inertia_reflected * (
+                speed_high * speed_high - speed_low * speed_low)
+            braking_time = inertia_reflected * (abs(speed_high) - abs(speed_low)) / brake_torque
+        calculations.append(_calc("braking_energy", braking_energy, "J", {"inertia_reflected": _text(inertia_reflected), "speed_high": _text(speed_high), "speed_low": _text(speed_low)}, validity=braking_domain, version=2))
+        calculations.append(_calc("braking_time", braking_time, "s", {"delta_speed": _text(abs(speed_high) - abs(speed_low)), "torque": _text(brake_torque)}, validity=braking_domain, version=2))
 
     thermal = inputs.get("thermal")
     thermal_rise = Decimal(0)
@@ -259,13 +338,17 @@ def _calculate(inputs: dict[str, Any]) -> dict[str, Any]:
             _error("SIZING_VALUE_INVALID", "Eficiencia del motor fuera de (0,1]", "/inputs/thermal/motor_efficiency")
         if time_constant <= 0:
             _error("SIZING_VALUE_INVALID", "Constante térmica positiva requerida", "/inputs/thermal/time_constant_s")
-        # F05: efficiency-based loss per segment. Motoring: P_loss =
-        # P_mech(1/eta - 1). Regenerating: P_loss = |P_mech|(1 - eta).
-        # Both branches are non-negative, so signed speed reversals cannot
-        # produce fictitious cooling. P_mech = 0 with torque != 0 is a
-        # standstill/copper case that cannot be quantified from declared
-        # data; it is flagged instead of being reported as zero loss.
+        # F05: loss per segment. Moving segments use the declared
+        # efficiency (motoring: P(1/eta-1); regenerating: |P|(1-eta)).
+        # Standstill with torque uses the declared electrical copper model
+        # (I = |T|/Kt, P_cu = factor*R*I^2) exactly once; the efficiency
+        # estimate contributes zero there, so there is no double counting.
+        # Standstill with torque and no electrical data is reported as
+        # insufficient, never as a real zero.
+        copper_model = _standstill_copper_model(thermal)
         loss_energy = Decimal(0)
+        standstill_energy = Decimal(0)
+        segment_losses: list[tuple[Decimal, Decimal]] = []
         for motor_torque, motor_speed, duration in motor_segments:
             mechanical = motor_torque * motor_speed
             if mechanical > 0:
@@ -275,34 +358,54 @@ def _calculate(inputs: dict[str, Any]) -> dict[str, Any]:
             else:
                 segment_loss = Decimal(0)
                 if motor_torque != 0:
-                    thermal_uncovered = True
+                    if copper_model is None:
+                        thermal_uncovered = True
+                    else:
+                        factor, winding_resistance, torque_constant = copper_model
+                        current = abs(motor_torque) / torque_constant
+                        segment_loss = factor * winding_resistance * current * current
+                        standstill_energy += segment_loss * duration
+            segment_losses.append((segment_loss, duration))
             loss_energy += segment_loss * duration
         loss_power = loss_energy / total_time
-        steady = loss_power * resistance
-        exponent = -float(cycle_time / time_constant)
-        thermal_rise = steady * Decimal(str(1.0 - math.exp(exponent)))
+        thermal_rise = _rc_cycle_rise(segment_losses, resistance, time_constant)
+        # Periodic steady state of the same piecewise-constant cycle:
+        # the cycle map is affine, so two evaluations give its fixed point.
+        end_from_zero = thermal_rise
+        end_from_one = _rc_cycle_rise(segment_losses, resistance, time_constant, Decimal(1))
+        contraction = end_from_one - end_from_zero
+        periodic_rise = end_from_zero / (Decimal(1) - contraction) if contraction < 1 else end_from_zero
         if thermal_uncovered:
             thermal_validity = "condicional"
         calculations.append(_calc(
             "cycle_loss_energy", loss_energy, "J",
             {"segments": str(len(motor_segments)), "cycle_time": _text(cycle_time)},
-            version=2,
+            version=3,
         ))
+        if copper_model is not None:
+            calculations.append(_calc(
+                "standstill_copper_energy", standstill_energy, "J",
+                {"family": str(thermal.get("motor_family")), "reference_temperature": "declarada"},
+                version=1,
+            ))
         calculations.append(_calc(
             "loss_power", loss_power, "W",
             {"segments": str(len(motor_segments)), "cycle_time": _text(cycle_time), "efficiency": _text(motor_efficiency)},
-            validity=thermal_validity, version=2,
+            validity=thermal_validity, version=3,
         ))
-        calculations.append(_calc("thermal_rise", thermal_rise, "K", {"loss_power": _text(loss_power), "resistance": _text(resistance), "time_constant": _text(time_constant), "cycle_time": _text(cycle_time)}, validity=thermal_validity))
+        calculations.append(_calc("thermal_rise", thermal_rise, "K", {"loss_power": _text(loss_power), "resistance": _text(resistance), "time_constant": _text(time_constant), "cycle_time": _text(cycle_time)}, validity=thermal_validity, version=2))
+        calculations.append(_calc("thermal_rise_periodic", periodic_rise, "K", {"resistance": _text(resistance), "time_constant": _text(time_constant), "cycle_time": _text(cycle_time)}, validity=thermal_validity, version=1))
 
     validity = "nominal"
     warnings: list[str] = []
     if thermal_uncovered:
         warnings.append("pérdida de cobre en retención no cuantificable con los datos declarados")
+    if braking_crossing:
+        warnings.append("cruce por cero en frenado: el freno pasivo detiene en cero y no invierte el sentido")
     limits = inputs.get("limits", {})
     if isinstance(limits, dict) and limits:
         checks = [
-            ("max_speed_rad_s", motor_speed, "rad/s"),
+            ("max_speed_rad_s", abs(motor_speed), "rad/s"),
             ("max_torque_nm", abs(torque_total), "N*m"),
             ("max_power_w", abs(power), "W"),
         ]
@@ -325,8 +428,8 @@ def _calculate(inputs: dict[str, Any]) -> dict[str, Any]:
         "required_power_w": result(power, "W", validity=validity),
         "rms_torque_nm": result(rms_torque, "N*m", validity=validity),
         "reflected_inertia_kg_m2": result(inertia_reflected, "kg*m2"),
-        "braking_energy_j": result(braking_energy, "J", validity=validity),
-        "braking_time_s": result(braking_time, "s", validity=validity),
+        "braking_energy_j": result(braking_energy, "J", validity=validity if validity == "fuera_de_dominio" else braking_domain),
+        "braking_time_s": result(braking_time, "s", validity=validity if validity == "fuera_de_dominio" else braking_domain),
         "thermal_rise_k": result(thermal_rise, "K", validity=thermal_validity),
         "max_speed_rad_s": result(abs(motor_speed), "rad/s", validity=validity),
     }

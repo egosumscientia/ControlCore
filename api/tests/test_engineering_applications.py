@@ -407,3 +407,114 @@ def test_multiaxis_coupling_effort_and_trace_clock(client):
         assert abs(loads[0] + ratio * effort) < 1e-4
         power = loads[0] * speeds[0] + loads[1] * speeds[1]
         assert abs(power - effort * rate) < 1e-3
+
+
+def test_compressor_speed_coherence_and_domain(client):
+    technician = seed_project(client)
+    for compressor_type in ("reciprocating", "screw", "scroll", "centrifugal"):
+        item = payload("compressor")
+        item["application"]["application_id"] = f"app-comp-{compressor_type}"
+        item["application"]["compressor_type"] = compressor_type
+        created = client.post("/api/v1/engineering/applications", json=item, headers=headers(technician))
+        assert created.status_code == 201, created.text
+        rated = client.post(f"/api/v1/engineering/applications/app-comp-{compressor_type}/evaluate", json={"speed_rad_s": "100"}, headers=headers(technician))
+        half = client.post(f"/api/v1/engineering/applications/app-comp-{compressor_type}/evaluate", json={"speed_rad_s": "50"}, headers=headers(technician))
+        stall = client.post(f"/api/v1/engineering/applications/app-comp-{compressor_type}/evaluate", json={"speed_rad_s": "0"}, headers=headers(technician))
+        above = client.post(f"/api/v1/engineering/applications/app-comp-{compressor_type}/evaluate", json={"speed_rad_s": "150"}, headers=headers(technician))
+        assert rated.status_code == half.status_code == stall.status_code == above.status_code == 200
+        rated_body, half_body = rated.json(), half.json()
+        assert abs(float(rated_body["load_power_w"]["value"]) - 2857.142857) < 1e-4
+        if compressor_type == "centrifugal":
+            assert abs(float(half_body["load_power_w"]["value"]) - 2857.142857 / 8.0) < 1e-4
+            assert abs(float(half_body["load_torque_nm"]["value"]) - 28.571429 / 4.0) < 1e-4
+            assert float(stall.json()["load_torque_nm"]["value"]) == 0.0
+        else:
+            assert abs(float(half_body["load_power_w"]["value"]) - 2857.142857 / 2.0) < 1e-4
+            assert abs(float(half_body["load_torque_nm"]["value"]) - 28.571429) < 1e-4
+            assert abs(float(stall.json()["load_torque_nm"]["value"]) - 28.571429) < 1e-4
+        assert float(stall.json()["load_power_w"]["value"]) == 0.0
+        assert rated_body["assumptions"]
+        assert above.json()["validity"]["domain"] == "fuera_de_dominio"
+        assert any("nominal" in warning for warning in above.json()["validity"]["warnings"])
+
+
+def test_simulation_requires_physical_inertia_and_marks_envelope(client):
+    technician = seed_project(client)
+    pump = payload("pump")
+    pump["application"]["application_id"] = "app-pump-no-inertia"
+    created = client.post("/api/v1/engineering/applications", json=pump, headers=headers(technician))
+    assert created.status_code == 201, created.text
+    rejected = client.post(
+        "/api/v1/engineering/applications/app-pump-no-inertia/simulate",
+        json={"steps": 10, "dt_s": "0.0001", "motor_torque_nm": "1"},
+        headers=headers(technician),
+    )
+    assert rejected.status_code == 422
+    assert rejected.json()["error"]["code"] == "APPLICATION_PARAMETER_INVALID"
+
+    conveyor = payload("conveyor")
+    conveyor["application"]["application_id"] = "app-conveyor-envelope"
+    client.post("/api/v1/engineering/applications", json=conveyor, headers=headers(technician))
+    over = client.post(
+        "/api/v1/engineering/applications/app-conveyor-envelope/simulate",
+        json={"steps": 1000, "dt_s": "0.0001", "motor_torque_nm": "10000"},
+        headers=headers(technician),
+    )
+    assert over.status_code == 200, over.text
+    body = over.json()
+    assert body["validity"] == "fuera_de_dominio"
+    assert body["warnings"]
+    assert body["stability"]["valid"] in {True, False}
+
+
+def test_simulation_energy_definitions_and_time_refinement(client):
+    technician = seed_project(client)
+    hoist = payload("hoist")
+    hoist["application"]["application_id"] = "app-hoist-negative-power"
+    hoist["parameters"]["mass_kg"]["value"] = "5"
+    hoist["parameters"]["counterweight_kg"]["value"] = "20"
+    created = client.post("/api/v1/engineering/applications", json=hoist, headers=headers(technician))
+    assert created.status_code == 201, created.text
+    response = client.post(
+        "/api/v1/engineering/applications/app-hoist-negative-power/simulate",
+        json={"speed_rad_s": "10", "steps": 1000, "dt_s": "0.0001", "motor_torque_nm": "0"},
+        headers=headers(technician),
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert float(body["net_energy_j"]) < 0
+    assert float(body["activity_energy_j"]) >= abs(float(body["net_energy_j"]))
+    assert body["integrated_energy_j"] == body["activity_energy_j"]
+
+    winding = payload("winding")
+    winding["application"]["application_id"] = "app-winding-refine"
+    client.post("/api/v1/engineering/applications", json=winding, headers=headers(technician))
+    coarse = client.post(
+        "/api/v1/engineering/applications/app-winding-refine/simulate",
+        json={"steps": 2000, "dt_s": "0.0001", "motor_torque_nm": "1.2"},
+        headers=headers(technician),
+    )
+    fine = client.post(
+        "/api/v1/engineering/applications/app-winding-refine/simulate",
+        json={"steps": 4000, "dt_s": "0.00005", "motor_torque_nm": "1.2"},
+        headers=headers(technician),
+    )
+    assert coarse.status_code == fine.status_code == 200
+    coarse_speed = float(coarse.json()["final_speed_rad_s"])
+    fine_speed = float(fine.json()["final_speed_rad_s"])
+    assert abs(coarse_speed - fine_speed) <= max(1e-3, abs(fine_speed) * 1e-3)
+
+
+def test_core_simulation_rejects_sub_millisecond_step(client):
+    technician = seed_project(client)
+    light = payload("conveyor")
+    light["application"]["application_id"] = "app-core-dt"
+    created = client.post("/api/v1/engineering/applications", json=light, headers=headers(technician))
+    assert created.status_code == 201, created.text
+    rejected = client.post(
+        "/api/v1/engineering/applications/app-core-dt/simulate-core",
+        json={"steps": 10, "dt_s": "0.0005"},
+        headers=headers(technician),
+    )
+    assert rejected.status_code == 422
+    assert rejected.json()["error"]["code"] == "APPLICATION_PARAMETER_INVALID"

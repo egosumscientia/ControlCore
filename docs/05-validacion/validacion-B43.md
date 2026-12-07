@@ -30,7 +30,7 @@
 
 ## B43.3 — Compresores, elevación y posicionamiento
 
-- Compresor: modelo funcional declarado `P = Q·Δp/η`; no se implementa termodinámica no aprobada. Tipos funcionales declarados.
+- Compresor: modelo funcional declarado `P = Q(ω)·Δp(ω)/η`; desplazamiento positivo con `Q∝ω` y `Δp` constante, centrífugo con `Q∝ω` y `Δp∝ω²`. No se implementa termodinámica no aprobada; las suposiciones de trabajo de flujo se publican con el resultado.
 - Elevación: par gravitatorio con masa, contrapeso, gravedad y radio; freno declarado y validado como parámetro.
 - Posicionamiento: perfil declarado con inercia, aceleración, fricción, carrera, precisión y dwell. La aceleración lineal se convierte a angular con `drive_radius_m` o se declara directamente con `angular_acceleration_rad_s2`.
 - Rechazo de presión de descarga inferior a aspiración.

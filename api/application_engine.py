@@ -294,12 +294,35 @@ def load_torque(document: dict[str, Any], speed_rad_s: Decimal) -> tuple[Decimal
         torque = power / speed_rad_s if speed_rad_s else Decimal(0)
         return torque, power, warnings
     if kind == "compressor":
-        flow = _param(document, "flow_m3_s")
+        flow_rated = _param(document, "flow_m3_s")
         delta = _param(document, "discharge_pressure_pa") - _param(document, "suction_pressure_pa")
         if delta < 0:
             _error("APPLICATION_PARAMETER_INVALID", "Presión de descarga menor que aspiración", "/parameters/discharge_pressure_pa")
-        power = flow * delta / _param(document, "efficiency")
-        torque = power / speed_rad_s if speed_rad_s else Decimal(0)
+        rated = _param(document, "rated_speed_rad_s")
+        if rated <= 0:
+            _error("APPLICATION_PARAMETER_INVALID", "Velocidad nominal positiva requerida", "/parameters/rated_speed_rad_s")
+        efficiency = _param(document, "efficiency")
+        compressor_type = document["application"].get("compressor_type")
+        speed_ratio = speed_rad_s / rated
+        # F09: Q*delta_p is flow work, not a general thermodynamic
+        # compression model. Positive-displacement families (reciprocating,
+        # screw, scroll) keep a declared constant pressure difference with
+        # Q proportional to speed; a centrifugal stage uses the affinity
+        # pressure law. The shaft torque follows from the same power, so the
+        # model is coherent at zero speed (stall torque, zero shaft power).
+        if compressor_type == "centrifugal":
+            flow = flow_rated * speed_ratio
+            pressure_difference = delta * speed_ratio * speed_ratio
+        else:
+            flow = flow_rated * speed_ratio
+            pressure_difference = delta
+        power = flow * pressure_difference / efficiency
+        if speed_rad_s > 0:
+            torque = power / speed_rad_s
+        elif compressor_type == "centrifugal":
+            torque = Decimal(0)
+        else:
+            torque = flow_rated * delta / (efficiency * rated)
         return torque, power, warnings
     if kind == "hoist":
         mass = _param(document, "mass_kg") - _param(document, "counterweight_kg")
@@ -357,14 +380,53 @@ def evaluate(document: dict[str, Any], speed_rad_s: Decimal | str | float) -> di
         validity = "fuera_de_dominio"; warnings.append("par fuera de envolvente")
     if abs(power) > max_power:
         validity = "fuera_de_dominio"; warnings.append("potencia fuera de envolvente")
+    kind = document["application"]["kind"]
+    assumptions: list[str] = []
+    formula_version = 1
+    if kind == "compressor":
+        rated = _param(document, "rated_speed_rad_s")
+        if speed > rated:
+            validity = "fuera_de_dominio"
+            warnings.append("velocidad por encima de la nominal del compresor")
+        formula_version = 2
+        assumptions = [
+            "Q*delta_p es trabajo de flujo; no modela calor, refrigeración ni propiedades del gas.",
+            "Desplazamiento positivo: Q proporcional a la velocidad y delta_p constante.",
+            "Centrífugo: Q proporcional a la velocidad y delta_p proporcional al cuadrado.",
+            "La potencia es de eje; el par en retención es el par estático del modelo.",
+        ]
     return {
         "speed_rad_s": _result(speed, "rad/s", validity=validity),
         "load_torque_nm": _result(torque, "N*m", validity=validity),
         "load_power_w": _result(power, "W", validity=validity),
         "validity": {"domain": validity, "warnings": warnings},
-        "law": LAWS[document["application"]["kind"]],
-        "formula_ref": f"controlcore.application.load/{document['application']['kind']}@1",
+        "law": LAWS[kind],
+        "formula_ref": f"controlcore.application.load/{kind}@{formula_version}",
+        "assumptions": assumptions,
     }
+
+
+def _simulation_inertia(document: dict[str, Any]) -> Decimal:
+    """F10: only declared or mechanically derived inertia is accepted."""
+    parameters = document["parameters"]
+    if "inertia_kg_m2" in parameters:
+        inertia = _param(document, "inertia_kg_m2")
+    elif "mass_kg" in parameters and "pulley_radius_m" in parameters:
+        inertia = _param(document, "mass_kg") * _param(document, "pulley_radius_m") ** 2
+    elif "mass_kg" in parameters and "radius_m" in parameters:
+        mass = _param(document, "mass_kg")
+        if "counterweight_kg" in parameters:
+            mass += _param(document, "counterweight_kg")
+        inertia = mass * _param(document, "radius_m") ** 2
+    else:
+        _error(
+            "APPLICATION_PARAMETER_INVALID",
+            "Simulación requiere inertia_kg_m2 o una relación masa-radio declarada",
+            "/parameters/inertia_kg_m2",
+        )
+    if inertia <= 0:
+        _error("APPLICATION_PARAMETER_INVALID", "Inercia positiva requerida", "/parameters/inertia_kg_m2")
+    return inertia
 
 
 def simulate(document: dict[str, Any], *, speed_rad_s: str = "0", steps: int = 10000, dt_s: str = "0.0001", motor_torque_nm: str | None = None) -> dict[str, Any]:
@@ -375,25 +437,57 @@ def simulate(document: dict[str, Any], *, speed_rad_s: str = "0", steps: int = 1
     if dt <= 0:
         _error("APPLICATION_PARAMETER_INVALID", "Paso temporal positivo requerido", "/dt_s")
     speed = Decimal(speed_rad_s)
-    inertia = _param(document, "inertia_kg_m2") if "inertia_kg_m2" in document["parameters"] else (
-        _param(document, "mass_kg") * _param(document, "pulley_radius_m") ** 2 if "pulley_radius_m" in document["parameters"] else Decimal("0.001")
-    )
+    if speed < 0:
+        _error("APPLICATION_PARAMETER_INVALID", "Velocidad negativa fuera del modelo", "/speed_rad_s")
+    inertia = _simulation_inertia(document)
     motor_torque = Decimal(motor_torque_nm) if motor_torque_nm is not None else Decimal(0)
+    envelope = document["operating_envelope"]
+    max_speed = _number(envelope["max_speed_rad_s"], "/operating_envelope/max_speed_rad_s")
+    max_torque = _number(envelope["max_torque_nm"], "/operating_envelope/max_torque_nm")
+    max_power = _number(envelope["max_power_w"], "/operating_envelope/max_power_w")
     peak_speed = speed
     peak_torque = Decimal(0)
-    energy = Decimal(0)
+    peak_power = Decimal(0)
+    net_energy = Decimal(0)
+    activity_energy = Decimal(0)
+    projected = False
     for _ in range(steps):
         torque, power, _warnings = load_torque(document, speed)
         peak_torque = max(peak_torque, abs(torque))
-        energy += abs(power) * dt
+        peak_power = max(peak_power, abs(power))
+        net_energy += power * dt
+        activity_energy += abs(power) * dt
         speed += dt * (motor_torque - torque) / inertia
         if speed < 0:
             speed = Decimal(0)
+            projected = True
         peak_speed = max(peak_speed, speed)
+    # Explicit-Euler linearised stability at the final operating point:
+    # |dT/domega| dt / J < 2 is necessary; a factor 0.5 is retained.
+    delta_speed = max(Decimal("0.001"), abs(speed) * Decimal("0.001"))
+    torque_plus = load_torque(document, speed + delta_speed)[0]
+    torque_minus = load_torque(document, max(speed - delta_speed, Decimal(0)))[0]
+    slope = abs(torque_plus - torque_minus) / (Decimal(2) * delta_speed)
+    dt_limit = inertia / slope if slope > 0 else None
+    stable = dt_limit is None or dt <= dt_limit
+    warnings: list[str] = []
+    validity = "nominal"
+    if peak_speed > max_speed:
+        validity = "fuera_de_dominio"; warnings.append("velocidad fuera de envolvente")
+    if peak_torque > max_torque:
+        validity = "fuera_de_dominio"; warnings.append("par fuera de envolvente")
+    if peak_power > max_power:
+        validity = "fuera_de_dominio"; warnings.append("potencia fuera de envolvente")
+    if projected:
+        warnings.append("velocidad proyectada a cero por el modelo unidireccional")
+    if not stable:
+        validity = "condicional"
+        warnings.append("paso temporal fuera del límite de estabilidad linealizada")
     digest = hashlib.sha256(canonical_json({
         "steps": steps, "dt_s": _fmt(dt), "motor_torque_nm": _fmt(motor_torque),
         "final_speed": _fmt(speed), "peak_speed": _fmt(peak_speed),
-        "peak_torque": _fmt(peak_torque), "energy": _fmt(energy),
+        "peak_torque": _fmt(peak_torque), "net_energy": _fmt(net_energy),
+        "activity_energy": _fmt(activity_energy),
     }).encode()).hexdigest()
     return {
         "data_class": "simulado",
@@ -402,9 +496,17 @@ def simulate(document: dict[str, Any], *, speed_rad_s: str = "0", steps: int = 1
         "final_speed_rad_s": _fmt(speed),
         "peak_speed_rad_s": _fmt(peak_speed),
         "peak_load_torque_nm": _fmt(peak_torque),
-        "integrated_energy_j": _fmt(energy),
+        "integrated_energy_j": _fmt(activity_energy),
+        "net_energy_j": _fmt(net_energy),
+        "activity_energy_j": _fmt(activity_energy),
+        "stability": {
+            "dt_limit_s": None if dt_limit is None else _fmt(dt_limit),
+            "criterion": "Euler explícito linealizado; |dT/domega| dt / J <= 1",
+            "valid": stable,
+        },
         "trace_sha256": digest,
-        "validity": "nominal",
+        "validity": validity,
+        "warnings": warnings,
     }
 
 
@@ -422,10 +524,13 @@ def simulate_core(document: dict[str, Any], *, steps: int = 10000, dt_s: str = "
     if steps <= 0 or steps > 1_000_000:
         raise EngineeringError("APPLICATION_PARAMETER_INVALID", "Pasos fuera de rango", path="/steps")
     dt = Decimal(dt_s)
-    if dt <= 0 or dt > Decimal("0.01"):
-        raise EngineeringError("APPLICATION_PARAMETER_INVALID", "Paso temporal fuera de rango", path="/dt_s")
-    original_dt = dt
-    dt = Decimal("0.001") if dt < Decimal("0.001") else dt
+    # The core advances in whole milliseconds. A step below 1 ms cannot be
+    # honoured, so it is rejected instead of being silently clamped with a
+    # fictitious trace timestamp (F10).
+    if dt < Decimal("0.001") or dt > Decimal("0.01"):
+        raise EngineeringError("APPLICATION_PARAMETER_INVALID", "Paso temporal entre 0.001 y 0.01 s", path="/dt_s")
+    if dt * 1000 != (dt * 1000).to_integral_value():
+        raise EngineeringError("APPLICATION_PARAMETER_INVALID", "El paso temporal debe ser un número entero de milisegundos", path="/dt_s")
     runtime = controlcore_core.Runtime()
     try:
         selection = runtime.family_select(family, variant, "b43-application", 3, "B43 application simulation", "B43-VIRTUAL")
@@ -433,7 +538,7 @@ def simulate_core(document: dict[str, Any], *, steps: int = 10000, dt_s: str = "
         raise EngineeringError("APPLICATION_MODEL_MISSING", f"Familia/variante B7/B9 no disponible: {family}/{variant}") from error
     if selection.get("accepted") == "false" and selection.get("rejection") != "values did not change":
         raise EngineeringError("APPLICATION_MODEL_MISSING", f"Familia no seleccionable: {selection.get('rejection')}")
-    effective = original_dt if original_dt <= Decimal("0.001") else Decimal("0.001")
+    effective = dt
     reference = _rated_speed(document)
     if reference <= 0:
         reference = _number(document["operating_envelope"]["max_speed_rad_s"], "/operating_envelope/max_speed_rad_s") / 2
@@ -444,30 +549,54 @@ def simulate_core(document: dict[str, Any], *, steps: int = 10000, dt_s: str = "
         raise EngineeringError("APPLICATION_PARAMETER_INVALID", f"El núcleo rechazó la marcha: {started.get('reason')}")
     ratio = _param(document, "gear_ratio") if "gear_ratio" in document["parameters"] else Decimal(1)
     trace = []
-    energy = Decimal(0)
+    net_energy = Decimal(0)
+    activity_energy = Decimal(0)
     peak_torque = Decimal(0)
+    peak_power = Decimal(0)
+    peak_speed = Decimal(0)
     for index in range(steps):
         snapshot = runtime.family_snapshot()
         motor_speed = Decimal(snapshot.get("speed_rpm", "0")) * Decimal("0.10471975511965977")
+        peak_speed = max(peak_speed, abs(motor_speed))
         load_speed = motor_speed / ratio if ratio else motor_speed
         torque, power, _warnings = load_torque(document, max(load_speed, Decimal(0)))
         peak_torque = max(peak_torque, abs(torque))
-        energy += abs(power) * effective
+        peak_power = max(peak_power, abs(power))
+        net_energy += power * effective
+        activity_energy += abs(power) * effective
         runtime.family_set_torque(float(torque))
         runtime.family_advance_ms(int(effective * 1000))
         if index % max(1, steps // 200) == 0:
             trace.append({"t_ms": int((effective * 1000) * index), "speed_rpm": snapshot.get("speed_rpm", "0"), "load_torque_nm": _fmt(torque)})
     snapshot = runtime.family_snapshot()
+    envelope = document["operating_envelope"]
+    max_speed = _number(envelope["max_speed_rad_s"], "/operating_envelope/max_speed_rad_s")
+    max_torque = _number(envelope["max_torque_nm"], "/operating_envelope/max_torque_nm")
+    max_power = _number(envelope["max_power_w"], "/operating_envelope/max_power_w")
+    warnings: list[str] = []
+    validity = "nominal"
+    if snapshot.get("protection_trip", "false") == "true":
+        validity = "fuera_de_dominio"; warnings.append("protección del núcleo activada")
+    if peak_speed > max_speed:
+        validity = "fuera_de_dominio"; warnings.append("velocidad fuera de envolvente")
+    if peak_torque > max_torque:
+        validity = "fuera_de_dominio"; warnings.append("par fuera de envolvente")
+    if peak_power > max_power:
+        validity = "fuera_de_dominio"; warnings.append("potencia fuera de envolvente")
     digest = hashlib.sha256(canonical_json(trace).encode()).hexdigest()
     return {
         "data_class": "simulado", "model": "core_family", "family": family, "variant": variant,
         "steps": steps, "dt_s": _fmt(effective),
         "final_speed_rpm": snapshot.get("speed_rpm", "0"),
+        "peak_speed_rad_s": _fmt(peak_speed),
         "state": snapshot.get("state", ""),
         "peak_load_torque_nm": _fmt(peak_torque),
-        "integrated_load_energy_j": _fmt(energy),
+        "integrated_load_energy_j": _fmt(activity_energy),
+        "net_load_energy_j": _fmt(net_energy),
+        "activity_load_energy_j": _fmt(activity_energy),
         "trace": trace, "trace_sha256": digest,
-        "validity": "nominal" if snapshot.get("protection_trip", "false") != "true" else "fuera_de_dominio",
+        "validity": validity,
+        "warnings": warnings,
     }
 
 
