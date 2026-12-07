@@ -90,6 +90,7 @@ class EngineeringService:
         self.last_error = ""
         self._sequence_alarms: dict[str, list[str]] = {}
         self._l2_run: dict[str, Any] | None = None
+        self._l3_sequence_ids: dict[str, str] = {}
         if runtime_service is not None:
             postgres = PostgresEngineeringStore(runtime_service.store.uri)
             if postgres.initialize():
@@ -967,6 +968,7 @@ class EngineeringService:
         run_id = f"run-{sequence_id}-{len(self._runtimes()) + 1}"
         runtime = SequenceRuntime(payload["artifact"], run_id=run_id)
         self._runtimes()[run_id] = runtime
+        self._l3_sequence_ids[run_id] = sequence_id
         return {"run_id": run_id, "status": "listo", "active_steps": sorted(runtime.active), "artifact_sha256": payload["compiled"]["sha256"], "scan_period_ms": runtime.timing["scan_period_ms"], "watchdog_ms": runtime.timing["watchdog_ms"]}
 
     def scan_sequence(self, run_id: str, payload: dict[str, Any], *, role: str) -> dict[str, Any]:
@@ -1218,8 +1220,9 @@ class EngineeringService:
             "created_at": now_iso(),
             "created_by": actor,
             "provenance": {},
-            "sequence_id": runtime.artifact.get("source_hash", ""),
+            "sequence_id": self._l3_sequence_ids.get(run_id, runtime.artifact.get("source_hash", "")),
             "artifact_sha256": runtime.artifact.get("sha256", ""),
+            "engine": "l3",
             "scans": len(runtime.history),
             "trace": runtime.history[-1000:],
         }
@@ -1229,8 +1232,20 @@ class EngineeringService:
 
     def sequence_executions(self, sequence_id: str | None = None, *, role: str, limit: int = 50) -> list[dict[str, Any]]:
         self._authorize(role, "project.read")
-        rows = self.store.list("sequence_execution")[:limit]
-        return [{"run_id": row["record_id"], "status": row["status"], "scans": row["payload"].get("scans", 0), "created_at": row["created_at"]} for row in rows]
+        rows = self.store.list("sequence_execution")
+        result = []
+        for row in rows:
+            payload = row["payload"]
+            if sequence_id is not None and payload.get("sequence_id") != sequence_id:
+                continue
+            result.append({
+                "run_id": row["record_id"], "status": row["status"],
+                "scans": payload.get("scans", 0), "engine": payload.get("engine", "l3"),
+                "sequence_id": payload.get("sequence_id", ""),
+                "artifact_sha256": payload.get("artifact_sha256", ""),
+                "created_at": row["created_at"],
+            })
+        return result[:limit]
 
     # ---- B46: puesta en marcha virtual ----------------------------------
     def preview_commissioning(self, payload: dict[str, Any], *, actor: str, role: str) -> dict[str, Any]:

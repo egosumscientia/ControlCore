@@ -84,7 +84,16 @@ B22_ALTERNATIVES: dict[str, Any] = {
         "rotor_inertia_kg_m2": "0.0000181",
         "source_ref": "https://www.maxongroup.com.tw/maxon/view/product/motor/ecmotor/ecflat/ecflat45/397172",
         "source_revision": "2026-12-06",
+        "catalog_page_revision": "página © 2026; catálogo enlazado 2019",
+        "lifecycle_status": "NRND (no recomendado para nuevos diseños)",
+        "max_speed_rpm": "10000",
+        "ambient_temperature_c": "-40...+100",
+        "max_coil_temperature_c": "125",
         "catalog_status": "alternativa_verificada_no_aprobada",
+        "approval_criteria": [
+            "revisión formal B22", "ciclo de vida activo", "compatibilidad de accionamiento",
+            "margen térmico y de velocidad en el dominio declarado", "aceptación del responsable",
+        ],
     },
 }
 

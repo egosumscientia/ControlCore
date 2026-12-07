@@ -284,10 +284,12 @@ def test_user_management_and_access_log(client):
 
 
 def test_body_size_limit(client):
+    # The approved API limit is 80 MB (it must admit 50 MB project bundles).
+    # The declared length is exercised without allocating the whole body.
     response = client.post(
         "/api/v1/auth/login",
-        content=b"x" * 1_000_001,
-        headers={"Content-Type": "application/json"},
+        content=b"{}",
+        headers={"Content-Type": "application/json", "Content-Length": "80000001"},
     )
     assert response.status_code == 413
     assert response.json()["error"]["code"] == "BODY_TOO_LARGE"

@@ -1,0 +1,321 @@
+{
+  "generated_at": "2026-12-07T00:46:33Z",
+  "environment": "local macOS, single run, in-memory B40 engine and history store",
+  "reports": [
+    {
+      "report_type": "project_dossier",
+      "title": "Expediente t\u00e9cnico del proyecto",
+      "sections": 2,
+      "tables": 1,
+      "content_bytes": 5927,
+      "preview": {
+        "iterations": 10,
+        "p50_ms": 0.137,
+        "p95_ms": 0.3,
+        "max_ms": 0.3,
+        "budget_ms": 30000.0
+      },
+      "generate": {
+        "iterations": 10,
+        "p50_ms": 0.138,
+        "p95_ms": 0.142,
+        "max_ms": 0.142,
+        "budget_ms": 30000.0
+      },
+      "csv": {
+        "iterations": 10,
+        "p50_ms": 0.1,
+        "p95_ms": 0.14,
+        "max_ms": 0.14,
+        "budget_ms": 30000.0
+      },
+      "pdf": {
+        "iterations": 10,
+        "p50_ms": 3.726,
+        "p95_ms": 5.647,
+        "max_ms": 5.647,
+        "budget_ms": 30000.0
+      }
+    },
+    {
+      "report_type": "electromechanical",
+      "title": "Memoria de c\u00e1lculo electromec\u00e1nico",
+      "sections": 1,
+      "tables": 1,
+      "content_bytes": 6762,
+      "preview": {
+        "iterations": 10,
+        "p50_ms": 0.148,
+        "p95_ms": 0.22,
+        "max_ms": 0.22,
+        "budget_ms": 30000.0
+      },
+      "generate": {
+        "iterations": 10,
+        "p50_ms": 0.142,
+        "p95_ms": 0.346,
+        "max_ms": 0.346,
+        "budget_ms": 30000.0
+      },
+      "csv": {
+        "iterations": 10,
+        "p50_ms": 0.489,
+        "p95_ms": 0.522,
+        "max_ms": 0.522,
+        "budget_ms": 30000.0
+      },
+      "pdf": {
+        "iterations": 10,
+        "p50_ms": 4.189,
+        "p95_ms": 4.508,
+        "max_ms": 4.508,
+        "budget_ms": 30000.0
+      }
+    },
+    {
+      "report_type": "component_selection",
+      "title": "Selecci\u00f3n y comparaci\u00f3n de componentes",
+      "sections": 1,
+      "tables": 1,
+      "content_bytes": 5182,
+      "preview": {
+        "iterations": 10,
+        "p50_ms": 0.138,
+        "p95_ms": 0.245,
+        "max_ms": 0.245,
+        "budget_ms": 30000.0
+      },
+      "generate": {
+        "iterations": 10,
+        "p50_ms": 0.128,
+        "p95_ms": 0.14,
+        "max_ms": 0.14,
+        "budget_ms": 30000.0
+      },
+      "csv": {
+        "iterations": 10,
+        "p50_ms": 0.389,
+        "p95_ms": 0.415,
+        "max_ms": 0.415,
+        "budget_ms": 30000.0
+      },
+      "pdf": {
+        "iterations": 10,
+        "p50_ms": 4.059,
+        "p95_ms": 4.488,
+        "max_ms": 4.488,
+        "budget_ms": 30000.0
+      }
+    },
+    {
+      "report_type": "application_characterization",
+      "title": "Caracterizaci\u00f3n de aplicaciones industriales",
+      "sections": 1,
+      "tables": 1,
+      "content_bytes": 4632,
+      "preview": {
+        "iterations": 10,
+        "p50_ms": 0.144,
+        "p95_ms": 0.462,
+        "max_ms": 0.462,
+        "budget_ms": 30000.0
+      },
+      "generate": {
+        "iterations": 10,
+        "p50_ms": 0.13,
+        "p95_ms": 0.181,
+        "max_ms": 0.181,
+        "budget_ms": 30000.0
+      },
+      "csv": {
+        "iterations": 10,
+        "p50_ms": 0.254,
+        "p95_ms": 0.571,
+        "max_ms": 0.571,
+        "budget_ms": 30000.0
+      },
+      "pdf": {
+        "iterations": 10,
+        "p50_ms": 3.646,
+        "p95_ms": 6.4,
+        "max_ms": 6.4,
+        "budget_ms": 30000.0
+      }
+    },
+    {
+      "report_type": "dynamic_models",
+      "title": "Identificaci\u00f3n de modelos din\u00e1micos",
+      "sections": 1,
+      "tables": 1,
+      "content_bytes": 3762,
+      "preview": {
+        "iterations": 10,
+        "p50_ms": 0.099,
+        "p95_ms": 0.18,
+        "max_ms": 0.18,
+        "budget_ms": 30000.0
+      },
+      "generate": {
+        "iterations": 10,
+        "p50_ms": 0.106,
+        "p95_ms": 0.111,
+        "max_ms": 0.111,
+        "budget_ms": 30000.0
+      },
+      "csv": {
+        "iterations": 10,
+        "p50_ms": 0.064,
+        "p95_ms": 0.091,
+        "max_ms": 0.091,
+        "budget_ms": 30000.0
+      },
+      "pdf": {
+        "iterations": 10,
+        "p50_ms": 3.457,
+        "p95_ms": 3.72,
+        "max_ms": 3.72,
+        "budget_ms": 30000.0
+      }
+    },
+    {
+      "report_type": "controller_tuning",
+      "title": "Sintonizaci\u00f3n, estabilidad y respuesta de controladores",
+      "sections": 1,
+      "tables": 0,
+      "content_bytes": 4376,
+      "preview": {
+        "iterations": 10,
+        "p50_ms": 0.122,
+        "p95_ms": 0.184,
+        "max_ms": 0.184,
+        "budget_ms": 30000.0
+      },
+      "generate": {
+        "iterations": 10,
+        "p50_ms": 0.118,
+        "p95_ms": 0.138,
+        "max_ms": 0.138,
+        "budget_ms": 30000.0
+      },
+      "csv": {
+        "iterations": 10,
+        "p50_ms": 0.057,
+        "p95_ms": 0.076,
+        "max_ms": 0.076,
+        "budget_ms": 30000.0
+      },
+      "pdf": {
+        "iterations": 10,
+        "p50_ms": 3.281,
+        "p95_ms": 3.475,
+        "max_ms": 3.475,
+        "budget_ms": 30000.0
+      }
+    },
+    {
+      "report_type": "sequence_validation",
+      "title": "Validaci\u00f3n de secuencias SFC/GRAFCET",
+      "sections": 1,
+      "tables": 1,
+      "content_bytes": 4542,
+      "preview": {
+        "iterations": 10,
+        "p50_ms": 0.115,
+        "p95_ms": 0.179,
+        "max_ms": 0.179,
+        "budget_ms": 30000.0
+      },
+      "generate": {
+        "iterations": 10,
+        "p50_ms": 0.126,
+        "p95_ms": 0.145,
+        "max_ms": 0.145,
+        "budget_ms": 30000.0
+      },
+      "csv": {
+        "iterations": 10,
+        "p50_ms": 0.094,
+        "p95_ms": 0.122,
+        "max_ms": 0.122,
+        "budget_ms": 30000.0
+      },
+      "pdf": {
+        "iterations": 10,
+        "p50_ms": 3.672,
+        "p95_ms": 4.074,
+        "max_ms": 4.074,
+        "budget_ms": 30000.0
+      }
+    },
+    {
+      "report_type": "commissioning",
+      "title": "Protocolo e informe de puesta en marcha virtual",
+      "sections": 1,
+      "tables": 1,
+      "content_bytes": 4122,
+      "preview": {
+        "iterations": 10,
+        "p50_ms": 0.118,
+        "p95_ms": 0.183,
+        "max_ms": 0.183,
+        "budget_ms": 30000.0
+      },
+      "generate": {
+        "iterations": 10,
+        "p50_ms": 0.12,
+        "p95_ms": 0.131,
+        "max_ms": 0.131,
+        "budget_ms": 30000.0
+      },
+      "csv": {
+        "iterations": 10,
+        "p50_ms": 0.067,
+        "p95_ms": 0.091,
+        "max_ms": 0.091,
+        "budget_ms": 30000.0
+      },
+      "pdf": {
+        "iterations": 10,
+        "p50_ms": 3.832,
+        "p95_ms": 4.14,
+        "max_ms": 4.14,
+        "budget_ms": 30000.0
+      }
+    },
+    {
+      "report_type": "consolidated",
+      "title": "Informe consolidado de ingenier\u00eda",
+      "sections": 5,
+      "tables": 3,
+      "content_bytes": 14474,
+      "preview": {
+        "iterations": 10,
+        "p50_ms": 0.28,
+        "p95_ms": 0.366,
+        "max_ms": 0.366,
+        "budget_ms": 30000.0
+      },
+      "generate": {
+        "iterations": 10,
+        "p50_ms": 0.293,
+        "p95_ms": 0.457,
+        "max_ms": 0.457,
+        "budget_ms": 30000.0
+      },
+      "csv": {
+        "iterations": 10,
+        "p50_ms": 0.584,
+        "p95_ms": 0.624,
+        "max_ms": 0.624,
+        "budget_ms": 30000.0
+      },
+      "pdf": {
+        "iterations": 10,
+        "p50_ms": 7.275,
+        "p95_ms": 8.108,
+        "max_ms": 8.108,
+        "budget_ms": 30000.0
+      }
+    }
+  ]
+}

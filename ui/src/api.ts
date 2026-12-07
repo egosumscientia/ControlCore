@@ -543,6 +543,12 @@ export class ApiClient {
     return this.request<Record<string, any>>(`/api/v1/engineering/sequences/runtime/l2/${encodeURIComponent(runId)}/abort`, { method: "POST", token: this.token, body: {} });
   }
 
+  engineeringSequenceExecutions(sequenceId?: string, limit = 50) {
+    const query = new URLSearchParams({ limit: String(limit) });
+    if (sequenceId) query.set("sequence_id", sequenceId);
+    return this.request<Array<Record<string, any>>>(`/api/v1/engineering/sequences/executions?${query}`, { token: this.token });
+  }
+
   engineeringTuningIdentify(samples: unknown[], samplePeriodS: string, seed: number) {
     return this.request<Record<string, any>>("/api/v1/engineering/tuning/identify", { method: "POST", token: this.token, body: { samples, sample_period_s: samplePeriodS, seed } });
   }

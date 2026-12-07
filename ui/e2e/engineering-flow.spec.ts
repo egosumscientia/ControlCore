@@ -43,6 +43,14 @@ test("engineering project runs from creation to commissioning report", async ({ 
   await expect(sequences.getByText("Estado aprobado.")).toBeVisible();
   await sequences.getByRole("button", { name: "Compilar" }).click();
   await expect(sequences.getByText(/Compilado sha256:/)).toBeVisible();
+  await sequences.getByRole("button", { name: "Ejecutar L2" }).click();
+  await expect(sequences.getByText(/Runtime L2 iniciado/)).toBeVisible();
+  await sequences.getByRole("button", { name: "Avanzar L2 10 ms" }).click();
+  await expect(sequences.getByText("ejecutando", { exact: true }).first()).toBeVisible();
+  await sequences.getByRole("button", { name: "Detener L2" }).click();
+  await expect(sequences.getByText(/Runtime L2 detenido/)).toBeVisible();
+  await expect(sequences.getByText(/l2-seq-/).first()).toBeVisible();
+  await expect(sequences.getByText("l2", { exact: true }).first()).toBeVisible();
   await sequences.getByRole("button", { name: "Iniciar runtime" }).click();
   await expect(sequences.getByText("Runtime iniciado.")).toBeVisible();
   await sequences.getByRole("button", { name: "Scan" }).click();

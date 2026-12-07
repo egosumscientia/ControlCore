@@ -61,6 +61,7 @@ export function SequencePanel({ project, role = "technician" }: { project: Proje
   const [l2Snapshot, setL2Snapshot] = useState<Record<string, any> | null>(null);
   const [l2History, setL2History] = useState<Array<Record<string, any>>>([]);
   const [l2Inputs, setL2Inputs] = useState<Record<string, boolean | string>>({});
+  const [executions, setExecutions] = useState<Array<Record<string, any>>>([]);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -81,8 +82,14 @@ export function SequencePanel({ project, role = "technician" }: { project: Proje
   }, [inputs]);
 
   const load = async () => {
-    try { setSequences(await api.engineeringSequences(project.project_id) as Array<Record<string, any>>); }
-    catch (failure) { setError(failure instanceof Error ? failure.message : "No fue posible listar secuencias"); }
+    try {
+      const [sequenceRows, executionRows] = await Promise.all([
+        api.engineeringSequences(project.project_id) as Promise<Array<Record<string, any>>>,
+        api.engineeringSequenceExecutions(undefined, 30) as Promise<Array<Record<string, any>>>,
+      ]);
+      setSequences(sequenceRows);
+      setExecutions(executionRows);
+    } catch (failure) { setError(failure instanceof Error ? failure.message : "No fue posible listar secuencias"); }
   };
 
   useEffect(() => {
@@ -548,6 +555,20 @@ export function SequencePanel({ project, role = "technician" }: { project: Proje
                 ) : null}
               </>
             ) : <p className="muted">Cargue una secuencia aprobada y compile antes de ejecutar L2.</p>}
+            <h4>Ejecuciones históricas</h4>
+            <div className="empty-state" hidden={executions.length > 0}>Sin ejecuciones registradas.</div>
+            <table className="entity-table">
+              <thead><tr><th>Ejecución</th><th>Motor</th><th>Estado</th><th>Scans</th><th>Creada</th></tr></thead>
+              <tbody>{executions.slice(0, 12).map((record) => (
+                <tr key={record.run_id}>
+                  <td className="mono">{record.run_id}</td>
+                  <td>{record.engine}</td>
+                  <td>{record.status}</td>
+                  <td>{record.scans}</td>
+                  <td>{record.created_at ? new Date(record.created_at).toLocaleString("es-CO") : "—"}</td>
+                </tr>
+              ))}</tbody>
+            </table>
           </fieldset>
           {selected ? (
             <div>
