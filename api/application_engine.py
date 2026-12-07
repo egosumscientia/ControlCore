@@ -155,6 +155,26 @@ def validate_application(document: dict[str, Any], *, project: dict[str, Any] | 
         efficiency = _number(parameters["efficiency"], "/parameters/efficiency", "1")
         if not Decimal(0) < efficiency <= Decimal(1):
             _error("APPLICATION_PARAMETER_INVALID", "Eficiencia fuera de (0,1]", "/parameters/efficiency")
+    if kind == "compressor":
+        suction = _number(parameters["suction_pressure_pa"], "/parameters/suction_pressure_pa", "Pa")
+        discharge = _number(parameters["discharge_pressure_pa"], "/parameters/discharge_pressure_pa", "Pa")
+        if suction <= 0:
+            _error("APPLICATION_PARAMETER_INVALID", "Presión absoluta de aspiración positiva requerida", "/parameters/suction_pressure_pa")
+        mode = parameters.get("thermodynamic_model", "flow_work")
+        if not isinstance(mode, str) or mode not in {"flow_work", "isentropic", "polytropic"}:
+            _error("APPLICATION_PARAMETER_INVALID", "Modelo termodinámico no admitido", "/parameters/thermodynamic_model")
+        if mode != "flow_work":
+            if discharge <= suction:
+                _error("APPLICATION_PARAMETER_INVALID", "La descarga debe superar la aspiración", "/parameters/discharge_pressure_pa")
+            temperature = _number(parameters.get("suction_temperature_k"), "/parameters/suction_temperature_k", "K")
+            gamma = _number(parameters.get("specific_heat_ratio"), "/parameters/specific_heat_ratio", "1")
+            gas_constant = _number(parameters.get("gas_constant_j_kg_k"), "/parameters/gas_constant_j_kg_k", "J/(kg*K)")
+            if temperature <= 0:
+                _error("APPLICATION_PARAMETER_INVALID", "Temperatura de aspiración positiva requerida", "/parameters/suction_temperature_k")
+            if gamma <= 1:
+                _error("APPLICATION_PARAMETER_INVALID", "Relación de calores específicos mayor que 1 requerida", "/parameters/specific_heat_ratio")
+            if gas_constant <= 0:
+                _error("APPLICATION_PARAMETER_INVALID", "Constante específica del gas positiva requerida", "/parameters/gas_constant_j_kg_k")
     if kind == "positioning":
         # F01: linear acceleration and rotational inertia need an explicit
         # kinematic link. Either a drive radius or an angular acceleration is
@@ -262,6 +282,93 @@ def _rated_speed(document: dict[str, Any]) -> Decimal:
     return Decimal(0)
 
 
+def _compressor_model(document: dict[str, Any], speed_rad_s: Decimal) -> tuple[Decimal, Decimal, list[str], dict[str, Any]]:
+    """Compressor load law with an explicit thermodynamic option.
+
+    ``flow_work`` preserves the legacy Q*delta_p approximation. The
+    ``isentropic`` and ``polytropic`` modes use an ideal gas with constant
+    cp, absolute suction pressure, suction temperature and the declared gas
+    constant. Volumetric flow is referenced to suction at rated speed and
+    scales with speed (positive displacement and centrifugal affinity).
+    """
+    parameters = document["parameters"]
+    flow_rated = _param(document, "flow_m3_s")
+    suction = _param(document, "suction_pressure_pa")
+    discharge = _param(document, "discharge_pressure_pa")
+    if suction <= 0:
+        _error("APPLICATION_PARAMETER_INVALID", "Presión absoluta de aspiración positiva requerida", "/parameters/suction_pressure_pa")
+    if discharge < suction:
+        _error("APPLICATION_PARAMETER_INVALID", "Presión de descarga menor que aspiración", "/parameters/discharge_pressure_pa")
+    rated = _param(document, "rated_speed_rad_s")
+    if rated <= 0:
+        _error("APPLICATION_PARAMETER_INVALID", "Velocidad nominal positiva requerida", "/parameters/rated_speed_rad_s")
+    efficiency = _param(document, "efficiency")
+    compressor_type = document["application"].get("compressor_type")
+    centrifugal = compressor_type == "centrifugal"
+    speed_ratio = speed_rad_s / rated
+    if centrifugal:
+        discharge_effective = suction + (discharge - suction) * speed_ratio * speed_ratio
+    else:
+        discharge_effective = discharge
+    mode = parameters.get("thermodynamic_model", "flow_work")
+    pressure_ratio = discharge_effective / suction
+    if mode == "flow_work":
+        flow = flow_rated * speed_ratio
+        power = flow * (discharge_effective - suction) / efficiency
+        if speed_rad_s > 0:
+            torque = power / speed_rad_s
+        elif centrifugal:
+            torque = Decimal(0)
+        else:
+            torque = flow_rated * (discharge - suction) / (efficiency * rated)
+        details = {
+            "model": mode,
+            "pressure_ratio": _fmt(pressure_ratio),
+            "mass_flow_kg_s": None,
+            "specific_work_j_kg": None,
+            "discharge_temperature_k": None,
+        }
+        return torque, power, [], details
+    if mode not in {"isentropic", "polytropic"}:
+        _error("APPLICATION_PARAMETER_INVALID", "Modelo termodinámico no admitido", "/parameters/thermodynamic_model")
+    if discharge_effective < suction:
+        _error("APPLICATION_PARAMETER_INVALID", "La descarga debe superar la aspiración", "/parameters/discharge_pressure_pa")
+    temperature = _number(parameters.get("suction_temperature_k"), "/parameters/suction_temperature_k", "K")
+    gamma = _number(parameters.get("specific_heat_ratio"), "/parameters/specific_heat_ratio", "1")
+    gas_constant = _number(parameters.get("gas_constant_j_kg_k"), "/parameters/gas_constant_j_kg_k", "J/(kg*K)")
+    if temperature <= 0 or gamma <= 1 or gas_constant <= 0:
+        _error("APPLICATION_PARAMETER_INVALID", "Propiedades del gas fuera de dominio", "/parameters")
+    ratio = float(pressure_ratio)
+    if mode == "isentropic":
+        exponent = float((gamma - Decimal(1)) / gamma)
+        ideal_ratio = ratio ** exponent - 1.0
+        specific_work = float(gamma * gas_constant / (gamma - Decimal(1)) * temperature) * ideal_ratio / float(efficiency)
+        discharge_temperature = float(temperature) * (1.0 + ideal_ratio / float(efficiency))
+    else:
+        exponent = float((gamma - Decimal(1)) / (gamma * efficiency))
+        ratio_term = ratio ** exponent
+        specific_work = float(gamma * gas_constant / (gamma - Decimal(1)) * temperature) * (ratio_term - 1.0)
+        discharge_temperature = float(temperature) * ratio_term
+    specific_work_decimal = Decimal(str(specific_work))
+    density = suction / (gas_constant * temperature)
+    mass_flow = flow_rated * density * speed_ratio
+    power = mass_flow * specific_work_decimal
+    if speed_rad_s > 0:
+        torque = power / speed_rad_s
+    elif centrifugal:
+        torque = Decimal(0)
+    else:
+        torque = flow_rated * density * specific_work_decimal / rated
+    details = {
+        "model": mode,
+        "pressure_ratio": _fmt(pressure_ratio),
+        "mass_flow_kg_s": _fmt(mass_flow),
+        "specific_work_j_kg": _fmt(specific_work_decimal),
+        "discharge_temperature_k": _fmt(Decimal(str(discharge_temperature))),
+    }
+    return torque, power, [], details
+
+
 def load_torque(document: dict[str, Any], speed_rad_s: Decimal) -> tuple[Decimal, Decimal, list[str]]:
     kind = document["application"]["kind"]
     warnings: list[str] = []
@@ -294,35 +401,7 @@ def load_torque(document: dict[str, Any], speed_rad_s: Decimal) -> tuple[Decimal
         torque = power / speed_rad_s if speed_rad_s else Decimal(0)
         return torque, power, warnings
     if kind == "compressor":
-        flow_rated = _param(document, "flow_m3_s")
-        delta = _param(document, "discharge_pressure_pa") - _param(document, "suction_pressure_pa")
-        if delta < 0:
-            _error("APPLICATION_PARAMETER_INVALID", "Presión de descarga menor que aspiración", "/parameters/discharge_pressure_pa")
-        rated = _param(document, "rated_speed_rad_s")
-        if rated <= 0:
-            _error("APPLICATION_PARAMETER_INVALID", "Velocidad nominal positiva requerida", "/parameters/rated_speed_rad_s")
-        efficiency = _param(document, "efficiency")
-        compressor_type = document["application"].get("compressor_type")
-        speed_ratio = speed_rad_s / rated
-        # F09: Q*delta_p is flow work, not a general thermodynamic
-        # compression model. Positive-displacement families (reciprocating,
-        # screw, scroll) keep a declared constant pressure difference with
-        # Q proportional to speed; a centrifugal stage uses the affinity
-        # pressure law. The shaft torque follows from the same power, so the
-        # model is coherent at zero speed (stall torque, zero shaft power).
-        if compressor_type == "centrifugal":
-            flow = flow_rated * speed_ratio
-            pressure_difference = delta * speed_ratio * speed_ratio
-        else:
-            flow = flow_rated * speed_ratio
-            pressure_difference = delta
-        power = flow * pressure_difference / efficiency
-        if speed_rad_s > 0:
-            torque = power / speed_rad_s
-        elif compressor_type == "centrifugal":
-            torque = Decimal(0)
-        else:
-            torque = flow_rated * delta / (efficiency * rated)
+        torque, power, warnings, _details = _compressor_model(document, speed_rad_s)
         return torque, power, warnings
     if kind == "hoist":
         mass = _param(document, "mass_kg") - _param(document, "counterweight_kg")
@@ -368,7 +447,12 @@ def evaluate(document: dict[str, Any], speed_rad_s: Decimal | str | float) -> di
     speed = speed_rad_s if isinstance(speed_rad_s, Decimal) else Decimal(str(speed_rad_s))
     if speed < 0:
         _error("APPLICATION_PARAMETER_INVALID", "Velocidad negativa fuera del modelo", "/speed_rad_s")
-    torque, power, warnings = load_torque(document, speed)
+    kind = document["application"]["kind"]
+    process_details: dict[str, Any] | None = None
+    if kind == "compressor":
+        torque, power, warnings, process_details = _compressor_model(document, speed)
+    else:
+        torque, power, warnings = load_torque(document, speed)
     envelope = document["operating_envelope"]
     max_speed = _number(envelope["max_speed_rad_s"], "/operating_envelope/max_speed_rad_s")
     max_torque = _number(envelope["max_torque_nm"], "/operating_envelope/max_torque_nm")
@@ -380,22 +464,38 @@ def evaluate(document: dict[str, Any], speed_rad_s: Decimal | str | float) -> di
         validity = "fuera_de_dominio"; warnings.append("par fuera de envolvente")
     if abs(power) > max_power:
         validity = "fuera_de_dominio"; warnings.append("potencia fuera de envolvente")
-    kind = document["application"]["kind"]
     assumptions: list[str] = []
     formula_version = 1
-    if kind == "compressor":
+    if kind == "compressor" and process_details is not None:
         rated = _param(document, "rated_speed_rad_s")
         if speed > rated:
             validity = "fuera_de_dominio"
             warnings.append("velocidad por encima de la nominal del compresor")
-        formula_version = 2
-        assumptions = [
-            "Q*delta_p es trabajo de flujo; no modela calor, refrigeración ni propiedades del gas.",
-            "Desplazamiento positivo: Q proporcional a la velocidad y delta_p constante.",
-            "Centrífugo: Q proporcional a la velocidad y delta_p proporcional al cuadrado.",
-            "La potencia es de eje; el par en retención es el par estático del modelo.",
-        ]
-    return {
+        mode = process_details["model"]
+        if mode == "flow_work":
+            formula_version = 2
+            assumptions = [
+                "Q*delta_p es trabajo de flujo; no modela calor, refrigeración ni propiedades del gas.",
+                "Desplazamiento positivo: Q proporcional a la velocidad y delta_p constante.",
+                "Centrífugo: Q proporcional a la velocidad y delta_p proporcional al cuadrado.",
+                "La potencia es de eje; el par en retención es el par estático del modelo.",
+            ]
+        else:
+            formula_version = 3
+            assumptions = [
+                "Gas ideal con cp constante; se requieren mapas de fabricante fuera de este dominio.",
+                "Flujo volumétrico referido a la aspiración y proporcional a la velocidad.",
+                "Presión de aspiración absoluta; la relación de presiones incluye la descarga efectiva.",
+            ]
+            if mode == "isentropic":
+                assumptions.append("Compresión adiabática con eficiencia isentrópica declarada.")
+            else:
+                assumptions.append("Eficiencia politrópica declarada; exponente derivado de gamma y la eficiencia.")
+            if document["application"].get("compressor_type") == "centrifugal":
+                assumptions.append("Centrífugo: la elevación de presión sigue la ley de afinidad cuadrática; a velocidad nula el trabajo es cero.")
+            else:
+                assumptions.append("Desplazamiento positivo: relación de presiones constante y par de retención estático.")
+    result = {
         "speed_rad_s": _result(speed, "rad/s", validity=validity),
         "load_torque_nm": _result(torque, "N*m", validity=validity),
         "load_power_w": _result(power, "W", validity=validity),
@@ -404,20 +504,27 @@ def evaluate(document: dict[str, Any], speed_rad_s: Decimal | str | float) -> di
         "formula_ref": f"controlcore.application.load/{kind}@{formula_version}",
         "assumptions": assumptions,
     }
+    if process_details is not None:
+        result["process_details"] = process_details
+    return result
 
 
-def _simulation_inertia(document: dict[str, Any]) -> Decimal:
-    """F10: only declared or mechanically derived inertia is accepted."""
+def _simulation_inertia(document: dict[str, Any], ratio: Decimal) -> Decimal:
+    """F10: only declared or mechanically derived inertia is accepted.
+
+    Mass-derived inertias are load-side and are reflected to the motor by
+    ratio^2; an explicit inertia_kg_m2 is taken as already motor-referred.
+    """
     parameters = document["parameters"]
     if "inertia_kg_m2" in parameters:
         inertia = _param(document, "inertia_kg_m2")
     elif "mass_kg" in parameters and "pulley_radius_m" in parameters:
-        inertia = _param(document, "mass_kg") * _param(document, "pulley_radius_m") ** 2
+        inertia = _param(document, "mass_kg") * _param(document, "pulley_radius_m") ** 2 / (ratio * ratio)
     elif "mass_kg" in parameters and "radius_m" in parameters:
         mass = _param(document, "mass_kg")
         if "counterweight_kg" in parameters:
             mass += _param(document, "counterweight_kg")
-        inertia = mass * _param(document, "radius_m") ** 2
+        inertia = mass * _param(document, "radius_m") ** 2 / (ratio * ratio)
     else:
         _error(
             "APPLICATION_PARAMETER_INVALID",
@@ -439,40 +546,67 @@ def simulate(document: dict[str, Any], *, speed_rad_s: str = "0", steps: int = 1
     speed = Decimal(speed_rad_s)
     if speed < 0:
         _error("APPLICATION_PARAMETER_INVALID", "Velocidad negativa fuera del modelo", "/speed_rad_s")
-    inertia = _simulation_inertia(document)
+    ratio = _param(document, "gear_ratio") if "gear_ratio" in document["parameters"] else Decimal(1)
+    if ratio <= 0:
+        _error("APPLICATION_PARAMETER_INVALID", "Relación positiva requerida", "/parameters/gear_ratio")
+    inertia = _simulation_inertia(document, ratio)
     motor_torque = Decimal(motor_torque_nm) if motor_torque_nm is not None else Decimal(0)
     envelope = document["operating_envelope"]
     max_speed = _number(envelope["max_speed_rad_s"], "/operating_envelope/max_speed_rad_s")
     max_torque = _number(envelope["max_torque_nm"], "/operating_envelope/max_torque_nm")
     max_power = _number(envelope["max_power_w"], "/operating_envelope/max_power_w")
+    initial_speed = speed
     peak_speed = speed
+    peak_load_speed = speed / ratio
     peak_torque = Decimal(0)
     peak_power = Decimal(0)
     net_energy = Decimal(0)
     activity_energy = Decimal(0)
+    motor_energy = Decimal(0)
     projected = False
-    for _ in range(steps):
-        torque, power, _warnings = load_torque(document, speed)
+    diverged = False
+    executed = 0
+    divergence_limit = max(max_speed * ratio, Decimal(1)) * Decimal(10)
+    for executed in range(1, steps + 1):
+        torque, power, _warnings = load_torque(document, speed / ratio)
         peak_torque = max(peak_torque, abs(torque))
         peak_power = max(peak_power, abs(power))
         net_energy += power * dt
         activity_energy += abs(power) * dt
+        motor_energy += motor_torque * speed * dt
         speed += dt * (motor_torque - torque) / inertia
+        if not speed.is_finite() or abs(speed) > divergence_limit:
+            diverged = True
+            break
         if speed < 0:
             speed = Decimal(0)
             projected = True
         peak_speed = max(peak_speed, speed)
-    # Explicit-Euler linearised stability at the final operating point:
-    # |dT/domega| dt / J < 2 is necessary; a factor 0.5 is retained.
-    delta_speed = max(Decimal("0.001"), abs(speed) * Decimal("0.001"))
-    torque_plus = load_torque(document, speed + delta_speed)[0]
-    torque_minus = load_torque(document, max(speed - delta_speed, Decimal(0)))[0]
-    slope = abs(torque_plus - torque_minus) / (Decimal(2) * delta_speed)
-    dt_limit = inertia / slope if slope > 0 else None
+        peak_load_speed = max(peak_load_speed, speed / ratio)
+    # Explicit-Euler stability domain: |dT/domega| dt / J < 2 is the
+    # linearised necessary condition; the criterion below keeps half of that
+    # limit (J / |dT/domega|) and is sampled over the operating envelope.
+    slope_max = Decimal(0)
+    samples = 32
+    for index in range(samples + 1):
+        probe = max_speed * Decimal(index) / Decimal(samples)
+        delta_speed = max(Decimal("0.001"), abs(probe) * Decimal("0.001"))
+        torque_plus = load_torque(document, probe + delta_speed)[0]
+        torque_minus = load_torque(document, max(probe - delta_speed, Decimal(0)))[0]
+        slope_load = abs(torque_plus - torque_minus) / (Decimal(2) * delta_speed)
+        slope_max = max(slope_max, slope_load / ratio)
+    dt_limit = inertia / slope_max if slope_max > 0 else None
     stable = dt_limit is None or dt <= dt_limit
+    kinetic_initial = Decimal("0.5") * inertia * initial_speed * initial_speed
+    kinetic_final = Decimal("0.5") * inertia * speed * speed
+    kinetic_change = kinetic_final - kinetic_initial
+    energy_error = motor_energy - net_energy - kinetic_change
+    energy_scale = max(abs(motor_energy), abs(net_energy), Decimal(1))
     warnings: list[str] = []
     validity = "nominal"
-    if peak_speed > max_speed:
+    if diverged:
+        validity = "fuera_de_dominio"; warnings.append("divergencia numérica detectada")
+    if peak_load_speed > max_speed:
         validity = "fuera_de_dominio"; warnings.append("velocidad fuera de envolvente")
     if peak_torque > max_torque:
         validity = "fuera_de_dominio"; warnings.append("par fuera de envolvente")
@@ -484,24 +618,36 @@ def simulate(document: dict[str, Any], *, speed_rad_s: str = "0", steps: int = 1
         validity = "condicional"
         warnings.append("paso temporal fuera del límite de estabilidad linealizada")
     digest = hashlib.sha256(canonical_json({
-        "steps": steps, "dt_s": _fmt(dt), "motor_torque_nm": _fmt(motor_torque),
+        "steps": steps, "executed": executed, "dt_s": _fmt(dt), "motor_torque_nm": _fmt(motor_torque),
         "final_speed": _fmt(speed), "peak_speed": _fmt(peak_speed),
         "peak_torque": _fmt(peak_torque), "net_energy": _fmt(net_energy),
-        "activity_energy": _fmt(activity_energy),
+        "activity_energy": _fmt(activity_energy), "energy_error": _fmt(energy_error),
     }).encode()).hexdigest()
     return {
         "data_class": "simulado",
         "steps": steps,
+        "steps_executed": executed,
         "dt_s": _fmt(dt),
         "final_speed_rad_s": _fmt(speed),
+        "final_load_speed_rad_s": _fmt(speed / ratio),
         "peak_speed_rad_s": _fmt(peak_speed),
+        "peak_load_speed_rad_s": _fmt(peak_load_speed),
         "peak_load_torque_nm": _fmt(peak_torque),
         "integrated_energy_j": _fmt(activity_energy),
         "net_energy_j": _fmt(net_energy),
         "activity_energy_j": _fmt(activity_energy),
+        "motor_energy_j": _fmt(motor_energy),
+        "kinetic_energy_initial_j": _fmt(kinetic_initial),
+        "kinetic_energy_final_j": _fmt(kinetic_final),
+        "energy_balance_error_j": _fmt(energy_error),
+        "energy_balance_relative": _fmt(abs(energy_error) / energy_scale),
+        "diverged": diverged,
         "stability": {
             "dt_limit_s": None if dt_limit is None else _fmt(dt_limit),
+            "slope_max_nm_s": _fmt(slope_max),
+            "sampled_points": samples + 1,
             "criterion": "Euler explícito linealizado; |dT/domega| dt / J <= 1",
+            "basis": "estabilidad numérica, no estabilidad física del proceso",
             "valid": stable,
         },
         "trace_sha256": digest,
@@ -539,15 +685,19 @@ def simulate_core(document: dict[str, Any], *, steps: int = 10000, dt_s: str = "
     if selection.get("accepted") == "false" and selection.get("rejection") != "values did not change":
         raise EngineeringError("APPLICATION_MODEL_MISSING", f"Familia no seleccionable: {selection.get('rejection')}")
     effective = dt
+    ratio = _param(document, "gear_ratio") if "gear_ratio" in document["parameters"] else Decimal(1)
+    if ratio <= 0:
+        raise EngineeringError("APPLICATION_PARAMETER_INVALID", "Relación positiva requerida", path="/parameters/gear_ratio")
     reference = _rated_speed(document)
     if reference <= 0:
         reference = _number(document["operating_envelope"]["max_speed_rad_s"], "/operating_envelope/max_speed_rad_s") / 2
-    reference_rpm = float(reference * Decimal("9.549296585513721"))
+    # _rated_speed is an application/load speed; the core is commanded in
+    # motor speed, so the gear ratio is applied once.
+    reference_rpm = float(reference * ratio * Decimal("9.549296585513721"))
     runtime.family_command("enable", 0)
     started = runtime.family_command("start", reference_rpm)
     if started.get("accepted") != "true":
         raise EngineeringError("APPLICATION_PARAMETER_INVALID", f"El núcleo rechazó la marcha: {started.get('reason')}")
-    ratio = _param(document, "gear_ratio") if "gear_ratio" in document["parameters"] else Decimal(1)
     trace = []
     net_energy = Decimal(0)
     activity_energy = Decimal(0)
@@ -577,7 +727,7 @@ def simulate_core(document: dict[str, Any], *, steps: int = 10000, dt_s: str = "
     validity = "nominal"
     if snapshot.get("protection_trip", "false") == "true":
         validity = "fuera_de_dominio"; warnings.append("protección del núcleo activada")
-    if peak_speed > max_speed:
+    if peak_speed / ratio > max_speed:
         validity = "fuera_de_dominio"; warnings.append("velocidad fuera de envolvente")
     if peak_torque > max_torque:
         validity = "fuera_de_dominio"; warnings.append("par fuera de envolvente")
@@ -589,6 +739,7 @@ def simulate_core(document: dict[str, Any], *, steps: int = 10000, dt_s: str = "
         "steps": steps, "dt_s": _fmt(effective),
         "final_speed_rpm": snapshot.get("speed_rpm", "0"),
         "peak_speed_rad_s": _fmt(peak_speed),
+        "peak_load_speed_rad_s": _fmt(peak_speed / ratio),
         "state": snapshot.get("state", ""),
         "peak_load_torque_nm": _fmt(peak_torque),
         "integrated_load_energy_j": _fmt(activity_energy),

@@ -72,3 +72,6 @@
 - p95 multieje 500 ms acoplado: 626,676 ms, presupuesto 60.000 ms.
 
 **Límites:** el acoplamiento flexible es un modelo declarado aplicado como par externo, no una validación mecánica; el modo velocidad del banco no integra referencia de posición, por lo que la sincronización se evalúa contra la tolerancia declarada. Sin validación física ni aptitud industrial.
+
+
+**Actualización IV-B.1 (2026-12-07):** modelo de compresión isentrópico/politrópico de gas ideal, conservando QΔp delimitado; salida con relación de presiones, flujo másico, trabajo específico y temperatura de descarga. Simulación: convención de velocidad carga/motor coherente, estabilidad muestreada, detección de divergencia y balance energético. Evidencia en `docs/05-validacion/matriz-cientifica-fundamento-iv.md#intervencion-iv-b1`.

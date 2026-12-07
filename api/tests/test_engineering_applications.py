@@ -518,3 +518,201 @@ def test_core_simulation_rejects_sub_millisecond_step(client):
     )
     assert rejected.status_code == 422
     assert rejected.json()["error"]["code"] == "APPLICATION_PARAMETER_INVALID"
+
+
+def thermo_payload(model: str = "isentropic", compressor_type: str = "reciprocating") -> dict:
+    item = payload("compressor")
+    item["application"]["application_id"] = f"app-thermo-{model}-{compressor_type}"
+    item["application"]["compressor_type"] = compressor_type
+    item["parameters"]["thermodynamic_model"] = model
+    item["parameters"]["suction_temperature_k"] = val("300", "K")
+    item["parameters"]["specific_heat_ratio"] = val("1.4", "1")
+    item["parameters"]["gas_constant_j_kg_k"] = val("287", "J/(kg*K)")
+    return item
+
+
+def test_isentropic_and_polytropic_compression_models(client):
+    technician = seed_project(client)
+    gamma, gas_constant, suction_temperature = 1.4, 287.0, 300.0
+    cp = gamma * gas_constant / (gamma - 1.0)
+    density = 100000.0 / (gas_constant * suction_temperature)
+    mass_flow = 0.01 * density
+
+    for model in ("isentropic", "polytropic"):
+        item = thermo_payload(model)
+        created = client.post("/api/v1/engineering/applications", json=item, headers=headers(technician))
+        assert created.status_code == 201, created.text
+        body = created.json()["document"]["load_model"]["operating_point"]
+        if model == "isentropic":
+            ratio_term = 3.0 ** ((gamma - 1.0) / gamma)
+            work = cp * suction_temperature * (ratio_term - 1.0) / 0.7
+            discharge_temperature = suction_temperature * (1.0 + (ratio_term - 1.0) / 0.7)
+        else:
+            exponent = (gamma - 1.0) / (gamma * 0.7)
+            ratio_term = 3.0 ** exponent
+            work = cp * suction_temperature * (ratio_term - 1.0)
+            discharge_temperature = suction_temperature * ratio_term
+        assert abs(float(body["load_power_w"]["value"]) - mass_flow * work) < 1e-3
+        assert abs(float(body["load_torque_nm"]["value"]) - mass_flow * work / 100.0) < 1e-5
+        details = body["process_details"]
+        assert abs(float(details["pressure_ratio"]) - 3.0) < 1e-9
+        assert abs(float(details["mass_flow_kg_s"]) - mass_flow) < 1e-6
+        assert abs(float(details["specific_work_j_kg"]) - work) < 1e-3
+        assert abs(float(details["discharge_temperature_k"]) - discharge_temperature) < 1e-4
+
+        half = client.post(
+            f"/api/v1/engineering/applications/{item['application']['application_id']}/evaluate",
+            json={"speed_rad_s": "50"},
+            headers=headers(technician),
+        )
+        assert half.status_code == 200, half.text
+        assert abs(float(half.json()["load_power_w"]["value"]) - mass_flow * work / 2.0) < 1e-3
+        assert abs(float(half.json()["load_torque_nm"]["value"]) - mass_flow * work / 100.0) < 1e-5
+
+        stall = client.post(
+            f"/api/v1/engineering/applications/{item['application']['application_id']}/evaluate",
+            json={"speed_rad_s": "0"},
+            headers=headers(technician),
+        )
+        assert stall.status_code == 200, stall.text
+        assert float(stall.json()["load_power_w"]["value"]) == 0.0
+        assert abs(float(stall.json()["load_torque_nm"]["value"]) - mass_flow * work / 100.0) < 1e-5
+
+
+def test_centrifugal_thermodynamic_domain_and_invalid_inputs(client):
+    technician = seed_project(client)
+    item = thermo_payload("isentropic", "centrifugal")
+    created = client.post("/api/v1/engineering/applications", json=item, headers=headers(technician))
+    assert created.status_code == 201, created.text
+    half = client.post(
+        f"/api/v1/engineering/applications/{item['application']['application_id']}/evaluate",
+        json={"speed_rad_s": "50"},
+        headers=headers(technician),
+    )
+    assert half.status_code == 200, half.text
+    body = half.json()
+    assert abs(float(body["process_details"]["pressure_ratio"]) - 1.5) < 1e-9
+    cp = 1.4 * 287.0 / 0.4
+    density = 100000.0 / (287.0 * 300.0)
+    half_mass = 0.01 * density * 0.5
+    ratio_term = 1.5 ** (0.4 / 1.4)
+    work = cp * 300.0 * (ratio_term - 1.0) / 0.7
+    assert abs(float(body["load_power_w"]["value"]) - half_mass * work) < 1e-3
+    assert abs(float(body["load_torque_nm"]["value"]) - half_mass * work / 50.0) < 1e-5
+    assert abs(float(body["process_details"]["discharge_temperature_k"]) - 300.0 * (1.0 + (ratio_term - 1.0) / 0.7)) < 1e-4
+    stall = client.post(
+        f"/api/v1/engineering/applications/{item['application']['application_id']}/evaluate",
+        json={"speed_rad_s": "0"},
+        headers=headers(technician),
+    )
+    assert stall.status_code == 200, stall.text
+    assert float(stall.json()["load_torque_nm"]["value"]) == 0.0
+    assert abs(float(stall.json()["process_details"]["discharge_temperature_k"]) - 300.0) < 1e-6
+
+    missing = thermo_payload("isentropic")
+    missing["parameters"].pop("gas_constant_j_kg_k")
+    rejected = client.post("/api/v1/engineering/applications/preview", json=missing, headers=headers(technician))
+    assert rejected.status_code == 422
+    assert rejected.json()["error"]["code"] == "APPLICATION_PARAMETER_INVALID"
+
+    absolute = thermo_payload("isentropic")
+    absolute["parameters"]["suction_pressure_pa"]["value"] = "0"
+    rejected = client.post("/api/v1/engineering/applications/preview", json=absolute, headers=headers(technician))
+    assert rejected.status_code == 422
+
+    inverted = thermo_payload("isentropic")
+    inverted["parameters"]["discharge_pressure_pa"]["value"] = "100000"
+    rejected = client.post("/api/v1/engineering/applications/preview", json=inverted, headers=headers(technician))
+    assert rejected.status_code == 422
+
+
+def _fan_with_inertia(client, technician, app_id: str) -> dict:
+    item = payload("fan")
+    item["application"]["application_id"] = app_id
+    item["parameters"]["inertia_kg_m2"] = val("0.01", "kg*m2")
+    created = client.post("/api/v1/engineering/applications", json=item, headers=headers(technician))
+    assert created.status_code == 201, created.text
+    return item
+
+
+def test_simulation_convergence_against_analytic_fan_decay(client):
+    technician = seed_project(client)
+    item = _fan_with_inertia(client, technician, "app-fan-decay")
+    def run(steps: int, dt: str) -> dict:
+        response = client.post(
+            "/api/v1/engineering/applications/app-fan-decay/simulate",
+            json={"speed_rad_s": "50", "steps": steps, "dt_s": dt, "motor_torque_nm": "0"},
+            headers=headers(technician),
+        )
+        assert response.status_code == 200, response.text
+        return response.json()
+    coarse = run(200, "0.001")
+    fine = run(400, "0.0005")
+    k = 1.0 * 500.0 / (0.6 * 100.0 ** 3)
+    analytic = 50.0 / (1.0 + 50.0 * k * 0.2 / 0.01)
+    coarse_error = abs(float(coarse["final_speed_rad_s"]) - analytic)
+    fine_error = abs(float(fine["final_speed_rad_s"]) - analytic)
+    assert fine_error < coarse_error
+    assert fine_error < 0.2
+    assert coarse["stability"]["valid"] is True
+    assert float(coarse["energy_balance_relative"]) < 0.01
+
+
+def test_simulation_marks_unstable_step_and_divergence(client):
+    technician = seed_project(client)
+    _fan_with_inertia(client, technician, "app-fan-stiff")
+    unstable = client.post(
+        "/api/v1/engineering/applications/app-fan-stiff/simulate",
+        json={"speed_rad_s": "50", "steps": 4, "dt_s": "0.05", "motor_torque_nm": "0"},
+        headers=headers(technician),
+    )
+    assert unstable.status_code == 200, unstable.text
+    body = unstable.json()
+    assert body["stability"]["valid"] is False
+    assert body["validity"] == "condicional"
+    assert any("estabilidad" in warning for warning in body["warnings"])
+
+    conveyor = payload("conveyor")
+    conveyor["application"]["application_id"] = "app-conveyor-divergence"
+    client.post("/api/v1/engineering/applications", json=conveyor, headers=headers(technician))
+    diverged = client.post(
+        "/api/v1/engineering/applications/app-conveyor-divergence/simulate",
+        json={"speed_rad_s": "0", "steps": 10000, "dt_s": "0.0001", "motor_torque_nm": "10000"},
+        headers=headers(technician),
+    )
+    assert diverged.status_code == 200, diverged.text
+    body = diverged.json()
+    assert body["diverged"] is True
+    assert body["validity"] == "fuera_de_dominio"
+    assert body["steps_executed"] < body["steps"]
+    assert any("divergencia" in warning for warning in body["warnings"])
+
+
+def test_energy_balance_error_decreases_with_step_and_core_trace_clock(client):
+    technician = seed_project(client)
+    conveyor = payload("conveyor")
+    conveyor["application"]["application_id"] = "app-energy-order"
+    client.post("/api/v1/engineering/applications", json=conveyor, headers=headers(technician))
+    def energy(steps: int, dt: str) -> float:
+        response = client.post(
+            "/api/v1/engineering/applications/app-energy-order/simulate",
+            json={"steps": steps, "dt_s": dt, "motor_torque_nm": "3"},
+            headers=headers(technician),
+        )
+        assert response.status_code == 200, response.text
+        return abs(float(response.json()["energy_balance_error_j"]))
+    coarse = energy(1000, "0.0001")
+    fine = energy(2000, "0.00005")
+    assert fine < coarse
+
+    core = payload("conveyor")
+    core["application"]["application_id"] = "app-core-clock"
+    client.post("/api/v1/engineering/applications", json=core, headers=headers(technician))
+    response = client.post(
+        "/api/v1/engineering/applications/app-core-clock/simulate-core",
+        json={"steps": 50, "dt_s": "0.002"},
+        headers=headers(technician),
+    )
+    assert response.status_code == 200, response.text
+    trace = response.json()["trace"]
+    assert [row["t_ms"] for row in trace] == [index * 2 for index in range(50)]

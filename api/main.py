@@ -247,6 +247,7 @@ class EngineeringApplicationEvaluateRequest(BaseModel):
 class EngineeringApplicationSimulateRequest(BaseModel):
     steps: int = Field(default=10000, ge=0, le=1_000_000)
     dt_s: str = "0.0001"
+    speed_rad_s: str = "0"
     motor_torque_nm: str | None = None
 
 
@@ -1234,6 +1235,7 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
     ) -> dict[str, Any]:
         return current_service(request).engineering.simulate_application(
             application_id, steps=payload.steps, dt_s=payload.dt_s,
+            speed_rad_s=payload.speed_rad_s,
             motor_torque_nm=payload.motor_torque_nm, role=session["role"],
         )
 

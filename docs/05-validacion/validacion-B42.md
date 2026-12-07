@@ -51,3 +51,6 @@
 **Pruebas:** 1 prueba nueva de API (6 acumuladas), prueba de componente/build y comparación de referencia. Sensibilidad y repetibilidad verificadas.
 
 **Límites:** incertidumbre solo cuando se declara; sin PostgreSQL real; sin UI de edición de equipos; sin actividades físicas. B42 queda completado técnicamente y pendiente de aceptación formal.
+
+
+**Actualización IV-B.1 (2026-12-07):** cobertura de pérdida en retención para inducción, síncrona, paso a paso y SRM con parámetros electromagnéticos declarados; se distingue reposo desenergizado, retención energizada y operación bajo carga. Evidencia en `docs/05-validacion/matriz-cientifica-fundamento-iv.md#intervencion-iv-b1`.

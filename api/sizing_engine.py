@@ -37,6 +37,31 @@ UNITS = {
 # (two phases conducting) and per-phase resistance for pmsm in the
 # amplitude-invariant dq frame (P_cu = 1.5 R i_q^2 with i_d = 0).
 COPPER_LOSS_FACTORS = {"dc": Decimal(1), "bldc": Decimal(1), "pmsm": Decimal("1.5")}
+MOTOR_FAMILIES = frozenset({"dc", "bldc", "pmsm", "induction", "synchronous", "stepper", "srm"})
+_STANDSTILL_FIELDS = (
+    "winding_resistance_ohm", "torque_constant_nm_per_a",
+    "stator_resistance_ohm", "rotor_resistance_ohm",
+    "magnetizing_inductance_h", "rotor_inductance_h", "rotor_flux_wb",
+    "field_resistance_ohm", "field_current_a", "phase_resistance_ohm",
+    "holding_current_a", "holding_torque_nm", "energized_phases",
+    "minimum_inductance_h", "maximum_inductance_h",
+    "saturation_current_a", "rotor_teeth", "maximum_current_a", "pole_pairs",
+)
+_FAMILY_FIELDS = {
+    "dc": ("winding_resistance_ohm", "torque_constant_nm_per_a"),
+    "bldc": ("winding_resistance_ohm", "torque_constant_nm_per_a"),
+    "pmsm": ("winding_resistance_ohm", "torque_constant_nm_per_a"),
+    "induction": ("stator_resistance_ohm", "rotor_resistance_ohm",
+                  "magnetizing_inductance_h", "rotor_inductance_h",
+                  "rotor_flux_wb", "pole_pairs"),
+    "synchronous": ("stator_resistance_ohm", "field_resistance_ohm",
+                    "magnetizing_inductance_h", "field_current_a", "pole_pairs"),
+    "stepper": ("phase_resistance_ohm", "holding_current_a",
+                "holding_torque_nm", "energized_phases"),
+    "srm": ("phase_resistance_ohm", "minimum_inductance_h",
+            "maximum_inductance_h", "saturation_current_a", "rotor_teeth",
+            "maximum_current_a", "energized_phases"),
+}
 REQUIRED_INPUTS = {
     "load.static_torque_nm": ("N*m", "torque"),
     "load.friction_torque_nm": ("N*m", "torque"),
@@ -188,45 +213,167 @@ def _motor_torque(load_torque: Decimal, ratio: Decimal, efficiency: Decimal) -> 
     return load_torque / (ratio * efficiency)
 
 
-def _standstill_copper_model(thermal: dict[str, Any]) -> tuple[Decimal, Decimal, Decimal] | None:
-    """Return (copper factor, resistance, torque constant) when declared.
+def _thermal_value(thermal: dict[str, Any], name: str, unit: str,
+                   *, positive: bool = True) -> Decimal:
+    value = thermal.get(name)
+    if not isinstance(value, dict):
+        _error("SIZING_INPUT_MISSING", f"Valor requerido: {name}", f"/inputs/thermal/{name}")
+    if value.get("unit") != unit:
+        _error("SIZING_UNIT_INVALID", f"Unidad esperada {unit}", f"/inputs/thermal/{name}/unit")
+    number = _value_object(value, f"/inputs/thermal/{name}")
+    if positive and number <= 0:
+        _error("SIZING_VALUE_INVALID", "Valor positivo requerido", f"/inputs/thermal/{name}")
+    return number
 
-    The three fields are optional as a group. A partial declaration is
-    rejected rather than silently ignored; an absent group means that
-    standstill copper loss is not quantified (never assumed to be zero).
-    """
-    names = ("motor_family", "winding_resistance_ohm", "torque_constant_nm_per_a")
-    present = [name for name in names if name in thermal]
-    if not present:
-        return None
-    if len(present) != len(names):
+
+def _thermal_integer(thermal: dict[str, Any], name: str) -> int:
+    number = _thermal_value(thermal, name, "1")
+    if number != number.to_integral_value():
+        _error("SIZING_VALUE_INVALID", "Entero requerido", f"/inputs/thermal/{name}")
+    return int(number)
+
+
+def _log_cosh(value: float) -> float:
+    magnitude = abs(value)
+    return magnitude + math.log1p(math.exp(-2.0 * magnitude)) - math.log(2.0)
+
+
+def _srm_torque(current: float, delta_inductance: float, teeth: int,
+                saturation_current: float) -> float:
+    return 0.5 * delta_inductance * teeth * saturation_current * saturation_current * \
+        _log_cosh(current / saturation_current)
+
+
+def _srm_current_for_torque(target: Decimal, spec: dict[str, Any]) -> float:
+    target_value = float(target)
+    low, high = 0.0, float(spec["maximum_current"])
+    if target_value > _srm_torque(high, float(spec["delta_inductance"]),
+                                  spec["rotor_teeth"], float(spec["saturation_current"])):
         _error(
-            "SIZING_INPUT_MISSING",
-            "El modelo de cobre en retención requiere motor_family, winding_resistance_ohm y torque_constant_nm_per_a",
-            "/inputs/thermal",
+            "SIZING_VALUE_INVALID",
+            "Par de retención SRM fuera del dominio de corriente declarado",
+            "/inputs/cycle/segments/torque_nm",
         )
+    for _ in range(200):
+        middle = 0.5 * (low + high)
+        if _srm_torque(middle, float(spec["delta_inductance"]),
+                       spec["rotor_teeth"], float(spec["saturation_current"])) < target_value:
+            low = middle
+        else:
+            high = middle
+    return 0.5 * (low + high)
+
+
+def _standstill_copper_model(thermal: dict[str, Any]) -> dict[str, Any] | None:
+    """Parse and validate the family-specific standstill loss model.
+
+    The electrical group is optional as a whole. When present, every
+    parameter required by the declared family must be supplied; a partial
+    declaration is rejected instead of being silently ignored.
+    """
+    if not any(name in thermal for name in _STANDSTILL_FIELDS):
+        return None
     family = thermal.get("motor_family")
-    if family not in COPPER_LOSS_FACTORS:
+    if family not in MOTOR_FAMILIES:
         _error(
             "SIZING_VALUE_INVALID",
             "Familia sin convención de pérdida de cobre declarada",
             "/inputs/thermal/motor_family",
         )
-    resistance_value = thermal["winding_resistance_ohm"]
-    torque_constant_value = thermal["torque_constant_nm_per_a"]
-    if not isinstance(resistance_value, dict) or not isinstance(torque_constant_value, dict):
-        _error("SIZING_VALUE_INVALID", "Objeto de valor requerido", "/inputs/thermal")
-    if resistance_value.get("unit") != UNITS["resistance"]:
-        _error("SIZING_UNIT_INVALID", "Unidad esperada ohm", "/inputs/thermal/winding_resistance_ohm/unit")
-    if torque_constant_value.get("unit") != UNITS["torque_constant"]:
-        _error("SIZING_UNIT_INVALID", "Unidad esperada N*m/A", "/inputs/thermal/torque_constant_nm_per_a/unit")
-    resistance = _value_object(resistance_value, "/inputs/thermal/winding_resistance_ohm")
-    torque_constant = _value_object(torque_constant_value, "/inputs/thermal/torque_constant_nm_per_a")
-    if resistance <= 0:
-        _error("SIZING_VALUE_INVALID", "Resistencia positiva requerida", "/inputs/thermal/winding_resistance_ohm")
-    if torque_constant <= 0:
-        _error("SIZING_VALUE_INVALID", "Constante de par positiva requerida", "/inputs/thermal/torque_constant_nm_per_a")
-    return COPPER_LOSS_FACTORS[family], resistance, torque_constant
+    required = _FAMILY_FIELDS[family]
+    missing = [name for name in required if name not in thermal]
+    if missing:
+        _error(
+            "SIZING_INPUT_MISSING",
+            "Faltan parámetros del modelo de pérdida en retención: " + ", ".join(missing),
+            "/inputs/thermal",
+        )
+    spec: dict[str, Any] = {"family": family}
+    if family in COPPER_LOSS_FACTORS:
+        spec["factor"] = COPPER_LOSS_FACTORS[family]
+        spec["resistance"] = _thermal_value(thermal, "winding_resistance_ohm", "ohm")
+        spec["torque_constant"] = _thermal_value(thermal, "torque_constant_nm_per_a", "N*m/A")
+        return spec
+    if family == "induction":
+        spec["stator_resistance"] = _thermal_value(thermal, "stator_resistance_ohm", "ohm")
+        spec["rotor_resistance"] = _thermal_value(thermal, "rotor_resistance_ohm", "ohm")
+        spec["magnetizing_inductance"] = _thermal_value(thermal, "magnetizing_inductance_h", "H")
+        spec["rotor_inductance"] = _thermal_value(thermal, "rotor_inductance_h", "H")
+        spec["rotor_flux"] = _thermal_value(thermal, "rotor_flux_wb", "Wb")
+        spec["pole_pairs"] = _thermal_integer(thermal, "pole_pairs")
+        if spec["rotor_inductance"] <= spec["magnetizing_inductance"]:
+            _error("SIZING_VALUE_INVALID", "La inductancia de rotor debe superar la magnetizante", "/inputs/thermal/rotor_inductance_h")
+        spec["inductance_ratio"] = spec["magnetizing_inductance"] / spec["rotor_inductance"]
+        spec["isq_coefficient"] = spec["rotor_inductance"] / (
+            Decimal("1.5") * spec["pole_pairs"] * spec["rotor_flux"] * spec["magnetizing_inductance"])
+        return spec
+    if family == "synchronous":
+        spec["stator_resistance"] = _thermal_value(thermal, "stator_resistance_ohm", "ohm")
+        spec["field_resistance"] = _thermal_value(thermal, "field_resistance_ohm", "ohm")
+        spec["magnetizing_inductance"] = _thermal_value(thermal, "magnetizing_inductance_h", "H")
+        spec["field_current"] = _thermal_value(thermal, "field_current_a", "A")
+        spec["pole_pairs"] = _thermal_integer(thermal, "pole_pairs")
+        spec["isq_coefficient"] = Decimal(1) / (
+            Decimal("1.5") * spec["pole_pairs"] * spec["magnetizing_inductance"] * spec["field_current"])
+        return spec
+    if family == "stepper":
+        spec["phase_resistance"] = _thermal_value(thermal, "phase_resistance_ohm", "ohm")
+        spec["holding_current"] = _thermal_value(thermal, "holding_current_a", "A")
+        spec["holding_torque"] = _thermal_value(thermal, "holding_torque_nm", "N*m")
+        spec["energized_phases"] = _thermal_integer(thermal, "energized_phases")
+        return spec
+    # SRM
+    spec["phase_resistance"] = _thermal_value(thermal, "phase_resistance_ohm", "ohm")
+    spec["minimum_inductance"] = _thermal_value(thermal, "minimum_inductance_h", "H")
+    spec["maximum_inductance"] = _thermal_value(thermal, "maximum_inductance_h", "H")
+    spec["saturation_current"] = _thermal_value(thermal, "saturation_current_a", "A")
+    spec["rotor_teeth"] = _thermal_integer(thermal, "rotor_teeth")
+    spec["maximum_current"] = _thermal_value(thermal, "maximum_current_a", "A")
+    spec["energized_phases"] = _thermal_integer(thermal, "energized_phases")
+    if spec["maximum_inductance"] <= spec["minimum_inductance"]:
+        _error("SIZING_VALUE_INVALID", "La inductancia máxima debe superar la mínima", "/inputs/thermal/maximum_inductance_h")
+    spec["delta_inductance"] = spec["maximum_inductance"] - spec["minimum_inductance"]
+    return spec
+
+
+def _standstill_copper_loss(spec: dict[str, Any], torque: Decimal,
+                            energized: bool) -> Decimal:
+    torque = abs(torque)
+    family = spec["family"]
+    if family in COPPER_LOSS_FACTORS:
+        current = torque / spec["torque_constant"]
+        return spec["factor"] * spec["resistance"] * current * current
+    if not energized and torque == 0:
+        return Decimal(0)
+    if family == "induction":
+        magnetizing_current = spec["rotor_flux"] / spec["magnetizing_inductance"]
+        stator_q = torque * spec["isq_coefficient"]
+        rotor_q = spec["inductance_ratio"] * stator_q
+        return Decimal("1.5") * (
+            spec["stator_resistance"] * (magnetizing_current * magnetizing_current + stator_q * stator_q)
+            + spec["rotor_resistance"] * rotor_q * rotor_q
+        )
+    if family == "synchronous":
+        stator_q = torque * spec["isq_coefficient"]
+        return Decimal("1.5") * spec["stator_resistance"] * stator_q * stator_q + \
+            spec["field_resistance"] * spec["field_current"] * spec["field_current"]
+    if family == "stepper":
+        if torque == 0:
+            current = spec["holding_current"]
+        else:
+            if torque > spec["holding_torque"]:
+                _error(
+                    "SIZING_VALUE_INVALID",
+                    "Par de retención superior al par de sostenimiento declarado",
+                    "/inputs/cycle/segments/torque_nm",
+                )
+            current = spec["holding_current"] * torque / spec["holding_torque"]
+        return spec["energized_phases"] * spec["phase_resistance"] * current * current
+    # SRM
+    if torque == 0:
+        return Decimal(0)
+    current = Decimal(str(_srm_current_for_torque(torque, spec)))
+    return spec["energized_phases"] * spec["phase_resistance"] * current * current
 
 
 def _rc_cycle_rise(segment_losses: list[tuple[Decimal, Decimal]], resistance: Decimal,
@@ -340,11 +487,19 @@ def _calculate(inputs: dict[str, Any]) -> dict[str, Any]:
             _error("SIZING_VALUE_INVALID", "Constante térmica positiva requerida", "/inputs/thermal/time_constant_s")
         # F05: loss per segment. Moving segments use the declared
         # efficiency (motoring: P(1/eta-1); regenerating: |P|(1-eta)).
-        # Standstill with torque uses the declared electrical copper model
-        # (I = |T|/Kt, P_cu = factor*R*I^2) exactly once; the efficiency
-        # estimate contributes zero there, so there is no double counting.
-        # Standstill with torque and no electrical data is reported as
-        # insufficient, never as a real zero.
+        # Standstill uses the family-specific electrical model exactly once;
+        # the efficiency estimate contributes zero there, so there is no
+        # double counting. De-energized rest is zero; energized retention
+        # (including zero torque when declared) keeps its magnetizing,
+        # field or holding current losses. Missing electrical data is
+        # reported as insufficient, never as a real zero.
+        excitation_mode = thermal.get("standstill_excitation", "auto")
+        if excitation_mode not in {"auto", "energizado", "desenergizado"}:
+            _error(
+                "SIZING_VALUE_INVALID",
+                "Modo de excitación en reposo inválido",
+                "/inputs/thermal/standstill_excitation",
+            )
         copper_model = _standstill_copper_model(thermal)
         loss_energy = Decimal(0)
         standstill_energy = Decimal(0)
@@ -356,15 +511,21 @@ def _calculate(inputs: dict[str, Any]) -> dict[str, Any]:
             elif mechanical < 0:
                 segment_loss = (-mechanical) * (Decimal(1) - motor_efficiency)
             else:
-                segment_loss = Decimal(0)
-                if motor_torque != 0:
-                    if copper_model is None:
-                        thermal_uncovered = True
-                    else:
-                        factor, winding_resistance, torque_constant = copper_model
-                        current = abs(motor_torque) / torque_constant
-                        segment_loss = factor * winding_resistance * current * current
-                        standstill_energy += segment_loss * duration
+                if motor_torque != 0 and excitation_mode == "desenergizado":
+                    _error(
+                        "SIZING_VALUE_INVALID",
+                        "No puede existir par en reposo con excitación desenergizada",
+                        "/inputs/thermal/standstill_excitation",
+                    )
+                energized = motor_torque != 0 or excitation_mode == "energizado"
+                if not energized:
+                    segment_loss = Decimal(0)
+                elif copper_model is None:
+                    thermal_uncovered = True
+                    segment_loss = Decimal(0)
+                else:
+                    segment_loss = _standstill_copper_loss(copper_model, motor_torque, energized)
+                    standstill_energy += segment_loss * duration
             segment_losses.append((segment_loss, duration))
             loss_energy += segment_loss * duration
         loss_power = loss_energy / total_time

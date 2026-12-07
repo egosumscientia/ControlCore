@@ -333,7 +333,7 @@ La trazabilidad no se inventa: cada vínculo apunta a un identificador existente
 | Ciclo de trabajo | `segments[]` con `duration_s`, `speed_rad_s`, `torque_nm` | Segmentos contiguos y positivos |
 | Ambiente | `ambient_temperature_c`, `altitude_m`, `cooling` | Condiciones declaradas; no supuestas |
 | Alimentación | `voltage_v`, `frequency_hz`, `phases` | Solo cuando aplique; sin valores por defecto no aprobados |
-| Térmica | `resistance_k_per_w`, `time_constant_s`, `motor_efficiency`; opcional `motor_family`, `winding_resistance_ohm`, `torque_constant_nm_per_a` | La terna eléctrica es conjunta; `motor_family` en `dc`, `bldc`, `pmsm`. Sin ella, la pérdida en retención se declara insuficiente |
+| Térmica | `resistance_k_per_w`, `time_constant_s`, `motor_efficiency`; opcional `motor_family` y su grupo eléctrico | `motor_family` en `dc`, `bldc`, `pmsm`, `induction`, `synchronous`, `stepper`, `srm`; cada familia exige su grupo completo (resistencia, constante de par o inductancias/corriente/flujo). Sin grupo, la pérdida en retención se declara insuficiente. `standstill_excitation` distingue reposo desenergizado y retención energizada |
 
 Cada entrada declara:
 
@@ -474,7 +474,7 @@ Reglas:
 | `conveyor` | masa transportada, velocidad de banda, fricción, inclinación, radio de polea, relación y eficiencia de reductor | Par constante + fricción + componente gravitatoria |
 | `pump` | caudal, altura, densidad, eficiencia, altura estática, rango de afinidad | `Q ∝ n`, `H ∝ n²`, `P ∝ n³` dentro del dominio |
 | `fan` | caudal, presión, densidad, eficiencia, rango de afinidad | `Q ∝ n`, `H ∝ n²`, `P ∝ n³` dentro del dominio |
-| `compressor` | tipo funcional, caudal, presiones de aspiración/descarga, eficiencia, régimen | Par de carga declarado; sin modelo termodinámico no aprobado |
+| `compressor` | tipo funcional, caudal, presiones absolutas, eficiencia, régimen; opcional `thermodynamic_model` (`flow_work`, `isentropic`, `polytropic`), `suction_temperature_k`, `specific_heat_ratio`, `gas_constant_j_kg_k` | `flow_work`: QΔp delimitado; isentrópico/politrópico: gas ideal con `c_p` constante, trabajo específico, potencia, par y temperatura de descarga |
 | `hoist` | masa, gravedad, radio, contrapeso, freno, velocidad | Par gravitatorio `T = m·g·r` + inercia |
 | `positioning` | masa, inercia, carrera, aceleración, desaceleración, dwell, precisión, `drive_radius_m` o `angular_acceleration_rad_s2` | Perfil de movimiento y par de aceleración `T = J_m·α + T_f` |
 | `winding` | tensión, rango de radio, ancho, velocidad de línea, inercia, conicidad | `T = F·r(t)` con radio variable |

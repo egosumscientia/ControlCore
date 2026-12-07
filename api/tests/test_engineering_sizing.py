@@ -407,3 +407,110 @@ def test_speed_limit_uses_magnitude_and_braking_quadrants(client):
     document = preview.json()["document"]
     assert float(document["results"]["braking_energy_j"]["value"]) == 0.0
     assert float(document["results"]["braking_time_s"]["value"]) == 0.0
+
+
+def _family_inputs(thermal_extra: dict, torque: str, speed: str = "0") -> dict:
+    data = inputs()
+    data["transmission"]["ratio"]["value"] = "1"
+    data["transmission"]["efficiency"]["value"] = "1"
+    data["cycle"] = {"segments": [
+        {"duration_s": val("1", "s"), "speed_rad_s": val(speed, "rad/s"), "torque_nm": val(torque, "N*m")},
+    ]}
+    data["thermal"].update(thermal_extra)
+    return data
+
+
+def _preview_document(client, technician, data: dict) -> dict:
+    response = client.post("/api/v1/engineering/sizing/preview", json={"study": study(), "inputs": data}, headers=headers(technician))
+    assert response.status_code == 200, response.text
+    return response.json()["document"]
+
+
+def test_induction_retention_loss_balances_dq_currents(client):
+    technician = seed_project(client)
+    thermal = {
+        "motor_family": "induction",
+        "stator_resistance_ohm": val("0.5", "ohm"),
+        "rotor_resistance_ohm": val("0.4", "ohm"),
+        "magnetizing_inductance_h": val("0.05", "H"),
+        "rotor_inductance_h": val("0.06", "H"),
+        "rotor_flux_wb": val("0.1", "Wb"),
+        "pole_pairs": val("2", "1"),
+    }
+    motor_torque = 0.2
+    stator_d = 0.1 / 0.05
+    stator_q = motor_torque * 0.06 / (1.5 * 2 * 0.1 * 0.05)
+    rotor_q = 0.05 / 0.06 * stator_q
+    expected = 1.5 * (0.5 * (stator_d ** 2 + stator_q ** 2) + 0.4 * rotor_q ** 2)
+    document = _preview_document(client, technician, _family_inputs(thermal, "0.2"))
+    assert abs(float(_thermal_calculation(document, "loss_power")["value"]) - expected) < 1e-6
+
+    energized = dict(thermal)
+    energized["standstill_excitation"] = "energizado"
+    zero = _preview_document(client, technician, _family_inputs(energized, "0"))
+    assert abs(float(_thermal_calculation(zero, "loss_power")["value"]) - 1.5 * 0.5 * stator_d ** 2) < 1e-6
+
+    unexcited = dict(thermal)
+    unexcited["standstill_excitation"] = "desenergizado"
+    rest = _preview_document(client, technician, _family_inputs(unexcited, "0"))
+    assert float(_thermal_calculation(rest, "loss_power")["value"]) == 0.0
+
+
+def test_synchronous_retention_loss_includes_field_branch(client):
+    technician = seed_project(client)
+    thermal = {
+        "motor_family": "synchronous",
+        "stator_resistance_ohm": val("0.5", "ohm"),
+        "field_resistance_ohm": val("2.0", "ohm"),
+        "magnetizing_inductance_h": val("0.05", "H"),
+        "field_current_a": val("5", "A"),
+        "pole_pairs": val("2", "1"),
+    }
+    torque = 0.2
+    stator_q = torque / (1.5 * 2 * 0.05 * 5)
+    expected = 1.5 * 0.5 * stator_q ** 2 + 2.0 * 25
+    document = _preview_document(client, technician, _family_inputs(thermal, "0.2"))
+    assert abs(float(_thermal_calculation(document, "loss_power")["value"]) - expected) < 1e-6
+
+    energized = dict(thermal)
+    energized["standstill_excitation"] = "energizado"
+    zero = _preview_document(client, technician, _family_inputs(energized, "0"))
+    assert abs(float(_thermal_calculation(zero, "loss_power")["value"]) - 50.0) < 1e-6
+
+
+def test_stepper_and_srm_retention_losses(client):
+    technician = seed_project(client)
+    stepper = {
+        "motor_family": "stepper",
+        "phase_resistance_ohm": val("1.0", "ohm"),
+        "holding_current_a": val("2", "A"),
+        "holding_torque_nm": val("0.4", "N*m"),
+        "energized_phases": val("2", "1"),
+    }
+    document = _preview_document(client, technician, _family_inputs(stepper, "0.2"))
+    assert abs(float(_thermal_calculation(document, "loss_power")["value"]) - 2.0) < 1e-6
+    energized = dict(stepper)
+    energized["standstill_excitation"] = "energizado"
+    zero = _preview_document(client, technician, _family_inputs(energized, "0"))
+    assert abs(float(_thermal_calculation(zero, "loss_power")["value"]) - 8.0) < 1e-6
+
+    srm = {
+        "motor_family": "srm",
+        "phase_resistance_ohm": val("0.5", "ohm"),
+        "minimum_inductance_h": val("0.001", "H"),
+        "maximum_inductance_h": val("0.01", "H"),
+        "saturation_current_a": val("5", "A"),
+        "rotor_teeth": val("6", "1"),
+        "maximum_current_a": val("20", "A"),
+        "energized_phases": val("1", "1"),
+    }
+    current = 2.0
+    torque = 0.5 * (0.01 - 0.001) * 6 * 5.0 ** 2 * (0.4 + math.log1p(math.exp(-0.8)) - math.log(2.0))
+    expected = 1 * 0.5 * current ** 2
+    document = _preview_document(client, technician, _family_inputs(srm, f"{torque:.12f}"))
+    assert abs(float(_thermal_calculation(document, "loss_power")["value"]) - expected) < 1e-5
+
+    too_much = _family_inputs(stepper, "0.5")
+    rejected = client.post("/api/v1/engineering/sizing/preview", json={"study": study(), "inputs": too_much}, headers=headers(technician))
+    assert rejected.status_code == 422
+    assert rejected.json()["error"]["code"] == "SIZING_VALUE_INVALID"

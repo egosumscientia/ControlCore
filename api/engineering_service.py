@@ -660,12 +660,12 @@ class EngineeringService:
         from application_engine import simulate_core
         return simulate_core(record["payload"], steps=steps, dt_s=dt_s)
 
-    def simulate_application(self, application_id: str, *, steps: int, dt_s: str, motor_torque_nm: str | None, role: str) -> dict[str, Any]:
+    def simulate_application(self, application_id: str, *, steps: int, dt_s: str, speed_rad_s: str = "0", motor_torque_nm: str | None, role: str) -> dict[str, Any]:
         record = self.store.get("application", application_id)
         if record is None:
             raise EngineeringError("APPLICATION_REFERENCE_MISSING", "Aplicación inexistente", status_code=404)
         self._authorize(role, "project.read")
-        return application_simulate(record["payload"], steps=steps, dt_s=dt_s, motor_torque_nm=motor_torque_nm)
+        return application_simulate(record["payload"], speed_rad_s=speed_rad_s, steps=steps, dt_s=dt_s, motor_torque_nm=motor_torque_nm)
 
     # ---- B44: sintonización ----------------------------------------------
     def identify_model(self, samples: list[dict[str, Any]], *, sample_period_s: str, seed: int | None, role: str) -> dict[str, Any]:
