@@ -2,7 +2,7 @@
 
 makeAutomatic · Auditoría estática en `main` · `20cfcf3492e26784455579a409a51a3914b9943d`
 
-**Estado abierto.** 109 entradas de modelos, métodos o variantes agrupadas y 42 hallazgos con causa trazada. El conteo mide entradas de la matriz, no modelos validados ni cobertura porcentual. El inventario a nivel de símbolo y los dominios marcados como pendientes aún requieren revisión. La auditoría inicial no ejecutó código del producto. La intervención IV-A (base `d8154bd`) corrigió F01–F05 y F16. La intervención IV-B (base `7e07ebd`) completó F05 y corrigió F06, F07, F09, F10 y F15. La intervención IV-B.1 (base `8ace863`) amplió F05 a todas las familias, dotó a F09 de un modelo termodinámico y completó la caracterización numérica de F10. La intervención IV-C (base `175ea9d`) corrigió F08, F11, F12, F13, F14 y el conteo de familias de informes. La intervención IV-D (base `6e3e4f4`) amplió el inventario a 228 unidades, clasificó los módulos restantes y corrigió F17–F34 y, en IV-D.2, F35–F42. Los registros están en [Intervención IV-A](#intervencion-iv-a), [Intervención IV-B](#intervencion-iv-b), [Intervención IV-B.1](#intervencion-iv-b1), [Intervención IV-C](#intervencion-iv-c), [Intervención IV-D](#intervencion-iv-d) e [Intervención IV-D.2](#intervencion-iv-d2). Ningún resultado de esta matriz acredita validación experimental.
+**Estado abierto.** 109 entradas de modelos, métodos o variantes agrupadas y 42 hallazgos con causa trazada. El conteo mide entradas de la matriz, no modelos validados ni cobertura porcentual. El inventario a nivel de símbolo y los dominios marcados como pendientes aún requieren revisión. La auditoría inicial no ejecutó código del producto. La intervención IV-A (base `d8154bd`) corrigió F01–F05 y F16. La intervención IV-B (base `7e07ebd`) completó F05 y corrigió F06, F07, F09, F10 y F15. La intervención IV-B.1 (base `8ace863`) amplió F05 a todas las familias, dotó a F09 de un modelo termodinámico y completó la caracterización numérica de F10. La intervención IV-C (base `175ea9d`) corrigió F08, F11, F12, F13, F14 y el conteo de familias de informes. La intervención IV-D (base `6e3e4f4`) amplió el inventario a 228 unidades, clasificó los módulos restantes y corrigió F17–F34 y, en IV-D.2, F35–F42. La intervención IV-D.2-R (base `c8be57d`) leyó el texto de las fuentes abiertas y contrastó las 151 filas: 53 conformes, 5 con discrepancias, 59 parciales, 4 sin respaldo, 12 con fuente inaccesible y 18 no aplicables. Los registros están en [Intervención IV-A](#intervencion-iv-a), [Intervención IV-B](#intervencion-iv-b), [Intervención IV-B.1](#intervencion-iv-b1), [Intervención IV-C](#intervencion-iv-c), [Intervención IV-D](#intervencion-iv-d), [Intervención IV-D.2](#intervencion-iv-d2) e [Intervención IV-D.2-R](#intervencion-iv-d2r). Ningún resultado de esta matriz acredita validación experimental.
 
 [Hallazgos](#hallazgos) · [Matriz](#matriz) · [Fuentes independientes](#fuentes) · [Evidencia interna](#evidencia) · [Inventario pendiente](#pendientes)
 
@@ -68,7 +68,7 @@ Primero F01–F05 para restablecer unidades, balances y marcos físicos. Luego F
 | <a name="F32"></a>F32 | Media | [C16](#C16) | Frenado decidido por signo de duty, no por potencia | Se usaba `speed·duty<0`; a 1000 rpm y duty +0,2 la corriente es −0,8 A y la potencia de eje negativa. Se decide por `P=Kt·i·ω<0`. Prueba de movimiento actualizada. | [MR](#MR), [MIT-M](#MIT-M) | 1000 rpm, duty 0,2: None → Dynamic. | Corregido y verificado; el modo sigue siendo diagnóstico, no actúa el drive. |
 | <a name="F33"></a>F33 | Baja | [X08](#X08) | Entrada analógica host sin saturación superior | `raw=max(0,V/5)·65535` producía 98.302 para 7,5 V (>16 bits). Se recorta a [0,65535]. | [BIPM-SI](#BIPM-SI) | 7,5 V: 98.302 → 65.535. Prueba de firmware añadida. | Corregido y verificado. |
 | <a name="F34"></a>F34 | Baja | [X07](#X07) | Ángulo normalizado puede devolver 360° | El redondeo posterior al módulo convierte 359,9996° en 360,0°. Se aplica módulo tras redondear. | [BIPM-SI](#BIPM-SI), [MR](#MR) | `_angle(-0,0004)` y `_angle(359,9999)`: 360 → 0. Prueba añadida. | Corregido y verificado. |
-| <a name="F35"></a>F35 | Alta | [H11](#H11) [X10](#X10) | Colisión de integridad por 6 cifras significativas | `message_integrity` serializaba `double` con precisión 6; dos valores distintos podían producir el mismo digest. Se usa 17 dígitos (`max_digits10`) para el sello nuevo y se conserva `message_integrity_v1` para verificar evidencia histórica. | [TC-RFC8785](#TC-RFC8785), [TC-FIPS180-4](#TC-FIPS180-4) | `1.2345671` y `1.2345672`: mismo hash v1 → hashes distintos v2. Prueba `message_integrity_uses_full_double_precision_and_accepts_v1`. | Corregido y verificado; el formato v1 sigue verificable. |
+| <a name="F35"></a>F35 | Alta | [H11](#H11) [X10](#X10) | Colisión de integridad por 6 cifras significativas | `message_integrity` serializaba `double` con precisión 6; dos valores distintos podían producir el mismo digest. Se usa 17 dígitos (`max_digits10`) para el sello nuevo y se conserva `message_integrity_v1` para verificar evidencia histórica. | [TC-RFC8785](#TC-RFC8785), [TC-FIPS180-4](#TC-FIPS180-4) | `1.2345671` y `1.2345672`: mismo hash v1 → hashes distintos v2. Prueba `message_integrity_uses_full_double_precision_and_accepts_v1`. | Corregido y verificado; el formato v1 sigue verificable. La base RFC 8785 no se implementa: el payload es propio y usa 17 dígitos fijos, no la serialización JSON canónica de ECMAScript. |
 | <a name="F36"></a>F36 | Alta | [P07](#P07) [P08](#P08) | Rueda libre deshabilitada sin raíl ni neutro | El puente H promedio devolvía `−2Vd` y corriente de bus cero; los diodos devuelven la corriente al raíl (`−(Vbus+2Vd)`). El inversor promedio no restaba el neutro de la estrella flotante. Corregido en ambos caminos promedio. | [PE-PERREAULT](#PE-PERREAULT), [PE-ERICKSON](#PE-ERICKSON) | H-bridge ideal, I=1 A: salida 0/−0 A → −24 V/−1 A. Inversor {1,−0,5,−0,5} A: suma de fases 0, bus −1 A. Pruebas `h_bridge_averaged_four_quadrants_and_dead_time` actualizada e `inverter_disabled_freewheel_balances_neutral_and_bus`. | Corregido y verificado. |
 | <a name="F37"></a>F37 | Alta | [E03](#E03) [E08](#E08) | Freno de retención nulo a velocidad cero | `T·sign(ω)` no puede sostener carga estática. Se añade par externo opcional: a ω≈0 el freno aplica `clamp(−T_ext, ±T_nominal)`. La integración pasa el par de carga. | [ME-LYNCH-PARK](#ME-LYNCH-PARK), [ME-BUDYNAS](#ME-BUDYNAS) | T_ext=0,5 N·m a ω=0: 0 → −0,5 N·m; satura en −T_nominal. Prueba `holding_brake_static_hold_opposes_external_load_at_zero_speed`. | Corregido y verificado. |
 | <a name="F38"></a>F38 | Media | [C14](#C14) [C20](#C20) | Velocidad de encoder dividida por dt nominal | Tras una muestra inválida se usaba `scan_period_s_`, comprimiendo el delta acumulado. Se divide por el tiempo desde la última muestra aceptada y se conserva su marca temporal. | [SP-OPPENHEIM](#SP-OPPENHEIM), [M-FNC](#M-FNC) | 4 cuentas/1 ms, fallo, 8 cuentas/2 ms: 117,2 → 58,59 rpm. Prueba `firmware_encoder_speed_uses_elapsed_time_after_invalid_sample`. | Corregido y verificado. |
@@ -276,11 +276,67 @@ Base `a4175f0`. Alcance: completar la biblioteca, contrastar los cálculos con f
 
 ### Límites IV-D.2
 
-- No se adquirieron obras de pago ni normas; la cobertura de citas específicas verificadas sigue siendo 0.
+- No se adquirieron obras de pago ni normas; en IV-D.2 la cobertura de citas específicas era 0. IV-D.2-R la eleva a 58 filas A+B y 59 parciales, sin adquirir obras comerciales.
 - Las normas IEC/ISO/IEEE/PROFINET no tienen edición registrada; F39 se valida contra el formato declarado, no contra cláusula autorizada.
 - Las escalas de fixtures de bobinado y posición multieje no se corrigen sin declarar radio o transmisión; son datos demostrativos.
 - El anti-windup vectorial del lazo de corriente y la resintonización asociada requieren rediseño y revalidación de bancos.
 - No se declara validación experimental, conformidad normativa ni cierre del Fundamento IV.
+
+<a name="intervencion-iv-d2r"></a>
+
+## Intervención IV-D.2-R — contraste documental efectivo
+
+Base `c8be57d`. Alcance exclusivamente documental: se leyó el texto de las fuentes autorizadas abiertas y se contrastaron las 151 filas. No se modificó código de producción ni se ejecutaron pruebas.
+
+### Cobertura por fila
+
+| Estado | Filas | Significado |
+| --- | ---: | --- |
+| A — Contrastada y conforme | 53 | Referencia específica y derivación concordante. |
+| B — Contrastada con discrepancias | 5 | Referencia específica y divergencia demostrada. |
+| C — Parcialmente contrastada | 59 | Componente con cita y componente pendiente. |
+| D — Sin respaldo suficiente | 4 | Sin texto autorizado que fije la formulación. |
+| E — Fuente indispensable inaccesible | 12 | Norma u obra sin edición/texto registrado. |
+| F — No aplicable | 18 | Software, presentación o datos sintéticos. |
+| **Total** | **151** | 42 hallazgos + 109 modelos. |
+
+**Citas específicas verificadas:** 58 filas (A+B) con fuente, sección/ecuación y página cuando el texto la ofrece. **Contraste parcial:** 59. **Sin cierre:** 34 (D+E+F), cada una con impedimento declarado. El detalle por fila está en [`TRACEABILITY.md`](../scientific/TRACEABILITY.md) y las cadenas de derivación en [`CONTRAST.md`](../scientific/CONTRAST.md).
+
+### Fuentes leídas y citas específicas
+
+| Fuente | Sección/ecuación consultada | Filas principales |
+| --- | --- | --- |
+| Kirtley 6.685 | Notes 9 §3 ecs. (13)–(20); Notes 7 §3.2 ecs. (2)–(19); Notes 10 §3.1; Notes 6 §1; Notes 4 §4–5 | M01–M08, F03, F04 |
+| Perreault 6.622 | Lecs. 5–8, 15–17, 20, 23; media rama `v=d·Vdc`; SVM `2/√3` | P01–P12, F23, F25, F26, F36 |
+| Åström–Murray | §5.3; §10.3; §11.3–11.5 ecs. (11.4), (11.16)–(11.18) | C03–C18, T02, T03, F06, F18, F40 |
+| Driscoll–Braun *FNC* | §3.2, §4.2, §5.2, §6.2, §6.4, §11.3 | N01, F17, F20, F28, T01, M11 |
+| Lynch–Park *Modern Robotics* | §5.2 ec. (5.26); §8.9.1 ec. (8.102); §9.2.2 ecs. (9.14)–(9.24) | F01, F02, F07, F32, F37, F41, C05, D01, D03, A06, A10 |
+| DOE-HDBK-1012 | Vol. 1 pp. 97–101; vol. 2 ec. (2-6); vol. 3 Bernoulli | A02–A04, F05, F09, D04 |
+| NASA Glenn | CPR, `Tt3/Tt2` y `CW` isentrópico | A04, F09 |
+| SI Brochure 9.ª | §2.3.3–2.3.4, tablas 2–3 | F01, F08, F19, F22, F33, F34 |
+| JCGM 100 / 106 | §5.1.2 ec. (10), §5.2.2 ec. (13); §8.2/§8.3 | F08, F11, D06 |
+| NIST Handbook / PostgreSQL 18 | §1.3.5; §9.21 `percentile_cont` | F13, F14, H02, H05 |
+| RFC 8785 / FIPS 180-4 | §3.2.2.3; §6.2.2 | F35, H11 |
+| DLMF | §3.3, §4.2, §4.14, §4.28 | F15, F34, M11 |
+
+### Discrepancias demostradas
+
+- **A04/F09:** `Q·Δp/η` frente a `CW = cp·Tt2[(CPR)^((γ−1)/γ)−1]/ηc`; el modo `isentropic` coincide, el modo por defecto es aproximado.
+- **P08/F23:** el índice satura en `m=1` (SPWM); la SVM plena llega a `2/√3≈1,1547`. No se implementa la cabeza de tensión.
+- **M05:** PM brushless senoidal contrastado; proyección trapezoidal BLDC no.
+- **M09–M11/F15:** coenergía general contrastada; mapa SRM específico sin texto (sólo DOI).
+- **C02:** Butterworth digital sin texto autorizado.
+- **C01/F30/F38:** encoder y muestreo contrastados; estimador M/T específico no.
+- **F14:** exposición/unión definidas matemáticamente, sin cláusula estadística autorizada.
+- **F11:** aceptación simple (JCGM 106 §8.2) sin banda de guarda (§8.3).
+- **F35:** FIPS 180-4 respalda SHA-256 y 17 dígitos evita la colisión, pero el payload es un formato propio con `;`, no JSON; RFC 8785 §3.2.2.3 exige la serialización JSON canónica de ECMAScript (representación más corta que round-trips), no 17 dígitos fijos. La base JCS no se implementa.
+
+### Límites IV-D.2-R
+
+- No se adquirieron obras comerciales ni normas; las 12 filas `E` dependen de IEC/ISO/PROFINET/Modbus/MQTT/OPC UA sin edición/texto.
+- No se declara conformidad normativa ni validación experimental.
+- Las discrepancias quedan registradas sin corregir código, conforme al alcance documental.
+- El Fundamento IV permanece abierto; IV-E no se inició.
 
 <a name="inventario-iv-d"></a>
 
