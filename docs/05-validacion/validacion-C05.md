@@ -3,7 +3,7 @@
 **Proyecto:** ControlCore
 **Empresa:** makeAutomatic
 **Versión:** 1.0
-**Estado:** Completada técnicamente — pendiente de aceptación formal
+**Estado:** Aceptada formalmente — alcance técnico de software y laboratorio virtual (DEC-B47-002)
 **Fecha:** 2026-12-06
 **Línea base:** `f04263c2e52b54bc291810a8d098b36ca2753c84`
 
@@ -64,4 +64,4 @@ plano vectorial.
 
 Los ocho proyectos están disponibles desde la interfaz para el propietario.
 Las demostraciones son virtuales; no se declaran PL/SIL, conformidad ni aptitud
-industrial. B47 y C01–C05 quedan pendientes de aceptación formal.
+industrial. B47 y C01–C05 quedan aceptados formalmente en alcance técnico de software y laboratorio virtual (DEC-B47-002); la revisión manual integral de UX y de los proyectos de ingeniería permanece pendiente.

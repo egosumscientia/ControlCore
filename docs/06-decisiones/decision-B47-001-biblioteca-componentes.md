@@ -4,7 +4,7 @@
 **Empresa:** makeAutomatic
 **Decisión:** Apertura de la Fase X — B47.0 a B47.7
 **Fecha:** 2026-12-06
-**Estado:** Completada técnicamente — pendiente de aceptación formal
+**Estado:** Aceptada formalmente — alcance técnico de software y laboratorio virtual (DEC-B47-002)
 **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic
 **Línea base:** `afae868d097056a2734cd01cd5b1e4f6273e949e`
 **Plan maestro:** v0.54
@@ -76,7 +76,7 @@ redes eléctricas, SCADA y modificación del núcleo C++20 o del runtime SFC.
 - [x] Contratos aditivos documentados con invariantes, versionado y validación.
 - [x] Matriz de requisitos, presupuestos cuantitativos y criterios por etapa.
 - [x] Plan maestro v0.54 con Fase X y preservación de aceptaciones anteriores.
-- [ ] Aceptación formal del responsable del proyecto.
+- [x] Aceptación formal del responsable del proyecto — DEC-B47-002 (alcance técnico de software y laboratorio virtual).
 
 ## 7. Trazabilidad
 

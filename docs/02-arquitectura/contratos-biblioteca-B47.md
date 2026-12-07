@@ -4,7 +4,7 @@
 **Empresa:** makeAutomatic
 **Documento:** Extensiones aditivas de contratos espaciales y de informes
 **Versión:** 1.0
-**Estado:** Completada técnicamente — pendiente de aceptación formal
+**Estado:** Aceptada formalmente — alcance técnico de software y laboratorio virtual (DEC-B47-002)
 **Fecha:** 2026-12-06
 
 ---

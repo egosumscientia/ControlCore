@@ -4,7 +4,7 @@
 **Empresa:** makeAutomatic
 **Documento:** Arquitectura y especificación de la Fase X
 **Versión:** 1.0
-**Estado:** Completada técnicamente — pendiente de aceptación formal (DEC-B47-001)
+**Estado:** Aceptada formalmente — alcance técnico de software y laboratorio virtual (DEC-B47-002)
 **Fase:** Fase X — Biblioteca de componentes industriales dinámicos
 **Fecha:** 2026-12-06
 **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic
@@ -250,8 +250,10 @@ Una desviación se registra con causa y mitigación; no se ajusta retroactivamen
 - **B47.7:** informes con plano, inventario, dimensiones, vinculaciones, gráficas
   y trazabilidad; CSV/PDF coherentes; 25 tipos preservados.
 
-B47 queda pendiente de aceptación formal. No se declara seguridad, PL/SIL,
-conformidad normativa ni aptitud industrial.
+B47 queda aceptada formalmente en alcance técnico de software y laboratorio
+virtual (DEC-B47-002). La revisión manual integral de UX y de los proyectos de
+ingeniería permanece pendiente. No se declara seguridad, PL/SIL, conformidad
+normativa ni aptitud industrial.
 
 ## 16. Referencias
 

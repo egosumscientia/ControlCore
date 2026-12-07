@@ -3,7 +3,7 @@
 **Proyecto:** ControlCore
 **Empresa:** makeAutomatic
 **Versión:** 1.0
-**Estado:** Completada técnicamente — pendiente de aceptación formal
+**Estado:** Aceptada formalmente — alcance técnico de software y laboratorio virtual (DEC-B47-002)
 **Fecha:** 2026-12-06
 **Línea base:** `f04263c2e52b54bc291810a8d098b36ca2753c84`
 

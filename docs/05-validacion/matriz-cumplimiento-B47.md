@@ -3,7 +3,7 @@
 **Proyecto:** ControlCore
 **Empresa:** makeAutomatic
 **Versión:** 1.0
-**Estado:** Completada técnicamente — pendiente de aceptación formal
+**Estado:** Aceptada formalmente — alcance técnico de software y laboratorio virtual (DEC-B47-002)
 **Fecha:** 2026-12-06
 
 | ID | Requisito | Evidencia | Estado |
@@ -21,7 +21,7 @@
 | REQ-B47-011 | Construir ocho proyectos demostrativos reproducibles. | `industrial-projects.ts`; `projects-b47.test.ts`; ocho digests estables | Cumplido técnicamente |
 | REQ-B47-012 | Validar movimientos contra referencias analíticas independientes. | `projects-b47.test.ts`; tolerancia < 1×10⁻³ | Cumplido técnicamente |
 | REQ-B47-013 | Medir p95/p99, memoria, frecuencia gráfica y telemetría concurrente. | `rendimiento-B47.json`; pruebas de rendimiento | Cumplido técnicamente |
-| REQ-B47-014 | Preservar presupuestos B39 y el ciclo de control de 1 ms. | p95 escena 4,03 ms; frame 0,31 ms; patch 10,35 ms; 97 fps; núcleo sin cambios | Cumplido técnicamente |
+| REQ-B47-014 | Preservar presupuestos B39 y el ciclo de control de 1 ms. | C05: p95 escena 4,32 ms; frame 0,40 ms; patch 6,13 ms; 163 fps; SFC L2 p99 1,167 µs; núcleo sin cambios | Cumplido técnicamente |
 | REQ-B47-015 | Añadir evidencia gráfica preservando los 25 tipos B40. | Familia `R-ESP-01`; 25 tipos B40 intactos; CSV/PDF | Cumplido técnicamente |
 | REQ-B47-016 | Mantener coherencia vista previa–documento–exportaciones. | Mismo documento canónico y hash; figura derivada del documento | Cumplido técnicamente |
 | REQ-B47-017 | No declarar PL/SIL, conformidad ni aptitud industrial. | Avisos en UI, documentos e informes; sin declaraciones | Cumplido técnicamente |
@@ -30,7 +30,7 @@
 
 - Requisitos cumplidos técnicamente: **17/17**.
 - Requisitos parciales o bloqueados: **0**.
-- Aceptación formal: **pendiente**.
+- Aceptación formal: **registrada (DEC-B47-002), alcance técnico de software y laboratorio virtual**.
 - Actividades físicas, energización, compras y declaraciones PL/SIL: **no realizadas**.
 
 ---
