@@ -156,7 +156,7 @@ export type ConnectionReport = {
 };
 
 export function connectionReport(document: SpatialDocument, catalog: SymbolCatalog): ConnectionReport {
-  const byDomain: Record<ConnectionDomain, number> = { electrical: 0, mechanical: 0, communication: 0, containment: 0 };
+  const byDomain: Record<ConnectionDomain, number> = { electrical: 0, mechanical: 0, communication: 0, containment: 0, hydraulic: 0, pneumatic: 0 };
   const byType: Record<string, number> = {};
   const placements = new Set<string>();
   const ports = new Set<string>();

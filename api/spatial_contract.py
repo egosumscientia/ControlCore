@@ -26,12 +26,34 @@ MAX_ROUTES = 20000
 
 DOMAINS = {
     "electrical": {"power_ac", "power_dc", "control_signal", "field", "earth"},
-    "mechanical": {"shaft", "coupling", "linear", "mount", "brake"},
+    "mechanical": {"shaft", "coupling", "linear", "mount", "brake", "belt", "rope", "lead_screw", "rack", "guide"},
     "communication": {"ethernet", "modbus_rtu", "modbus_tcp", "profinet", "opc_ua", "spi", "i2c", "uart"},
     "containment": {"cable_tray", "conduit"},
+    "hydraulic": {"hydraulic_pressure", "hydraulic_return", "hydraulic_line"},
+    "pneumatic": {"air_supply", "air_exhaust", "vacuum"},
 }
-ROLES = {"motor", "drive", "supply", "sensor", "controller", "load", "protection", "connectivity"}
+ROLES = {
+    "motor", "drive", "supply", "sensor", "controller", "load", "protection", "connectivity",
+    "transmission", "fluid", "pneumatic", "conveying", "lifting", "winding", "motion",
+}
 AGGREGATIONS = {"instant", "mean", "max", "min", "sum"}
+VISUAL_PROPERTIES = {"rotation", "translation_x", "translation_y", "scale_x", "scale_y", "flow", "state", "visibility"}
+VISUAL_QUANTITIES = {
+    "shaft_angle_deg": {"deg"},
+    "shaft_speed_rpm": {"rpm"},
+    "angular_acceleration_rad_s2": {"rad/s2"},
+    "position_mm": {"mm"},
+    "velocity_mm_s": {"mm/s"},
+    "acceleration_mm_s2": {"mm/s2"},
+    "torque_nm": {"N·m", "Nm"},
+    "pressure_bar": {"bar", "kPa", "MPa"},
+    "flow_l_min": {"L/min", "m3/h"},
+    "tension_n": {"N"},
+    "diameter_mm": {"mm"},
+    "temperature_c": {"°C"},
+    "operating_state": {"1"},
+}
+RELATION_KINDS = {"gear", "belt", "coupling", "pulley", "lead_screw", "rack_pinion", "hoist"}
 
 
 class SpatialValidationError(ValueError):
@@ -144,6 +166,8 @@ def normalize_document(document: dict[str, Any]) -> dict[str, Any]:
         "alarms": sorted(bindings.get("alarms", []), key=lambda entry: entry.get("binding_id", "")),
         "controls": sorted(bindings.get("controls", []), key=lambda entry: entry.get("spatial_id", "")),
     }
+    if "visual" in bindings:
+        normalized_bindings["visual"] = sorted(bindings.get("visual") or [], key=lambda entry: entry.get("binding_id", ""))
     normalized = {
         "contract": SPATIAL_CONTRACT,
         "schema_version": 1,
@@ -161,6 +185,8 @@ def normalize_document(document: dict[str, Any]) -> dict[str, Any]:
         "metadata": _normalize_value(document.get("metadata") or {}),
         "integrity": {"algorithm": "SHA-256", "digest": (document.get("integrity") or {}).get("digest", "")},
     }
+    if "relations" in document:
+        normalized["relations"] = sorted(document.get("relations") or [], key=lambda entry: entry.get("relation_id", ""))
     if "title" in document:
         normalized["title"] = document["title"]
     return normalized
@@ -239,6 +265,15 @@ def validate_symbols(catalog: dict[str, Any] | None) -> list[dict[str, Any]]:
                 issues.append(_issue("SYMBOL_PORT_DOMAIN", "error", f"Puerto incoherente en '{symbol_id}'.", f"/symbols/{symbol_id}/ports/{index}"))
             if not isinstance(port.get("max_connections"), int) or port.get("max_connections", 0) < 1:
                 issues.append(_issue("SYMBOL_PORT_CARDINALITY", "error", f"Cardinalidad inválida en '{symbol_id}'.", f"/symbols/{symbol_id}/ports/{index}"))
+        part_ids = set()
+        for index, part in enumerate(definition.get("moving_parts") or []):
+            part_id = part.get("part_id")
+            if not part_id or part_id in part_ids:
+                issues.append(_issue("SYMBOL_PART_DUPLICATE", "error", f"Parte móvil repetida en '{symbol_id}'.", f"/symbols/{symbol_id}/moving_parts/{index}"))
+            part_ids.add(part_id)
+            pivot = part.get("pivot_mm") or {}
+            if not isinstance(pivot.get("x"), (int, float)) or not isinstance(pivot.get("y"), (int, float)):
+                issues.append(_issue("SYMBOL_PART_GEOMETRY", "error", f"Pivote inválido en '{symbol_id}'.", f"/symbols/{symbol_id}/moving_parts/{index}"))
     return issues
 
 
@@ -391,6 +426,75 @@ def validate_document(document: dict[str, Any], catalog: dict[str, Any] | None =
         for index, binding in enumerate(bindings.get(kind) or []):
             if binding.get("spatial_id") not in placement_ids:
                 issues.append(_issue("SPATIAL_BINDING_ORPHAN", "error", "Vínculo sin colocación.", f"/bindings/{kind}/{index}"))
+    visual_ids: set[str] = set()
+    part_lookup: dict[str, set[str]] = {}
+    for placement in document.get("placements", []):
+        symbol_id = placement.get("symbol_id")
+        symbols = (catalog or {}).get("symbols") or {}
+        definition = symbols.get(symbol_id) or {}
+        part_lookup[placement.get("placement_id", "")] = {
+            str(part.get("part_id")) for part in (definition.get("moving_parts") or [])
+        }
+    for index, binding in enumerate(bindings.get("visual") or []):
+        binding_id = binding.get("binding_id", "")
+        if not binding_id or binding_id in visual_ids:
+            issues.append(_issue("SPATIAL_BINDING_DUPLICATE", "error", "Vínculo visual vacío o repetido.", f"/bindings/visual/{index}"))
+        visual_ids.add(binding_id)
+        if binding.get("spatial_id") not in placement_ids:
+            issues.append(_issue("SPATIAL_BINDING_ORPHAN", "error", "Vínculo visual sin colocación.", f"/bindings/visual/{index}"))
+        if binding.get("property") not in VISUAL_PROPERTIES:
+            issues.append(_issue("SPATIAL_BINDING_TYPE", "error", "Propiedad visual inválida.", f"/bindings/visual/{index}"))
+        quantity = binding.get("quantity")
+        if quantity not in VISUAL_QUANTITIES or binding.get("unit") not in VISUAL_QUANTITIES.get(quantity, set()):
+            issues.append(_issue("SPATIAL_BINDING_UNIT", "error", "Magnitud o unidad visual inválida.", f"/bindings/visual/{index}"))
+        if binding.get("integration") not in ("direct", "integrate"):
+            issues.append(_issue("SPATIAL_BINDING_TYPE", "error", "Integración visual inválida.", f"/bindings/visual/{index}"))
+        if binding.get("sign") not in (1, -1):
+            issues.append(_issue("SPATIAL_BINDING_TYPE", "error", "Signo visual inválido.", f"/bindings/visual/{index}"))
+        for key in ("scale", "offset"):
+            value = binding.get(key, 0)
+            if not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+                issues.append(_issue("SPATIAL_BINDING_TYPE", "error", f"'{key}' visual no finito.", f"/bindings/visual/{index}"))
+        clamp = binding.get("clamp")
+        if clamp is not None:
+            low, high = clamp.get("min"), clamp.get("max")
+            if not isinstance(low, (int, float)) or not isinstance(high, (int, float)) or not (math.isfinite(float(low)) and math.isfinite(float(high))) or low > high:
+                issues.append(_issue("SPATIAL_BINDING_LIMIT", "error", "Límites visuales inválidos.", f"/bindings/visual/{index}"))
+        if not isinstance(binding.get("stale_after_ms"), (int, float)) or binding.get("stale_after_ms", 0) <= 0:
+            issues.append(_issue("SPATIAL_BINDING_TYPE", "error", "Frescura visual inválida.", f"/bindings/visual/{index}"))
+        part_id = binding.get("part_id")
+        if part_id and part_id not in part_lookup.get(binding.get("spatial_id"), set()):
+            issues.append(_issue("SPATIAL_BINDING_PART", "error", "Parte móvil inexistente.", f"/bindings/visual/{index}"))
+
+    relation_ids: set[str] = set()
+    relation_edges: list[tuple[str, str, str]] = []
+    for index, relation in enumerate(document.get("relations") or []):
+        relation_id = relation.get("relation_id", "")
+        if not relation_id or relation_id in relation_ids:
+            issues.append(_issue("SPATIAL_RELATION_DUPLICATE", "error", "Relación vacía o repetida.", f"/relations/{index}"))
+        relation_ids.add(relation_id)
+        if relation.get("kind") not in RELATION_KINDS:
+            issues.append(_issue("SPATIAL_RELATION_KIND", "error", "Tipo de relación inválido.", f"/relations/{index}", relation_id))
+        source = relation.get("from") or {}
+        target = relation.get("to") or {}
+        for endpoint in (source, target):
+            if endpoint.get("placement_id") not in placement_ids:
+                issues.append(_issue("SPATIAL_RELATION_ORPHAN", "error", "Extremo de relación inexistente.", f"/relations/{index}", relation_id))
+        if source.get("placement_id") == target.get("placement_id"):
+            issues.append(_issue("SPATIAL_RELATION_SELF", "error", "Relación de un componente consigo mismo.", f"/relations/{index}", relation_id))
+        ratio = relation.get("ratio")
+        if not isinstance(ratio, (int, float)) or not math.isfinite(float(ratio)) or float(ratio) == 0:
+            issues.append(_issue("SPATIAL_RELATION_RATIO", "error", "Relación finita distinta de cero requerida.", f"/relations/{index}", relation_id))
+        if relation.get("unit") not in ("ratio", "mm/rev"):
+            issues.append(_issue("SPATIAL_RELATION_UNIT", "error", "Unidad de relación inválida.", f"/relations/{index}", relation_id))
+        if relation.get("kind") == "lead_screw" and relation.get("unit") != "mm/rev":
+            issues.append(_issue("SPATIAL_RELATION_UNIT", "error", "Husillo requiere mm/rev.", f"/relations/{index}", relation_id))
+        if relation.get("source") != "explicit_model":
+            issues.append(_issue("SPATIAL_RELATION_SOURCE", "error", "Una relación exige modelo explícito.", f"/relations/{index}", relation_id))
+        relation_edges.append((relation_id, str(source.get("placement_id", "")), str(target.get("placement_id", ""))))
+    if _has_cycle(relation_edges):
+        issues.append(_issue("SPATIAL_RELATION_CYCLE", "error", "Ciclo de relaciones.", "/relations"))
+
     if catalog is not None:
         issues.extend(validate_symbols(catalog))
     return issues

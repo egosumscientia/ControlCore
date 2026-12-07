@@ -12,7 +12,10 @@ import type {
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
 const FRAME_KINDS = new Set(["site", "building", "level", "area", "station"]);
 const LAYER_KINDS = new Set(["structure", "equipment", "connection", "annotation", "overlay", "diagnostic"]);
-const ROLES = new Set(["motor", "drive", "supply", "sensor", "controller", "load", "protection", "connectivity"]);
+const ROLES = new Set([
+  "motor", "drive", "supply", "sensor", "controller", "load", "protection", "connectivity",
+  "transmission", "fluid", "pneumatic", "conveying", "lifting", "winding", "motion",
+]);
 const AGGREGATIONS = new Set(["instant", "mean", "max", "min", "sum"]);
 const ROOT_FIELDS = new Set([
   "contract", "schema_version", "spatial_id", "revision", "title", "units", "coordinate_system",

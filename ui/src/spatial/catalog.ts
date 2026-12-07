@@ -18,6 +18,10 @@ type Spec = {
   role: Role;
   family?: string;
   variant?: string;
+  group?: string;
+  dimensions_mm?: { width: number; height: number; depth?: number };
+  ports?: SymbolPort[];
+  moving_parts?: import("./types").MovingPart[];
 };
 
 const BBOX: RectMm = { x: -350, y: -250, width: 700, height: 500 };
@@ -172,7 +176,271 @@ const CONNECTIVITY: Spec[] = [
   { id: "cc.connectivity.ground_bar", label: "Barra de tierra", kind: "connectivity", role: "connectivity" },
 ];
 
-const ALL_SPECS = [...MOTORS, ...DRIVES, ...SUPPLIES, ...SENSORS, ...CONTROLLERS, ...LOADS, ...PROTECTIONS, ...CONNECTIVITY];
+// --- B47.1: componentes industriales dinámicos -----------------------------
+// Los 66 símbolos anteriores conservan su definición. Los componentes nuevos
+// declaran geometría, dimensiones, puertos y partes móviles propias.
+
+const TRANSMISSION_PORTS: SymbolPort[] = [
+  port("input", "Entrada mecánica", "mechanical", ["shaft", "coupling", "belt"], -350, 0, "left"),
+  port("output", "Salida mecánica", "mechanical", ["shaft", "coupling", "belt", "lead_screw"], 350, 0, "right"),
+  port("mount", "Montaje", "mechanical", ["mount"], 0, -250, "down", 1024),
+  port("control", "Señal de control", "electrical", ["control_signal", "field"], 0, 250, "up"),
+];
+const FLUID_PORTS: SymbolPort[] = [
+  port("suction", "Aspiración", "hydraulic", ["hydraulic_line", "hydraulic_pressure"], -350, 0, "left"),
+  port("discharge", "Descarga", "hydraulic", ["hydraulic_line", "hydraulic_pressure"], 350, 0, "right"),
+  port("drain", "Drenaje", "hydraulic", ["hydraulic_return"], 0, -250, "down"),
+  port("mount", "Montaje", "mechanical", ["mount"], 0, 250, "up", 1024),
+];
+const CONVEYING_PORTS: SymbolPort[] = [
+  port("infeed", "Entrada de material", "mechanical", ["belt", "linear"], -350, 0, "left"),
+  port("outfeed", "Salida de material", "mechanical", ["belt", "linear"], 350, 0, "right"),
+  port("mount", "Montaje", "mechanical", ["mount"], 0, -250, "down", 1024),
+];
+const AIR_PORTS: SymbolPort[] = [
+  port("air_in", "Entrada de aire", "pneumatic", ["air_supply", "vacuum"], -350, 0, "left"),
+  port("air_out", "Salida de aire", "pneumatic", ["air_supply", "air_exhaust"], 350, 0, "right"),
+  port("mount", "Montaje", "mechanical", ["mount"], 0, -250, "down", 1024),
+];
+const LIFTING_PORTS: SymbolPort[] = [
+  port("rope", "Cable", "mechanical", ["rope"], 0, 250, "up"),
+  port("load", "Carga", "mechanical", ["rope", "mount"], 0, -250, "down"),
+  port("mount", "Montaje", "mechanical", ["mount"], -350, 0, "left", 1024),
+];
+const PNEUMATIC_PORTS: SymbolPort[] = [
+  port("air_in", "Aire de entrada", "pneumatic", ["air_supply"], -350, 0, "left"),
+  port("air_out", "Aire de salida", "pneumatic", ["air_supply", "air_exhaust"], 350, 0, "right"),
+  port("drain", "Purga", "pneumatic", ["air_exhaust"], 0, -250, "down"),
+];
+const WINDING_PORTS: SymbolPort[] = [
+  port("web", "Material continuo", "mechanical", ["belt", "linear", "rope"], -350, 0, "left"),
+  port("shaft", "Eje de arrastre", "mechanical", ["shaft", "coupling"], 350, 0, "right"),
+  port("mount", "Montaje", "mechanical", ["mount"], 0, -250, "down", 1024),
+];
+const MOTION_PORTS: SymbolPort[] = [
+  port("input", "Entrada de husillo", "mechanical", ["shaft", "coupling", "lead_screw"], -350, 0, "left"),
+  port("output", "Salida lineal", "mechanical", ["linear", "lead_screw", "rack"], 350, 0, "right"),
+  port("guide", "Guía", "mechanical", ["guide"], 0, -250, "down", 1024),
+  port("control", "Señal de control", "electrical", ["control_signal", "field"], 0, 250, "up"),
+];
+
+function movingPart(part_id: string, label: string, kind: import("./types").MovingPartKind, primitives: SymbolPrimitive[], pivot = { x: 0, y: 0 }, default_unit = "deg"): import("./types").MovingPart {
+  return { part_id, label, kind, pivot_mm: pivot, axis: "z", default_ratio: 1, default_unit, primitives };
+}
+
+const TRANSMISSION: Spec[] = [
+  {
+    id: "cc.transmission.gearmotor", label: "Motorreductor", kind: "gearmotor", role: "transmission", group: "transmission",
+    dimensions_mm: { width: 700, height: 500, depth: 320 }, ports: TRANSMISSION_PORTS,
+    moving_parts: [movingPart("output", "Eje de salida", "gear", [
+      { type: "circle", cx: 0, cy: 0, r: 70, fill: "none", stroke: "contrast", strokeWidth: 16 },
+      { type: "line", x1: -70, y1: 0, x2: 70, y2: 0, stroke: "contrast", strokeWidth: 16 },
+      { type: "line", x1: 0, y1: -70, x2: 0, y2: 70, stroke: "contrast", strokeWidth: 16 },
+    ], { x: 220, y: 0 })],
+  },
+  {
+    id: "cc.transmission.reducer.planetary", label: "Reductor planetario", kind: "reducer", role: "transmission", group: "transmission",
+    dimensions_mm: { width: 600, height: 600, depth: 300 }, ports: TRANSMISSION_PORTS,
+    moving_parts: [movingPart("carrier", "Portasatélites", "gear", [
+      { type: "circle", cx: 0, cy: 0, r: 110, fill: "none", stroke: "contrast", strokeWidth: 14 },
+      { type: "circle", cx: 55, cy: 0, r: 32, fill: "none", stroke: "contrast", strokeWidth: 12 },
+      { type: "circle", cx: -55, cy: 0, r: 32, fill: "none", stroke: "contrast", strokeWidth: 12 },
+    ])],
+  },
+  { id: "cc.transmission.shaft", label: "Eje de transmisión", kind: "shaft", role: "transmission", group: "transmission",
+    dimensions_mm: { width: 700, height: 160 }, ports: TRANSMISSION_PORTS,
+    moving_parts: [movingPart("shaft", "Eje", "rod", [
+      { type: "rect", x: -280, y: -24, width: 560, height: 48, rx: 12, fill: "contrast", stroke: "stroke", strokeWidth: 6 },
+      { type: "line", x1: -280, y1: 0, x2: 280, y2: 0, stroke: "stroke", strokeWidth: 6 },
+    ])] },
+  { id: "cc.transmission.coupling", label: "Acoplamiento", kind: "coupling", role: "transmission", group: "transmission",
+    dimensions_mm: { width: 360, height: 220 }, ports: TRANSMISSION_PORTS,
+    moving_parts: [movingPart("coupling", "Acoplamiento", "rod", [
+      { type: "rect", x: -140, y: -80, width: 280, height: 160, rx: 20, fill: "none", stroke: "contrast", strokeWidth: 14 },
+    ])] },
+  { id: "cc.transmission.gear", label: "Engranaje", kind: "gear", role: "transmission", group: "transmission",
+    dimensions_mm: { width: 420, height: 420 }, ports: TRANSMISSION_PORTS,
+    moving_parts: [movingPart("gear", "Rueda dentada", "gear", [
+      { type: "circle", cx: 0, cy: 0, r: 150, fill: "none", stroke: "contrast", strokeWidth: 18 },
+      { type: "line", x1: -150, y1: 0, x2: 150, y2: 0, stroke: "contrast", strokeWidth: 14 },
+      { type: "line", x1: 0, y1: -150, x2: 0, y2: 150, stroke: "contrast", strokeWidth: 14 },
+    ])] },
+  { id: "cc.transmission.brake", label: "Freno mecánico", kind: "brake", role: "transmission", group: "transmission",
+    dimensions_mm: { width: 500, height: 360 }, ports: TRANSMISSION_PORTS,
+    moving_parts: [movingPart("disc", "Disco", "wheel", [
+      { type: "circle", cx: 0, cy: 0, r: 120, fill: "none", stroke: "contrast", strokeWidth: 16 },
+      { type: "line", x1: -120, y1: 0, x2: 120, y2: 0, stroke: "contrast", strokeWidth: 10 },
+    ])] },
+];
+
+const FLUID: Spec[] = [
+  { id: "cc.fluid.pump.centrifugal", label: "Bomba centrífuga", kind: "pump", role: "fluid", group: "fluid",
+    dimensions_mm: { width: 700, height: 500 }, ports: FLUID_PORTS,
+    moving_parts: [movingPart("impeller", "Impulsor", "impeller", [
+      { type: "circle", cx: 0, cy: 0, r: 130, fill: "none", stroke: "contrast", strokeWidth: 14 },
+      { type: "path", d: "M -90 0 Q -30 -70 40 -20 Q 80 10 40 60", fill: "none", stroke: "contrast", strokeWidth: 16 },
+    ])] },
+  { id: "cc.fluid.pipe", label: "Tubería", kind: "pipe", role: "fluid", group: "fluid",
+    dimensions_mm: { width: 700, height: 180 }, ports: FLUID_PORTS,
+    moving_parts: [movingPart("flow", "Flujo", "flow", [
+      { type: "polyline", points: [[-220, 0], [-140, 0]], fill: "none", stroke: "contrast", strokeWidth: 18 },
+    ], { x: -220, y: 0 }, "mm")] },
+  { id: "cc.fluid.valve.gate", label: "Válvula de compuerta", kind: "valve", role: "fluid", group: "fluid",
+    dimensions_mm: { width: 420, height: 500 }, ports: FLUID_PORTS,
+    moving_parts: [movingPart("stem", "Husillo de válvula", "valve", [
+      { type: "line", x1: 0, y1: -120, x2: 0, y2: 120, stroke: "contrast", strokeWidth: 18 },
+      { type: "rect", x: -110, y: -30, width: 220, height: 60, fill: "none", stroke: "contrast", strokeWidth: 14 },
+    ], { x: 0, y: 120 }, "mm")] },
+  { id: "cc.fluid.tank", label: "Depósito de fluido", kind: "tank", role: "fluid", group: "fluid",
+    dimensions_mm: { width: 600, height: 700 }, ports: FLUID_PORTS,
+    moving_parts: [movingPart("level", "Nivel", "flow", [
+      { type: "rect", x: -240, y: -260, width: 480, height: 40, rx: 8, fill: "contrast", stroke: "none", strokeWidth: 0 },
+    ], { x: 0, y: 260 }, "mm")] },
+  { id: "cc.fluid.instrument.pressure", label: "Instrumento de presión", kind: "instrument", role: "fluid", group: "fluid",
+    dimensions_mm: { width: 360, height: 360 }, ports: FLUID_PORTS,
+    moving_parts: [movingPart("needle", "Aguja", "rod", [
+      { type: "line", x1: 0, y1: 0, x2: 0, y2: 140, stroke: "contrast", strokeWidth: 14 },
+    ], { x: 0, y: 0 })] },
+];
+
+const CONVEYING: Spec[] = [
+  { id: "cc.conveying.belt", label: "Banda transportadora", kind: "conveyor", role: "conveying", group: "conveying",
+    dimensions_mm: { width: 900, height: 320 }, ports: CONVEYING_PORTS,
+    moving_parts: [movingPart("belt", "Banda", "belt", [
+      { type: "line", x1: -360, y1: 0, x2: 360, y2: 0, stroke: "contrast", strokeWidth: 22 },
+      { type: "line", x1: -240, y1: -10, x2: -200, y2: 10, stroke: "stroke", strokeWidth: 10 },
+      { type: "line", x1: -40, y1: -10, x2: 0, y2: 10, stroke: "stroke", strokeWidth: 10 },
+      { type: "line", x1: 160, y1: -10, x2: 200, y2: 10, stroke: "stroke", strokeWidth: 10 },
+    ])] },
+  { id: "cc.conveying.roller", label: "Rodillo", kind: "roller", role: "conveying", group: "conveying",
+    dimensions_mm: { width: 360, height: 360 }, ports: CONVEYING_PORTS,
+    moving_parts: [movingPart("roller", "Rodillo", "roller", [
+      { type: "circle", cx: 0, cy: 0, r: 120, fill: "none", stroke: "contrast", strokeWidth: 16 },
+      { type: "line", x1: -120, y1: 0, x2: 120, y2: 0, stroke: "contrast", strokeWidth: 14 },
+    ])] },
+  { id: "cc.conveying.product", label: "Producto transportado", kind: "product", role: "conveying", group: "conveying",
+    dimensions_mm: { width: 260, height: 220 }, ports: CONVEYING_PORTS,
+    moving_parts: [movingPart("product", "Producto", "product", [
+      { type: "rect", x: -90, y: -70, width: 180, height: 140, rx: 12, fill: "contrast", stroke: "stroke", strokeWidth: 8 },
+    ])] },
+];
+
+const AIR: Spec[] = [
+  { id: "cc.air.fan.centrifugal", label: "Ventilador centrífugo", kind: "fan", role: "air", group: "air",
+    dimensions_mm: { width: 700, height: 700 }, ports: AIR_PORTS,
+    moving_parts: [movingPart("fan", "Rotor", "impeller", [
+      { type: "circle", cx: 0, cy: 0, r: 150, fill: "none", stroke: "contrast", strokeWidth: 14 },
+      { type: "path", d: "M 0 0 Q 90 -40 120 50 Q 40 100 0 0", fill: "none", stroke: "contrast", strokeWidth: 16 },
+      { type: "path", d: "M 0 0 Q -90 -40 -120 50 Q -40 100 0 0", fill: "none", stroke: "contrast", strokeWidth: 16 },
+    ])] },
+  { id: "cc.air.duct", label: "Conducto de aire", kind: "duct", role: "air", group: "air",
+    dimensions_mm: { width: 900, height: 300 }, ports: AIR_PORTS,
+    moving_parts: [movingPart("flow", "Flujo de aire", "flow", [
+      { type: "line", x1: -300, y1: 0, x2: 300, y2: 0, stroke: "contrast", strokeWidth: 18 },
+    ], { x: -300, y: 0 }, "mm")] },
+  { id: "cc.air.damper", label: "Compuerta de aire", kind: "damper", role: "air", group: "air",
+    dimensions_mm: { width: 420, height: 420 }, ports: AIR_PORTS,
+    moving_parts: [movingPart("blade", "Hoja", "damper", [
+      { type: "rect", x: -160, y: -20, width: 320, height: 40, rx: 8, fill: "contrast", stroke: "stroke", strokeWidth: 6 },
+    ], { x: -160, y: 0 })] },
+];
+
+const LIFTING: Spec[] = [
+  { id: "cc.lifting.hoist", label: "Polipasto", kind: "hoist", role: "lifting", group: "lifting",
+    dimensions_mm: { width: 700, height: 700 }, ports: LIFTING_PORTS,
+    moving_parts: [movingPart("drum", "Tambor", "drum", [
+      { type: "circle", cx: 0, cy: 0, r: 100, fill: "none", stroke: "contrast", strokeWidth: 16 },
+      { type: "line", x1: -100, y1: 0, x2: 100, y2: 0, stroke: "contrast", strokeWidth: 12 },
+    ])] },
+  { id: "cc.lifting.pulley", label: "Polea", kind: "pulley", role: "lifting", group: "lifting",
+    dimensions_mm: { width: 420, height: 420 }, ports: LIFTING_PORTS,
+    moving_parts: [movingPart("pulley", "Polea", "pulley", [
+      { type: "circle", cx: 0, cy: 0, r: 120, fill: "none", stroke: "contrast", strokeWidth: 16 },
+      { type: "line", x1: 0, y1: -120, x2: 0, y2: 120, stroke: "contrast", strokeWidth: 10 },
+    ])] },
+  { id: "cc.lifting.cable", label: "Cable de elevación", kind: "cable", role: "lifting", group: "lifting",
+    dimensions_mm: { width: 200, height: 800 }, ports: LIFTING_PORTS,
+    moving_parts: [movingPart("cable", "Cable", "rod", [
+      { type: "line", x1: 0, y1: -300, x2: 0, y2: 300, stroke: "contrast", strokeWidth: 12 },
+    ], { x: 0, y: -300 }, "mm")] },
+  { id: "cc.lifting.load", label: "Carga suspendida", kind: "load", role: "lifting", group: "lifting",
+    dimensions_mm: { width: 360, height: 320 }, ports: LIFTING_PORTS,
+    moving_parts: [movingPart("load", "Carga", "rod", [
+      { type: "rect", x: -120, y: -100, width: 240, height: 200, rx: 16, fill: "contrast", stroke: "stroke", strokeWidth: 8 },
+    ], { x: 0, y: 100 }, "mm")] },
+];
+
+const PNEUMATIC: Spec[] = [
+  { id: "cc.pneumatic.compressor", label: "Compresor", kind: "compressor", role: "pneumatic", group: "pneumatic",
+    dimensions_mm: { width: 800, height: 600 }, ports: PNEUMATIC_PORTS,
+    moving_parts: [movingPart("rotor", "Rotor", "rotor", [
+      { type: "circle", cx: 0, cy: 0, r: 120, fill: "none", stroke: "contrast", strokeWidth: 16 },
+      { type: "path", d: "M -60 0 Q 0 -70 60 0 Q 0 70 -60 0", fill: "none", stroke: "contrast", strokeWidth: 16 },
+    ])] },
+  { id: "cc.pneumatic.tank", label: "Depósito de aire", kind: "air_tank", role: "pneumatic", group: "pneumatic",
+    dimensions_mm: { width: 600, height: 800 }, ports: PNEUMATIC_PORTS,
+    moving_parts: [movingPart("level", "Presión", "flow", [
+      { type: "rect", x: -220, y: -300, width: 440, height: 36, rx: 8, fill: "contrast", stroke: "none", strokeWidth: 0 },
+    ], { x: 0, y: 300 }, "mm")] },
+  { id: "cc.pneumatic.valve", label: "Válvula neumática", kind: "pneumatic_valve", role: "pneumatic", group: "pneumatic",
+    dimensions_mm: { width: 420, height: 360 }, ports: PNEUMATIC_PORTS,
+    moving_parts: [movingPart("spool", "Corredera", "valve", [
+      { type: "rect", x: -120, y: -20, width: 240, height: 40, rx: 8, fill: "contrast", stroke: "stroke", strokeWidth: 6 },
+    ], { x: -120, y: 0 }, "mm")] },
+];
+
+const WINDING: Spec[] = [
+  { id: "cc.winding.winder", label: "Bobinadora", kind: "winder", role: "winding", group: "winding",
+    dimensions_mm: { width: 700, height: 700 }, ports: WINDING_PORTS,
+    moving_parts: [movingPart("drum", "Bobina", "drum", [
+      { type: "circle", cx: 0, cy: 0, r: 110, fill: "none", stroke: "contrast", strokeWidth: 16 },
+      { type: "line", x1: -110, y1: 0, x2: 110, y2: 0, stroke: "contrast", strokeWidth: 12 },
+    ])] },
+  { id: "cc.winding.unwinder", label: "Desbobinadora", kind: "unwinder", role: "winding", group: "winding",
+    dimensions_mm: { width: 700, height: 700 }, ports: WINDING_PORTS,
+    moving_parts: [movingPart("drum", "Bobina", "drum", [
+      { type: "circle", cx: 0, cy: 0, r: 110, fill: "none", stroke: "contrast", strokeWidth: 16 },
+      { type: "line", x1: -110, y1: 0, x2: 110, y2: 0, stroke: "contrast", strokeWidth: 12 },
+    ])] },
+  { id: "cc.winding.web", label: "Material continuo", kind: "web", role: "winding", group: "winding",
+    dimensions_mm: { width: 900, height: 160 }, ports: WINDING_PORTS,
+    moving_parts: [movingPart("web", "Banda de material", "belt", [
+      { type: "line", x1: -360, y1: 0, x2: 360, y2: 0, stroke: "contrast", strokeWidth: 20 },
+    ])] },
+];
+
+const MOTION: Spec[] = [
+  { id: "cc.motion.table", label: "Mesa de posicionamiento", kind: "positioning_table", role: "motion", group: "motion",
+    dimensions_mm: { width: 800, height: 400 }, ports: MOTION_PORTS,
+    moving_parts: [movingPart("table", "Carro", "axis", [
+      { type: "rect", x: -180, y: -90, width: 360, height: 180, rx: 14, fill: "contrast", stroke: "stroke", strokeWidth: 8 },
+    ], { x: 0, y: 0 }, "mm")] },
+  { id: "cc.motion.lead_screw", label: "Husillo de bolas", kind: "lead_screw", role: "motion", group: "motion",
+    dimensions_mm: { width: 900, height: 180 }, ports: MOTION_PORTS,
+    moving_parts: [movingPart("screw", "Husillo", "screw", [
+      { type: "line", x1: -360, y1: 0, x2: 360, y2: 0, stroke: "contrast", strokeWidth: 16 },
+      { type: "line", x1: -300, y1: -40, x2: -220, y2: 40, stroke: "contrast", strokeWidth: 10 },
+      { type: "line", x1: -100, y1: -40, x2: -20, y2: 40, stroke: "contrast", strokeWidth: 10 },
+      { type: "line", x1: 100, y1: -40, x2: 180, y2: 40, stroke: "contrast", strokeWidth: 10 },
+    ])] },
+  { id: "cc.motion.guide", label: "Guía lineal", kind: "linear_guide", role: "motion", group: "motion",
+    dimensions_mm: { width: 900, height: 240 }, ports: MOTION_PORTS,
+    moving_parts: [movingPart("carriage", "Carro", "axis", [
+      { type: "rect", x: -120, y: -80, width: 240, height: 160, rx: 12, fill: "contrast", stroke: "stroke", strokeWidth: 8 },
+    ], { x: 0, y: 0 }, "mm")] },
+  { id: "cc.motion.multi_axis", label: "Mecanismo multieje", kind: "multi_axis", role: "motion", group: "motion",
+    dimensions_mm: { width: 900, height: 700 }, ports: MOTION_PORTS,
+    moving_parts: [movingPart("x_axis", "Eje X", "axis", [
+      { type: "rect", x: -100, y: -60, width: 200, height: 120, rx: 10, fill: "contrast", stroke: "stroke", strokeWidth: 8 },
+    ], { x: 0, y: 0 }, "mm"), movingPart("y_axis", "Eje Y", "axis", [
+      { type: "line", x1: 0, y1: -120, x2: 0, y2: 120, stroke: "contrast", strokeWidth: 14 },
+    ], { x: 0, y: 0 }, "mm")] },
+];
+
+const ALL_SPECS = [
+  ...MOTORS, ...DRIVES, ...SUPPLIES, ...SENSORS, ...CONTROLLERS, ...LOADS, ...PROTECTIONS, ...CONNECTIVITY,
+  ...TRANSMISSION, ...FLUID, ...CONVEYING, ...AIR, ...LIFTING, ...PNEUMATIC, ...WINDING, ...MOTION,
+];
 
 const PORTS_BY_KIND: Record<string, SymbolPort[]> = {
   motor: MOTOR_PORTS,
@@ -183,6 +451,36 @@ const PORTS_BY_KIND: Record<string, SymbolPort[]> = {
   load: LOAD_PORTS,
   protection: PROTECTION_PORTS,
   connectivity: CONNECTIVITY_PORTS,
+  gearmotor: TRANSMISSION_PORTS,
+  reducer: TRANSMISSION_PORTS,
+  shaft: TRANSMISSION_PORTS,
+  coupling: TRANSMISSION_PORTS,
+  gear: TRANSMISSION_PORTS,
+  brake: TRANSMISSION_PORTS,
+  pump: FLUID_PORTS,
+  pipe: FLUID_PORTS,
+  valve: FLUID_PORTS,
+  tank: FLUID_PORTS,
+  instrument: FLUID_PORTS,
+  conveyor: CONVEYING_PORTS,
+  roller: CONVEYING_PORTS,
+  product: CONVEYING_PORTS,
+  fan: AIR_PORTS,
+  duct: AIR_PORTS,
+  damper: AIR_PORTS,
+  hoist: LIFTING_PORTS,
+  pulley: LIFTING_PORTS,
+  cable: LIFTING_PORTS,
+  compressor: PNEUMATIC_PORTS,
+  air_tank: PNEUMATIC_PORTS,
+  pneumatic_valve: PNEUMATIC_PORTS,
+  winder: WINDING_PORTS,
+  unwinder: WINDING_PORTS,
+  web: WINDING_PORTS,
+  positioning_table: MOTION_PORTS,
+  lead_screw: MOTION_PORTS,
+  linear_guide: MOTION_PORTS,
+  multi_axis: MOTION_PORTS,
   structure: [],
   annotation: [],
 };
@@ -196,6 +494,36 @@ const COLOR_ROLE: Record<string, string> = {
   load: "muted",
   protection: "fault",
   connectivity: "muted",
+  gearmotor: "running",
+  reducer: "running",
+  shaft: "muted",
+  coupling: "muted",
+  gear: "running",
+  brake: "fault",
+  pump: "running",
+  pipe: "muted",
+  valve: "warning",
+  tank: "muted",
+  instrument: "contrast",
+  conveyor: "running",
+  roller: "muted",
+  product: "muted",
+  fan: "running",
+  duct: "muted",
+  damper: "warning",
+  hoist: "running",
+  pulley: "muted",
+  cable: "muted",
+  compressor: "running",
+  air_tank: "muted",
+  pneumatic_valve: "warning",
+  winder: "running",
+  unwinder: "running",
+  web: "muted",
+  positioning_table: "running",
+  lead_screw: "muted",
+  linear_guide: "muted",
+  multi_axis: "running",
 };
 
 function primitivesFor(spec: Spec): SymbolPrimitive[] {
@@ -222,6 +550,42 @@ function primitivesFor(spec: Spec): SymbolPrimitive[] {
   } else if (spec.kind === "protection") {
     base.push({ type: "line", x1: -180, y1: -180, x2: 180, y2: 180, stroke: accent, strokeWidth: 18 });
     base.push({ type: "line", x1: -180, y1: 180, x2: 180, y2: -180, stroke: accent, strokeWidth: 18 });
+  } else if (spec.kind === "gearmotor" || spec.kind === "reducer" || spec.kind === "gear") {
+    base.push({ type: "circle", cx: -80, cy: 0, r: 120, fill: "none", stroke: accent, strokeWidth: 14 });
+    base.push({ type: "circle", cx: 120, cy: 0, r: 80, fill: "none", stroke: accent, strokeWidth: 12 });
+  } else if (spec.kind === "shaft" || spec.kind === "coupling" || spec.kind === "lead_screw") {
+    base.push({ type: "line", x1: -280, y1: 0, x2: 280, y2: 0, stroke: accent, strokeWidth: 18 });
+  } else if (spec.kind === "brake") {
+    base.push({ type: "circle", cx: 0, cy: 0, r: 140, fill: "none", stroke: accent, strokeWidth: 14 });
+    base.push({ type: "rect", x: -190, y: -60, width: 380, height: 120, rx: 20, fill: "none", stroke: accent, strokeWidth: 10 });
+  } else if (spec.kind === "pump" || spec.kind === "tank" || spec.kind === "air_tank") {
+    base.push({ type: "circle", cx: 0, cy: 0, r: 140, fill: "none", stroke: accent, strokeWidth: 16 });
+    base.push({ type: "line", x1: -140, y1: 0, x2: 140, y2: 0, stroke: accent, strokeWidth: 8 });
+  } else if (spec.kind === "pipe" || spec.kind === "duct" || spec.kind === "cable" || spec.kind === "web") {
+    base.push({ type: "line", x1: -300, y1: 0, x2: 300, y2: 0, stroke: accent, strokeWidth: 22 });
+  } else if (spec.kind === "valve" || spec.kind === "pneumatic_valve" || spec.kind === "damper") {
+    base.push({ type: "polygon", points: [[-140, 120], [0, -120], [140, 120]], fill: "none", stroke: accent, strokeWidth: 16 });
+  } else if (spec.kind === "instrument") {
+    base.push({ type: "circle", cx: 0, cy: 0, r: 150, fill: "none", stroke: accent, strokeWidth: 14 });
+    base.push({ type: "line", x1: 0, y1: 0, x2: 100, y2: -80, stroke: accent, strokeWidth: 12 });
+  } else if (spec.kind === "conveyor") {
+    base.push({ type: "line", x1: -300, y1: -40, x2: 300, y2: -40, stroke: accent, strokeWidth: 20 });
+    base.push({ type: "line", x1: -300, y1: 80, x2: 300, y2: 80, stroke: accent, strokeWidth: 20 });
+    base.push({ type: "circle", cx: -260, cy: 20, r: 60, fill: "none", stroke: accent, strokeWidth: 10 });
+    base.push({ type: "circle", cx: 260, cy: 20, r: 60, fill: "none", stroke: accent, strokeWidth: 10 });
+  } else if (spec.kind === "roller" || spec.kind === "pulley" || spec.kind === "hoist" || spec.kind === "winder" || spec.kind === "unwinder") {
+    base.push({ type: "circle", cx: 0, cy: 0, r: 130, fill: "none", stroke: accent, strokeWidth: 16 });
+    base.push({ type: "circle", cx: 0, cy: 0, r: 24, fill: accent, stroke: "none", strokeWidth: 0 });
+  } else if (spec.kind === "product" || spec.kind === "load") {
+    base.push({ type: "rect", x: -120, y: -90, width: 240, height: 180, rx: 14, fill: "none", stroke: accent, strokeWidth: 12 });
+  } else if (spec.kind === "fan" || spec.kind === "compressor") {
+    base.push({ type: "circle", cx: 0, cy: 0, r: 150, fill: "none", stroke: accent, strokeWidth: 14 });
+    base.push({ type: "path", d: "M 0 0 Q 90 -50 130 40 Q 40 110 0 0", fill: "none", stroke: accent, strokeWidth: 14 });
+    base.push({ type: "path", d: "M 0 0 Q -90 -50 -130 40 Q -40 110 0 0", fill: "none", stroke: accent, strokeWidth: 14 });
+  } else if (spec.kind === "positioning_table" || spec.kind === "linear_guide" || spec.kind === "multi_axis") {
+    base.push({ type: "rect", x: -200, y: -100, width: 400, height: 200, rx: 12, fill: "none", stroke: accent, strokeWidth: 14 });
+    base.push({ type: "line", x1: -200, y1: -140, x2: 200, y2: -140, stroke: accent, strokeWidth: 10 });
+    base.push({ type: "line", x1: -200, y1: 140, x2: 200, y2: 140, stroke: accent, strokeWidth: 10 });
   } else {
     base.push({ type: "circle", cx: 0, cy: 0, r: 90, fill: accent, stroke: "stroke", strokeWidth: 8 });
   }
@@ -236,11 +600,14 @@ function definitionFor(spec: Spec): SymbolDefinition {
     equipment_kind: spec.kind,
     ...(spec.family ? { family: spec.family } : {}),
     ...(spec.variant ? { variant: spec.variant } : {}),
+    ...(spec.group ? { category_group: spec.group } : {}),
+    ...(spec.dimensions_mm ? { dimensions_mm: { ...spec.dimensions_mm } } : {}),
+    ...(spec.moving_parts ? { moving_parts: spec.moving_parts } : {}),
     size: 700,
     status_ring: true,
     hit_radius: 400,
     primitives: primitivesFor(spec),
-    ports: PORTS_BY_KIND[spec.kind] || [],
+    ports: spec.ports || PORTS_BY_KIND[spec.kind] || [],
     bbox_mm: { ...BBOX },
     rotation_policy: spec.kind === "motor" ? "free" : "90",
   };
@@ -278,10 +645,16 @@ export function createIndustrialCatalog(): SymbolCatalog {
       ...(spec.family ? { family: spec.family } : {}),
       ...(spec.variant ? { variant: spec.variant } : {}),
       symbol_id: spec.id,
-      functional_roles: [spec.role === "motor" ? "motor" : spec.role],
+      functional_roles: [spec.role],
       ports: definition.ports || [],
       compatibility: { domain: spec.role, metadata_only: true },
-      metadata: { source: "controlcore.industrial", certified_limits: false },
+      metadata: {
+        source: "controlcore.industrial",
+        certified_limits: false,
+        ...(spec.group ? { category_group: spec.group } : {}),
+        ...(spec.dimensions_mm ? { dimensions_mm: spec.dimensions_mm } : {}),
+        ...(spec.moving_parts ? { moving_parts: spec.moving_parts.map((part) => part.part_id) } : {}),
+      },
     });
   }
   return {
@@ -303,13 +676,21 @@ export function catalogCoverage(catalog: SymbolCatalog = INDUSTRIAL_CATALOG) {
   const motors = entries.filter((entry) => entry.equipment_kind === "motor");
   const families = new Set(motors.map((entry) => entry.family).filter(Boolean));
   const variants = new Set(motors.map((entry) => `${entry.family}/${entry.variant}`).filter((value) => !value.startsWith("undefined")));
+  const baseEntries = entries.filter((entry) => !(entry.metadata as Record<string, unknown> | undefined)?.category_group);
+  const industrial = entries.filter((entry) => Boolean((entry.metadata as Record<string, unknown> | undefined)?.category_group));
+  const groups = new Set(industrial.map((entry) => String((entry.metadata as Record<string, unknown>).category_group)));
   return {
     total: entries.length,
+    base_total: baseEntries.length,
+    industrial_total: industrial.length,
+    groupCount: groups.size,
+    groups: [...groups].sort(),
     motors: motors.length,
     families: [...families].sort(),
     familyCount: families.size,
     variantCount: variants.size,
     meetsMinimum: entries.length >= 66 && families.size === 7 && variants.size === 16,
+    meetsIndustrialMinimum: baseEntries.length >= 66 && industrial.length >= 28 && groups.size === 8,
   };
 }
 

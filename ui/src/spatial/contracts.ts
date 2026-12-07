@@ -127,13 +127,26 @@ function normalizeAnnotation(annotation: SpatialAnnotation): SpatialAnnotation {
   };
 }
 
-function normalizeBindings(bindings: SpatialBindings): SpatialBindings {
+function normalizeVisualBinding(binding: NonNullable<SpatialBindings["visual"]>[number]): NonNullable<SpatialBindings["visual"]>[number] {
   return {
+    ...binding,
+    scale: Number.isFinite(binding.scale) ? binding.scale : 1,
+    offset: Number.isFinite(binding.offset) ? binding.offset : 0,
+    ...(binding.clamp ? { clamp: { min: binding.clamp.min, max: binding.clamp.max } } : {}),
+  };
+}
+
+function normalizeBindings(bindings: SpatialBindings): SpatialBindings {
+  const normalized: SpatialBindings = {
     equipment: [...(bindings.equipment || [])].sort(byId((entry) => entry.spatial_id)),
     telemetry: [...(bindings.telemetry || [])].sort(byId((entry) => entry.binding_id)),
     alarms: [...(bindings.alarms || [])].sort(byId((entry) => entry.binding_id)),
     controls: [...(bindings.controls || [])].sort(byId((entry) => entry.spatial_id)),
   };
+  if (bindings.visual !== undefined) {
+    normalized.visual = [...bindings.visual].map(normalizeVisualBinding).sort(byId((entry) => entry.binding_id));
+  }
+  return normalized;
 }
 
 function normalizeGroup(group: SpatialGroup): SpatialGroup {
@@ -160,6 +173,7 @@ export function normalizeSpatialDocument(document: SpatialDocument): SpatialDocu
     annotations: [...(document.annotations || [])].map(normalizeAnnotation).sort(byId((entry) => entry.annotation_id)),
     groups: [...(document.groups || [])].map(normalizeGroup).sort(byId((entry) => entry.group_id)),
     bindings: normalizeBindings(document.bindings || { equipment: [], telemetry: [], alarms: [], controls: [] }),
+    ...(document.relations !== undefined ? { relations: [...document.relations].sort(byId((entry) => entry.relation_id)) } : {}),
     metadata: { ...(document.metadata || {}) },
     integrity: { algorithm: "SHA-256", digest: document.integrity?.digest || "" },
   };
@@ -196,9 +210,11 @@ export function canonicalSpatialJson(document: SpatialDocument): string {
 const ALLOWED_PRIMITIVES = new Set(["rect", "circle", "line", "polyline", "polygon", "path", "text"]);
 const ALLOWED_CONNECTION_TYPES: Record<SymbolPort["domain"], Set<string>> = {
   electrical: new Set(["power_ac", "power_dc", "control_signal", "field", "earth"]),
-  mechanical: new Set(["shaft", "coupling", "linear", "mount", "brake"]),
+  mechanical: new Set(["shaft", "coupling", "linear", "mount", "brake", "belt", "rope", "lead_screw", "rack", "guide"]),
   communication: new Set(["ethernet", "modbus_rtu", "modbus_tcp", "profinet", "opc_ua", "spi", "i2c", "uart"]),
   containment: new Set(["cable_tray", "conduit"]),
+  hydraulic: new Set(["hydraulic_pressure", "hydraulic_return", "hydraulic_line"]),
+  pneumatic: new Set(["air_supply", "air_exhaust", "vacuum"]),
 };
 
 export function connectionTypesFor(domain: SymbolPort["domain"]): string[] {
@@ -256,6 +272,24 @@ export function validateSymbolCatalog(catalog: SymbolCatalog): Array<{ code: str
       }
       if (!Number.isFinite(port.position_mm?.x) || !Number.isFinite(port.position_mm?.y)) {
         diagnostics.push({ code: "SYMBOL_PORT_POSITION", severity: "error", message: `Posición de puerto inválida en '${id}/${port.port_id}'.`, path: `/symbols/${id}/ports/${index}` });
+      }
+    }
+    const partIds = new Set<string>();
+    for (const [index, part] of (definition.moving_parts || []).entries()) {
+      if (!part.part_id || partIds.has(part.part_id)) {
+        diagnostics.push({ code: "SYMBOL_PART_DUPLICATE", severity: "error", message: `Parte móvil repetida o vacía en '${id}'.`, path: `/symbols/${id}/moving_parts/${index}` });
+      }
+      partIds.add(part.part_id);
+      if (!Number.isFinite(part.pivot_mm?.x) || !Number.isFinite(part.pivot_mm?.y) || !Number.isFinite(part.default_ratio)) {
+        diagnostics.push({ code: "SYMBOL_PART_GEOMETRY", severity: "error", message: `Pivote o relación inválidos en '${id}/${part.part_id}'.`, path: `/symbols/${id}/moving_parts/${index}` });
+      }
+      for (const [primitiveIndex, primitive] of (part.primitives || []).entries()) {
+        if (!ALLOWED_PRIMITIVES.has(primitive.type)) {
+          diagnostics.push({ code: "SYMBOL_PRIMITIVE", severity: "error", message: `Primitiva '${primitive.type}' no permitida en '${id}/${part.part_id}'.`, path: `/symbols/${id}/moving_parts/${index}/primitives/${primitiveIndex}` });
+        }
+        if (primitive.type === "path" && /(?:href|url\s*\(|script|foreignObject)/i.test(primitive.d)) {
+          diagnostics.push({ code: "SYMBOL_UNSAFE", severity: "error", message: `Contenido no permitido en '${id}/${part.part_id}'.`, path: `/symbols/${id}/moving_parts/${index}/primitives/${primitiveIndex}` });
+        }
       }
     }
   }

@@ -5,12 +5,27 @@ export type Matrix = { a: number; b: number; c: number; d: number; e: number; f:
 
 export type FrameKind = "site" | "building" | "level" | "area" | "station";
 export type LayerKind = "structure" | "equipment" | "connection" | "annotation" | "overlay" | "diagnostic";
-export type ConnectionDomain = "electrical" | "mechanical" | "communication" | "containment";
+export type ConnectionDomain = "electrical" | "mechanical" | "communication" | "containment" | "hydraulic" | "pneumatic";
 export type ConnectionType =
   | "power_ac" | "power_dc" | "control_signal" | "field" | "earth"
-  | "shaft" | "coupling" | "linear" | "mount" | "brake"
+  | "shaft" | "coupling" | "linear" | "mount" | "brake" | "belt" | "rope" | "lead_screw" | "rack" | "guide"
   | "ethernet" | "modbus_rtu" | "modbus_tcp" | "profinet" | "opc_ua" | "spi" | "i2c" | "uart"
-  | "cable_tray" | "conduit";
+  | "cable_tray" | "conduit"
+  | "hydraulic_pressure" | "hydraulic_return" | "hydraulic_line"
+  | "air_supply" | "air_exhaust" | "vacuum";
+
+export type MovingPartKind = "rotor" | "impeller" | "wheel" | "roller" | "gear" | "pulley" | "drum" | "screw" | "rod" | "belt" | "flow" | "product" | "damper" | "hoist" | "valve" | "axis";
+
+export interface MovingPart {
+  part_id: string;
+  label: string;
+  kind: MovingPartKind;
+  pivot_mm: PointMm;
+  axis: "x" | "y" | "z";
+  default_ratio: number;
+  default_unit: string;
+  primitives: SymbolPrimitive[];
+}
 
 export type Provenance = {
   origin: "manual" | "template" | "import" | "generation" | "migration";
@@ -96,11 +111,44 @@ export interface SpatialGroup {
   layer_id: string;
 }
 
+export type VisualProperty = "rotation" | "translation_x" | "translation_y" | "scale_x" | "scale_y" | "flow" | "state" | "visibility";
+
+export interface VisualBinding {
+  binding_id: string;
+  spatial_id: string;
+  property: VisualProperty;
+  part_id?: string;
+  quantity: string;
+  unit: string;
+  integration: "direct" | "integrate";
+  sign: 1 | -1;
+  scale: number;
+  offset: number;
+  clamp?: { min: number; max: number };
+  stale_after_ms: number;
+}
+
+export type RelationKind = "gear" | "belt" | "coupling" | "pulley" | "lead_screw" | "rack_pinion" | "hoist";
+
+export interface SpatialRelation {
+  relation_id: string;
+  kind: RelationKind;
+  from: { placement_id: string; port_id?: string };
+  to: { placement_id: string; port_id?: string };
+  ratio: number;
+  unit: string;
+  sign: 1 | -1;
+  source: "explicit_model";
+  model_ref?: string;
+  metadata?: Record<string, unknown>;
+}
+
 export interface SpatialBindings {
   equipment: Array<{
     spatial_id: string;
     functional_id: string;
-    role: "motor" | "drive" | "supply" | "sensor" | "controller" | "load" | "protection" | "connectivity";
+    role: "motor" | "drive" | "supply" | "sensor" | "controller" | "load" | "protection" | "connectivity"
+      | "transmission" | "fluid" | "pneumatic" | "conveying" | "lifting" | "winding" | "motion";
     catalog_ref?: string;
   }>;
   telemetry: Array<{
@@ -114,6 +162,7 @@ export interface SpatialBindings {
   }>;
   alarms: Array<{ binding_id: string; spatial_id: string; source: string }>;
   controls: Array<{ spatial_id: string; surface: string; commands: string[] }>;
+  visual?: VisualBinding[];
 }
 
 export interface SpatialIntegrity {
@@ -136,6 +185,7 @@ export interface SpatialDocument {
   annotations: SpatialAnnotation[];
   groups: SpatialGroup[];
   bindings: SpatialBindings;
+  relations?: SpatialRelation[];
   metadata: Record<string, unknown>;
   integrity: SpatialIntegrity;
 }
@@ -173,6 +223,9 @@ export interface SymbolDefinition {
   ports?: SymbolPort[];
   bbox_mm?: RectMm;
   rotation_policy?: "free" | "90" | "fixed";
+  category_group?: string;
+  dimensions_mm?: { width: number; height: number; depth?: number };
+  moving_parts?: MovingPart[];
 }
 
 export interface SymbolCatalogEntry {
@@ -238,6 +291,16 @@ export interface SceneItem {
   group_kind?: string;
   count?: number;
   center?: PointMm;
+  visual?: SceneItemVisual;
+}
+
+export interface SceneItemVisual {
+  rotation_deg?: number;
+  translate_mm?: PointMm;
+  scale?: { x: number; y: number };
+  parts?: Record<string, { rotation_deg?: number; translate_mm?: PointMm; scale?: { x: number; y: number }; visible?: boolean }>;
+  flow?: { active: boolean; phase: number; direction: 1 | -1 };
+  opacity?: number;
 }
 
 export interface RenderFrame {
