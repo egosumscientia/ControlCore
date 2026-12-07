@@ -36,6 +36,14 @@
       load: "#166b63",
       protection: "#6a3d00",
       connectivity: "#4d5865",
+      transmission: "#5b4a8a",
+      fluid: "#1f6f7a",
+      conveying: "#3f6b3a",
+      air: "#2b5f8f",
+      lifting: "#7a5a00",
+      pneumatic: "#3f5a78",
+      winding: "#7a3f5f",
+      motion: "#4a5f6b",
     },
     symbols: {
       "symbol.fallback": "#5a6672",
@@ -723,6 +731,8 @@
         const visible = found.filter((item) => inLod(item) && visibleLayer(item));
         const visibleRoutes = visible.filter((item) => item.kind === "route");
         const visibleItems = visible.filter((item) => item.kind !== "route");
+        const animatedRoutes = visibleRoutes.filter((item) => item.visual && item.visual.flow);
+        const batchedRoutes = visibleRoutes.filter((item) => !item.visual || !item.visual.flow);
         const equipmentCount = visibleItems.reduce((count, item) => count + (item.kind === "equipment" ? 1 : 0), 0);
         culled = found.length - visible.length;
         if (equipmentCount > this.maxNodes) {
@@ -731,8 +741,8 @@
           for (const aggregate of this._densityAggregatePool(expanded)) candidates.push(aggregate);
           virtualized = Math.max(0, equipmentCount - candidates.filter((item) => item.kind === "aggregate").length);
         } else {
-          candidates = visibleItems;
-          routes = visibleRoutes;
+          candidates = visibleItems.concat(animatedRoutes);
+          routes = batchedRoutes;
         }
       }
 
@@ -1071,7 +1081,9 @@
         node.append(footprint);
       }
       const symbolGroup = svgElement("g", { class: "cc-spatial-symbol" });
-      symbolGroup.append(svgElement("use", { href: this._symbolHref(symbol.id) }));
+      const motionGroup = svgElement("g", { class: "cc-spatial-motion" });
+      motionGroup.append(svgElement("use", { href: this._symbolHref(symbol.id) }));
+      symbolGroup.append(motionGroup);
       const status = statusInfo(item.status);
       const statusGroup = svgElement("g", { class: "cc-spatial-status" });
       const statusRing = svgElement("circle", {
@@ -1105,7 +1117,11 @@
         "dominant-baseline": "middle",
       });
       node.append(label, magnitude);
-      node.__parts = { symbolGroup, statusGroup, statusRing, badge, glyph, label, magnitude, ring, symbol };
+      node.__parts = {
+        symbolGroup, motionGroup, statusGroup, statusRing, badge, glyph,
+        label, magnitude, ring, symbol, movingGroup: null, partNodes: null,
+      };
+      node.__dynVisualSig = undefined;
     }
 
     _buildPrimitive(primitive, body, contrast) {
@@ -1196,6 +1212,84 @@
       node.setAttribute("aria-pressed", String(selected));
     }
 
+    _ensureMovingParts(node, item) {
+      const parts = node.__parts;
+      const symbol = parts?.symbol;
+      if (!parts || !symbol || !Array.isArray(symbol.moving_parts) || !symbol.moving_parts.length) return;
+      if (!parts.movingGroup) {
+        parts.movingGroup = svgElement("g", { class: "cc-spatial-moving-parts" });
+        parts.partNodes = {};
+        const parent = parts.symbolGroup;
+        if (parts.statusGroup && parts.statusGroup.parentNode === parent) {
+          parent.insertBefore(parts.movingGroup, parts.statusGroup);
+        } else {
+          parent.append(parts.movingGroup);
+        }
+      }
+      const body = symbolColor(symbol.id);
+      for (const part of symbol.moving_parts) {
+        if (parts.partNodes[part.part_id]) continue;
+        const group = svgElement("g", { class: "cc-spatial-part", "data-part-id": part.part_id });
+        for (const primitive of part.primitives || []) {
+          const shape = this._buildPrimitive(primitive, body, PALETTE.symbol_contrast);
+          if (shape) group.append(shape);
+        }
+        parts.movingGroup.append(group);
+        parts.partNodes[part.part_id] = group;
+      }
+    }
+
+    _visualTransform(value, pivot) {
+      const tx = value?.translate_mm?.x || 0;
+      const ty = value?.translate_mm?.y || 0;
+      const rotation = value?.rotation_deg || 0;
+      const sx = value?.scale?.x ?? 1;
+      const sy = value?.scale?.y ?? 1;
+      const px = pivot?.x || 0;
+      const py = pivot?.y || 0;
+      return `translate(${tx} ${ty}) translate(${px} ${py}) rotate(${rotation}) scale(${sx} ${sy}) translate(${-px} ${-py})`;
+    }
+
+    _applyVisualParts(node, item) {
+      const parts = node.__parts;
+      const visual = item.visual;
+      if (!parts || !visual) return;
+      const signature = JSON.stringify(visual);
+      if (node.__dynVisualSig === signature) return;
+      this._ensureMovingParts(node, item);
+      if (parts.motionGroup) {
+        parts.motionGroup.setAttribute("transform", this._visualTransform(visual, null));
+        if (visual.opacity !== undefined) parts.motionGroup.setAttribute("opacity", String(visual.opacity));
+      }
+      const pivots = new Map((parts.symbol?.moving_parts || []).map((part) => [part.part_id, part.pivot_mm]));
+      for (const [partId, group] of Object.entries(parts.partNodes || {})) {
+        const value = visual.parts?.[partId] || {};
+        group.setAttribute("transform", this._visualTransform(value, pivots.get(partId)));
+        group.setAttribute("visibility", value.visible === false ? "hidden" : "visible");
+      }
+      node.__dynVisualSig = signature;
+      node.setAttribute("data-visual-state", visual.flow?.active ? "moving" : "static");
+    }
+
+    _applyVisualFlow(node, item) {
+      const polyline = node.__parts?.polyline;
+      if (!polyline) return;
+      const flow = item.visual?.flow;
+      if (!flow) {
+        polyline.classList.remove("is-flowing");
+        polyline.removeAttribute("stroke-dasharray");
+        polyline.removeAttribute("stroke-dashoffset");
+        polyline.removeAttribute("data-flow");
+        return;
+      }
+      const phase = ((flow.phase % 1) + 1) % 1;
+      polyline.setAttribute("stroke-dasharray", "8 6");
+      polyline.setAttribute("stroke-dashoffset", String((phase * 14 * (flow.direction || 1)).toFixed(3)));
+      polyline.setAttribute("data-flow", flow.active ? "active" : "idle");
+      if (flow.active) polyline.classList.add("is-flowing");
+      else polyline.classList.remove("is-flowing");
+    }
+
     _applyDynamic(node, item) {
       const lod = this.viewport.lod;
       const parts = node.__parts || {};
@@ -1240,6 +1334,9 @@
           node.__dynMagnitude = item.dynamic_label;
           node.__dynMagnitudeState = item.dynamic_state;
         }
+        this._applyVisualParts(node, item);
+      } else if (item.kind === "route") {
+        this._applyVisualFlow(node, item);
       } else if (item.kind === "level" || item.kind === "area") {
         if (parts.label && parts.bounds && (scaleChanged || lodChanged)) {
           const bounds = parts.bounds;

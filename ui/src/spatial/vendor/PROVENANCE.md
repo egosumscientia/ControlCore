@@ -32,3 +32,10 @@ esquema de documento es incompatible con `controlcore.spatial/1`. Se implementó
 Las comprobaciones de integridad de los seis archivos de origen están registradas
 en `DEC-B39-001` §5. Las sumas de los archivos adaptados se actualizan al cierre de
 B39.1 en `SHA256SUMS`.
+
+## Extensión B47.3
+
+`core/renderer.js` se amplía de forma aditiva para representar partes móviles y
+flujo: grupo de movimiento, partes declaradas por el símbolo, transformaciones
+visuales por parche y rutas animadas individuales. No se altera la geometría, el
+contrato de escena ni el dominio; la animación sigue siendo presentación pura.

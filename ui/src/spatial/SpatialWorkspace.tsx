@@ -28,6 +28,7 @@ import {
   type CommandRole,
   type SpatialAlarm,
 } from "./dynamics";
+import { AnimationEngine, AnimationPlayer, animationPatches, readingsFromSnapshot } from "./animation";
 import {
   connectionReport,
   validateConnectivity,
@@ -94,7 +95,22 @@ export function SpatialWorkspace({
   const [rebind, setRebind] = useState<{ end: "from" | "to"; placementId: string; portId: string }>({ end: "from", placementId: "", portId: "" });
   const componentRef = useRef<ControlCoreSpatial2DHandle | null>(null);
   const historyRef = useRef<DocumentHistory | null>(null);
+  const engineRef = useRef<AnimationEngine | null>(null);
+  const playerRef = useRef<AnimationPlayer | null>(null);
+  const lastShownRef = useRef(-1);
+  const [playback, setPlayback] = useState({ playing: false, rate: 1, sim_time_ms: 0 });
   if (!historyRef.current) historyRef.current = new DocumentHistory(incoming);
+  if (!engineRef.current) {
+    engineRef.current = new AnimationEngine(current);
+    playerRef.current = new AnimationPlayer(engineRef.current, (frames, state) => {
+      componentRef.current?.applyPatches(animationPatches(frames));
+      const bucket = Math.floor(state.sim_time_ms / 250);
+      if (bucket !== lastShownRef.current) {
+        lastShownRef.current = bucket;
+        setPlayback({ ...state });
+      }
+    });
+  }
   const gestureRef = useRef<Gesture>(null);
   const lastEmitted = useRef<SpatialDocument>(incoming);
   const onChangeRef = useRef(onChange);
@@ -110,6 +126,21 @@ export function SpatialWorkspace({
     setVersion((value) => value + 1);
   }, [incoming]);
 
+  useEffect(() => {
+    const engine = new AnimationEngine(current);
+    engineRef.current = engine;
+    playerRef.current = new AnimationPlayer(engine, (frames, state) => {
+      componentRef.current?.applyPatches(animationPatches(frames));
+      const bucket = Math.floor(state.sim_time_ms / 250);
+      if (bucket !== lastShownRef.current) {
+        lastShownRef.current = bucket;
+        setPlayback({ ...state });
+      }
+    });
+    lastShownRef.current = -1;
+    setPlayback({ playing: false, rate: 1, sim_time_ms: 0 });
+  }, [current.spatial_id, current.revision]);
+
   const options = useMemo(() => ({ gridMm: grid, snap }), [grid, snap]);
   const connectivity = useMemo(() => connectionReport(current, catalog), [current, catalog]);
   const connectivityErrors = useMemo(() => validateConnectivity(current, catalog), [current, catalog]);
@@ -117,11 +148,31 @@ export function SpatialWorkspace({
   useEffect(() => {
     if (!telemetry) return;
     telemetry.setAlarms(alarms);
-    const apply = () => componentRef.current?.applyPatches(telemetry.patches());
+    const apply = () => {
+      const snapshot = telemetry.snapshot();
+      if (engineRef.current) {
+        engineRef.current.setReadings(readingsFromSnapshot(snapshot));
+        const frames = engineRef.current.frame();
+        componentRef.current?.applyPatches([...telemetry.patches(), ...animationPatches(frames)]);
+      } else {
+        componentRef.current?.applyPatches(telemetry.patches());
+      }
+    };
     apply();
     const timer = window.setInterval(apply, 50);
     return () => window.clearInterval(timer);
   }, [alarms, telemetry, telemetryTick]);
+
+  useEffect(() => {
+    if (!playback.playing || mode === "edit") return;
+    let frame = 0;
+    const loop = (time: number) => {
+      playerRef.current?.tick(time);
+      frame = window.requestAnimationFrame(loop);
+    };
+    frame = window.requestAnimationFrame(loop);
+    return () => window.cancelAnimationFrame(frame);
+  }, [playback.playing, mode]);
 
   const announce = useCallback((error: unknown) => {
     setMessage(error instanceof EditorError ? `${error.code}: ${error.message}` : error instanceof Error ? error.message : "Operación rechazada.");
@@ -252,6 +303,31 @@ export function SpatialWorkspace({
   const toggleLayer = (layerId: string, visible: boolean) => run(() => setLayerVisibility(current, layerId, visible));
   const lockLayer = (layerId: string, locked: boolean) => run(() => setLayerLocked(current, layerId, locked));
 
+  const togglePlayback = () => {
+    const player = playerRef.current;
+    if (!player) return;
+    const next = playback.playing ? player.pause() : player.play();
+    setPlayback({ ...next, sim_time_ms: player.engine.timeMs });
+  };
+  const changeRate = (rate: number) => {
+    const player = playerRef.current;
+    if (!player) return;
+    setPlayback({ ...player.setRate(rate), sim_time_ms: player.engine.timeMs });
+  };
+  const stepAnimation = (dtMs: number) => {
+    const player = playerRef.current;
+    if (!player) return;
+    player.step(dtMs);
+    setPlayback({ ...player.state });
+  };
+  const resetAnimation = () => {
+    const player = playerRef.current;
+    if (!player) return;
+    player.engine.reset();
+    player.seek(0);
+    setPlayback({ ...player.state });
+  };
+
   const updatePlacementField = (placement: SpatialPlacement, field: "x" | "y" | "rotation" | "label", value: string) => {
     if (field === "label") {
       run(() => renamePlacement(current, placement.placement_id, value));
@@ -320,6 +396,18 @@ export function SpatialWorkspace({
         <button type="button" onClick={() => componentRef.current?.fit()}>Ajustar</button>
         <button type="button" onClick={() => componentRef.current?.zoomIn()}>+</button>
         <button type="button" onClick={() => componentRef.current?.zoomOut()}>−</button>
+        <span className="cc-ws-sep" />
+        <button type="button" onClick={togglePlayback} disabled={mode === "edit"} aria-pressed={playback.playing}>
+          {playback.playing ? "Pausar" : "Reproducir"}
+        </button>
+        <button type="button" onClick={() => stepAnimation(100)} disabled={mode === "edit"}>Paso 100 ms</button>
+        <button type="button" onClick={resetAnimation} disabled={mode === "edit"}>Reiniciar</button>
+        <label className="cc-ws-field">Velocidad
+          <select value={playback.rate} onChange={(event) => changeRate(Number(event.target.value))} disabled={mode === "edit"}>
+            <option value={0.5}>0,5×</option><option value={1}>1×</option><option value={2}>2×</option><option value={4}>4×</option>
+          </select>
+        </label>
+        <span className="cc-ws-muted" aria-live="polite">t = {(playback.sim_time_ms / 1000).toFixed(2)} s</span>
       </div>
 
       <div className="cc-ws-body">

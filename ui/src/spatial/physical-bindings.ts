@@ -40,16 +40,18 @@ export const VISUAL_PROPERTIES: VisualProperty[] = [
   "rotation", "translation_x", "translation_y", "scale_x", "scale_y", "flow", "state", "visibility",
 ];
 
+export type ReadingStatus = "valid" | "stale" | "invalid" | "unknown";
+
 export type ReadingLike = {
   value: number | null;
-  status: "valid" | "stale" | "invalid" | "unknown";
+  status?: ReadingStatus;
   unit?: string;
 };
 
 export type ResolvedVisualValue = {
   binding_id: string;
   value: number | null;
-  status: ReadingLike["status"];
+  status: ReadingStatus;
   property: VisualProperty;
   part_id?: string;
   integration: "direct" | "integrate";

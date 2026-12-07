@@ -40,6 +40,35 @@ describe("ControlCoreSpatial2D", () => {
     await waitFor(() => expect(window.document.querySelectorAll(".is-selected").length).toBe(1));
   });
 
+  it("aplica transformaciones visuales a partes móviles y flujo de rutas", async () => {
+    const base = createDemoDocument({ equipment: 18, routes: 12, levels: 1 });
+    const document: SpatialDocument = base;
+    const pumpFrame = document.frames.find((entry) => entry.kind === "level") || document.frames[0];
+    document.placements.push({
+      placement_id: "pump-visual",
+      frame_id: pumpFrame.frame_id,
+      symbol_id: "cc.fluid.pump.centrifugal",
+      anchor_mm: { x: 2400, y: 1600 },
+      rotation_deg: 0,
+      footprint_mm: { x: -350, y: -250, width: 700, height: 500 },
+      layer_id: "equipment",
+    });
+    const route = document.routes[0];
+    const ref = createRef<ControlCoreSpatial2DHandle>();
+    render(<ControlCoreSpatial2D ref={ref} document={document} catalog={demoCatalog} height={600} />);
+    await waitFor(() => expect(window.document.querySelector(".cc-spatial-svg")).not.toBeNull());
+    ref.current?.applyPatches([
+      { id: "pump-visual", patch: { visual: { parts: { impeller: { rotation_deg: 90 } } } } },
+      { id: route.route_id, patch: { visual: { flow: { active: true, phase: 0.5, direction: 1 } } } },
+    ]);
+    await waitFor(() => {
+      const part = window.document.querySelector('[data-part-id="impeller"]');
+      expect(part?.getAttribute("transform")).toContain("rotate(90)");
+      const polyline = window.document.querySelector(`[data-item-id="${route.route_id}"] polyline`);
+      expect(polyline?.getAttribute("stroke-dashoffset")).toBe("7.000");
+    });
+  });
+
   it("muestra un diagnóstico cuando la escena es inválida", async () => {
     const document: SpatialDocument = createDemoDocument({ equipment: 12, routes: 8, levels: 1 });
     document.placements[0].frame_id = "level:missing";
