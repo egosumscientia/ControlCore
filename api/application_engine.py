@@ -352,6 +352,113 @@ def simulate(document: dict[str, Any], *, speed_rad_s: str = "0", steps: int = 1
     }
 
 
+def simulate_core(document: dict[str, Any], *, steps: int = 10000, dt_s: str = "0.001") -> dict[str, Any]:
+    """Couple the application load law to a real B7/B9 core family model."""
+    try:
+        import controlcore_core
+    except ImportError as error:  # pragma: no cover
+        raise EngineeringError("APPLICATION_CORE_UNAVAILABLE", "Simulador B7/B9 no disponible") from error
+    binding = document.get("simulation_binding", {})
+    family = binding.get("family")
+    variant = binding.get("variant")
+    if not family or not variant:
+        raise EngineeringError("APPLICATION_MODEL_MISSING", "Vínculo B7/B9 sin familia o variante", path="/simulation_binding")
+    if steps <= 0 or steps > 1_000_000:
+        raise EngineeringError("APPLICATION_PARAMETER_INVALID", "Pasos fuera de rango", path="/steps")
+    dt = Decimal(dt_s)
+    if dt <= 0 or dt > Decimal("0.01"):
+        raise EngineeringError("APPLICATION_PARAMETER_INVALID", "Paso temporal fuera de rango", path="/dt_s")
+    original_dt = dt
+    dt = Decimal("0.001") if dt < Decimal("0.001") else dt
+    runtime = controlcore_core.Runtime()
+    try:
+        selection = runtime.family_select(family, variant, "b43-application", 3, "B43 application simulation", "B43-VIRTUAL")
+    except Exception as error:
+        raise EngineeringError("APPLICATION_MODEL_MISSING", f"Familia/variante B7/B9 no disponible: {family}/{variant}") from error
+    if selection.get("accepted") == "false" and selection.get("rejection") != "values did not change":
+        raise EngineeringError("APPLICATION_MODEL_MISSING", f"Familia no seleccionable: {selection.get('rejection')}")
+    effective = original_dt if original_dt <= Decimal("0.001") else Decimal("0.001")
+    reference = _rated_speed(document)
+    if reference <= 0:
+        reference = _number(document["operating_envelope"]["max_speed_rad_s"], "/operating_envelope/max_speed_rad_s") / 2
+    reference_rpm = float(reference * Decimal("9.549296585513721"))
+    runtime.family_command("enable", 0)
+    started = runtime.family_command("start", reference_rpm)
+    if started.get("accepted") != "true":
+        raise EngineeringError("APPLICATION_PARAMETER_INVALID", f"El núcleo rechazó la marcha: {started.get('reason')}")
+    ratio = _param(document, "gear_ratio") if "gear_ratio" in document["parameters"] else Decimal(1)
+    trace = []
+    energy = Decimal(0)
+    peak_torque = Decimal(0)
+    for index in range(steps):
+        snapshot = runtime.family_snapshot()
+        motor_speed = Decimal(snapshot.get("speed_rpm", "0")) * Decimal("0.10471975511965977")
+        load_speed = motor_speed / ratio if ratio else motor_speed
+        torque, power, _warnings = load_torque(document, max(load_speed, Decimal(0)))
+        peak_torque = max(peak_torque, abs(torque))
+        energy += abs(power) * effective
+        runtime.family_set_torque(float(torque))
+        runtime.family_advance_ms(int(effective * 1000))
+        if index % max(1, steps // 200) == 0:
+            trace.append({"t_ms": int((effective * 1000) * index), "speed_rpm": snapshot.get("speed_rpm", "0"), "load_torque_nm": _fmt(torque)})
+    snapshot = runtime.family_snapshot()
+    digest = hashlib.sha256(canonical_json(trace).encode()).hexdigest()
+    return {
+        "data_class": "simulado", "model": "core_family", "family": family, "variant": variant,
+        "steps": steps, "dt_s": _fmt(effective),
+        "final_speed_rpm": snapshot.get("speed_rpm", "0"),
+        "state": snapshot.get("state", ""),
+        "peak_load_torque_nm": _fmt(peak_torque),
+        "integrated_load_energy_j": _fmt(energy),
+        "trace": trace, "trace_sha256": digest,
+        "validity": "nominal" if snapshot.get("protection_trip", "false") != "true" else "fuera_de_dominio",
+    }
+
+
+def simulate_multiaxis_core(document: dict[str, Any], *, master_rpm: str = "100",
+                            duration_ms: int = 1000, fault_axis: int | None = None,
+                            fault: str = "") -> dict[str, Any]:
+    if document["application"]["kind"] != "multi_axis":
+        raise EngineeringError("APPLICATION_KIND_UNSUPPORTED", "La simulación multiaje requiere kind=multi_axis", path="/application/kind")
+    try:
+        import controlcore_core
+    except ImportError as error:  # pragma: no cover
+        raise EngineeringError("APPLICATION_CORE_UNAVAILABLE", "Simulador B7/B9 no disponible") from error
+    binding = document.get("simulation_binding", {})
+    family, variant = binding.get("family"), binding.get("variant")
+    if not family or not variant:
+        raise EngineeringError("APPLICATION_MODEL_MISSING", "Vínculo B7/B9 sin familia o variante", path="/simulation_binding")
+    axes = document["application"].get("axes", [])
+    ratios = []
+    for axis in axes:
+        ratio = axis.get("ratio")
+        ratios.append(float(_number(ratio, "/axes/ratio", "1")) if isinstance(ratio, dict) else 1.0)
+    group = controlcore_core.MultiAxisRuntime(family, variant, len(axes), ratios, float(_param(document, "sync_tolerance_rad")))
+    group.enable_and_start(float(master_rpm))
+    trace = []
+    faulted = False
+    for index in range(max(1, duration_ms)):
+        if fault_axis is not None and index == duration_ms // 2:
+            group.inject_fault(fault_axis, fault, True)
+        group.advance_ms(1)
+        state = group.snapshot()
+        if state[0].get("faulted") == "true":
+            faulted = True
+        if index % max(1, duration_ms // 100) == 0:
+            trace.append({"t_ms": index, "maximum_error_rad": state[0]["maximum_position_error_rad"],
+                          "axis_speeds": [item["speed_rpm"] for item in state[1:]]})
+    state = group.snapshot()
+    digest = hashlib.sha256(canonical_json(trace).encode()).hexdigest()
+    return {
+        "data_class": "simulado", "model": "core_family", "family": family, "variant": variant,
+        "axis_count": len(axes), "master_rpm": master_rpm,
+        "maximum_position_error_rad": state[0]["maximum_position_error_rad"],
+        "faulted": faulted, "fault_axis": state[0].get("fault_axis", ""),
+        "axes": state[1:], "trace": trace, "trace_sha256": digest,
+        "validity": "fuera_de_dominio" if faulted else "nominal",
+    }
+
+
 def compute_load_model(document: dict[str, Any]) -> dict[str, Any]:
     speed = _rated_speed(document)
     operating = evaluate(document, speed)

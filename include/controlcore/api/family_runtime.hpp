@@ -29,6 +29,18 @@ class FamilyRuntime {
 public:
     FamilyRuntime() { (void)select("dc", "pmdc"); }
 
+    // Factory used by the multi-axis coordinator. The returned bench keeps
+    // its own B15/B16 state; coordination never shares control state.
+    static std::unique_ptr<integration::FamilyBench> make_bench(
+        const std::string& family, const std::string& variant) {
+        const CatalogEntry* entry = find(family, variant);
+        if (entry == nullptr) {
+            throw std::invalid_argument("unknown family/variant: " + family +
+                                        "/" + variant);
+        }
+        return std::make_unique<integration::FamilyBench>(build_config(*entry));
+    }
+
     [[nodiscard]] std::vector<std::map<std::string, std::string>> families()
         const {
         std::vector<std::map<std::string, std::string>> result;

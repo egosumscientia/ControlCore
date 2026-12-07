@@ -209,3 +209,21 @@ def test_compare_apply_and_rollback_through_b17(client, app):
     )
     assert rolled.status_code == 200, rolled.text
     assert rolled.json()["rolled_back"] is True
+
+
+def test_tuning_rejects_experiment_outside_application_envelope(client):
+    technician = seed_project(client)
+    from test_engineering_applications import payload as application_payload
+    created_app = client.post("/api/v1/engineering/applications", json=application_payload("conveyor"), headers=headers(technician))
+    assert created_app.status_code == 201, created_app.text
+    linked = study()
+    linked["application_id"] = "app-conveyor"
+    payload = {"study": linked, "plant_model": plant(), "experiment": experiment(), "algorithm": algorithm()}
+    accepted = client.post("/api/v1/engineering/tuning/preview", json=payload, headers=headers(technician))
+    assert accepted.status_code == 200, accepted.text
+    unsafe = experiment()
+    unsafe["safety_limits"]["max_speed_rad_s"]["value"] = "500"
+    payload = {"study": linked, "plant_model": plant(), "experiment": unsafe, "algorithm": algorithm()}
+    rejected = client.post("/api/v1/engineering/tuning/preview", json=payload, headers=headers(technician))
+    assert rejected.status_code == 422
+    assert rejected.json()["error"]["code"] == "TUNING_UNSAFE_MODE"

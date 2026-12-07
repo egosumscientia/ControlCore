@@ -84,6 +84,7 @@ def payload(kind: str = "conveyor") -> dict:
         },
         "simulation_binding": {
             "model_ref": {"kind": "b7_model", "id": "bldc-48v", "revision": "1"},
+            "family": "dc", "variant": "pmdc",
             "scenario_ref": {"kind": "scenario", "id": "scn-001", "revision": "2"},
             "seed": 12345, "clock_domain": "simulated", "time_scale": "1", "data_mode": "simulado",
         },
@@ -273,3 +274,68 @@ def test_all_eight_application_kinds_are_parameterised(client):
         assert response.status_code == 200, (kind, response.text)
         assert response.json()["document"]["load_model"]["law"] == law
         assert response.json()["document"]["load_model"]["operating_point"]["validity"]["domain"] in {"nominal", "condicional", "fuera_de_dominio"}
+
+
+def test_application_runs_on_core_b7_b9_model(client):
+    technician = seed_project(client)
+    light = payload("conveyor")
+    light["application"]["application_id"] = "app-core"
+    light["parameters"]["mass_kg"]["value"] = "1"
+    light["parameters"]["friction_coefficient"]["value"] = "0.02"
+    created = client.post("/api/v1/engineering/applications", json=light, headers=headers(technician))
+    assert created.status_code == 201, created.text
+    result = client.post(
+        "/api/v1/engineering/applications/app-core/simulate-core",
+        json={"steps": 1000, "dt_s": "0.001"}, headers=headers(technician),
+    )
+    assert result.status_code == 200, result.text
+    body = result.json()
+    assert body["model"] == "core_family"
+    assert body["family"] == "dc"
+    assert body["trace_sha256"]
+    assert body["state"] in {"RUNNING", "FAULT", "READY", "ENABLED"}
+    assert float(body["final_speed_rpm"]) >= 0
+
+
+def test_multiaxis_application_uses_core_coordinated_group(client):
+    technician = seed_project(client)
+    multi = payload("multi_axis")
+    multi["application"]["application_id"] = "app-multi-core"
+    multi["parameters"]["sync_tolerance_rad"]["value"] = "1.0"
+    created = client.post("/api/v1/engineering/applications", json=multi, headers=headers(technician))
+    assert created.status_code == 201, created.text
+    run = client.post(
+        "/api/v1/engineering/applications/app-multi-core/simulate-multiaxis",
+        json={"master_rpm": "100", "duration_ms": 300}, headers=headers(technician),
+    )
+    assert run.status_code == 200, run.text
+    body = run.json()
+    assert body["axis_count"] == 2
+    assert body["model"] == "core_family"
+    assert len(body["axes"]) == 2
+    assert body["trace_sha256"]
+    faulted = client.post(
+        "/api/v1/engineering/applications/app-multi-core/simulate-multiaxis",
+        json={"master_rpm": "100", "duration_ms": 300, "fault_axis": 0, "fault": "bus_undervoltage"},
+        headers=headers(technician),
+    )
+    assert faulted.status_code == 200, faulted.text
+    assert faulted.json()["faulted"] is True
+
+
+def test_all_eight_applications_execute_on_core_model(client):
+    technician = seed_project(client)
+    for kind in ("conveyor", "pump", "fan", "compressor", "hoist", "positioning", "winding", "multi_axis"):
+        item = payload(kind)
+        item["application"]["application_id"] = f"app-core-{kind}"
+        if kind == "multi_axis":
+            item["parameters"]["sync_tolerance_rad"]["value"] = "1.0"
+        created = client.post("/api/v1/engineering/applications", json=item, headers=headers(technician))
+        assert created.status_code == 201, (kind, created.text)
+        if kind == "multi_axis":
+            result = client.post(f"/api/v1/engineering/applications/app-core-{kind}/simulate-multiaxis", json={"master_rpm": "50", "duration_ms": 50}, headers=headers(technician))
+        else:
+            result = client.post(f"/api/v1/engineering/applications/app-core-{kind}/simulate-core", json={"steps": 50, "dt_s": "0.001"}, headers=headers(technician))
+        assert result.status_code == 200, (kind, result.text)
+        assert result.json()["model"] == "core_family"
+        assert result.json()["data_class"] == "simulado"

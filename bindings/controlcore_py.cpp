@@ -2,6 +2,7 @@
 #include <pybind11/stl.h>
 
 #include "controlcore/api/family_runtime.hpp"
+#include "controlcore/api/multi_axis_runtime.hpp"
 #include "controlcore/api/postgres_schema.hpp"
 #include "controlcore/api/runtime.hpp"
 
@@ -66,6 +67,23 @@ PYBIND11_MODULE(controlcore_core, module) {
              py::arg("id"), py::arg("identity"), py::arg("role"))
         .def("import_configuration", &Runtime::import_configuration,
              py::arg("frame"));
+
+    py::class_<controlcore::api::MultiAxisRuntime>(module, "MultiAxisRuntime")
+        .def(py::init<const std::string&, const std::string&, int, std::vector<double>, double>(),
+             py::arg("family"), py::arg("variant"), py::arg("axis_count"),
+             py::arg("ratios") = std::vector<double>{}, py::arg("following_error_limit_rad") = 0.25)
+        .def("enable_and_start", &controlcore::api::MultiAxisRuntime::enable_and_start,
+             py::arg("master_rpm"), py::arg("settle_ms") = 20)
+        .def("set_master_speed", &controlcore::api::MultiAxisRuntime::set_master_speed,
+             py::arg("master_rpm"))
+        .def("advance_ms", &controlcore::api::MultiAxisRuntime::advance_ms,
+             py::arg("milliseconds"))
+        .def("stop_all", &controlcore::api::MultiAxisRuntime::stop_all)
+        .def("disable_all", &controlcore::api::MultiAxisRuntime::disable_all)
+        .def("inject_fault", &controlcore::api::MultiAxisRuntime::inject_fault,
+             py::arg("axis"), py::arg("fault"), py::arg("active"))
+        .def("snapshot", &controlcore::api::MultiAxisRuntime::snapshot)
+        .def("axis_count", &controlcore::api::MultiAxisRuntime::axis_count);
 
     py::class_<controlcore::api::FamilyRuntime>(module, "FamilyRuntime")
         .def(py::init<>())

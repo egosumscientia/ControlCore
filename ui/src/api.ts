@@ -501,6 +501,10 @@ export class ApiClient {
     return this.request<Record<string, any>>(`/api/v1/engineering/applications/${encodeURIComponent(applicationId)}/evaluate`, { method: "POST", token: this.token, body: { speed_rad_s: speedRadS } });
   }
 
+  engineeringApplicationSimulateCore(applicationId: string, steps: number) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/applications/${encodeURIComponent(applicationId)}/simulate-core`, { method: "POST", token: this.token, body: { steps, dt_s: "0.001" } });
+  }
+
   engineeringApplicationSimulate(applicationId: string, steps: number, motorTorque: string) {
     return this.request<Record<string, any>>(`/api/v1/engineering/applications/${encodeURIComponent(applicationId)}/simulate`, { method: "POST", token: this.token, body: { steps, dt_s: "0.0001", motor_torque_nm: motorTorque } });
   }
@@ -549,6 +553,11 @@ export class ApiClient {
     return this.request<Array<Record<string, any>>>(`/api/v1/engineering/projects/${encodeURIComponent(projectId)}/revisions`, {
       token: this.token,
     });
+  }
+
+  async engineeringReportExport(projectId: string, format: "csv" | "pdf") {
+    const response = await this.download(`/api/v1/engineering/projects/${encodeURIComponent(projectId)}/report/export?format=${format}`, { token: this.token });
+    return { blob: await response.blob(), filename: `${projectId}-engineering-report.${format}` };
   }
 
   engineeringReport(projectId: string) {

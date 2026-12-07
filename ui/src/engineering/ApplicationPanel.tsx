@@ -20,7 +20,7 @@ function parameters(kind: string): Record<string, any> {
   }
 }
 
-function payload(kind: string, project: Project, applicationId: string, parametersJson: string) {
+function payload(kind: string, project: Project, applicationId: string, parametersJson: string, family = "dc", variant = "pmdc") {
   const doc = project.document ?? {};
   const installation = doc.installations?.[0];
   const asset = doc.assets?.[0];
@@ -45,6 +45,7 @@ function payload(kind: string, project: Project, applicationId: string, paramete
     operating_envelope: envelope,
     simulation_binding: {
       model_ref: { kind: "b7_model", id: "bldc-48v", revision: "1" },
+      family, variant,
       scenario_ref: { kind: "scenario", id: "scn-001", revision: "2" },
       seed: 12345, clock_domain: "simulated", time_scale: "1", data_mode: "simulado",
     },
@@ -55,6 +56,8 @@ function payload(kind: string, project: Project, applicationId: string, paramete
 export function ApplicationPanel({ project }: { project: Project }) {
   const [kind, setKind] = useState("conveyor");
   const [applicationId, setApplicationId] = useState("app-conveyor");
+  const [family, setFamily] = useState("dc");
+  const [variant, setVariant] = useState("pmdc");
   const [text, setText] = useState(JSON.stringify(parameters("conveyor"), null, 2));
   const [applications, setApplications] = useState<Array<Record<string, any>>>([]);
   const [selected, setSelected] = useState<Record<string, any> | null>(null);
@@ -81,7 +84,7 @@ export function ApplicationPanel({ project }: { project: Project }) {
   const create = async () => {
     setBusy(true); setError(""); setMessage("");
     try {
-      const created = await api.engineeringApplicationCreate(payload(kind, project, applicationId, text)) as Record<string, any>;
+      const created = await api.engineeringApplicationCreate(payload(kind, project, applicationId, text, family, variant)) as Record<string, any>;
       setSelected(created); setResult(created.document);
       setMessage(`Aplicación ${applicationId} creada.`);
       await load();
@@ -105,6 +108,14 @@ export function ApplicationPanel({ project }: { project: Project }) {
     finally { setBusy(false); }
   };
 
+  const simulateCore = async () => {
+    if (!selected) { setError("Cree o seleccione una aplicación primero."); return; }
+    setBusy(true); setError("");
+    try { setResult(await api.engineeringApplicationSimulateCore(selected.record_id, 1000) as Record<string, any>); }
+    catch (failure) { setError(failure instanceof Error ? failure.message : "Simulación B7/B9 rechazada"); }
+    finally { setBusy(false); }
+  };
+
   return (
     <section className="panel" aria-label="Aplicaciones industriales B43" style={{ marginTop: 16 }}>
       <header className="panel-header">
@@ -120,6 +131,8 @@ export function ApplicationPanel({ project }: { project: Project }) {
         </select></label>
         <label>Identificador<input value={applicationId} onChange={(event) => setApplicationId(event.target.value)} /></label>
         <label>Velocidad de evaluación rad/s<input type="number" value={speed} onChange={(event) => setSpeed(event.target.value)} /></label>
+        <label>Familia B7/B9<input value={family} onChange={(event) => setFamily(event.target.value)} /></label>
+        <label>Variante B7/B9<input value={variant} onChange={(event) => setVariant(event.target.value)} /></label>
       </div>
       <label style={{ display: "block", marginTop: 8 }}>Parámetros declarados (JSON con unidad y fuente)
         <textarea rows={10} value={text} onChange={(event) => setText(event.target.value)} style={{ width: "100%", fontFamily: "monospace" }} />
@@ -128,6 +141,7 @@ export function ApplicationPanel({ project }: { project: Project }) {
         <button type="button" disabled={busy || !hasContext} onClick={() => void create()}>Crear aplicación</button>
         <button type="button" disabled={busy || !selected} onClick={() => void evaluate()}>Evaluar carga</button>
         <button type="button" className="ghost" disabled={busy || !selected} onClick={() => void simulate()}>Simular 10.000 pasos</button>
+        <button type="button" className="ghost" disabled={busy || !selected} onClick={() => void simulateCore()}>Simular B7/B9</button>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginTop: 12 }}>
         <div>

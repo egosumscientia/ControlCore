@@ -618,6 +618,22 @@ class EngineeringService:
         self._authorize(role, "project.read")
         return application_evaluate(record["payload"], speed_rad_s)
 
+    def simulate_application_multiaxis(self, application_id: str, *, master_rpm: str, duration_ms: int, fault_axis: int | None, fault: str, role: str) -> dict[str, Any]:
+        record = self.store.get("application", application_id)
+        if record is None:
+            raise EngineeringError("APPLICATION_REFERENCE_MISSING", "Aplicación inexistente", status_code=404)
+        self._authorize(role, "project.read")
+        from application_engine import simulate_multiaxis_core
+        return simulate_multiaxis_core(record["payload"], master_rpm=master_rpm, duration_ms=duration_ms, fault_axis=fault_axis, fault=fault)
+
+    def simulate_application_core(self, application_id: str, *, steps: int, dt_s: str, role: str) -> dict[str, Any]:
+        record = self.store.get("application", application_id)
+        if record is None:
+            raise EngineeringError("APPLICATION_REFERENCE_MISSING", "Aplicación inexistente", status_code=404)
+        self._authorize(role, "project.read")
+        from application_engine import simulate_core
+        return simulate_core(record["payload"], steps=steps, dt_s=dt_s)
+
     def simulate_application(self, application_id: str, *, steps: int, dt_s: str, motor_torque_nm: str | None, role: str) -> dict[str, Any]:
         record = self.store.get("application", application_id)
         if record is None:
@@ -630,10 +646,35 @@ class EngineeringService:
         self._authorize(role, "tuning.run")
         return tuning_identify(samples, sample_period_s=sample_period_s, seed=seed)
 
+    def _tuning_application_check(self, study: dict[str, Any], experiment: dict[str, Any]) -> None:
+        application_id = study.get("application_id")
+        if not application_id:
+            return
+        application = self.store.get("application", application_id)
+        if application is None:
+            raise EngineeringError("TUNING_REFERENCE_MISSING", "Aplicación industrial inexistente", status_code=404)
+        envelope = application["payload"].get("operating_envelope", {})
+        limits = experiment.get("safety_limits", {})
+        from decimal import Decimal
+        app_speed = Decimal(envelope.get("max_speed_rad_s", {}).get("value", "0"))
+        limit_speed = Decimal(limits.get("max_speed_rad_s", {}).get("value", "0"))
+        if app_speed > 0 and limit_speed > app_speed:
+            raise EngineeringError("TUNING_UNSAFE_MODE", "La excitación excede la velocidad de la aplicación", status_code=422)
+        app_torque = Decimal(envelope.get("max_torque_nm", {}).get("value", "0"))
+        limit_torque = limits.get("max_torque_nm", {}).get("value")
+        if limit_torque is not None and app_torque > 0 and Decimal(limit_torque) > app_torque:
+            raise EngineeringError("TUNING_UNSAFE_MODE", "La excitación excede el par de la aplicación", status_code=422)
+        if self.runtime is not None:
+            for item in self.runtime.parameters().get("parameters", []):
+                if item.get("key") == "max_reference_rpm":
+                    if limit_speed * Decimal("9.549296585513721") > Decimal(item["value"]):
+                        raise EngineeringError("TUNING_UNSAFE_MODE", "La excitación excede el límite B15 de referencia", status_code=422)
+
     def preview_tuning(self, payload: dict[str, Any], *, actor: str, role: str) -> dict[str, Any]:
         self._authorize(role, "tuning.run")
         study = payload.get("study", {})
         project = self._project_document(study.get("project_id", ""))
+        self._tuning_application_check(study, payload.get("experiment", {}))
         document = new_tuning_document(
             study=study, plant_model=payload.get("plant_model", {}), experiment=payload.get("experiment", {}),
             algorithm=payload.get("algorithm", {}), controller=study.get("controller", "pi_speed"), actor=actor,
@@ -645,6 +686,7 @@ class EngineeringService:
         self._authorize(role, "tuning.run")
         study = payload.get("study", {})
         project = self._project_document(study.get("project_id", ""))
+        self._tuning_application_check(study, payload.get("experiment", {}))
         document = new_tuning_document(
             study=study, plant_model=payload.get("plant_model", {}), experiment=payload.get("experiment", {}),
             algorithm=payload.get("algorithm", {}), controller=study.get("controller", "pi_speed"), actor=actor,
@@ -1117,13 +1159,13 @@ class EngineeringService:
         now = datetime.now(timezone.utc).isoformat()
         start = run.get("started_at", now)
         end = run.get("ended_at", now)
-        template = normalize_template("escenario")
+        template = normalize_template("ingenieria")
         scope = {"installation_id": run.get("installation_id", "virtual")}
         period = {"start": start, "end": end, "timezone": "UTC", "semi_open": True, "granularity": "none", "dst_fold": None}
         options = {"include_simulated": True}
         metrics = [
-            {"metric_id": "commissioning_cases", "label": "Casos", "magnitude": "count", "value": str(run["coverage"]["total"]), "unit": "1", "aggregation": "count", "coverage": "1", "quality": "valida", "data_mode": "simulado", "sources": ["B46"]},
-            {"metric_id": "commissioning_pass", "label": "Casos conformes", "magnitude": "count", "value": str(run["coverage"]["pass"]), "unit": "1", "aggregation": "count", "coverage": "1", "quality": "valida", "data_mode": "simulado", "sources": ["B46"]},
+            {"metric_id": "commissioning_cases", "label": "Casos", "magnitude": "count", "value": str(run["coverage"]["total"]), "unit": "1", "aggregation": "count", "coverage": "1", "quality": "valida", "data_mode": "simulado", "sources": [{"kind": "commissioning", "ref": "B46"}]},
+            {"metric_id": "commissioning_pass", "label": "Casos conformes", "magnitude": "count", "value": str(run["coverage"]["pass"]), "unit": "1", "aggregation": "count", "coverage": "1", "quality": "valida", "data_mode": "simulado", "sources": [{"kind": "commissioning", "ref": "B46"}]},
         ]
         section = {
             "section_id": "b46-commissioning", "family": "R-SIM-01", "title": "Puesta en marcha virtual",
@@ -1169,45 +1211,68 @@ class EngineeringService:
             start = end
         installation = (project.get("installations") or [{}])[0].get("installation_id", "project")
         scope = {"installation_id": installation}
-        template = normalize_template("escenario")
+        template = normalize_template("ingenieria")
         period = {"start": start, "end": end, "timezone": "UTC", "semi_open": True, "granularity": "none", "dst_fold": None}
         options = {"include_simulated": True}
         by_type: dict[str, list[dict[str, Any]]] = {key: [] for key in ("sizing", "application", "tuning", "sequence", "commissioning")}
         for artifact in artifacts:
             by_type.setdefault(artifact["record_type"], []).append(artifact)
-        sections = []
-        for record_type in by_type:
+        def metric(metric_id: str, label: str, value: int) -> dict[str, Any]:
+            return {"metric_id": metric_id, "label": label, "magnitude": "count", "value": str(value), "unit": "1", "aggregation": "count", "coverage": "1", "quality": "valida", "data_mode": "simulado", "sources": [{"kind": "engineering", "ref": "R-ING-01"}]}
+        def section(section_id: str, title: str, metrics: list[dict[str, Any]], status: str = "completo") -> dict[str, Any]:
+            return {"section_id": section_id, "family": "R-ING-01", "title": title, "status": status,
+                    "period": period, "scope": scope, "metrics": metrics, "quality": "valida",
+                    "provenance": {"sources": ["B41–B46"], "data_modes": ["simulado"]}}
+        requirements = project.get("traceability", [])
+        covered = sum(1 for item in requirements if item.get("status") == "cubierto")
+        sections = [
+            section("r-ing-project", "Expediente técnico del proyecto", [
+                metric("project_assets", "Equipos", len(project.get("assets", []))),
+                metric("project_installations", "Instalaciones", len(project.get("installations", []))),
+                metric("project_requirements", "Requisitos", len(requirements)),
+            ]),
+        ]
+        for record_type, title in (
+            ("sizing", "Memoria de cálculo electromecánico"),
+            ("application", "Caracterización de aplicaciones"),
+            ("tuning", "Identificación y sintonización"),
+            ("sequence", "Validación de secuencias SFC/GRAFCET"),
+            ("commissioning", "Puesta en marcha virtual"),
+        ):
             rows = by_type[record_type]
             approved = sum(1 for row in rows if row["status"] == "aprobado")
-            metrics = [
-                {"metric_id": f"{record_type}_count", "label": f"Artefactos {record_type}", "magnitude": "count", "value": str(len(rows)), "unit": "1", "aggregation": "count", "coverage": "1", "quality": "valida", "data_mode": "simulado", "sources": ["B41–B46"]},
-                {"metric_id": f"{record_type}_approved", "label": f"Aprobados {record_type}", "magnitude": "count", "value": str(approved), "unit": "1", "aggregation": "count", "coverage": "1", "quality": "valida", "data_mode": "simulado", "sources": ["B41–B46"]},
-            ]
-            sections.append({
-                "section_id": f"engineering-{record_type}", "family": "R-SIM-01",
-                "title": f"Ingeniería {record_type}", "status": "completo" if rows else "vacio",
-                "period": period, "scope": scope, "metrics": metrics, "quality": "valida",
-                "provenance": {"sources": ["B41–B46"], "data_modes": ["simulado"]},
-            })
-        total = len(artifacts)
-        approved = sum(1 for row in artifacts if row["status"] == "aprobado")
-        metrics = [
-            {"metric_id": "engineering_artifacts", "label": "Artefactos de ingeniería", "magnitude": "count", "value": str(total), "unit": "1", "aggregation": "count", "coverage": "1", "quality": "valida", "data_mode": "simulado", "sources": ["B41–B46"]},
-            {"metric_id": "engineering_approved", "label": "Artefactos aprobados", "magnitude": "count", "value": str(approved), "unit": "1", "aggregation": "count", "coverage": "1", "quality": "valida", "data_mode": "simulado", "sources": ["B41–B46"]},
-        ]
+            sections.append(section(f"r-ing-{record_type}", title, [
+                metric(f"{record_type}_count", f"Artefactos {record_type}", len(rows)),
+                metric(f"{record_type}_approved", f"Aprobados {record_type}", approved),
+            ], "completo" if rows else "vacio"))
+        sizing_rows = by_type["sizing"]
+        proposed = sum(1 for row in sizing_rows if row["payload"].get("selection", {}).get("status") == "propuesta")
+        alternatives = sum(len(row["payload"].get("selection", {}).get("alternatives", [])) for row in sizing_rows)
+        sections.append(section("r-ing-selection", "Selección y comparación de componentes", [
+            metric("selection_proposed", "Selecciones propuestas", proposed),
+            metric("selection_alternatives", "Alternativas comparadas", alternatives),
+        ], "completo" if sizing_rows else "vacio"))
+        sections.append(section("r-ing-traceability", "Trazabilidad requisito-artefacto-evidencia", [
+            metric("requirements_total", "Requisitos registrados", len(requirements)),
+            metric("requirements_covered", "Requisitos cubiertos", covered),
+            metric("artifacts_total", "Artefactos", len(artifacts)),
+        ], "completo" if requirements and covered == len(requirements) else "parcial"))
+        approved_total = sum(1 for row in artifacts if row["status"] == "aprobado")
+        sections.append(section("r-ing-consolidated", "Informe consolidado de ingeniería", [
+            metric("engineering_artifacts", "Artefactos de ingeniería", len(artifacts)),
+            metric("engineering_approved", "Artefactos aprobados", approved_total),
+        ]))
+        metrics = [metric("engineering_artifacts", "Artefactos de ingeniería", len(artifacts)),
+                   metric("engineering_approved", "Artefactos aprobados", approved_total)]
         document = {
             "schema_version": "controlcore.report/1", "report_id": "", "revision": 1,
             "content_hash": "", "generated_at": end,
-            "generator": {"name": "ControlCore", "version": "0.48.0"},
-            "template": template, "families": ["R-SIM-01"], "scope": scope, "period": period, "options": options,
+            "generator": {"name": "ControlCore", "version": "0.50.0"},
+            "template": template, "families": ["R-ING-01"], "scope": scope, "period": period, "options": options,
             "summary": {"status": "completo" if sections else "vacio", "metrics": metrics, "findings_count": 0, "coverage": "1", "data_modes": {"fisico": 0, "simulado": 1, "desconocido": 0}},
-            "sections": sections or [{
-                "section_id": "engineering-empty", "family": "R-SIM-01", "title": "Sin artefactos",
-                "status": "vacio", "period": period, "scope": scope, "metrics": metrics,
-                "quality": "no_calculable", "provenance": {"sources": ["B41–B46"]},
-            }],
+            "sections": sections,
             "data_quality": {"status": "valida"},
-            "provenance": {"project_id": project_id, "revision": head["revision"], "artifacts": total},
+            "provenance": {"project_id": project_id, "revision": head["revision"], "artifacts": len(artifacts)},
             "limitations": ["Expediente de ingeniería virtual; no acredita aptitud industrial, conformidad ni validación física."],
         }
         document["report_id"] = report_identity(
@@ -1221,6 +1286,14 @@ class EngineeringService:
         if self.runtime is not None and getattr(self.runtime, "history_store", None) is not None:
             saved = self.runtime.history_store.save_report(document, actor=actor, reason="B41–B46 engineering dossier")
         return {"report": document, "saved": saved}
+
+    def engineering_report_export(self, project_id: str, fmt: str, *, actor: str, role: str) -> tuple[bytes, str, str, dict[str, Any]]:
+        report = self.engineering_report(project_id, actor=actor, role=role)["report"]
+        from report_export import export_bytes
+        data, media, filename, manifest = export_bytes(report, fmt)
+        if self.runtime is not None and getattr(self.runtime, "history_store", None) is not None:
+            self.runtime.history_store.save_export(manifest, actor=actor)
+        return data, media, filename, manifest
 
     def _project_artifacts(self, project_id: str) -> list[dict[str, Any]]:
         result = []

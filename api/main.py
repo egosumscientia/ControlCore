@@ -222,6 +222,18 @@ class EngineeringApplicationSimulateRequest(BaseModel):
     motor_torque_nm: str | None = None
 
 
+class EngineeringApplicationCoreSimulateRequest(BaseModel):
+    steps: int = Field(default=1000, ge=1, le=1_000_000)
+    dt_s: str = "0.001"
+
+
+class EngineeringApplicationMultiaxisRequest(BaseModel):
+    master_rpm: str = "100"
+    duration_ms: int = Field(default=1000, ge=1, le=60_000)
+    fault_axis: int | None = Field(default=None, ge=0, le=7)
+    fault: str = ""
+
+
 class EngineeringIdentifyRequest(BaseModel):
     samples: list[dict[str, Any]]
     sample_period_s: str
@@ -1031,6 +1043,29 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
     ) -> dict[str, Any]:
         return current_service(request).engineering.evaluate_application(application_id, payload.speed_rad_s, role=session["role"])
 
+    @app.post("/api/v1/engineering/applications/{application_id}/simulate-multiaxis")
+    def engineering_application_simulate_multiaxis(
+        application_id: str,
+        payload: EngineeringApplicationMultiaxisRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.simulate_application_multiaxis(
+            application_id, master_rpm=payload.master_rpm, duration_ms=payload.duration_ms,
+            fault_axis=payload.fault_axis, fault=payload.fault, role=session["role"],
+        )
+
+    @app.post("/api/v1/engineering/applications/{application_id}/simulate-core")
+    def engineering_application_simulate_core(
+        application_id: str,
+        payload: EngineeringApplicationCoreSimulateRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.simulate_application_core(
+            application_id, steps=payload.steps, dt_s=payload.dt_s, role=session["role"]
+        )
+
     @app.post("/api/v1/engineering/applications/{application_id}/simulate")
     def engineering_application_simulate(
         application_id: str,
@@ -1512,6 +1547,25 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
     ) -> dict[str, Any]:
         return current_service(request).engineering.engineering_report(
             project_id, actor=session["username"], role=session["role"]
+        )
+
+    @app.get("/api/v1/engineering/projects/{project_id}/report/export")
+    def engineering_project_report_export(
+        project_id: str,
+        request: Request,
+        format: Literal["csv", "pdf"] = "pdf",
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> Response:
+        data, media, filename, manifest = current_service(request).engineering.engineering_report_export(
+            project_id, format, actor=session["username"], role=session["role"]
+        )
+        return Response(
+            content=data, media_type=media,
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "X-Report-Id": manifest["report_id"],
+                "X-Content-Hash": manifest["content_hash"],
+            },
         )
 
     @app.post("/api/v1/engineering/projects/{project_id}/documents")

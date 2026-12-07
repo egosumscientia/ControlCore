@@ -11,6 +11,7 @@ export function TuningPanel({ project }: { project: Project }) {
   const [gain, setGain] = useState("2");
   const [tau, setTau] = useState("0.5");
   const [mode, setMode] = useState("virtual_bench");
+  const [applicationId, setApplicationId] = useState("");
   const [authorization, setAuthorization] = useState("");
   const [samples, setSamples] = useState("[]");
   const [studies, setStudies] = useState<Array<Record<string, any>>>([]);
@@ -33,7 +34,7 @@ export function TuningPanel({ project }: { project: Project }) {
 
   const payload = (identified?: Record<string, any>) => ({
     study: {
-      tuning_id: tuningId, ...context(), mode, controller: "pi_speed",
+      tuning_id: tuningId, ...context(), application_id: applicationId || null, mode, controller: "pi_speed",
       objective: "tracking", method_version: "controlcore.tuning.method/1", status: "borrador",
     },
     plant_model: identified ?? {
@@ -116,6 +117,7 @@ export function TuningPanel({ project }: { project: Project }) {
         <label>Estudio<input value={tuningId} onChange={(event) => setTuningId(event.target.value)} /></label>
         <label>K planta<input type="number" value={gain} onChange={(event) => setGain(event.target.value)} /></label>
         <label>τ planta s<input type="number" value={tau} onChange={(event) => setTau(event.target.value)} /></label>
+        <label>Aplicación B43<input value={applicationId} onChange={(event) => setApplicationId(event.target.value)} placeholder="app-..." /></label>
         <label>Modo<select value={mode} onChange={(event) => setMode(event.target.value)}>
           <option value="offline">offline</option><option value="virtual_bench">virtual_bench</option><option value="commissioning">commissioning</option>
         </select></label>
