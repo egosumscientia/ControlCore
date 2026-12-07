@@ -82,6 +82,20 @@ def capabilities(role: str) -> list[str]:
     return sorted(ROLE_CAPABILITIES.get(role, frozenset()))
 
 
+def _prepare_study_revision(
+    updated: dict[str, Any], head: dict[str, Any], expected_revision: int, actor: str
+) -> dict[str, Any]:
+    updated["revision"] = expected_revision + 1
+    updated["previous_revision"] = expected_revision
+    updated["status"] = head["status"]
+    updated["study"]["status"] = head["status"]
+    updated["created_at"] = head["payload"].get("created_at", updated["created_at"])
+    updated["created_by"] = head["payload"].get("created_by", actor)
+    updated["approved_by"] = None
+    updated["approved_at"] = None
+    return seal_document(updated)
+
+
 class EngineeringService:
     def __init__(self, runtime_service: Any | None = None) -> None:
         self.runtime = runtime_service
@@ -470,15 +484,7 @@ class EngineeringService:
             raise EngineeringConflict("PROJECT_IMMUTABLE", "El estudio está congelado o aprobado")
         project = self._project_document(document.get("study", {}).get("project_id", ""))
         updated = sizing_recompute({**document, "record_id": sizing_id})
-        updated["revision"] = expected_revision + 1
-        updated["previous_revision"] = expected_revision
-        updated["status"] = head["status"]
-        updated["study"]["status"] = head["status"]
-        updated["created_at"] = head["payload"].get("created_at", updated["created_at"])
-        updated["created_by"] = head["payload"].get("created_by", actor)
-        updated["approved_by"] = None
-        updated["approved_at"] = None
-        updated = seal_document(updated)
+        updated = _prepare_study_revision(updated, head, expected_revision, actor)
         validate_sizing(updated, project=project)
         record = self.store.save("sizing", updated, expected_revision, actor)
         return self._artifact_view(record)
@@ -736,15 +742,7 @@ class EngineeringService:
             raise EngineeringConflict("PROJECT_IMMUTABLE", "El estudio está congelado o aprobado")
         project = self._project_document(document.get("study", {}).get("project_id", ""))
         updated = tuning_recompute({**document, "record_id": tuning_id})
-        updated["revision"] = expected_revision + 1
-        updated["previous_revision"] = expected_revision
-        updated["status"] = head["status"]
-        updated["study"]["status"] = head["status"]
-        updated["created_at"] = head["payload"].get("created_at", updated["created_at"])
-        updated["created_by"] = head["payload"].get("created_by", actor)
-        updated["approved_by"] = None
-        updated["approved_at"] = None
-        updated = seal_document(updated)
+        updated = _prepare_study_revision(updated, head, expected_revision, actor)
         validate_tuning(updated, project=project)
         return self._artifact_view(self.store.save("tuning", updated, expected_revision, actor))
 

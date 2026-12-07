@@ -1200,7 +1200,6 @@ def build_engineering_report(
     tuning = _artifact_blocks(records, "tuning")
     sequences = _artifact_blocks(records, "sequence")
     commissioning = _artifact_blocks(records, "commissioning")
-    runs = commissioning_runs or []
 
     def sizing_section(index: int, record: dict[str, Any]) -> dict[str, Any]:
         payload = record.get("payload", {})
@@ -1390,11 +1389,15 @@ def build_engineering_report(
         return sections
 
     def commissioning_sections() -> list[dict[str, Any]]:
+        runs_by_protocol: dict[str | None, list[dict[str, Any]]] = {}
+        if commissioning:
+            for run in commissioning_runs or ():
+                runs_by_protocol.setdefault(run.get("protocol_id"), []).append(run)
         sections = []
         for index, record in enumerate(commissioning):
             block = _block(record)
             cases = record.get("payload", {}).get("cases", [])
-            related = [run for run in runs if run.get("protocol_id") == record.get("record_id")]
+            related = runs_by_protocol.get(record.get("record_id"), [])
             latest = related[-1] if related else None
             metrics = [
                 _eng_metric(f"commissioning_{index}_cases", "Casos", len(cases)),

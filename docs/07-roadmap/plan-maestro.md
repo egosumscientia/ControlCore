@@ -415,6 +415,22 @@ La resolución de cada grupo se registra como decisión aprobada antes de cerrar
 
 El cierre de B2–B5 es documental. No autoriza implementación, energización ni pruebas físicas. Se conservan pendientes de hardware (B22), cobertura diagnóstica, PL/SIL, evaluación de riesgos y validación física.
 
+### Refactorización selectiva R1–R4
+
+Implementada y verificada con pruebas focalizadas sobre la línea base
+`a001abb9c437a0ed41720764c64cd93ade1fbe70`. Mediciones locales en Mac mini
+Mac14,3 con Apple M2, macOS arm64, Python 3.15.2 y Node.js 26.14.0.
+
+| Intervención | Evidencia y alcance |
+|---|---|
+| R1 | Una preparación de metadatos sustituye dos bloques de nueve líneas. Para dimensionamiento y sintonización se compararon los documentos guardados con la línea base y se verificaron SHA-256, validación específica, permisos, estados congelados y rechazo de una de dos escrituras simultáneas con la misma revisión en el almacén en memoria. |
+| R2 | Medianas de cinco series de cuatro informes completos con fecha fija y 20 ejecuciones por protocolo con actividad. Con 32 protocolos, 3,393 → 2,684 ms por informe. Con 256, 74,985 → 21,133 ms. Los documentos coincidieron íntegramente en cuatro tamaños (0, 1, 32, 256), con protocolos sin ejecuciones y ejecuciones intercaladas. El índice requiere memoria auxiliar proporcional a las ejecuciones. |
+| R3 | En jsdom con el lienzo simulado, mediana de cinco series de 25 renders con selección estable y 32 equipos, 2,467 → 2,410 ms por render. Las llamadas a `placements.find` bajaron de 100 a 75 y las lecturas de telemetría de 50 a 25 por serie. Se verificaron cambio de selección, nueva revisión, actualización de telemetría y caducidad sin cambio de tick. Pasaron también los tres casos existentes de `workspace-b47.test.tsx`. La reducción de trabajo se verificó por conteo. El tiempo de jsdom no mide el rendimiento del lienzo en navegador. |
+| R4 | Medianas de siete series de 2.000 llamadas al bloque de conteo del middleware, con tres ventanas pobladas. Con 8 clientes por segundo, 0,958 → 0,391 µs por petición. Con 1.024, 56,304 → 0,412 µs. Se verificaron aislamiento por cliente, expiración tras cambio de segundo e inactividad, límites 413/429, correlación y 201 solicitudes concurrentes en un bucle de eventos. El tiempo excluye transporte y construcción de la respuesta HTTP. |
+
+Los resultados corresponden a cargas locales controladas. Quedan fuera de esta
+verificación PostgreSQL, la latencia HTTP de extremo a extremo y navegadores reales.
+
 ## 8. Seguridad y trazabilidad transversales
 
 La seguridad, la trazabilidad y la verificación se aplican en todos los bloques. Ningún bloque declara conformidad industrial, aceptación de riesgos ni aptitud para uso industrial sin evaluación y evidencia.

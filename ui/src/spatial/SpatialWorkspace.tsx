@@ -261,16 +261,15 @@ export function SpatialWorkspace({
     }
   }, [apply, announce]);
 
-  const selectedIds = selection.map((entry) => entry.item_id);
+  const selectedIds = useMemo(() => selection.map((entry) => entry.item_id), [selection]);
+  const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const selectedPlacements = useMemo(
     () => selectedIds.map((id) => current.placements.find((placement) => placement.placement_id === id)).filter(Boolean) as SpatialPlacement[],
     [selectedIds, current],
   );
-  const selectedReadings = useMemo(() => {
-    if (!telemetry) return [];
-    const ids = new Set(selectedIds);
-    return telemetry.snapshot().filter((reading) => ids.has(reading.spatial_id));
-  }, [telemetry, telemetryTick, selectedIds]);
+  // Freshness is time-dependent even when the adapter and telemetry tick are stable.
+  const readings = telemetry?.snapshot() ?? [];
+  const selectedReadings = readings.filter((reading) => selectedIdSet.has(reading.spatial_id));
   const selectedRoute = useMemo(() => {
     if (selectedIds.length !== 1) return null;
     return current.routes.find((route) => route.route_id === selectedIds[0]) || null;
@@ -333,7 +332,7 @@ export function SpatialWorkspace({
     : [];
   const references = (current.metadata?.references as Record<string, string> | undefined) || {};
   const errorCount = diagnostics.filter((entry) => entry.severity === "error").length;
-  const staleCount = telemetry ? telemetry.snapshot().filter((reading) => reading.status === "stale" || reading.status === "invalid").length : 0;
+  const staleCount = readings.filter((reading) => reading.status === "stale" || reading.status === "invalid").length;
 
   const handleSelection = useCallback((list: SpatialSelection[]) => {
     setSelection(list);

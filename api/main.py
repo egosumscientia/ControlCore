@@ -382,7 +382,7 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
     session_store.attach_store(app.state.auth_store)
     app.state.auth_store.cleanup_expired()
 
-    app.state.rate_window = {}
+    app.state.rate_window = {}  # second -> client -> request count
     max_body_bytes = 80_000_000
     max_requests_per_second = 200
 
@@ -409,13 +409,13 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
             )
         client = request.client.host if request.client else "local"
         second = int(time.monotonic())
-        key = (client, second)
-        count = app.state.rate_window.get(key, 0) + 1
-        app.state.rate_window[key] = count
-        for old_key in [
-            item for item in app.state.rate_window if item[1] < second - 2
-        ]:
-            app.state.rate_window.pop(old_key, None)
+        windows = app.state.rate_window
+        for window_second in tuple(windows):
+            if window_second < second - 2:
+                del windows[window_second]
+        counts = windows.setdefault(second, {})
+        count = counts.get(client, 0) + 1
+        counts[client] = count
         if count > max_requests_per_second:
             return JSONResponse(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
