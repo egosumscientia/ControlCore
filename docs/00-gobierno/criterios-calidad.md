@@ -39,3 +39,7 @@ La calidad es condición de aceptación, no un atributo opcional. Un resultado q
 ## 3. Referencias
 
 `docs/00-gobierno/principios-ingenieria.md`; `docs/00-gobierno/definicion-de-terminado.md`; `docs/00-gobierno/metodologia-diseno.md`; `AGENTS.md`.
+
+## 4. Calidad científica
+
+Una entrega científica no es aceptable si usa fuentes no autorizadas, carece de cita específica, inventa referencias o declara contraste sin texto accesible. Se exige fuente autorizada, edición, sección/ecuación, hipótesis, prueba y resultado. La autorización bibliográfica no equivale a disponibilidad ni a contenido consultado. Véase `docs/scientific/POLICY.md`.

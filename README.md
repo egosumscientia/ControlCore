@@ -17,6 +17,8 @@ El objetivo es construir un producto profesional que pueda evolucionar desde las
 
 ControlCore no se concibe únicamente como una demostración tecnológica ni como un ejercicio de programación. Su desarrollo debe responder a criterios de ingeniería industrial, confiabilidad, seguridad, mantenibilidad y calidad comercial.
 
+La fundamentación científica y su trazabilidad se rigen por la biblioteca autorizada en [`docs/scientific/`](docs/scientific/README.md) y por la política permanente de makeAutomatic.
+
 ## 2. Visión del producto
 
 Desarrollar una plataforma de automatización industrial que permita implementar soluciones de control de movimiento y actuación mediante una arquitectura modular, documentada, verificable y extensible.

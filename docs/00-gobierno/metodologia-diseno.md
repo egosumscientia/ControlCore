@@ -75,3 +75,7 @@ Los requisitos se identifican, versionan, priorizan, trazan y aprueban conforme 
 ## 17. Criterio rector
 
 El éxito se mide por cumplimiento del alcance aprobado, corrección técnica, seguridad, evidencia de verificación y ausencia de riesgos o cambios ocultos. No se declara aptitud industrial sin evaluación y evidencia.
+
+## 18. Puerta bibliográfica
+
+Antes de aprobar una formulación científica, el diseño debe identificar fuente autorizada, edición, sección/ecuación, hipótesis, unidades y dominio. Si la biblioteca es insuficiente, el trabajo se detiene y se solicita autorización; no se completa con otra fuente ni con suposiciones. La trazabilidad se mantiene en `docs/scientific/TRACEABILITY.md` y las discrepancias en `docs/scientific/DISCREPANCIES.md`.

@@ -47,8 +47,9 @@ Antes de comenzar cualquier trabajo, el agente debe consultar, según correspond
 3. `docs/07-roadmap/plan-maestro.md`
 4. `docs/00-gobierno/principios-ingenieria.md`
 5. `docs/00-gobierno/metodologia-diseno.md`
-6. Los requisitos, decisiones arquitectónicas y especificaciones del módulo involucrado.
-7. Las pruebas y los criterios de aceptación aplicables.
+6. `docs/scientific/POLICY.md`, `docs/scientific/AUTHORIZED_SOURCES.md` y `docs/scientific/TRACEABILITY.md`.
+7. Los requisitos, decisiones arquitectónicas y especificaciones del módulo involucrado.
+8. Las pruebas y los criterios de aceptación aplicables.
 
 Los archivos vacíos, incompletos o pendientes de aprobación no deben interpretarse como especificaciones definitivas.
 
@@ -118,6 +119,10 @@ Antes de programar una funcionalidad, deberán estar suficientemente definidos:
 Si faltan definiciones esenciales, el agente deberá detener la implementación correspondiente y explicar qué decisiones se necesitan.
 
 No deberá completar silenciosamente las especificaciones mediante suposiciones.
+
+### 6.1 Autoridad científica
+
+Toda ecuación, constante, hipótesis, algoritmo, método numérico y criterio de estabilidad debe sustentarse en una fuente de `docs/scientific/AUTHORIZED_SOURCES.md` y citar edición, sección, página y ecuación cuando exista. El conocimiento interno del agente no es fuente. Las fuentes no autorizadas están prohibidas; el agente debe detenerse y solicitar autorización ante insuficiencia bibliográfica. La autorización de nuevas fuentes corresponde exclusivamente a makeAutomatic. No se declara conformidad normativa sin edición registrada y acceso al texto aplicable.
 
 ## 7. Criterios de ingeniería industrial
 
@@ -427,6 +432,8 @@ El agente deberá indicar cuáles pruebas ejecutó, cuáles no pudo ejecutar y q
 
 Las pruebas de software no sustituyen las validaciones eléctricas, mecánicas, ambientales o de seguridad requeridas.
 
+Toda modificación de un cálculo científico debe revalidar la fuente, la formulación, la prueba y la trazabilidad afectadas conforme a `docs/scientific/POLICY.md`. Una prueba numérica sin cita bibliográfica no cierra un hallazgo científico.
+
 ## 12. Gestión de cambios y Git
 
 El agente deberá preservar la trazabilidad del trabajo.
@@ -461,6 +468,8 @@ El estado de avance y la continuidad del trabajo deberán mantenerse en:
 `docs/07-roadmap/plan-maestro.md`
 
 No deberán eliminarse decisiones históricas sin conservar su trazabilidad.
+
+Las formulaciones científicas deben mantener la cadena fuente → sección/ecuación → hipótesis → símbolo de código → prueba → resultado en `docs/scientific/TRACEABILITY.md`. Las fuentes, ediciones y licencias se registran en `docs/scientific/AUTHORIZED_SOURCES.md`; las discrepancias, en `docs/scientific/DISCREPANCIES.md`.
 
 ## 14. Continuidad entre sesiones
 
@@ -517,6 +526,9 @@ Sin autorización expresa, el agente no deberá:
 10. Realizar commits, publicaciones o despliegues no autorizados.
 11. Declarar un producto seguro o apto para uso industrial sin evidencia suficiente.
 12. Tratar documentos vacíos o borradores como decisiones aprobadas.
+13. Usar fuentes científicas no incluidas en `docs/scientific/AUTHORIZED_SOURCES.md`.
+14. Inventar referencias, DOIs, ISBN, páginas, cláusulas o resultados.
+15. Declarar contraste bibliográfico o conformidad normativa sin edición, texto y evidencia suficientes.
 
 ## 17. Criterio final
 

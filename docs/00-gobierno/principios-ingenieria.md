@@ -452,3 +452,6 @@ La excelencia de ControlCore deberá sustentarse en decisiones fundamentadas, es
 
 **ControlCore — makeAutomatic**  
 *Principios de ingeniería industrial — v0.1*
+## 23. Integridad científica
+
+Toda formulación científica o de ingeniería debe sustentarse en literatura de `docs/scientific/AUTHORIZED_SOURCES.md` y conservar la cadena fuente → sección/ecuación → hipótesis → código → prueba → resultado. No se admiten fuentes no autorizadas, referencias inventadas ni conocimiento interno del agente como fundamento. La autorización de nuevas fuentes corresponde a makeAutomatic. Véase `docs/scientific/POLICY.md`.

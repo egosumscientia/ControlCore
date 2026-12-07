@@ -49,3 +49,7 @@ La evidencia debe permitir reconstruir condiciones, configuración, procedimient
 ## 5. Referencias
 
 `docs/00-gobierno/criterios-calidad.md`; `docs/00-gobierno/metodologia-diseno.md`; `docs/05-validacion/estrategia-pruebas.md`; `docs/05-validacion/registro-validaciones.md`; `AGENTS.md`.
+
+## 6. Terminado científico
+
+Una tarea científica sólo está terminada si cada ecuación, hipótesis o algoritmo relevante tiene fuente autorizada y cita específica, o está marcado explícitamente como pendiente/bloqueado. Las pruebas numéricas no sustituyen la cita bibliográfica. Las normas no se usan para conformidad sin edición registrada y texto accesible.
