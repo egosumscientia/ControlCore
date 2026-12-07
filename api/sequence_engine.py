@@ -486,3 +486,183 @@ class SequenceRuntime:
         self.active = set()
         self.commands = {name: False for name in self.output_names}
         return {"run_id": self.run_id, "status": self.status, "active_steps": [], "outputs": self.commands}
+
+
+# ---------------------------------------------------------------------------
+# Native L2 plan (R02)
+#
+# The compiler and the canonical artifact stay in L3. The native plan is a
+# deterministic, indexed translation of the verified artifact for the C++20
+# SFC interpreter. It contains no source expressions and is validated again by
+# the core before the runtime is armed.
+# ---------------------------------------------------------------------------
+
+_NATIVE_OPS = {
+    "eq": 5, "ne": 6, "lt": 7, "le": 8, "gt": 9, "ge": 10,
+    "add": 11, "sub": 12, "mul": 13, "div": 14,
+}
+_NATIVE_QUALIFIERS = {"N": 0, "S": 1, "R": 2, "P": 3, "D": 4, "SD": 5, "DS": 6, "SL": 7, "L": 0}
+_NATIVE_COMMANDS = {"enable": 1, "start": 2, "stop": 3, "disable": 4, "reset": 5}
+
+
+def _native_kind(type_name: Any) -> int:
+    text = str(type_name).lower()
+    if text in {"bool", "boolean"}:
+        return 1
+    if text in {"string", "text", "str"}:
+        return 2
+    return 0
+
+
+def _native_command(command_ref: str) -> int:
+    name = command_ref.strip().lower()
+    for prefix in ("cmd-", "b16:", "command:"):
+        if name.startswith(prefix):
+            name = name[len(prefix):]
+            break
+    return _NATIVE_COMMANDS.get(name, 0)
+
+
+def build_native_plan(artifact: dict[str, Any], *, run_id: str, sequence_id: str = "") -> dict[str, Any]:
+    """Translate a verified controlcore.sfc.compiled/1 artifact into an
+    indexed plan for the fixed-memory C++ L2 interpreter."""
+    if not isinstance(artifact, dict) or artifact.get("artifact_version") != ARTIFACT_VERSION:
+        _error("SEQUENCE_ARTIFACT_UNSUPPORTED", "Artefacto nativo no admitido", "/artifact_version")
+    interface = artifact.get("interface")
+    if not isinstance(interface, dict):
+        _error("SEQUENCE_INVALID", "Interfaz requerida", "/interface")
+    variable_names: list[str] = []
+    variable_kinds: list[int] = []
+    input_variables: list[int] = []
+    outputs = interface.get("outputs", [])
+    for group in ("inputs", "outputs", "internal_vars"):
+        entries = interface.get(group, [])
+        if not isinstance(entries, list):
+            _error("SEQUENCE_INVALID", f"interface.{group} debe ser lista", f"/interface/{group}")
+        for item in entries:
+            name = item.get("name")
+            if name in variable_names:
+                _error("SEQUENCE_INVALID", f"Variable duplicada: {name}", f"/interface/{group}")
+            if group == "inputs":
+                input_variables.append(len(variable_names))
+            variable_names.append(name)
+            variable_kinds.append(_native_kind(item.get("type", "real")))
+    output_refs = [item["command_ref"] for item in outputs]
+    output_commands = [_native_command(ref) for ref in output_refs]
+    steps_sorted = sorted(artifact.get("steps", []), key=lambda item: item["step_id"])
+    step_index = {step["step_id"]: index for index, step in enumerate(steps_sorted)}
+    actions: list[dict[str, Any]] = []
+    steps: list[dict[str, Any]] = []
+    for step in steps_sorted:
+        start = len(actions)
+        for action in step.get("actions", []):
+            try:
+                output = output_refs.index(action["action_ref"])
+            except ValueError as error:
+                raise EngineeringError("SEQUENCE_NATIVE_UNSUPPORTED", "Acción sin salida", "/actions") from error
+            duration = action.get("duration_ms")
+            actions.append({
+                "qualifier": _NATIVE_QUALIFIERS[action["qualifier"]],
+                "output": output,
+                "duration_ms": -1 if duration is None else int(duration),
+            })
+        steps.append({
+            "initial": bool(step.get("initial", False)),
+            "action_start": start,
+            "action_count": len(actions) - start,
+        })
+    nodes: list[dict[str, Any]] = []
+
+    def add_expression(expression: dict[str, Any], depth: int = 0) -> int:
+        if depth > 32:
+            _error("SEQUENCE_NATIVE_UNSUPPORTED", "Expresión demasiado profunda", "/expression")
+        if "var" in expression:
+            name = expression.get("var")
+            if name not in variable_names:
+                _error("SEQUENCE_INVALID", f"Variable inexistente: {name}", "/expression/var")
+            nodes.append({"op": 1, "var": variable_names.index(name)})
+            return len(nodes) - 1
+        if "const" in expression:
+            value = expression.get("const")
+            if isinstance(value, bool):
+                nodes.append({"op": 0, "kind": 1, "flag": value})
+            elif isinstance(value, (int, float)):
+                nodes.append({"op": 0, "kind": 0, "number": float(value)})
+            elif isinstance(value, str):
+                nodes.append({"op": 0, "kind": 2, "text": value})
+            else:
+                _error("SEQUENCE_NATIVE_UNSUPPORTED", "Constante no admitida", "/expression/const")
+            return len(nodes) - 1
+        op = expression.get("op")
+        if op in {"and", "or"}:
+            args = expression.get("args") or []
+            if not args:
+                _error("SEQUENCE_NATIVE_UNSUPPORTED", "and/or sin argumentos", "/expression/args")
+            current = add_expression(args[0], depth + 1)
+            for item in args[1:]:
+                child = add_expression(item, depth + 1)
+                nodes.append({"op": 2 if op == "and" else 3, "a": current, "b": child})
+                current = len(nodes) - 1
+            return current
+        if op == "not":
+            child = add_expression(expression.get("arg", {}), depth + 1)
+            nodes.append({"op": 4, "a": child})
+            return len(nodes) - 1
+        if op == "timer":
+            step_id = expression.get("step_id")
+            if step_id not in step_index:
+                _error("SEQUENCE_INVALID", "Temporizador con etapa inexistente", "/expression/step_id")
+            nodes.append({"op": 15, "timer_step": step_index[step_id], "timer_ms": int(float(expression.get("ms", 0)))})
+            return len(nodes) - 1
+        if op in _NATIVE_OPS:
+            left = add_expression(expression.get("left", {}), depth + 1)
+            right = add_expression(expression.get("right", {}), depth + 1)
+            nodes.append({"op": _NATIVE_OPS[op], "a": left, "b": right})
+            return len(nodes) - 1
+        _error("SEQUENCE_EXPRESSION_UNSUPPORTED", f"Operador no soportado en L2: {op}", "/expression/op")
+        return -1
+
+    transition_steps: list[int] = []
+    transitions: list[dict[str, Any]] = []
+    transition_ids: list[str] = []
+    for transition in artifact.get("transitions", []):
+        expression = add_expression(transition["condition"])
+        sources = sorted(step_index[item] for item in transition["source_step_ids"])
+        targets = sorted(step_index[item] for item in transition["target_step_ids"])
+        source_start = len(transition_steps)
+        transition_steps.extend(sources)
+        target_start = len(transition_steps)
+        transition_steps.extend(targets)
+        transitions.append({
+            "expression": expression,
+            "source_start": source_start, "source_count": len(sources),
+            "target_start": target_start, "target_count": len(targets),
+        })
+        transition_ids.append(transition["transition_id"])
+    initial = [index for index, step in enumerate(steps) if step["initial"]]
+    if len(initial) != 1:
+        _error("SEQUENCE_INVALID", "Exactamente una etapa inicial", "/steps")
+    timing = artifact.get("timing", {})
+    semantics = artifact.get("semantics", {})
+    return {
+        "run_id": run_id,
+        "sequence_id": sequence_id or artifact.get("source_hash", "") or run_id,
+        "artifact_sha256": artifact.get("sha256", ""),
+        "source_hash": artifact.get("source_hash", ""),
+        "scan_period_ms": int(timing.get("scan_period_ms", 1)),
+        "watchdog_ms": int(timing.get("watchdog_ms", 1000)),
+        "max_transitions_per_scan": int(semantics.get("max_transitions_per_scan", 1)),
+        "initial_step": initial[0],
+        "actions": actions,
+        "steps": steps,
+        "transitions": transitions,
+        "transition_steps": transition_steps,
+        "nodes": nodes,
+        "variable_names": variable_names,
+        "variable_kinds": variable_kinds,
+        "input_variables": input_variables,
+        "output_refs": output_refs,
+        "output_commands": output_commands,
+        "step_ids": [step["step_id"] for step in steps_sorted],
+        "transition_ids": transition_ids,
+    }
