@@ -86,6 +86,9 @@ instancia temporal aislada.
 `GET /api/v1/history/status|sessions|samples|states|events|coverage|retention`,
 `POST /api/v1/history/archive`, `GET /api/v1/history/export.csv`,
 `GET /api/v1/reports/catalog|templates|archive`, `POST /api/v1/reports/preview|export|archive`,
+`GET /api/v1/engineering/*`, `POST /api/v1/engineering/sequences/{id}/runtime/l2/start`,
+`POST /api/v1/engineering/sequences/runtime/l2/{run}/advance|stop|abort`,
+`GET /api/v1/engineering/sequences/runtime/l2/status|{run}/history`,
 `GET /ws/v1/telemetry`, `GET /ws/v1/events`.
 
 ## Límites

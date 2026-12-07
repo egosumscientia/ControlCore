@@ -107,6 +107,20 @@ def test_engineering_real_postgres_b41_to_b46_and_b17_apply():
         assert sequence.status_code == 201, sequence.text
         client.post("/api/v1/engineering/sequences/seq-001/status", json={"status": "en_revision"}, headers=headers(technician))
         client.post("/api/v1/engineering/sequences/seq-001/status", json={"status": "aprobado"}, headers=headers(admin))
+        assert client.post("/api/v1/engineering/sequences/seq-001/compile", headers=headers(technician)).status_code == 200
+        l2_started = client.post("/api/v1/engineering/sequences/seq-001/runtime/l2/start", headers=headers(technician))
+        assert l2_started.status_code == 200, l2_started.text
+        l2_run_id = l2_started.json()["run_id"]
+        for value in (False, True, False):
+            advanced = client.post(
+                f"/api/v1/engineering/sequences/runtime/l2/{l2_run_id}/advance",
+                json={"milliseconds": 1, "inputs": {"start": {"value": value, "valid": True}}},
+                headers=headers(technician),
+            )
+            assert advanced.status_code == 200, advanced.text
+        l2_stopped = client.post(f"/api/v1/engineering/sequences/runtime/l2/{l2_run_id}/stop", headers=headers(technician))
+        assert l2_stopped.status_code == 200, l2_stopped.text
+        assert l2_stopped.json()["snapshot"]["scan_count"] == 3
         run = client.post("/api/v1/engineering/sequences/seq-001/runtime/start", headers=headers(admin))
         assert run.status_code == 200, run.text
         scan = client.post(f"/api/v1/engineering/sequences/runtime/{run.json()['run_id']}/scan", json={"inputs": {"start": {"value": True, "valid": True}}, "now_ms": 0}, headers=headers(admin))
@@ -190,3 +204,18 @@ def test_engineering_real_postgres_b41_to_b46_and_b17_apply():
         )
         assert recovered_report.status_code == 200, recovered_report.text
         assert recovered_report.json()["document"]["content_hash"] == first["content_hash"]
+        executions = client2.get(
+            "/api/v1/engineering/sequences/executions?sequence_id=seq-001",
+            headers=headers(token),
+        )
+        assert executions.status_code == 200, executions.text
+        l2_record = next(item for item in executions.json() if item["run_id"] == l2_run_id)
+        assert l2_record["engine"] == "l2"
+        assert l2_record["status"] == "detenido"
+        assert l2_record["scans"] == 3
+        history = client2.get(
+            f"/api/v1/engineering/sequences/runtime/l2/{l2_run_id}/history",
+            headers=headers(token),
+        )
+        assert history.status_code == 200, history.text
+        assert history.json()["history"]

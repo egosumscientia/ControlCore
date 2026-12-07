@@ -45,3 +45,11 @@ No se declara 72/72 ni aceptación formal. Se preservan las aceptaciones anterio
 | C09 | 71/72; solo REQ-B45-006 parcial por runtime L2 no autorizado; C05.2/C05.3 bloqueados | matriz y auditoría actualizadas |
 
 Decisiones que siguen requiriendo al responsable: autorizar C05.2/C05.3 y aprobar formalmente la alternativa B22. La Fase IX permanece pendiente de aceptación formal.
+
+## 6. Addendum R06 — cierre técnico 72/72
+
+- **C05.2/C05.3:** completados técnicamente con el intérprete SFC C++20 en L2, plan nativo, watchdog, saturación y estado seguro. El runtime L3 se conserva como referencia y no puede ejecutarse simultáneamente.
+- **REQ-B45-006:** cumplido; evidencia `validacion-C05.3-runtime-L2.md` y `test_sequence_l2.py`.
+- **R05:** corregida la prueba de límite de cuerpo (80 MB contractual); alternativa maxon verificada con ciclo de vida NRND y aceptación pendiente; nueve informes medidos individualmente.
+- **Estado:** 72/72 requisitos cumplidos técnicamente. Fase IX pendiente de aceptación formal y revisión manual integral.
+- **Límites:** sin PL/SIL, conformidad normativa, aptitud industrial ni validación física.

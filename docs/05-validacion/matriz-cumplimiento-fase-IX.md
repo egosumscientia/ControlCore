@@ -1,6 +1,6 @@
 # Matriz de cumplimiento — Fase IX (B41.1–B46.4)
 
-**Fecha:** 2026-12-06 · **Estado:** Consolidación C01–C09; 71 requisitos cumplidos y 1 parcial (REQ-B45-006); C05.2/C05.3 bloqueados; C06 resuelto por puente B45→B18; Fase IX pendiente de aceptación formal
+**Fecha:** 2026-12-06 · **Estado:** Consolidación C01–C09 y R01–R06; 72/72 requisitos cumplidos técnicamente; C05.2/C05.3 implementados con runtime L2 nativo; C06 resuelto; Fase IX pendiente de aceptación formal
 
 Los 72 requisitos se contrastaron independientemente. La matriz detallada con archivo, símbolo, prueba, estado y corrección está en `auditoria-fase-IX.md`; esta tabla es el resumen de estado. La evidencia incluye pruebas focalizadas, PostgreSQL real aislado y navegador real.
 
@@ -59,7 +59,7 @@ Los 72 requisitos se contrastaron independientemente. La matriz detallada con ar
 | REQ-B45-003 | Cubierto | B45.1; `docs/05-validacion/validacion-B45.md` |
 | REQ-B45-004 | Cubierto | B45.2; `docs/05-validacion/validacion-B45.md` |
 | REQ-B45-005 | Cubierto | B45.2; `docs/05-validacion/validacion-B45.md` |
-| REQ-B45-006 | Parcial | B45.3; `docs/05-validacion/validacion-B45.md` |
+| REQ-B45-006 | Cumplido | B45.6; `validacion-C05.3-runtime-L2.md`; `test_sequence_l2.py`; runtime C++20 en `Runtime::step_once`, 1.000.000 scans, 0 asignaciones, p99 1,2 µs. |
 | REQ-B45-007 | Cubierto | B45.3; `docs/05-validacion/validacion-B45.md` |
 | REQ-B45-008 | Cubierto | B45.3; `docs/05-validacion/validacion-B45.md` |
 | REQ-B45-009 | Cubierto | B45.4; `docs/05-validacion/validacion-B45.md` |

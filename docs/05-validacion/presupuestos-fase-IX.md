@@ -19,3 +19,15 @@
 | B46 informe B40 | 10 | 0.065 | 0.308 | 0.308 | 30000 |
 
 Los resultados completos están en `validation/phase_ix_p95.json`. Las mediciones usan dobles en memoria; la persistencia PostgreSQL se verifica en `api/tests/test_engineering_postgres.py`.
+
+## Runtime SFC L2 (R04)
+
+Entorno local macOS ARM64, `-O2`, una hebra; no es WCET ni garantía industrial.
+
+| Operación | Iteraciones | p50 (µs) | p95 (µs) | p99 (µs) | Máximo (µs) | Presupuesto p99 |
+|---|---:|---:|---:|---:|---:|---:|
+| Scan SFC 512/512 | 1.000.000 | 0,834 | 0,959 | 1,208 | 63,208 | 50 µs |
+| Ciclo L2 completo con SFC | 1.000.000 | 1,042 | 1,375 | 41,458 | 88,708 | 1.000 µs |
+| Ciclo L2 completo sin SFC | 1.000.000 | 0,208 | 0,292 | 40,583 | 139,334 | 1.000 µs |
+
+Asignaciones durante el scan SFC: 0. Memoria: `sizeof(SfcRuntime) = 563.240 B`. Detalle y limitaciones en `validacion-C05.3-runtime-L2.md`.

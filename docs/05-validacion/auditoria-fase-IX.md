@@ -1,6 +1,6 @@
 # Auditoría técnica de la Fase IX
 
-**Fecha:** 2026-12-06 · **Línea base:** `d41f3f9` · **Estado:** consolidación C01–C09 ejecutada; 71 requisitos cumplidos y 1 parcial (REQ-B45-006); C05.2/C05.3 bloqueados; Fase IX pendiente de aceptación formal
+**Fecha:** 2026-12-06 · **Línea base:** `046b8c0` · **Estado:** consolidación C01–C09 y R01–R06 ejecutada; 72/72 requisitos cumplidos técnicamente; C05.2/C05.3 implementados; Fase IX pendiente de aceptación formal
 
 ## 1. Método
 
@@ -21,7 +21,8 @@ Auditoría independiente de B41.1–B46.4 contra los 72 requisitos, los seis con
 | AUD-09 | B40 solo cubría R-SIM-01 de puesta en marcha. | Corregido: familia R-ING-01 con nueve informes individuales generados por el motor B40, almacenados y exportables; se preservan las 16 familias previas. |
 | AUD-10 | C08 dependía de editar JSON en B42–B46. | Corregido: formularios estructurados, tablas, selectores, editor SFC y constructor de protocolos; sin textarea JSON en operaciones de ingeniería. |
 | AUD-11 | Multieje sin relaciones, acoplamiento ni visualización B39. | Corregido: ratios/desfases, relaciones cinemáticas, acoplamiento flexible, perturbaciones, fallas, persistencia y publicación de tramas en B39. |
-| AUD-12 | B45 no tenía transferencia de eventos/alarmas a B18. | Corregido: puente desacoplado B45→B18 con correlación, reconocimiento y resolución; runtime L2 sigue bloqueado. |
+| AUD-12 | B45 no tenía transferencia de eventos/alarmas a B18. | Corregido: puente desacoplado B45→B18 con correlación, reconocimiento y resolución. |
+| AUD-13 | REQ-B45-006 permanecía en L3 virtual. | Corregido: intérprete C++20 de memoria fija en `Runtime::step_once`, plan nativo verificado, 1.000.000 scans, 0 asignaciones, equivalencia L2/L3 y B18 en el mismo scan. |
 
 ## 3. Matriz de los 72 requisitos
 
@@ -80,7 +81,7 @@ Auditoría independiente de B41.1–B46.4 contra los 72 requisitos, los seis con
 | REQ-B45-003 | Editar etapas, transiciones, acciones, ramas y temporizadores. | `api/sequence_engine.py` — `validate_sequence/compile_sequence/SequenceRuntime; api/engineering_service.py start_sequence/scan_sequence` | `api/tests/test_engineering_sequences.py` | Cumplido | Sin deficiencia demostrada en el alcance auditado. |
 | REQ-B45-004 | Validar alcanzabilidad, conflictos, bloqueos y sincronización. | `api/sequence_engine.py` — `validate_sequence/compile_sequence/SequenceRuntime; api/engineering_service.py start_sequence/scan_sequence` | `api/tests/test_engineering_sequences.py` | Cumplido | Sin deficiencia demostrada en el alcance auditado. |
 | REQ-B45-005 | Compilar a artefacto determinista con hash. | `api/sequence_engine.py` — `validate_sequence/compile_sequence/SequenceRuntime; api/engineering_service.py start_sequence/scan_sequence` | `api/tests/test_engineering_sequences.py` | Cumplido | Sin deficiencia demostrada en el alcance auditado. |
-| REQ-B45-006 | Ejecutar en el ciclo de scan con disparo determinista. | `api/sequence_engine.py` — `validate_sequence/compile_sequence/SequenceRuntime; api/engineering_service.py start_sequence/scan_sequence` | `api/tests/test_engineering_sequences.py` | Parcial | Runtime determinista implementado en L3 (API) con scan virtual; no está integrado en el ciclo C++ L2 del núcleo. |
+| REQ-B45-006 | Ejecutar en el ciclo de scan con disparo determinista. | `include/controlcore/sequence/sfc_runtime.hpp`; `include/controlcore/api/runtime.hpp` — `scan_sfc`; `api/sequence_engine.py` — `build_native_plan` | `api/tests/test_sequence_l2.py`; `tests/test_sfc_runtime.cpp`; `validacion-C05.3-runtime-L2.md` | Cumplido | Intérprete C++20 en `Runtime::step_once`; equivalencia L2/L3, 1.000.000 scans, 0 asignaciones y p99 1,2 µs. |
 | REQ-B45-007 | Resolver acciones por B16; no acceder directamente a hardware. | `api/sequence_engine.py` — `validate_sequence/compile_sequence/SequenceRuntime; api/engineering_service.py start_sequence/scan_sequence` | `api/tests/test_engineering_sequences.py` | Cumplido | Sin deficiencia demostrada en el alcance auditado. |
 | REQ-B45-008 | Mantener B15 con prioridad absoluta. | `api/sequence_engine.py` — `validate_sequence/compile_sequence/SequenceRuntime; api/engineering_service.py start_sequence/scan_sequence` | `api/tests/test_engineering_sequences.py` | Cumplido | Sin deficiencia demostrada en el alcance auditado. |
 | REQ-B45-009 | Soportar temporización, paralelismo y sincronización. | `api/sequence_engine.py` — `validate_sequence/compile_sequence/SequenceRuntime; api/engineering_service.py start_sequence/scan_sequence` | `api/tests/test_engineering_sequences.py` | Cumplido | Sin deficiencia demostrada en el alcance auditado. |
@@ -108,14 +109,17 @@ Auditoría independiente de B41.1–B46.4 contra los 72 requisitos, los seis con
 - Integración: `api/tests/test_engineering_integration.py` (proyecto→dimensionamiento→aplicación→sintonización→secuencia→puesta en marcha→informes→bundle).
 - B45→B18: `api/tests/test_engineering_sequences.py` (evento de transición, alarma de watchdog, reconocimiento y resolución).
 - Multieje: `api/tests/test_engineering_multiaxis.py` y `tests/test_integration_link.cpp`.
+- Runtime SFC L2: `validacion-C05.3-runtime-L2.md`; `api/tests/test_sequence_l2.py`; `tests/test_sfc_runtime.cpp`; `tests/bench_sfc_l2.cpp`; `tests/bench_runtime_cycle.cpp`.
+- Desviaciones R05: `validacion-R05-desviaciones.md`; `verificacion-alternativa-maxon-B22.md`; `presupuestos-informes-ingenieria.md`.
+- PostgreSQL y navegador real: `test_engineering_postgres.py` y `ui/e2e/engineering-flow.spec.ts` incluyen ejecución L2, detención e historial.
 
-## 5. Bloqueos que requieren decisión del responsable
+## 5. Decisiones y límites abiertos
 
-1. **Runtime L2 real:** el runtime SFC actual es L3/virtual. La decisión `decision-B45-002-runtime-sfc-b18.md` fija la frontera y las alternativas; C05.2/C05.3 requieren autorización expresa del núcleo.
-2. **Catálogo alternativo B22:** no existe un segundo motor completo aprobado; no se inventan datos comerciales.
+1. **Runtime L2:** resuelto técnicamente en R02–R04; el intérprete nativo está integrado y validado. No se declara tiempo real industrial ni WCET.
+2. **Catálogo alternativo B22:** la alternativa maxon está verificada pero su ciclo de vida es **NRND**; no se recomienda como selección por defecto y su aceptación formal sigue pendiente.
 3. **Alcance físico y retención/cifrado de evidencias:** fuera del alcance virtual autorizado.
-4. **Aceptación formal:** la Fase IX no se declara aceptada; los informes R-ING-01 están disponibles, pero la aceptación y cualquier uso industrial requieren decisión del responsable.
+4. **Aceptación formal:** la Fase IX no se declara aceptada; cualquier uso industrial requiere decisión del responsable y validaciones adicionales.
 
-El puente B45→B18 quedó resuelto y verificado; la cobertura documental de ingeniería ya no es un bloqueo.
+El puente B45→B18, el runtime L2 y la cobertura documental de ingeniería quedaron resueltos y verificados.
 
 **La Fase IX permanece pendiente de aceptación formal.**

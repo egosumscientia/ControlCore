@@ -272,12 +272,12 @@ Un presupuesto no cumplido se registra con su desviación; no se ajusta retroact
 | C03 | Integración B43–B7/B9 | Ocho aplicaciones ejecutadas sobre `controlcore_core` y evidencia | **Completado técnicamente** |
 | C04 | Integración B44–B43 | Envolvente B43 y límite B15 aplicados antes del ajuste | **Completado técnicamente** |
 | C05.1 | Arquitectura del runtime SFC L2 | Frontera, interfaces, ciclo, memoria y bloqueo documentados | **Completado técnicamente** |
-| C05.2 | Runtime SFC C++20 | Requiere modificar el ciclo L2 y garantías del núcleo | **Bloqueado — autorización requerida** |
-| C05.3 | Validación del runtime SFC | Depende de C05.2 | **Bloqueado** |
+| C05.2 | Runtime SFC C++20 | Intérprete nativo de memoria fija integrado en `Runtime::step_once`; watchdog, saturación y estado seguro | **Completado técnicamente** |
+| C05.3 | Validación del runtime SFC | Equivalencia L2/L3, 1.000.000 scans, 0 asignaciones, p99 1,2 µs y B18 en el mismo scan | **Completado técnicamente** |
 | C06 | Integración B45–B18 | Puente desacoplado de eventos y alarmas con correlación, reconocimiento y resolución; no modifica el ciclo crítico | **Completado técnicamente** |
 | C07 | Informes profesionales de ingeniería | `R-ING-01`, nueve informes individuales seleccionables, almacenados y exportables CSV/PDF sobre B40; 16 familias previas preservadas | **Completado técnicamente** |
 | C08 | Consolidación de interfaz | Formularios, tablas, selectores, editor SFC y constructor de protocolos; sin edición JSON en operaciones de ingeniería | **Completado técnicamente** |
-| C09 | Validación y cierre técnico | 71/72; REQ-B45-006 parcial por runtime L2 no autorizado; C05.2/C05.3 bloqueados; Fase IX pendiente de aceptación formal | **Parcial — bloqueo L2** |
+| C09 | Validación y cierre técnico | 72/72 requisitos cumplidos técnicamente; runtime L2 validado; Fase IX pendiente de aceptación formal | **Completado técnicamente — aceptación pendiente** |
 
 ## 5. Ejecución y concurrencia
 
@@ -452,3 +452,4 @@ Las pruebas virtuales se registran como evidencia de simulación; las pruebas f�
 - **0.49 — 2026-12-06 — Auditoría técnica de la Fase IX:** B46 sobre simulador B7/B9 real; UI y protocolos configurables; prueba Playwright con PostgreSQL aislado; contenido documental B41; identificación B44 con validación separada; gating B15 en B45; expediente B40 consolidado; p95 reproducible; 6 requisitos parciales y bloqueos registrados en DEC-AUD-001. Fase IX pendiente de aceptación formal.
 - **0.51 — 2026-12-06 — Consolidación C01–C09:** alternativa maxon verificada; simulación multiaje y ocho aplicaciones sobre núcleo; sintonización limitada por aplicación/B15; familia B40 `R-ING-01` con nueve secciones y CSV/PDF; 69/72 requisitos; C05.2/C05.3 y C06 bloqueados por autorización del núcleo/B18; C02/C08 parciales. Fase IX pendiente de aceptación formal.
 - **0.52 — 2026-12-06 — Resolución P01–P05:** C08 completado con formularios estructurados, editor SFC y constructor de protocolos sin edición JSON; C07 con nueve informes individuales R-ING-01 almacenados y exportables; C02 completado con multieje acoplado, relaciones, perturbaciones, persistencia y visualización B39; C05.2/C05.3 siguen bloqueados; C06 resuelto mediante puente B45→B18 desacoplado; validación con PostgreSQL aislado, navegador real y p95 (multieje 626,676 ms / 60.000 ms); 71/72 requisitos, REQ-B45-006 parcial; Fase IX pendiente de aceptación formal.
+- **0.53 — 2026-12-06 — Cierre técnico R01–R06 y runtime SFC L2:** análisis de impacto y línea base del ciclo; intérprete SFC C++20 de memoria fija integrado en `Runtime::step_once`; plan nativo derivado del artefacto; B15 con prioridad absoluta, comandos solo por B16 y eventos/alarmas B18 en el mismo scan; equivalencia L2/L3 15/15 scans; 1.000.000 scans, 0 asignaciones, p99 1,2 µs aislado y 41,5 µs en ciclo completo; watchdog y saturación seguros; PostgreSQL aislado y navegador real verifican ejecución y recuperación histórica; desviación de límite de cuerpo corregida; alternativa maxon verificada NRND; nueve informes medidos individualmente; 72/72 requisitos técnicos; Fase IX pendiente de aceptación formal.

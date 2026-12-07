@@ -1,6 +1,6 @@
 # Decisión B45-002 — Runtime SFC L2 y transferencia B45→B18
 
-**Fecha:** 2026-12-06 · **Línea base:** `130cf4b` · **Estado:** decisión arquitectónica documentada; C05.2/C05.3 permanecen bloqueados; puente B45→B18 implementado y validado; runtime L2 no autorizado
+**Fecha:** 2026-12-06 · **Línea base:** `046b8c0` · **Estado:** decisión actualizada; alternativa híbrida C autorizada e implementada en R02–R04; C05.2/C05.3 completados técnicamente; puente B45→B18 validado; Fase IX pendiente de aceptación formal
 
 ## 1. Objeto
 
@@ -107,3 +107,13 @@ Estos criterios son **propuesta de aceptación**, no mediciones ejecutadas:
 - `include/controlcore/diagnostics/alarm.hpp` — `AlarmManager::activate` con causa
 - `api/engineering_service.py` — `_forward_sequence_diagnostics`
 - `api/tests/test_engineering_sequences.py`
+
+## 12. Addendum R06 — alternativa híbrida C implementada
+
+El responsable autorizó la intervención controlada del núcleo. Se implementó la alternativa C con estas consecuencias:
+
+- **C05.2 completado técnicamente:** intérprete nativo C++20 (`sfc_runtime.hpp`) integrado en `Runtime::step_once`, con memoria fija, sin asignaciones en scan, watchdog, saturación explícita y estado único.
+- **C05.3 completado técnicamente:** equivalencia L2/L3 15/15 scans, 1.000.000 scans, 0 asignaciones, p99 1,2 µs aislado / 41,5 µs en ciclo completo, watchdog y B18 en el mismo scan. Evidencia: `validacion-C05.3-runtime-L2.md`.
+- **Riesgos residuales:** mediciones de laboratorio macOS, no WCET ni garantía sobre hardware industrial; el perfil de comandos se limita a las cinco órdenes B16; los planes que exceden capacidad se rechazan.
+- **Aceptación:** no se declara PL/SIL, conformidad normativa ni aptitud industrial. La Fase IX permanece pendiente de aceptación formal y revisión manual integral del responsable.
+- **B22:** la alternativa maxon verificada está NRND; su aceptación formal sigue pendiente y no se recomienda como selección por defecto.

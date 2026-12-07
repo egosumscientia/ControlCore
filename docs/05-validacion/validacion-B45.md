@@ -1,6 +1,6 @@
 # Validación B45 — Secuencias industriales
 
-**Fecha:** 2026-12-06 · **Estado:** B45.1–B45.5 completados técnicamente; runtime L2 bloqueado; pendiente de aceptación formal
+**Fecha:** 2026-12-06 · **Estado:** B45.1–B45.6 completados técnicamente; runtime L2 nativo validado; pendiente de aceptación formal
 
 ## B45.1 — Lenguaje, modelo y validación estructural SFC/GRAFCET
 
@@ -67,3 +67,17 @@
 **Decisión:** `docs/06-decisiones/decision-B45-002-runtime-sfc-b18.md`. El runtime L3 no se declara L2; C05.2/C05.3 permanecen bloqueados hasta autorización expresa. REQ-B45-006 sigue parcial; REQ-B45-010 queda cubierto por la transferencia desacoplada.
 
 **Límites:** la sincronización temporal del scan L3 no satisface el determinismo interno de L2; no se declara cumplimiento de C05.2/C05.3, conformidad IEC ni aptitud industrial.
+
+## B45.6 — Runtime SFC C++20 integrado en L2 (C05.2/C05.3)
+
+**Implementación:** `include/controlcore/sequence/sfc_runtime.hpp`; `include/controlcore/api/runtime.hpp` — `scan_sfc`; `api/sequence_engine.py` — `build_native_plan`; API/UI L2 en `SequencePanel`.
+
+- Intérprete determinista del artefacto compilado, con plan nativo indexado y revalidado por el núcleo.
+- Integración después de B15/B16 y antes de B19; comandos exclusivamente por B16 y eventos/alarmas B18 en el mismo scan.
+- Memoria fija: 1.024 etapas, 4.096 transiciones, 4.096 acciones, 256 variables/salidas, 8.192 nodos, historial 512; sin asignaciones en scan.
+- Watchdog, regresión temporal, B15 activo, saturación B16, error de expresión o aborto llevan a estado seguro sin reinicio automático.
+- L2 y L3 son mutuamente excluyentes; L3 se conserva como referencia.
+
+**Pruebas:** `api/tests/test_sequence_l2.py` (equivalencia L2/L3, exclusión, protección B15, B18 en el mismo scan); `tests/test_sfc_runtime.cpp` (watchdog, regresión, capacidad, reinicio); `tests/bench_sfc_l2.cpp` (1.000.000 scans, 0 asignaciones, p99 1,2 µs); `tests/bench_runtime_cycle.cpp` (ciclo completo p99 41,5 µs); PostgreSQL aislado y Playwright.
+
+**Límites:** mediciones de laboratorio, no WCET ni garantía de tiempo real industrial; perfil de comandos limitado a las cinco órdenes B16; planes fuera de capacidad se rechazan. No se declara conformidad IEC, PL/SIL ni aptitud industrial.
