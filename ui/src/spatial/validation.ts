@@ -1,5 +1,6 @@
 import { validateSceneContract, validateSymbolCatalog } from "./contracts";
 import { validateConnectivity } from "./connectivity";
+import { validateVisualBindings } from "./physical-bindings";
 import type {
   SceneDiagnostic,
   SpatialDocument,
@@ -244,6 +245,7 @@ export function validateSpatialDocument(document: SpatialDocument, catalog: Symb
     uniqueId(ids, route.route_id, `/routes/${index}`, out, "Ruta");
   }
   out.push(...validateConnectivity(document, catalog));
+  out.push(...validateVisualBindings(document, catalog));
   validateAuxiliary(document, frameById, layerIds, placementIds, ids, out);
 
   out.push(...validateSymbolCatalog(catalog).map((entry) => ({ ...entry, severity: entry.severity })));
