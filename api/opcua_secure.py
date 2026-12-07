@@ -9,6 +9,7 @@ cryptographic primitive or OPC UA security protocol is implemented here.
 
 from __future__ import annotations
 
+import os
 import socket
 from pathlib import Path
 from typing import Mapping
@@ -87,13 +88,18 @@ class SecureOpcUaServer:
 
     async def start(self) -> None:
         self.trusted_directory.mkdir(parents=True, exist_ok=True)
-        await generate_application_certificate(
-            self.key_file,
-            self.certificate_file,
-            self.app_uri,
-            self.host_name,
-            client=False,
-        )
+        if not self.key_file.exists() or not self.certificate_file.exists():
+            await generate_application_certificate(
+                self.key_file,
+                self.certificate_file,
+                self.app_uri,
+                self.host_name,
+                client=False,
+            )
+        try:
+            os.chmod(self.key_file, 0o600)
+        except OSError:
+            pass
         server = Server()
         await server.init()
         server.set_endpoint(self.endpoint)

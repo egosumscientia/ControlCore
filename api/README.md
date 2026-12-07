@@ -48,13 +48,18 @@ Variables:
 - `CONTROLCORE_PG_URI`: URI de PostgreSQL. Sin ella, modo degradado.
 - `CONTROLCORE_ADMIN_PASSWORD`, `CONTROLCORE_TECHNICIAN_PASSWORD`,
   `CONTROLCORE_OPERATOR_PASSWORD`: contraseñas locales (mínimo 8 caracteres).
+  `CONTROLCORE_ADMIN_PASSWORD` es obligatoria en el primer arranque si la base
+  no contiene usuarios; sin ella la API no inicia. Las cuentas de técnico y
+  operador solo se crean si se define su variable.
+- `CONTROLCORE_MAX_BODY_BYTES`: límite del cuerpo de solicitud (80 000 000 por
+  defecto), aplicado también a cuerpos por bloques.
 - `CONTROLCORE_TOKEN_TTL`: duración del token en segundos (1800 por defecto).
 - `CONTROLCORE_API_AUTOSTEP`: `0` desactiva el avance automático del banco
   virtual; útil en pruebas.
 
-Usuarios locales por defecto: `admin/admin-local`, `technician/technician-local`,
-`operator/operator-local`. Cambiarlos por variables de entorno antes de exponer
-el servicio. La autenticación es local y no sustituye protecciones industriales.
+La API ya no crea contraseñas fijas ni cuentas sin secreto del operador. Si
+la base no contiene usuarios y falta `CONTROLCORE_ADMIN_PASSWORD`, la API no
+inicia. La autenticación es local y no sustituye protecciones industriales.
 
 ## Pruebas
 

@@ -1,7 +1,7 @@
 # Criterios de calidad — ControlCore
 
-**Versión:** 1.0 · **Estado:** Aprobado — resumen normativo canónico · **Fecha:** 2026-12-06
-**Aprobación:** DEC-GOB-009; resumen sin cambio de decisiones
+**Versión:** 1.1 · **Estado:** Aprobado — resumen normativo canónico · **Fecha:** 2026-12-07
+**Aprobación:** DEC-GOB-009; actualización por instrucción de makeAutomatic (Fundamento VI).
 
 La calidad es condición de aceptación, no un atributo opcional. Un resultado que funciona pero introduce duplicación, responsabilidades superpuestas o complejidad innecesaria no está terminado.
 
@@ -18,6 +18,7 @@ La calidad es condición de aceptación, no un atributo opcional. Un resultado q
 | Seguridad | Peligros identificados, medidas por jerarquía, protecciones independientes y estados seguros. |
 | Confiabilidad | Operación predecible, detección de fallas, recuperación controlada y ausencia de reanudación automática insegura. |
 | Ciberseguridad | Autenticación, autorización, integridad, auditoría y mínimo privilegio. |
+| Resiliencia | Detección, contención, tolerancia a fallos, timeouts acotados, degradación controlada, aislamiento y recuperación verificable. |
 | Documentación | Única fuente canónica, vigente, trazable y sin duplicación innecesaria. |
 | Trazabilidad | Necesidad–requisito–decisión–prueba–evidencia reconstruible. |
 | Verificación | Pruebas reproducibles, criterios aprobados y evidencia registrada. |
@@ -44,6 +45,6 @@ La calidad es condición de aceptación, no un atributo opcional. Un resultado q
 
 Una entrega científica no es aceptable si usa fuentes no autorizadas, carece de cita específica, inventa referencias o declara contraste sin texto accesible. Se exige fuente autorizada, edición, sección/ecuación, hipótesis, prueba y resultado. La autorización bibliográfica no equivale a disponibilidad ni a contenido consultado. Véase `docs/scientific/POLICY.md` y `docs/05-validacion/ACEPTACION_FUNDAMENTO_IV.md` para el alcance aceptado y las exclusiones.
 
-## 5. Los cinco fundamentos
+## 5. Los seis fundamentos
 
-La calidad se rige por `docs/00-gobierno/fundamentos-calidad.md`: corrección técnica y funcional, eficiencia computacional, calidad arquitectónica, validación científica integral y integridad/persistencia de datos. Las aceptaciones IV y V son condicionadas; no implican aptitud industrial, conformidad normativa ni rendimiento AWS.
+La calidad se rige por `docs/00-gobierno/fundamentos-calidad.md`: corrección técnica y funcional, eficiencia computacional, calidad arquitectónica, validación científica integral, integridad/persistencia de datos y seguridad/resiliencia. Las aceptaciones IV y V son condicionadas; el Fundamento VI tiene 14/15 hallazgos corregidos, un cierre parcial de software y F-08 abierto por validación física. Ninguno implica aptitud industrial, conformidad normativa, rendimiento AWS, seguridad demostrada ni recuperación garantizada.

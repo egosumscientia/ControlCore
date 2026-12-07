@@ -81,7 +81,7 @@ export function useSupervisionRefresh(
 
     const connect = () => {
       if (!active()) return;
-      const ws = new WebSocket(api.telemetryUrl());
+      const ws = new WebSocket(api.telemetryUrl(), api.telemetryProtocols());
       socket = ws;
       const isCurrent = () => active() && socket === ws;
       ws.onopen = () => {

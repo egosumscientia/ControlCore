@@ -29,7 +29,30 @@ class PersistenceError(RuntimeError):
 PBKDF2_ITERATIONS = 260_000
 LOCKOUT_FAILURES = 5
 LOCKOUT_SECONDS = 60
+FAILURE_WINDOW_SECONDS = 300
+MAX_TRACKED_AUTH_KEYS = 4096
 TOKEN_TTL_SECONDS = int(os.environ.get("CONTROLCORE_TOKEN_TTL", "1800"))
+
+DEFAULT_ACCOUNTS = (
+    ("admin", "admin", "CONTROLCORE_ADMIN_PASSWORD"),
+    ("technician", "technician", "CONTROLCORE_TECHNICIAN_PASSWORD"),
+    ("operator", "operator", "CONTROLCORE_OPERATOR_PASSWORD"),
+)
+
+
+def _configured_defaults() -> list[tuple[str, str, str]]:
+    """Accounts created at first start from explicit operator secrets.
+
+    Fixed passwords are never used. A deployment that has no users and no
+    ``CONTROLCORE_ADMIN_PASSWORD`` fails closed instead of creating a known
+    account.
+    """
+    accounts: list[tuple[str, str, str]] = []
+    for username, role, variable in DEFAULT_ACCOUNTS:
+        password = os.environ.get(variable)
+        if password:
+            accounts.append((username, role, password))
+    return accounts
 
 
 def _hash_password(password: str, salt: bytes) -> str:
@@ -59,8 +82,9 @@ class UserDirectory:
     def __init__(self, store=None) -> None:
         self._lock = Lock()
         self._users: dict[str, User] = {}
-        self._failures: dict[str, int] = {}
-        self._locked_until: dict[str, float] = {}
+        self._failures: dict[tuple[str, str], tuple[int, float]] = {}
+        self._locked_until: dict[tuple[str, str], float] = {}
+        self._last_prune = 0.0
         self._store = store
         self._seed_defaults()
 
@@ -101,20 +125,7 @@ class UserDirectory:
                 )
 
     def _seed_defaults(self, persist: bool = False) -> None:
-        defaults = [
-            ("admin", "admin", os.environ.get("CONTROLCORE_ADMIN_PASSWORD", "admin-local")),
-            (
-                "technician",
-                "technician",
-                os.environ.get("CONTROLCORE_TECHNICIAN_PASSWORD", "technician-local"),
-            ),
-            (
-                "operator",
-                "operator",
-                os.environ.get("CONTROLCORE_OPERATOR_PASSWORD", "operator-local"),
-            ),
-        ]
-        for username, role, password in defaults:
+        for username, role, password in _configured_defaults():
             try:
                 self.create(username, role, password, persist=persist)
             except ValueError:
@@ -152,10 +163,12 @@ class UserDirectory:
             self._users[username] = user
             return user
 
-    def authenticate(self, username: str, password: str) -> User:
+    def authenticate(self, username: str, password: str, client: str = "") -> User:
         now = time.monotonic()
+        key = (username, client or "")
         with self._lock:
-            locked = self._locked_until.get(username, 0.0)
+            self._prune_auth_state(now)
+            locked = self._locked_until.get(key, 0.0)
             if locked > now:
                 raise PermissionError("account temporarily locked")
             user = self._users.get(username)
@@ -167,22 +180,45 @@ class UserDirectory:
                     self._lock.acquire()
                 user = self._users.get(username)
             if user is None or not user.active:
-                self._register_failure(username, now)
+                self._register_failure(key, now)
                 raise PermissionError("invalid credentials")
             candidate = _hash_password(password, user.password_salt)
             if not hmac.compare_digest(candidate, user.password_hash):
-                self._register_failure(username, now)
+                self._register_failure(key, now)
                 raise PermissionError("invalid credentials")
-            self._failures.pop(username, None)
-            self._locked_until.pop(username, None)
+            self._failures.pop(key, None)
+            self._locked_until.pop(key, None)
             return user
 
-    def _register_failure(self, username: str, now: float) -> None:
-        count = self._failures.get(username, 0) + 1
-        self._failures[username] = count
+    def _prune_auth_state(self, now: float) -> None:
+        if (
+            now - self._last_prune < 30.0
+            and len(self._failures) <= MAX_TRACKED_AUTH_KEYS
+            and len(self._locked_until) <= MAX_TRACKED_AUTH_KEYS
+        ):
+            return
+        for key, (_count, first) in list(self._failures.items()):
+            if now - first > FAILURE_WINDOW_SECONDS:
+                self._failures.pop(key, None)
+        for key, until in list(self._locked_until.items()):
+            if until <= now:
+                self._locked_until.pop(key, None)
+        while len(self._failures) > MAX_TRACKED_AUTH_KEYS:
+            self._failures.pop(next(iter(self._failures)))
+        while len(self._locked_until) > MAX_TRACKED_AUTH_KEYS:
+            self._locked_until.pop(next(iter(self._locked_until)))
+        self._last_prune = now
+
+    def _register_failure(self, key: tuple[str, str], now: float) -> None:
+        count, first = self._failures.get(key, (0, now))
+        if count == 0 or now - first > FAILURE_WINDOW_SECONDS:
+            count, first = 0, now
+        count += 1
         if count >= LOCKOUT_FAILURES:
-            self._locked_until[username] = now + LOCKOUT_SECONDS
-            self._failures[username] = 0
+            self._locked_until[key] = now + LOCKOUT_SECONDS
+            self._failures.pop(key, None)
+        else:
+            self._failures[key] = (count, first)
 
     def list(self) -> list[dict[str, Any]]:
         with self._lock:
@@ -216,6 +252,7 @@ class Session:
     username: str
     role: str
     expires_at: float
+    persistent: bool = True
 
 
 class SessionStore:
@@ -230,16 +267,23 @@ class SessionStore:
     def create(self, user: User) -> Session:
         token = secrets.token_urlsafe(32)
         expires_epoch = time.time() + TOKEN_TTL_SECONDS
+        persistent = True
+        if self._store is not None and getattr(self._store, "uri", ""):
+            if not self._store.available():
+                persistent = False
+            elif not self._store.save_session(
+                token, user.username, ROLE_LEVEL[user.role], expires_epoch
+            ):
+                raise PersistenceError(
+                    self._store.last_error or "session persistence failed"
+                )
         session = Session(
             token=token,
             username=user.username,
             role=user.role,
             expires_at=time.monotonic() + TOKEN_TTL_SECONDS,
+            persistent=persistent,
         )
-        if self._store is not None and self._store.available():
-            (self._store.save_session(
-                token, user.username, ROLE_LEVEL[user.role], expires_epoch
-            ))
         with self._lock:
             self._sessions[token] = session
         return session

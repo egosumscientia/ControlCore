@@ -23,9 +23,12 @@ PG_LOG = "/tmp/controlcore-b20-lab/postgres.log"
 
 
 def login(client: httpx.Client, username: str) -> str:
+    password = os.environ.get(
+        f"CONTROLCORE_{username.upper()}_PASSWORD", f"{username}-local"
+    )
     response = client.post(
         "/api/v1/auth/login",
-        json={"username": username, "password": f"{username}-local"},
+        json={"username": username, "password": password},
     )
     response.raise_for_status()
     return response.json()["token"]

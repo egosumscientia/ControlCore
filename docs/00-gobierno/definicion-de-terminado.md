@@ -1,7 +1,7 @@
 # Definición de terminado — ControlCore
 
-**Versión:** 1.0 · **Estado:** Aprobado — resumen normativo canónico · **Fecha:** 2026-12-06
-**Aprobación:** DEC-GOB-009; resumen sin cambio de decisiones
+**Versión:** 1.1 · **Estado:** Aprobado — resumen normativo canónico · **Fecha:** 2026-12-07
+**Aprobación:** DEC-GOB-009; actualización por instrucción de makeAutomatic (Fundamento VI).
 
 Un trabajo está terminado solo cuando cumple su alcance, satisface sus requisitos y criterios, dispone de verificación y evidencia, conserva trazabilidad y no introduce riesgos ocultos. La existencia de código o documentos no equivale a terminado.
 
@@ -15,6 +15,7 @@ Un trabajo está terminado solo cuando cumple su alcance, satisface sus requisit
 - Requisitos y criterios de aceptación satisfechos.
 - Coherencia técnica y con la arquitectura aprobada.
 - Calidad estructural conforme a `criterios-calidad.md`.
+- Seguridad y resiliencia evaluadas conforme al Fundamento VI, con hallazgos y riesgos residuales declarados.
 - Verificación ejecutada y evidencia registrada.
 - Documentación e índices actualizados.
 - Trazabilidad requisito–decisión–prueba–evidencia.
@@ -38,6 +39,7 @@ Un trabajo está terminado solo cuando cumple su alcance, satisface sus requisit
 | Pruebas | Condiciones, procedimiento, mediciones, resultado y evidencia registrados. |
 | Validación | Requisitos de uso demostrados; límites y riesgos residuales declarados. |
 | Seguridad industrial | Peligros, medidas, protecciones y riesgos residuales evaluados; sin conformidad inferida. |
+| Ciberseguridad y resiliencia | Amenazas, entradas inválidas, fallos, contención y recuperación evaluados; hallazgos y riesgos residuales declarados; sin garantías inferidas. |
 | Documentación técnica | Única fuente canónica, vigente, trazable y sin duplicación. |
 | Tarea de agente de IA | Repositorio consultado, decisiones respetadas, cambios verificados y reporte de límites. |
 | Fase | Bloques cerrados, evidencia, riesgos y siguiente paso aprobados. |
@@ -58,6 +60,6 @@ Una tarea científica sólo está terminada si cada ecuación, hipótesis o algo
 
 La aceptación científica del Fundamento IV se registra en `docs/05-validacion/ACEPTACION_FUNDAMENTO_IV.md`. Una fila sólo se acepta si es `A` (referencia específica o derivación formal). Las filas `E` (norma sin edición/texto) no se aceptan y mantienen abierto el Fundamento; las `F` son contratos de software o presentación y quedan fuera del alcance científico. La aceptación formal definitiva corresponde a makeAutomatic. La decisión de 2026-12-07 acepta condicionalmente 108 filas A y mantiene 32 F fuera del alcance científico y 11 E bloqueadas; el Fundamento V fue aceptado formal y condicionalmente el 2026-12-07, con las obligaciones y limitaciones registradas en `ACEPTACION_FUNDAMENTO_V.md`.
 
-## 8. Los cinco fundamentos
+## 8. Los seis fundamentos
 
-La política permanente de calidad se ratifica en `docs/00-gobierno/fundamentos-calidad.md`: I corrección técnica y funcional; II eficiencia computacional; III calidad arquitectónica; IV validación científica integral (aceptación condicionada); V integridad, persistencia y datos (aceptación formal condicionada). Toda modificación futura debe preservarlos y revalidar los afectados. La aceptación formal corresponde a makeAutomatic.
+La política permanente de calidad se ratifica en `docs/00-gobierno/fundamentos-calidad.md`: I corrección técnica y funcional; II eficiencia computacional; III calidad arquitectónica; IV validación científica integral (aceptación condicionada); V integridad, persistencia y datos (aceptación formal condicionada); VI seguridad y resiliencia (14/15 hallazgos corregidos; cierre parcial de software; F-08 abierto por validación física). Toda modificación futura debe preservarlos y revalidar los afectados. La aceptación formal corresponde a makeAutomatic.

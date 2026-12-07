@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import threading
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -47,8 +48,8 @@ from spatial_contract import SpatialConflict, SpatialValidationError
 
 
 class LoginRequest(BaseModel):
-    username: str
-    password: str
+    username: str = Field(max_length=128)
+    password: str = Field(max_length=1024)
 
 
 class CommandRequest(BaseModel):
@@ -349,7 +350,7 @@ class EngineeringCloneRequest(BaseModel):
 
 
 class EngineeringImportRequest(BaseModel):
-    bundle_base64: str
+    bundle_base64: str = Field(max_length=120_000_000)
 
 
 class EngineeringReportRequest(BaseModel):
@@ -363,6 +364,57 @@ class EngineeringDocumentRequest(BaseModel):
 
 class EngineeringPermissionRequest(BaseModel):
     permissions: list[dict[str, Any]]
+
+
+SECURITY_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data: blob:; connect-src 'self' ws: wss:; "
+        "font-src 'self' data:; object-src 'none'; base-uri 'none'; "
+        "frame-ancestors 'none'; form-action 'self'"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+}
+
+
+def _apply_security_headers(response):
+    for name, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    return response
+
+
+def _login_attempt_allowed(
+    window: dict[tuple[int, str], int],
+    lock: threading.Lock,
+    client: str,
+    now_second: int,
+    limit: int,
+) -> bool:
+    with lock:
+        for key in tuple(window):
+            if key[0] < now_second - 2:
+                del window[key]
+        key = (now_second, client)
+        count = window.get(key, 0) + 1
+        window[key] = count
+    return count <= limit
+
+
+def _websocket_credentials(websocket: WebSocket) -> tuple[str, str | None]:
+    """Read the bearer token from the WebSocket subprotocol list.
+
+    Browsers cannot set an Authorization header on WebSocket, so the client
+    offers ``["controlcore", token]`` and the server selects ``controlcore``.
+    The token never appears in the URL or in access logs.
+    """
+    header = websocket.headers.get("sec-websocket-protocol", "")
+    parts = [part.strip() for part in header.split(",") if part.strip()]
+    if len(parts) >= 2 and parts[0] == "controlcore":
+        return parts[1], "controlcore"
+    return "", None
 
 
 @asynccontextmanager
@@ -384,8 +436,16 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
     app.state.auth_store.cleanup_expired()
 
     app.state.rate_window = {}  # second -> client -> request count
-    max_body_bytes = 80_000_000
+    app.state.login_window = {}  # (second, client) -> login count
+    app.state.login_lock = threading.Lock()
+    max_body_bytes = max(1, int(os.environ.get("CONTROLCORE_MAX_BODY_BYTES", "80000000")))
     max_requests_per_second = 200
+    max_login_requests_per_second = 10
+    if not user_directory.list():
+        raise RuntimeError(
+            "No hay usuarios configurados. Defina CONTROLCORE_ADMIN_PASSWORD "
+            "(y opcionalmente las contraseñas de técnico y operador) antes de iniciar."
+        )
 
     @app.middleware("http")
     async def correlation_middleware(request: Request, call_next):
@@ -397,7 +457,7 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         except ValueError:
             content_length = 0
         if content_length > max_body_bytes:
-            return JSONResponse(
+            return _apply_security_headers(JSONResponse(
                 status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
                 content={
                     "error": {
@@ -407,7 +467,7 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
                         "details": {},
                     }
                 },
-            )
+            ))
         client = request.client.host if request.client else "local"
         second = int(time.monotonic())
         windows = app.state.rate_window
@@ -418,7 +478,7 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         count = counts.get(client, 0) + 1
         counts[client] = count
         if count > max_requests_per_second:
-            return JSONResponse(
+            return _apply_security_headers(JSONResponse(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 content={
                     "error": {
@@ -428,10 +488,53 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
                         "details": {},
                     }
                 },
-            )
+            ))
+        # Read the body before FastAPI parses it so the limit applies to
+        # chunked requests too, then replay the original messages downstream.
+        messages: list[dict[str, Any]] = []
+        received = 0
+        while True:
+            message = await request._receive()
+            if message.get("type") == "http.disconnect":
+                return _apply_security_headers(JSONResponse(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    content={"error": {
+                        "code": "BODY_INCOMPLETE",
+                        "message": "request body was interrupted",
+                        "correlation_id": request.state.correlation_id,
+                        "details": {},
+                    }},
+                ))
+            if message.get("type") != "http.request":
+                continue
+            received += len(message.get("body", b""))
+            if received > max_body_bytes:
+                return _apply_security_headers(JSONResponse(
+                    status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                    content={"error": {
+                        "code": "BODY_TOO_LARGE",
+                        "message": "request body exceeds the API limit",
+                        "correlation_id": request.state.correlation_id,
+                        "details": {},
+                    }},
+                ))
+            messages.append(message)
+            if not message.get("more_body", False):
+                break
+        replayed = 0
+
+        async def replay_receive():
+            nonlocal replayed
+            if replayed < len(messages):
+                message = messages[replayed]
+                replayed += 1
+                return message
+            return {"type": "http.disconnect"}
+
+        request._receive = replay_receive
         response = await call_next(request)
         response.headers["X-Correlation-ID"] = request.state.correlation_id
-        return response
+        return _apply_security_headers(response)
 
     @app.exception_handler(ReportValidationError)
     async def report_error(request: Request, exc: ReportValidationError):
@@ -490,9 +593,21 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
     @app.post("/api/v1/auth/login")
     def login(payload: LoginRequest, request: Request) -> dict[str, Any]:
         correlation = getattr(request.state, "correlation_id", "")
+        client = request.client.host if request.client else "local"
+        if not _login_attempt_allowed(
+            app.state.login_window,
+            app.state.login_lock,
+            client,
+            int(time.monotonic()),
+            max_login_requests_per_second,
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail={"code": "LOGIN_RATE_LIMITED", "message": "login rate exceeded"},
+            )
         try:
             user = user_directory.authenticate(
-                payload.username, payload.password
+                payload.username, payload.password, client=client
             )
         except PermissionError as error:
             access_log.append(
@@ -508,13 +623,23 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail={"code": "INVALID_CREDENTIALS", "message": str(error)},
             ) from error
-        session = session_store.create(user)
+        try:
+            session = session_store.create(user)
+        except PersistenceError as error:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={
+                    "code": "SESSION_PERSISTENCE_UNAVAILABLE",
+                    "message": str(error),
+                },
+            ) from error
         access_log.append(
             AccessEntry(time.time(), user.username, "login", "accepted", correlation)
         )
         return {
             "token": session.token,
             "expires_in": int(session.expires_at - time.monotonic()),
+            "persistent": session.persistent,
             "user": user.to_public(),
         }
 
@@ -537,6 +662,13 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
     @app.get("/api/v1/health")
     def health(request: Request) -> dict[str, Any]:
         return current_service(request).health()
+
+    @app.get("/api/v1/health/details")
+    def health_details(
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("technician")),
+    ) -> dict[str, Any]:
+        return current_service(request).health_details()
 
     @app.get("/api/v1/state")
     def state(
@@ -1937,6 +2069,11 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         start_ns: int | None,
         end_ns: int | None,
     ) -> tuple[str | None, str | None, int | None, int | None]:
+        if (start_ns is not None and start_ns < 0) or (end_ns is not None and end_ns < 0):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"code": "HISTORY_RANGE_INVALID", "message": "nanoseconds must be non-negative"},
+            )
         if start_ns is not None or end_ns is not None:
             return None, None, start_ns, end_ns
         if start is None and end is None:
@@ -1946,7 +2083,13 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         def parse(value: str | None) -> str | None:
             if value is None:
                 return None
-            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            try:
+                parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            except ValueError as error:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail={"code": "HISTORY_INSTANT_INVALID", "message": "invalid instant"},
+                ) from error
             if parsed.tzinfo is None:
                 raise HTTPException(
                     status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -1966,7 +2109,7 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
     @app.get("/api/v1/history/sessions")
     def history_sessions(
         request: Request,
-        limit: int = 50,
+        limit: int = Query(50, ge=1, le=5000),
         session: dict[str, Any] = Depends(require_role("technician")),
     ) -> list[dict[str, Any]]:
         return current_service(request).history_sessions(limit)
@@ -1984,7 +2127,7 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         start_ns: int | None = None,
         end_ns: int | None = None,
         status_filter: list[str] | None = Query(None, alias="status"),
-        limit: int = 500,
+        limit: int = Query(500, ge=1, le=5000),
         cursor: str | None = None,
         session: dict[str, Any] = Depends(require_role("operator")),
     ) -> dict[str, Any]:
@@ -2015,7 +2158,7 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         end: str | None = None,
         start_ns: int | None = None,
         end_ns: int | None = None,
-        limit: int = 500,
+        limit: int = Query(500, ge=1, le=5000),
         session: dict[str, Any] = Depends(require_role("operator")),
     ) -> dict[str, Any]:
         start_wall, end_wall, start_value, end_value = _bounds(start, end, start_ns, end_ns)
@@ -2043,7 +2186,7 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         end_ns: int | None = None,
         event_type: str | None = None,
         severity: str | None = None,
-        limit: int = 500,
+        limit: int = Query(500, ge=1, le=5000),
         session: dict[str, Any] = Depends(require_role("operator")),
     ) -> dict[str, Any]:
         start_wall, end_wall, start_value, end_value = _bounds(start, end, start_ns, end_ns)
@@ -2216,7 +2359,7 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
     def reports_archive_list(
         request: Request,
         installation_id: str | None = None,
-        limit: int = 50,
+        limit: int = Query(50, ge=1, le=5000),
         session: dict[str, Any] = Depends(require_role("technician")),
     ) -> list[dict[str, Any]]:
         return current_service(request).report_list(installation_id, limit)
@@ -2242,14 +2385,15 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
     telemetry_interval = 0.1
 
     @app.websocket("/ws/v1/telemetry")
-    async def telemetry_socket(websocket: WebSocket, token: str = "") -> None:
+    async def telemetry_socket(websocket: WebSocket) -> None:
         nonlocal telemetry_frame, telemetry_sampled_at, telemetry_service
+        token, subprotocol = _websocket_credentials(websocket)
         try:
             session_store.resolve(token)
         except PermissionError:
             await websocket.close(code=4401)
             return
-        await websocket.accept()
+        await websocket.accept(subprotocol=subprotocol)
         try:
             while True:
                 service = websocket.app.state.service
@@ -2267,13 +2411,14 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
             return
 
     @app.websocket("/ws/v1/events")
-    async def events_socket(websocket: WebSocket, token: str = "") -> None:
+    async def events_socket(websocket: WebSocket) -> None:
+        token, subprotocol = _websocket_credentials(websocket)
         try:
             session_store.resolve(token)
         except PermissionError:
             await websocket.close(code=4401)
             return
-        await websocket.accept()
+        await websocket.accept(subprotocol=subprotocol)
         last_id = 0
         try:
             while True:

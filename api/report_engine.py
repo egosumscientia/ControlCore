@@ -87,11 +87,19 @@ class ReportBuilder:
         self._series_cache: dict[str, list[dict[str, Any]]] = {}
         self._stats_cache: dict[str, Any] | None = None
         self._power_cache: dict[str, Any] | None = None
+        self._exclusions: dict[str, int] = {
+            "state_interval": 0,
+            "session": 0,
+            "series_point": 0,
+        }
+
+    def _exclude(self, kind: str) -> None:
+        self._exclusions[kind] = self._exclusions.get(kind, 0) + 1
 
     # ---- normalization ---------------------------------------------------
     def _prepare(self) -> None:
-        template_input = self.request.get("template")
-        self.template = normalize_template(template_input)
+        self.template = normalize_template(self.request.get("template"))
+        self._exclusions = {"state_interval": 0, "session": 0, "series_point": 0}
         families = self.request.get("families") or []
         if not families:
             families = self.template["families"]
@@ -206,6 +214,7 @@ class ReportBuilder:
                 left = max(parse_instant(str(interval["start_at"])), start)
                 right = min(parse_instant(str(interval["end_at"])), end)
             except Exception:
+                self._exclude("state_interval")
                 continue
             if right <= left:
                 continue
@@ -232,8 +241,7 @@ class ReportBuilder:
     def _state_summary(self) -> dict[str, Any]:
         return self._summary_from(self.states, self.start, self.end)
 
-    @staticmethod
-    def _wall_intervals(intervals: list[dict[str, Any]], start: datetime, end: datetime) -> list[tuple[dict[str, Any], dict[str, int]]]:
+    def _wall_intervals(self, intervals: list[dict[str, Any]], start: datetime, end: datetime) -> list[tuple[dict[str, Any], dict[str, int]]]:
         """Clip intervals by their declared wall timestamps and express them in ns.
 
         Historical rows carry both ``time_ns`` and wall timestamps. Reports are
@@ -247,6 +255,7 @@ class ReportBuilder:
                 left = max(parse_instant(str(interval["start_at"])), start)
                 right = min(parse_instant(str(interval["end_at"])), end)
             except Exception:
+                self._exclude("state_interval")
                 continue
             if right <= left:
                 continue
@@ -339,6 +348,7 @@ class ReportBuilder:
                 started = parse_instant(str(session["started_at"]))
                 ended = parse_instant(str(session["ended_at"])) if session.get("ended_at") else self.end
             except Exception:
+                self._exclude("session")
                 continue
             if ended > self.start and started < self.end:
                 result.append(str(session.get("session_id", "")))
@@ -422,6 +432,7 @@ class ReportBuilder:
                 start_value = parse_instant(str(point["bucket_start"]))
                 end_value = bucket_end(start_value, granularity, self.period["timezone"])
             except Exception:
+                self._exclude("series_point")
                 start_value = str(point["bucket_start"])
                 end_value = start_value
             output.append(
@@ -1078,6 +1089,9 @@ class ReportBuilder:
             status = "parcial"
         else:
             status = "completo"
+        excluded_invalid_time = sum(self._exclusions.values())
+        if excluded_invalid_time and status == "completo":
+            status = "parcial"
         coverages = [float(metric["coverage"]) for metric in metrics if metric.get("coverage") is not None]
         coverage = decimal_text(Decimal(str(sum(coverages) / len(coverages)))) if coverages else None
         data_modes = {"fisico": 0, "simulado": 0, "desconocido": 0}
@@ -1085,6 +1099,8 @@ class ReportBuilder:
             mode = str(metric.get("data_mode", "desconocido"))
             data_modes[mode if mode in data_modes else "desconocido"] += 1
         limitations = sorted({item for section in sections for item in section.get("limitations", [])})
+        if excluded_invalid_time:
+            limitations = sorted({*limitations, "datos_con_tiempo_invalido_omitidos"})
         document: dict[str, Any] = {
             "schema_version": "controlcore.report/1",
             "report_id": report_identity(
@@ -1138,6 +1154,8 @@ class ReportBuilder:
                 "absent": sum(int(self.stats.get(magnitude, {}).get("absent", 0)) for magnitude in ALL_MAGNITUDES),
                 "duplicates": 0,
                 "conflicts": 0,
+                "excluded_invalid_time": excluded_invalid_time,
+                "exclusion_reasons": dict(self._exclusions),
                 "data_modes": data_modes,
             },
             "provenance": {

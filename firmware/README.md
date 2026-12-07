@@ -41,3 +41,12 @@ validación física.
   `test_robustness` son de host y simulación.
 - La cadena de habilitación, el watchdog externo y la persistencia NVS/FRAM
   requieren verificación no energizada y luego física en B24/B26.
+
+## Seguridad de producción (pendiente de autorización)
+
+El perfil de desarrollo **no** habilita Secure Boot, cifrado de flash ni
+cifrado de NVS. `sdkconfig.production.defaults` documenta las opciones
+requeridas y no se aplica automáticamente. Su activación exige autorización de
+makeAutomatic, custodia de la clave de firma, aprovisionamiento de eFuse y
+validación física; es irreversible en el dispositivo. Hasta entonces, el
+firmware no debe declararse protegido frente a lectura o reflasheo físico.

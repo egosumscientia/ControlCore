@@ -816,13 +816,21 @@ export class ApiClient {
   telemetryUrl() {
     if (!this.token) return "";
     const protocol = window.location.protocol === "https:" ? "wss" : "ws";
-    return `${protocol}://${window.location.host}/ws/v1/telemetry?token=${encodeURIComponent(this.token)}`;
+    return `${protocol}://${window.location.host}/ws/v1/telemetry`;
+  }
+
+  telemetryProtocols() {
+    return this.token ? ["controlcore", this.token] : [];
   }
 
   eventsUrl() {
     if (!this.token) return "";
     const protocol = window.location.protocol === "https:" ? "wss" : "ws";
-    return `${protocol}://${window.location.host}/ws/v1/events?token=${encodeURIComponent(this.token)}`;
+    return `${protocol}://${window.location.host}/ws/v1/events`;
+  }
+
+  eventsProtocols() {
+    return this.token ? ["controlcore", this.token] : [];
   }
 }
 

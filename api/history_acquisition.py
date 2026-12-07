@@ -11,7 +11,6 @@ from __future__ import annotations
 import json
 import os
 import queue
-import tempfile
 import threading
 import time
 from contextlib import nullcontext
@@ -78,7 +77,7 @@ class HistoryAcquisition:
         self.batch_size = max(1, batch_size)
         self.spool_path = Path(os.environ.get(
             "CONTROLCORE_HISTORY_GAP_SPOOL",
-            str(Path(tempfile.gettempdir()) / "controlcore-history-gaps.jsonl"),
+            str(self._default_spool_path()),
         ))
         self.spool_max = max(1, int(os.environ.get(
             "CONTROLCORE_HISTORY_GAP_SPOOL_MAX", "10000"
@@ -88,6 +87,7 @@ class HistoryAcquisition:
         self.spool_lost = 0
         self.duplicates = 0
         self.rejected = 0
+        self.last_error = ""
         self._load_spool()
         self._stop = threading.Event()
         self._sampler: threading.Thread | None = None
@@ -97,7 +97,6 @@ class HistoryAcquisition:
         self.sequence = 0
         self.dropped = 0
         self.written = 0
-        self.last_error = ""
         self.last_time_ns = 0
         self.last_wall_time = now_iso()
         self.last_event_id = 0
@@ -109,26 +108,62 @@ class HistoryAcquisition:
         self._last_capture_ns = -1
         self.running = False
 
+    @staticmethod
+    def _default_spool_path() -> Path:
+        state_dir = os.environ.get("CONTROLCORE_STATE_DIR")
+        if state_dir:
+            return Path(state_dir).expanduser() / "run" / "history-gaps.jsonl"
+        return Path(__file__).resolve().parent.parent / ".controlcore" / "run" / "history-gaps.jsonl"
+
     def _load_spool(self) -> None:
+        self.spool_quarantined = 0
+        if not self.spool_path.exists() and not self.spool_path.is_symlink():
+            return
         try:
-            if self.spool_path.exists():
-                self._spool = [json.loads(line) for line in
-                               self.spool_path.read_text(encoding="utf-8").splitlines()
-                               if line.strip()]
-                self.spool_pending = len(self._spool)
-        except Exception:
-            self._spool = []
-            self.spool_pending = 0
+            descriptor = os.open(
+                self.spool_path,
+                os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0),
+            )
+            with os.fdopen(descriptor, "r", encoding="utf-8") as handle:
+                self._spool = [json.loads(line) for line in handle if line.strip()]
+            self.spool_pending = len(self._spool)
+        except Exception as error:
+            self._quarantine_spool(error)
+
+    def _quarantine_spool(self, error: Exception) -> None:
+        quarantine = self.spool_path.with_name(
+            f"{self.spool_path.name}.corrupt-{int(time.time())}"
+        )
+        try:
+            os.replace(self.spool_path, quarantine)
+            self.spool_quarantined = 1
+            self.last_error = f"spool corrupt or unsafe; preserved at {quarantine}: {error}"
+        except OSError as move_error:
+            self.last_error = f"spool unreadable and could not be preserved: {move_error}"
+        self._spool = []
+        self.spool_pending = 0
 
     def _write_spool(self) -> None:
-        self.spool_path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = self.spool_path.with_suffix(".tmp")
-        with temporary.open("w", encoding="utf-8") as output:
+        self.spool_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        temporary = self.spool_path.with_name(f"{self.spool_path.name}.tmp")
+        descriptor = os.open(
+            temporary,
+            os.O_WRONLY
+            | os.O_CREAT
+            | os.O_TRUNC
+            | getattr(os, "O_NOFOLLOW", 0),
+            0o600,
+        )
+        with os.fdopen(descriptor, "w", encoding="utf-8") as output:
             for item in self._spool:
                 output.write(json.dumps(item, ensure_ascii=False, sort_keys=True) + "\n")
             output.flush()
             os.fsync(output.fileno())
         os.replace(temporary, self.spool_path)
+        try:
+            os.chmod(self.spool_path, 0o600)
+        except OSError:
+            pass
         self.spool_pending = len(self._spool)
 
     def _spool_gap(self, gap: dict[str, Any]) -> bool:
@@ -564,6 +599,9 @@ class HistoryAcquisition:
             "queued": self.queue.qsize(),
             "dropped": self.dropped,
             "written": self.written,
+            "spool_pending": self.spool_pending,
+            "spool_lost": self.spool_lost,
+            "spool_quarantined": getattr(self, "spool_quarantined", 0),
             "last_error": self.last_error,
             "last_time_ns": self.last_time_ns,
         }

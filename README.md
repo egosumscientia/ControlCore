@@ -181,6 +181,10 @@ Variables principales:
 |---|---|
 | `CONTROLCORE_PORT` | Puerto local; 8000 por defecto |
 | `CONTROLCORE_HOST` | Host de bucle local; 127.0.0.1 por defecto |
+| `CONTROLCORE_ADMIN_PASSWORD` | Contraseña inicial del administrador; obligatoria si la base no tiene usuarios |
+| `CONTROLCORE_TECHNICIAN_PASSWORD` | Contraseña inicial del técnico; opcional |
+| `CONTROLCORE_OPERATOR_PASSWORD` | Contraseña inicial del operador; opcional |
+| `CONTROLCORE_MAX_BODY_BYTES` | Límite del cuerpo de solicitud; 80 000 000 por defecto |
 | `CONTROLCORE_PG_URI` | URI de PostgreSQL; sin ella la API arranca degradada |
 | `CONTROLCORE_PYTHON` | Intérprete; `.venv/bin/python` por defecto |
 | `CONTROLCORE_START_TIMEOUT` | Espera de arranque en segundos; 30 por defecto |
@@ -188,10 +192,11 @@ Variables principales:
 | `CONTROLCORE_STATE_DIR` | Directorio local de estado; `.controlcore/` por defecto |
 | `CONTROLCORE_ENV_FILE` | Archivo local de variables; `.controlcore/controlcore.env` por defecto |
 
-El archivo `CONTROLCORE_ENV_FILE` es local, está excluido de Git y debe tener permisos restringidos. Puede contener la URI de PostgreSQL; no se registra en logs ni se imprime. Si se inicia con `CONTROLCORE_PG_URI`, el script conserva la URI en `.controlcore/run/pg_uri` (modo 600, ignorado por Git) para que `make restart` mantenga la conexión; para cambiarla, actualice el entorno o elimine ese archivo. Ejemplo de contenido con marcadores, nunca con credenciales reales:
+El archivo `CONTROLCORE_ENV_FILE` es local, está excluido de Git y debe tener permisos restringidos. Puede contener la URI de PostgreSQL y las contraseñas iniciales; no se registra en logs ni se imprime. Sin `CONTROLCORE_ADMIN_PASSWORD` y sin usuarios en la base, la API no inicia: no se crean credenciales fijas. Si se inicia con `CONTROLCORE_PG_URI`, el script conserva la URI en `.controlcore/run/pg_uri` (modo 600, ignorado por Git) para que `make restart` mantenga la conexión; para cambiarla, actualice el entorno o elimine ese archivo. Ejemplo de contenido con marcadores, nunca con credenciales reales:
 
 ```sh
 CONTROLCORE_PG_URI=postgresql://usuario:clave@127.0.0.1:5432/controlcore
+CONTROLCORE_ADMIN_PASSWORD=defina-una-clave-local
 CONTROLCORE_PORT=8000
 ```
 

@@ -17,6 +17,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "api"))
+# Measurement fixture only: provide explicit local accounts when the operator
+# has not configured passwords. Never use these values in a deployment.
+os.environ.setdefault("CONTROLCORE_ADMIN_PASSWORD", "admin-local")
+os.environ.setdefault("CONTROLCORE_TECHNICIAN_PASSWORD", "technician-local")
+os.environ.setdefault("CONTROLCORE_OPERATOR_PASSWORD", "operator-local")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -165,7 +170,8 @@ def main() -> None:
         "template": "supervision-diaria",
     }
     with TestClient(app) as client:
-        login = client.post("/api/v1/auth/login", json={"username": "operator", "password": "operator-local"})
+        password = os.environ.get("CONTROLCORE_OPERATOR_PASSWORD", "operator-local")
+        login = client.post("/api/v1/auth/login", json={"username": "operator", "password": password})
         token = login.json()["token"]
         headers = {"Authorization": f"Bearer {token}"}
         for _ in range(2):

@@ -1,0 +1,23 @@
+# Perfil de producción — ESP32-S3 (NO APLICADO)
+#
+# Este archivo no se usa por defecto. No activa Secure Boot, cifrado de flash
+# ni cifrado de NVS en la compilación de desarrollo. Su aplicación exige
+# autorización expresa de makeAutomatic, custodia de claves y aprovisionamiento
+# de eFuse irreversible en hardware real.
+#
+# Uso previsto, solo tras autorización y con una clave de firma custodiada:
+#   1. Copiar las opciones requeridas al sdkconfig de producción.
+#   2. Configurar CONFIG_SECURE_BOOT_SIGNING_KEY con la ruta local de la clave
+#      (no versionar la clave).
+#   3. Ejecutar el flujo de aprovisionamiento de ESP-IDF y verificar el
+#      arranque firmado y cifrado en laboratorio autorizado.
+#
+# La habilitación de Secure Boot y del cifrado de flash es irreversible en el
+# dispositivo. No debe probarse en unidades de desarrollo reutilizables.
+
+CONFIG_SECURE_BOOT=y
+CONFIG_SECURE_BOOT_V2_RSA=y
+CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES=y
+CONFIG_SECURE_FLASH_ENC_ENABLED=y
+CONFIG_FLASH_ENCRYPTION_ENABLED=y
+CONFIG_NVS_ENCRYPTION=y

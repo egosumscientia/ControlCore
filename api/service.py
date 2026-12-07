@@ -195,6 +195,7 @@ class RuntimeService:
         )
         self.last_pump = time.monotonic()
         self.db_available = self.store.initialize(self.schema_sql)
+        self._health_probe_at = 0.0
         self.restore_error = ""
         with self.lock:
             self.runtime.set_central_available(self.db_available)
@@ -277,28 +278,38 @@ class RuntimeService:
             return parsed
 
     def health(self) -> dict[str, Any]:
-        previous = self.db_available
-        self.db_available = self.store.available()
+        now = time.monotonic()
+        if now - self._health_probe_at >= 5.0:
+            previous = self.db_available
+            self.db_available = self.store.available()
+            self._health_probe_at = now
+            with self.lock:
+                if self.db_available != previous:
+                    self.runtime.set_central_available(self.db_available)
         with self.lock:
-            if self.db_available != previous:
-                self.runtime.set_central_available(self.db_available)
-            if self.db_available:
-                self.sync_persistence()
             snapshot = _parse(self.runtime.snapshot())
         return {
             "status": "ok" if self.db_available else "degraded",
             "api": "online",
             "postgres": "online" if self.db_available else "unavailable",
-            "postgres_error": self.store.last_error,
             "control": "online",
             "communication": (
                 "online" if snapshot.get("communication_up") else "lost"
             ),
             "configuration_valid": snapshot.get("configuration_valid"),
             "degraded": not self.db_available or snapshot.get("degraded", False),
-            "schema_version": 2,
-            "server": "18.7",
         }
+
+    def health_details(self) -> dict[str, Any]:
+        details = self.health()
+        details.update(
+            {
+                "postgres_error": self.store.last_error,
+                "schema_version": 2,
+                "server": "18.7",
+            }
+        )
+        return details
 
     # ---- B39.6: persistencia espacial -------------------------------------
     def _spatial_store(self):

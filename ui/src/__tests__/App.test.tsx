@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => {
     setToken: vi.fn((value: string | null) => { token = value; }),
     getToken: () => token,
     telemetryUrl: () => "ws://localhost/ws/v1/telemetry",
+    telemetryProtocols: () => ["controlcore", "test-token"],
   };
 });
 

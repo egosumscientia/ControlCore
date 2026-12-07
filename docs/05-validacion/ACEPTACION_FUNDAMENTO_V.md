@@ -17,7 +17,7 @@ El Fundamento V comprende 19 hallazgos de integridad, persistencia y datos, resu
 
 **Condiciones:** (1) no declarar aptitud industrial, conformidad normativa, PL/SIL ni rendimiento AWS; (2) mantener las obligaciones de validación experimental, normativa, operativa y AWS; (3) completar recuperación entre servidores, fallos físicos y terminación abrupta del spool; (4) conservar las limitaciones y evidencias de V-A/V-B/V-C/V-C.1. La aceptación es condicionada, no plena.
 
-## 1.1 Estado consolidado de los cinco fundamentos
+## 1.1 Estado consolidado de los fundamentos I–V
 
 | Fundamento | Estado |
 | --- | --- |
@@ -27,7 +27,7 @@ El Fundamento V comprende 19 hallazgos de integridad, persistencia y datos, resu
 | IV — Validación científica integral | Aceptación condicionada vigente: 108 filas A, 32 F excluidas y 11 E bloqueadas. |
 | V — Integridad, persistencia y datos | Aceptación formal condicionada: 19/19 hallazgos, 39 pruebas PostgreSQL y 26 no-PostgreSQL. |
 
-Los cinco se ratifican como política permanente de calidad en `docs/00-gobierno/fundamentos-calidad.md`.
+Los cinco se ratificaron como política permanente de calidad en `docs/00-gobierno/fundamentos-calidad.md`. El Fundamento VI — seguridad y resiliencia se incorporó el 2026-12-07 y no forma parte de esta aceptación histórica.
 
 ## 2. Evidencia consolidada
 
@@ -60,4 +60,4 @@ Los cinco se ratifican como política permanente de calidad en `docs/00-gobierno
 
 **Aceptación formal condicionada del Fundamento V (2026-12-07).** El alcance técnico local queda aceptado con las limitaciones y obligaciones anteriores. No se declara aceptación plena, conformidad normativa, seguridad funcional certificada, aptitud industrial ni rendimiento AWS.
 
-**Vigencia:** la aceptación se mantiene mientras se preserven las evidencias; cualquier modificación futura debe revalidar los cinco fundamentos conforme a `docs/00-gobierno/fundamentos-calidad.md`.
+**Vigencia:** la aceptación se mantiene mientras se preserven las evidencias; cualquier modificación futura debe revalidar los fundamentos vigentes conforme a `docs/00-gobierno/fundamentos-calidad.md`.

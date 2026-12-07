@@ -306,12 +306,16 @@ def test_correlation_id_is_returned_in_errors(client):
 
 def test_websocket_telemetry_requires_token_and_streams_state(client):
     operator = login(client, "operator")
-    with client.websocket_connect(f"/ws/v1/telemetry?token={operator}") as socket:
+    with client.websocket_connect(
+        "/ws/v1/telemetry", subprotocols=["controlcore", operator]
+    ) as socket:
         payload = socket.receive_json()
         assert "state" in payload
         assert "measurements" in payload
     with pytest.raises(Exception):
-        with client.websocket_connect("/ws/v1/telemetry?token=invalid") as socket:
+        with client.websocket_connect(
+            "/ws/v1/telemetry", subprotocols=["controlcore", "invalid"]
+        ) as socket:
             socket.receive_json()
 
 

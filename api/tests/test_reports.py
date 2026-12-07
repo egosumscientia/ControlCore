@@ -165,6 +165,41 @@ def request_body(start: datetime, end: datetime, family: str = "R-OPE-01") -> di
     }
 
 
+def test_invalid_persisted_interval_is_declared_in_report():
+    from report_engine import build_report
+
+    user_directory.reset()
+    session_store.clear()
+    access_log.clear()
+    service = RuntimeService(autostep=False)
+    start, end = seed_history(service)
+    epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
+    start_ns = int((start - epoch).total_seconds() * 1_000_000_000)
+    service.history_store.intervals.append(
+        {
+            "interval_id": "state-invalid-time",
+            "session_id": "ses-report-01",
+            "installation_id": "lab",
+            "asset_id": "core-01",
+            "axis_id": "axis-1",
+            "state": "RUNNING",
+            "state_code": 1,
+            "start_ns": start_ns + 1,
+            "end_ns": start_ns + 2,
+            "start_at": "not-a-timestamp",
+            "end_at": "not-a-timestamp",
+            "quality": "no_valida",
+            "data_mode": "simulado",
+            "source_kind": "test",
+            "source_ref": "invalid",
+        }
+    )
+    document = build_report(service.history_store, request_body(start, end, "R-OPE-01"))
+    assert document["data_quality"]["excluded_invalid_time"] >= 1
+    assert document["data_quality"]["exclusion_reasons"]["state_interval"] >= 1
+    assert "datos_con_tiempo_invalido_omitidos" in document["limitations"]
+
+
 def test_catalog_has_engineering_and_spatial_families():
     user_directory.reset()
     session_store.clear()

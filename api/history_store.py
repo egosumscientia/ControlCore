@@ -74,7 +74,9 @@ def _interval_wall_ok(item: dict[str, Any], start_wall: str | None, end_wall: st
         left = datetime.fromisoformat(start_wall.replace("Z", "+00:00")) if start_wall else None
         right = datetime.fromisoformat(end_wall.replace("Z", "+00:00")) if end_wall else None
     except (KeyError, ValueError):
-        return False
+        # Malformed wall timestamps are returned, not dropped: consumers must
+        # count or flag them instead of silently omitting persisted data.
+        return True
     if left is not None and end <= left:
         return False
     if right is not None and start >= right:
@@ -1795,6 +1797,14 @@ class PostgresHistoryStore:
         "history_event_projection": 2, "history_gap": 2,
     }
 
+    @staticmethod
+    def _validate_restore_columns(
+        table: str, columns: list[str], allowed: set[str]
+    ) -> None:
+        unknown = set(columns) - allowed
+        if unknown:
+            raise ValueError(f"archive column not allowed in {table}: {sorted(unknown)}")
+
     def restore_archives(self, archive_ids: list[str]) -> int:
         if not archive_ids:
             return 0
@@ -1828,8 +1838,18 @@ class PostgresHistoryStore:
 
                 for table, records in prepared:
                     pk = self.RESTORE_TABLES[table]
+                    allowed = {
+                        row["column_name"] for row in cursor.execute(
+                            "SELECT column_name FROM information_schema.columns "
+                            "WHERE table_name=%s",
+                            (table,),
+                        ).fetchall()
+                    }
                     for record in records:
+                        if not isinstance(record, dict):
+                            raise ValueError("archive record must be an object")
                         columns = list(record.keys())
+                        self._validate_restore_columns(table, columns, allowed)
                         sql = (f"INSERT INTO {table} ({','.join(columns)}) "
                                f"VALUES ({','.join(['%s'] * len(columns))})")
                         values = tuple(adapt(record.get(column)) for column in columns)

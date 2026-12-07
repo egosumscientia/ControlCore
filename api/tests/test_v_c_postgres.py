@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from uuid import uuid4
@@ -151,3 +152,25 @@ def test_report_restore_respects_dependencies_and_rejects_corruption(fresh_uri, 
         output.write(b"corrupt")
     with pytest.raises(ValueError, match="checksum"):
         store.restore_archive(doc[0])
+
+    # A tampered archive with an unknown column identifier must be rejected
+    # before any SQL is built, even when its checksum is updated.
+    with psycopg.connect(fresh_uri) as connection:
+        connection.execute("TRUNCATE report_export, report_document CASCADE")
+        connection.commit()
+    original = open(path, "rb").read()
+    record = json.loads(original.decode("utf-8").splitlines()[0])
+    record["evil); DROP TABLE report_document; --"] = 1
+    altered = (json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n").encode()
+    with open(path, "wb") as output:
+        output.write(altered)
+    with psycopg.connect(fresh_uri) as connection:
+        connection.execute(
+            "UPDATE history_archive SET sha256=%s WHERE archive_id=%s",
+            (hashlib.sha256(altered).hexdigest(), doc[0]),
+        )
+        connection.commit()
+    with pytest.raises(ValueError, match="not allowed"):
+        store.restore_archive(doc[0])
+    with psycopg.connect(fresh_uri) as connection:
+        assert connection.execute("SELECT count(*) FROM report_document").fetchone()[0] == 0

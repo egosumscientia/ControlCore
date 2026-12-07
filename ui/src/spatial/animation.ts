@@ -247,7 +247,7 @@ export class AnimationEngine {
         active,
       });
     }
-    this.applyRelations(frames, new Set(grouped.keys()));
+    this.applyRelations(frames);
     return frames;
   }
 
@@ -256,7 +256,7 @@ export class AnimationEngine {
    * ruta gráfica por sí sola nunca genera movimiento. La relación no sobreescribe
    * una propiedad que ya tenga vínculo directo.
    */
-  private applyRelations(frames: AnimationFrame[], direct: Set<string>): void {
+  private applyRelations(frames: AnimationFrame[]): void {
     const relations = this.document.relations || [];
     if (!relations.length) return;
     const byId = new Map(frames.map((frame) => [frame.spatial_id, frame]));
