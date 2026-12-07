@@ -43,3 +43,7 @@ La calidad es condición de aceptación, no un atributo opcional. Un resultado q
 ## 4. Calidad científica
 
 Una entrega científica no es aceptable si usa fuentes no autorizadas, carece de cita específica, inventa referencias o declara contraste sin texto accesible. Se exige fuente autorizada, edición, sección/ecuación, hipótesis, prueba y resultado. La autorización bibliográfica no equivale a disponibilidad ni a contenido consultado. Véase `docs/scientific/POLICY.md` y `docs/05-validacion/ACEPTACION_FUNDAMENTO_IV.md` para el alcance aceptado y las exclusiones.
+
+## 5. Los cinco fundamentos
+
+La calidad se rige por `docs/00-gobierno/fundamentos-calidad.md`: corrección técnica y funcional, eficiencia computacional, calidad arquitectónica, validación científica integral y integridad/persistencia de datos. Las aceptaciones IV y V son condicionadas; no implican aptitud industrial, conformidad normativa ni rendimiento AWS.

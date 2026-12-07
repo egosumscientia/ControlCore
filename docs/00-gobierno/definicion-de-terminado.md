@@ -56,4 +56,8 @@ Una tarea científica sólo está terminada si cada ecuación, hipótesis o algo
 
 ## 7. Fundamento IV
 
-La aceptación científica del Fundamento IV se registra en `docs/05-validacion/ACEPTACION_FUNDAMENTO_IV.md`. Una fila sólo se acepta si es `A` (referencia específica o derivación formal). Las filas `E` (norma sin edición/texto) no se aceptan y mantienen abierto el Fundamento; las `F` son contratos de software o presentación y quedan fuera del alcance científico. La aceptación formal definitiva corresponde a makeAutomatic. La decisión de 2026-12-07 acepta condicionalmente 108 filas A y mantiene 32 F fuera del alcance científico y 11 E bloqueadas; el Fundamento V se abre con auditoría estática y permanece abierto hasta su aceptación formal.
+La aceptación científica del Fundamento IV se registra en `docs/05-validacion/ACEPTACION_FUNDAMENTO_IV.md`. Una fila sólo se acepta si es `A` (referencia específica o derivación formal). Las filas `E` (norma sin edición/texto) no se aceptan y mantienen abierto el Fundamento; las `F` son contratos de software o presentación y quedan fuera del alcance científico. La aceptación formal definitiva corresponde a makeAutomatic. La decisión de 2026-12-07 acepta condicionalmente 108 filas A y mantiene 32 F fuera del alcance científico y 11 E bloqueadas; el Fundamento V fue aceptado formal y condicionalmente el 2026-12-07, con las obligaciones y limitaciones registradas en `ACEPTACION_FUNDAMENTO_V.md`.
+
+## 8. Los cinco fundamentos
+
+La política permanente de calidad se ratifica en `docs/00-gobierno/fundamentos-calidad.md`: I corrección técnica y funcional; II eficiencia computacional; III calidad arquitectónica; IV validación científica integral (aceptación condicionada); V integridad, persistencia y datos (aceptación formal condicionada). Toda modificación futura debe preservarlos y revalidar los afectados. La aceptación formal corresponde a makeAutomatic.

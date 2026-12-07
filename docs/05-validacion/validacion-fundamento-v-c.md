@@ -6,7 +6,7 @@
 
 ## 1. Resultado
 
-Se resolvieron V-F17, V-F18 y V-F19 y se completó la restauración de todas las categorías de V-F12. Los 19 hallazgos del Fundamento V quedan técnicamente resueltos. La aceptación formal corresponde a makeAutomatic; no se declara el Fundamento V aceptado.
+Se resolvieron V-F17, V-F18 y V-F19 y se completó la restauración de todas las categorías de V-F12. Los 19 hallazgos del Fundamento V quedan técnicamente resueltos. makeAutomatic otorgó la aceptación formal condicionada el 2026-12-07 en `ACEPTACION_FUNDAMENTO_V.md`.
 
 **Pruebas:** 4 pruebas V-C nuevas; 36 PostgreSQL totales y 26 no-PostgreSQL afectadas, 0 fallos. Las métricas de V-A/V-B se conservan; no se extrapolan a AWS.
 
@@ -55,7 +55,7 @@ Las métricas de V-B se mantienen: V-F07 866,8 op/s y p95 26,7 ms; pool 3932 op/
 
 ## 8. Limitaciones y aceptación
 
-- **Aceptación:** 19/19 hallazgos técnicamente resueltos; la aceptación formal del Fundamento V queda pendiente de makeAutomatic. No se declara aceptación plena, conformidad normativa ni rendimiento AWS.
+- **Aceptación:** 19/19 hallazgos técnicamente resueltos; aceptación formal condicionada otorgada por makeAutomatic el 2026-12-07. No se declara aceptación plena, conformidad normativa ni rendimiento AWS.
 - **Spool:** acotado a 10 000 entradas; no se probó caída abrupta del proceso ni disco lleno.
 - **Restauración:** local; S3 y fallo parcial entre informes/exportaciones no verificados.
 - **Datos históricos:** la migración 9 detecta y aborta ante valores inválidos, pero no se ensayó con una base histórica real.

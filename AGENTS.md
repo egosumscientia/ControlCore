@@ -47,7 +47,7 @@ Antes de comenzar cualquier trabajo, el agente debe consultar, según correspond
 3. `docs/07-roadmap/plan-maestro.md`
 4. `docs/00-gobierno/principios-ingenieria.md`
 5. `docs/00-gobierno/metodologia-diseno.md`
-6. `docs/scientific/POLICY.md`, `docs/scientific/AUTHORIZED_SOURCES.md`, `docs/scientific/CONTRAST.md` y `docs/scientific/TRACEABILITY.md`.
+6. `docs/00-gobierno/fundamentos-calidad.md`, `docs/scientific/POLICY.md`, `docs/scientific/AUTHORIZED_SOURCES.md`, `docs/scientific/CONTRAST.md` y `docs/scientific/TRACEABILITY.md`.
 7. Los requisitos, decisiones arquitectónicas y especificaciones del módulo involucrado.
 8. Las pruebas y los criterios de aceptación aplicables.
 

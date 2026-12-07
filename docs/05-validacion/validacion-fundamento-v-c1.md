@@ -6,7 +6,7 @@
 
 ## 1. Resultado
 
-Se completaron las cinco validaciones omitidas por el truncamiento de V-C. No se repitieron las 62 pruebas aprobadas. Los 19 hallazgos siguen técnicamente resueltos; la aceptación formal del Fundamento V corresponde a makeAutomatic.
+Se completaron las cinco validaciones omitidas por el truncamiento de V-C. No se repitieron las 62 pruebas aprobadas. Los 19 hallazgos siguen técnicamente resueltos; la aceptación formal condicionada fue otorgada por makeAutomatic el 2026-12-07.
 
 ## 2. Pool PostgreSQL
 
@@ -66,4 +66,4 @@ Se completaron las cinco validaciones omitidas por el truncamiento de V-C. No se
 
 ## 9. Dictamen
 
-Las validaciones V-C.1 están completas. El Fundamento V mantiene **19/19 hallazgos técnicamente resueltos**, con las limitaciones declaradas; la propuesta de aceptación condicionada está en `ACEPTACION_FUNDAMENTO_V.md`. La aceptación formal no se declara.
+Las validaciones V-C.1 están completas. El Fundamento V mantiene **19/19 hallazgos técnicamente resueltos**, con las limitaciones declaradas; la aceptación formal condicionada está registrada en `ACEPTACION_FUNDAMENTO_V.md`.

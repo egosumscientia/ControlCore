@@ -268,7 +268,7 @@ Los valores de p95/RPO/RTO son objetivos propuestos; no se midieron en esta audi
 
 ## 7. Dictamen
 
-El Fundamento V queda **abierto**. No se acepta la arquitectura de datos: existen 8 hallazgos altos que afectan atomicidad, permisos, auditoría, sincronización y tipos numéricos, y no hay evidencia de rendimiento/recuperación en AWS. La corrección P0 es condición para una nueva auditoría; la aceptación formal corresponde a makeAutomatic.
+El dictamen inicial mantenía abierto el Fundamento V: existían 8 hallazgos altos y no había evidencia AWS. Tras V-A/V-B/V-C/V-C.1, los **19/19 hallazgos están técnicamente resueltos** y makeAutomatic otorgó **aceptación formal condicionada** el 2026-12-07, limitada al alcance local y sujeta a las obligaciones de validación experimental, normativa, operativa y AWS. No se declara aceptación plena ni rendimiento AWS.
 
 ## 8. Referencias
 
