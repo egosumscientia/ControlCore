@@ -135,11 +135,14 @@ public:
         }
         const int scan_ms =
             static_cast<int>(config_.scan_period_ns / 1'000'000);
-        int remaining = milliseconds;
-        while (remaining >= scan_ms) {
+        // A partial scan is retained, not discarded: two calls of 15 ms and
+        // 5 ms with a 10 ms scan must execute the same two scans as one call
+        // of 20 ms. Advancing only full scans at each call loses wall time.
+        pending_ms_ += milliseconds;
+        while (pending_ms_ >= scan_ms) {
             tick(next_time_ns_);
             next_time_ns_ += config_.scan_period_ns;
-            remaining -= scan_ms;
+            pending_ms_ -= scan_ms;
         }
     }
 
@@ -346,6 +349,7 @@ private:
     communication::opcua::Server opcua_;
     communication::ProfinetIoDevice profinet_;
     std::uint64_t scan_count_ = 0;
+    int pending_ms_ = 0;
     std::int64_t now_ns_ = 0;
     std::int64_t next_time_ns_ = 0;
 };

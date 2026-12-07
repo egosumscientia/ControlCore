@@ -120,7 +120,9 @@ struct SvmResult {
     SvmResult result;
     result.angle_rad = std::atan2(beta_v, alpha_v);
     const double magnitude = std::hypot(alpha_v, beta_v);
-    const double maximum = 0.5 * bus_voltage_v * 1.1547005383792515;
+    // The consumer (power inverters, family bench) interprets the index as
+    // peak phase voltage / (Vdc/2), matching sine-phase duties.
+    const double maximum = 0.5 * bus_voltage_v;
     if (maximum > 0.0 && std::isfinite(magnitude)) {
         result.modulation_index = magnitude / maximum;
     }

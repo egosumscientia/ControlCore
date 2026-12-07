@@ -914,3 +914,12 @@ int main() {
               << " checks, " << g_failures << " failures\n";
     return g_failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }
+
+TEST(svm_index_uses_peak_phase_over_half_bus) {
+    const auto result = control::voltage_to_svm(10.0, 0.0, 24.0);
+    CHECK_NEAR(result.modulation_index, 10.0 / 12.0, 1e-12);
+    CHECK(!result.limited);
+    const auto limited = control::voltage_to_svm(20.0, 0.0, 24.0);
+    CHECK_NEAR(limited.modulation_index, 0.95, 1e-12);
+    CHECK(limited.limited);
+}

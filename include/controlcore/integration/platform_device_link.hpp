@@ -73,7 +73,18 @@ public:
             safe_stop_sent_ = false;
             applier_.apply(last_.command_word, last_.speed_reference, device_);
         }
-        if (device_.owns_time()) device_.advance_ms(config_.scan_ms);
+        if (device_.owns_time()) {
+            // Advance the plant by the time actually elapsed between scans;
+            // a fixed scan_ms makes the plant 10x slow/fast when the caller
+            // cadence differs from the configured scan period.
+            int advance_ms = config_.scan_ms;
+            if (has_scan_time_ && now_ns > last_scan_ns_) {
+                advance_ms = static_cast<int>((now_ns - last_scan_ns_) / 1'000'000);
+            }
+            device_.advance_ms(advance_ms);
+            last_scan_ns_ = now_ns;
+            has_scan_time_ = true;
+        }
     }
 
     [[nodiscard]] const firmware::ScanEngine::Output& output() const noexcept {
@@ -111,6 +122,8 @@ private:
     std::uint16_t heartbeat_ = 0;
     bool configuration_ok_ = false;
     bool safe_stop_sent_ = false;
+    std::int64_t last_scan_ns_ = 0;
+    bool has_scan_time_ = false;
 };
 
 }  // namespace controlcore::integration

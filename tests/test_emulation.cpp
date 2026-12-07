@@ -629,3 +629,44 @@ int main() {
     std::cout << g_checks << " checks, " << g_failures << " failures\n";
     return g_failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }
+
+TEST(analog_sensor_boundary_is_valid_and_dc_short_solves_exactly) {
+    AnalogSensorParameters sensor = reference_current_sensor();
+    sensor.noise_amplitude = 0.0;
+    sensor.bandwidth_hz = 0.0;
+    AnalogSensorModel boundary(sensor);
+    const AnalogSensorResult zero = boundary.evaluate(0.0, sensor.minimum, 0.0);
+    CHECK(!zero.out_of_range);
+    CHECK(!zero.saturated);
+    CHECK(zero.valid);
+
+    ElectricalLoadParameters power = reference_resistive_load();
+    power.mode = ElectricalLoadMode::ConstantPower;
+    power.power_setpoint = 50.0;
+    power.minimum_voltage = 10.0;
+    power.maximum_voltage = 40.0;
+    power.resistance = 10.0;
+    ElectricalLoadModel load(power);
+    // Equivalent resistance is smallest at Vmin: Vmin^2/P = 2 ohm.
+    CHECK_NEAR(power.minimum_resistance(), 2.0, 1e-12);
+
+    DcBusLoadConfig config;
+    config.link.cell_capacitance = 1.0e-3;
+    config.link.cell_esr = 0.01;
+    config.link.bleed_resistance = 1000.0;
+    config.link.initial_voltage = 24.0;
+    config.simulation_step_s = 10.0e-6;
+    config.load = reference_resistive_load();
+    config.load.faults = FaultSchedule({
+        {EmulationFaultType::LoadShort, 0.0, 0.0, 0.0},
+    });
+    auto shorted = std::make_shared<DcBusLoadModel>(config);
+    sim::SimulationEngine engine({0, 10'000, 99}, shorted);
+    engine.set_input(0, 0.0);
+    engine.set_input(1, 1.0);
+    const auto schema = shorted->schema();
+    const std::size_t bus = find_output(schema, "bus_voltage");
+    const std::size_t current = find_output(schema, "load_current");
+    CHECK_NEAR(engine.outputs()[bus], 12.0, 0.2);
+    CHECK_NEAR(engine.outputs()[current], 1200.0, 20.0);
+}

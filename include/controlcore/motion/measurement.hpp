@@ -111,6 +111,7 @@ public:
         previous_count_ = count;
 
         if (now_ns - window_start_ns_ >= config_.window_ns) {
+            bool rejected = false;
             const bool enough_edges = edge_events_ >= 2 &&
                                       last_edge_ns_ > first_edge_ns_;
             if (enough_edges) {
@@ -124,6 +125,7 @@ public:
                      delta_seconds);
                 if (std::abs(speed) > config_.maximum_speed_rpm * 1.2) {
                     result.status = MeasurementStatus::Invalid;
+                    rejected = true;
                 } else {
                     result.speed_rpm = speed;
                     result.direction = delta_count > 0 ? 1 : -1;
@@ -158,7 +160,7 @@ public:
             edge_events_ = 0;
             first_edge_ns_ = 0;
             last_edge_ns_ = 0;
-            if (result.valid) return result;
+            if (result.valid || rejected) return result;
         } else if (has_measurement_ &&
                    now_ns - last_measurement_ns_ <= config_.timeout_ns) {
             result.speed_rpm = last_speed_rpm_;

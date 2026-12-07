@@ -178,3 +178,11 @@ def test_canonical_digest_is_stable():
     second = seal_document(json.loads(canonical_json(first)))
     assert first["integrity"]["digest"] == second["integrity"]["digest"] == document_digest(second)
     assert validate_document(first, catalog()) == []
+
+
+def test_angle_rounding_never_returns_360():
+    from spatial_contract import _angle
+
+    assert _angle(-0.0004) == 0.0
+    assert _angle(359.9999) == 0.0
+    assert _angle(360.0004) == 0.0

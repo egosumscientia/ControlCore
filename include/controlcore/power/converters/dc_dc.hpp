@@ -169,11 +169,18 @@ public:
         const double magnitude = std::abs(current);
         const auto& freewheel = parameters_.freewheel_device;
         switch (parameters_.topology) {
-            case DcDcTopology::Buck:
+            case DcDcTopology::Buck: {
+                // In a buck the freewheeling device blocks the input voltage
+                // while the main switch is on. In synchronous mode the
+                // freewheel is the low-side MOSFET, not the diode.
+                const auto& low_side = parameters_.synchronous
+                                           ? parameters_.switch_device
+                                           : parameters_.freewheel_device;
                 return parameters_.switch_device.switching_loss(
                            input_voltage, magnitude, frequency) +
-                       freewheel.switching_loss(output_voltage, magnitude,
-                                                frequency);
+                       low_side.switching_loss(input_voltage, magnitude,
+                                               frequency);
+            }
             case DcDcTopology::Boost:
                 return parameters_.switch_device.switching_loss(
                            output_voltage, magnitude, frequency) +

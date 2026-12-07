@@ -389,6 +389,10 @@ TEST(firmware_control_maps_dc_output_to_bridge) {
 
 TEST(host_hal_reports_failures_without_fabricated_values) {
     firmware::HostAnalogInput analog(2);
+    analog.channel(1).voltage = 7.5;
+    hal::AnalogSample clipped;
+    CHECK(analog.read(1, clipped) == drivers::DriverError::None);
+    CHECK(clipped.raw == 65535u);
     analog.channel(0).out_of_range = true;
     hal::AnalogSample sample;
     CHECK(analog.start_conversion(0) == drivers::DriverError::None);

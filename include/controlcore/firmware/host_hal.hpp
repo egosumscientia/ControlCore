@@ -64,8 +64,9 @@ public:
         sample = hal::AnalogSample{};
         if (channel.fail_read) return hal::DriverError::IoError;
         sample.voltage = channel.voltage;
+        const double normalized = channel.voltage / 5.0;
         sample.raw = static_cast<std::uint32_t>(
-            std::max(0.0, channel.voltage / 5.0) * 65535.0);
+            std::clamp(normalized, 0.0, 1.0) * 65535.0);
         sample.out_of_range = channel.out_of_range;
         sample.saturated = channel.out_of_range;
         sample.valid = channel.valid && !channel.out_of_range;

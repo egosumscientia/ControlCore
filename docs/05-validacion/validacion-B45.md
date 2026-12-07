@@ -81,3 +81,5 @@
 **Pruebas:** `api/tests/test_sequence_l2.py` (equivalencia L2/L3, exclusión, protección B15, B18 en el mismo scan); `tests/test_sfc_runtime.cpp` (watchdog, regresión, capacidad, reinicio); `tests/bench_sfc_l2.cpp` (1.000.000 scans, 0 asignaciones, p99 1,2 µs); `tests/bench_runtime_cycle.cpp` (ciclo completo p99 41,5 µs); PostgreSQL aislado y Playwright.
 
 **Límites:** mediciones de laboratorio, no WCET ni garantía de tiempo real industrial; perfil de comandos limitado a las cinco órdenes B16; planes fuera de capacidad se rechazan. No se declara conformidad IEC, PL/SIL ni aptitud industrial.
+
+**Actualización IV-D (2026-12-07):** F29 corrigió la activación de un paso SFC ya activo (auto-lazo o convergencia): no reinicia `entered_` ni vuelve a pulsar el paso, por lo que una acción D alcanza su duración. Evidencia en `docs/05-validacion/matriz-cientifica-fundamento-iv.md#intervencion-iv-d`.

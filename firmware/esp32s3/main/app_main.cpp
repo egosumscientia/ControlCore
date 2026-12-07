@@ -105,9 +105,12 @@ extern "C" void app_main() {
 
     firmware::FirmwareControl control(
         reference_dc_config(),
+        // The runtime already converts ADC samples with the board profile
+        // (gain/offset to engineering units); applying them again here would
+        // halve current and multiply temperature by 20.
         firmware::MeasurementProfile{
-            static_cast<double>(profile.encoder.counts_per_revolution), 0.5,
-            20.0, -20.0},
+            static_cast<double>(profile.encoder.counts_per_revolution), 1.0,
+            1.0, 0.0},
         static_cast<double>(profile.scan_period_ns) / 1e9);
 
     runtime.add_control_task(

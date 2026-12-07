@@ -81,3 +81,9 @@ Resultado: **6 casos, 100 comprobaciones, 0 fallos**.
   banco sin crear una segunda planta.
 - Riesgo: el enlace aún no se ejecuta sobre firmware compilado para ESP32/PLC;
   esa unión requiere B24 compilado y B23.
+
+## 7. Actualización IV-D (2026-12-07)
+
+`VirtualController::advance_ms` conserva ahora el resto parcial entre llamadas: con un periodo de scan de 10 ms, `advance_ms(15)` ejecuta un ciclo y retiene 5 ms; la llamada siguiente de 5 ms completa el segundo ciclo. Antes el resto se descartaba y el horizonte avanzado podía ser menor que la suma solicitada. Prueba `virtual_controller_retains_partial_scan_remainder` en `tests/test_platform.cpp`. Sigue siendo una interfaz de scans enteros; no se simula un sub-scan físico ni jitter de hardware.
+
+**Actualización IV-D adicional:** F19 eliminó la doble conversión de corriente/temperatura en el arranque ESP32-S3 (el runtime ya aplica ganancia/offset) y F33 recorta la entrada analógica host a 16 bits. F27 evita el disparo falso de seguimiento multieje en modo velocidad. Evidencia en `docs/05-validacion/matriz-cientifica-fundamento-iv.md#intervencion-iv-d`.

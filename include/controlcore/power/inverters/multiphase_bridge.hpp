@@ -215,8 +215,9 @@ public:
                     }
                     const LegResult leg_a = evaluate_leg(
                         gates_a, current, bus_voltage, fault_a);
+                    // Differential load: leg B carries -current.
                     const LegResult leg_b = evaluate_leg(
-                        gates_b, current, bus_voltage, fault_b);
+                        gates_b, -current, bus_voltage, fault_b);
                     if (leg_a.shoot_through || leg_b.shoot_through) {
                         result.shoot_through = true;
                     }
@@ -224,7 +225,7 @@ public:
                         leg_a, current, bus_voltage,
                         parameters_.switch_device, parameters_.diode_device);
                     const PoleValue b = pole_value(
-                        leg_b, current, bus_voltage,
+                        leg_b, -current, bus_voltage,
                         parameters_.switch_device, parameters_.diode_device);
                     result.open_circuit =
                         result.open_circuit || a.open_circuit || b.open_circuit;

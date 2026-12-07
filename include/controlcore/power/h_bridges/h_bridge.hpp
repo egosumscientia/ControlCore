@@ -203,8 +203,10 @@ public:
         }
         const LegResult leg_a =
             evaluate_leg(gates_a, load_current, bus_voltage, fault_a);
+        // The load current flows from leg A to leg B: the current seen by
+        // leg B is the negative of the load current.
         const LegResult leg_b =
-            evaluate_leg(gates_b, load_current, bus_voltage, fault_b);
+            evaluate_leg(gates_b, -load_current, bus_voltage, fault_b);
         result.shoot_through = leg_a.shoot_through || leg_b.shoot_through;
         if (result.shoot_through) {
             result.output_voltage = 0.0;
@@ -220,7 +222,7 @@ public:
             pole_value(leg_a, load_current, bus_voltage,
                        parameters_.switch_device, parameters_.diode_device);
         const PoleValue b =
-            pole_value(leg_b, load_current, bus_voltage,
+            pole_value(leg_b, -load_current, bus_voltage,
                        parameters_.switch_device, parameters_.diode_device);
         result.open_circuit = a.open_circuit || b.open_circuit;
         result.output_voltage = a.pole_voltage - b.pole_voltage;

@@ -98,3 +98,7 @@ No se contrastaron hojas de datos, mediciones físicas ni normas. Las pruebas us
 - `docs/04-modulos/modelos-motores-B7.md`
 - `docs/04-modulos/diseno-tecnico.md`
 - `docs/07-roadmap/plan-maestro.md`
+
+## Actualización IV-D (2026-12-07)
+
+F23 alineó `voltage_to_svm` con la convención documentada y consumida por los inversores (`m=Vpk/(Vbus/2)`). F25 corrigió el signo de corriente de la rama B en puentes completos diferenciales. F26 corrigió la tensión de bloqueo y el dispositivo de rueda libre en el buck. F20–F21 corrigieron el punto fijo del cortocircuito de bus y la resistencia mínima de carga de potencia constante. Evidencia en `docs/05-validacion/matriz-cientifica-fundamento-iv.md#intervencion-iv-d`.

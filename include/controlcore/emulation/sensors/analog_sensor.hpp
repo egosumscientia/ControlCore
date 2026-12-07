@@ -148,11 +148,11 @@ public:
         } else if (result.measured_value > parameters_.maximum) {
             result.measured_value = parameters_.maximum;
         }
+        // A reading exactly at a range limit is valid; saturation requires the
+        // physical value to be strictly outside the admitted interval.
         result.saturated = target.forced_out_of_range ||
                            true_value < parameters_.minimum ||
-                           true_value > parameters_.maximum ||
-                           result.measured_value <= parameters_.minimum ||
-                           result.measured_value >= parameters_.maximum;
+                           true_value > parameters_.maximum;
         result.valid = !target.gain_fault && !target.offset_fault &&
                        !result.out_of_range && !result.saturated;
         return result;

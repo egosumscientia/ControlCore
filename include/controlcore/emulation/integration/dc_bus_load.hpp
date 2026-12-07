@@ -111,11 +111,21 @@ private:
         const double capacitor_voltage = state[0];
         const bool bleed = inputs[1] >= 0.5;
         double terminal = capacitor_voltage;
-        for (int iteration = 0; iteration < 3; ++iteration) {
+        // Damped fixed point. The undamped map can have eigenvalue -1 for a
+        // short (R=ESR), so plain iteration alternates 24 V <-> 0 V. Averaging
+        // consecutive iterates has eigenvalue 0 there and remains contractive
+        // for the other load modes.
+        for (int iteration = 0; iteration < 50; ++iteration) {
             result.load = load_.evaluate(time_s, terminal);
             result.link = link_.evaluate(capacitor_voltage, inputs[0],
                                          result.load.current, bleed);
-            terminal = result.link.terminal_voltage;
+            const double next = 0.5 * terminal + 0.5 * result.link.terminal_voltage;
+            const double tolerance = 1.0e-12 * std::max(1.0, std::abs(next));
+            if (std::abs(next - terminal) <= tolerance) {
+                terminal = next;
+                break;
+            }
+            terminal = next;
         }
         result.load = load_.evaluate(time_s, terminal);
         result.link = link_.evaluate(capacitor_voltage, inputs[0],

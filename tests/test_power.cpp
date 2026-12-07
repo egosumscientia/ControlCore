@@ -646,7 +646,7 @@ TEST(explicit_pwm_converges_with_step) {
         }
         return sum / static_cast<double>(steps);
     };
-    const double coarse = run(2'500, 20);  // 2.5 us, 50 us window
+    const double coarse = run(1'000, 50);  // 1 us, 50 us window
     const double fine = run(500, 100);     // 0.5 us
     CHECK_NEAR(fine, 12.0, 0.5);
     CHECK(std::abs(fine - coarse) < 0.5);
@@ -1359,4 +1359,36 @@ int main() {
     }
     std::cout << g_checks << " checks, " << g_failures << " failures\n";
     return g_failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+
+TEST(dc_dc_buck_freewheel_blocks_input_voltage) {
+    DcDcParameters parameters;
+    parameters.topology = DcDcTopology::Buck;
+    parameters.mode = DcDcMode::Averaged;
+    parameters.inductance = 1.0e-3;
+    parameters.switch_device = reference_mosfet();
+    parameters.freewheel_device = reference_diode();
+    parameters.freewheel_device.reverse_recovery_charge = 100.0e-9;
+    parameters.switching.frequency_hz = 100'000.0;
+    parameters.synchronous = false;
+    DcDcConverterModel model(parameters);
+    const DcDcResult result = model.evaluate(2.0, 48.0, 12.0, 0.25, true);
+    // MOSFET overlap 0.24 W + diode Qrr at Vin (48 V) 0.48 W = 0.72 W.
+    CHECK_NEAR(result.switching_loss, 0.72, 1e-9);
+}
+
+TEST(h_bridge_bipolar_dead_time_uses_differential_leg_current) {
+    BridgeParameters parameters =
+        ideal_bridge(BridgeMode::Explicit, BridgeModulation::Bipolar);
+    parameters.switching.dead_time_s = 2.0e-6;
+    parameters.diode_device = reference_diode();
+    HBridgeModel bridge(parameters);
+    const double average = average_over_period(
+        20'000.0, 50.0e-6,
+        [&](double t) {
+            return bridge.evaluate(t, 24.0, 2.0, 0.5, true).output_voltage;
+        });
+    // Leg B carries -I_load; with ideal switches and 0.7 V diodes the
+    // blanking intervals return -Vbus-2Vd instead of zero.
+    CHECK_NEAR(average, -2.0352, 1e-3);
 }

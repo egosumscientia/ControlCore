@@ -343,3 +343,27 @@ def test_tuning_reports_discrete_stability(client):
     preview = client.post("/api/v1/engineering/tuning/preview", json={"study": study(), "plant_model": plant(), "experiment": slower, "algorithm": algorithm()}, headers=headers(technician))
     assert preview.status_code == 200, preview.text
     assert preview.json()["document"]["results"]["margins"]["stable"] is True
+
+
+def test_discrete_controller_matches_simulator_and_delay_is_simulated():
+    from decimal import Decimal
+    from tuning_engine import margins, _simulate
+
+    # Correct current-error integrator: C(z)=kp+ki dt z/(z-1).
+    stability = margins(Decimal("0.1"), Decimal("2.561137"), Decimal(0),
+                        Decimal(1), Decimal("0.5"), dt=Decimal("0.25"))
+    assert abs(stability["spectral_radius"] - 0.753116) < 1e-5
+    assert abs(stability["phase_margin_deg"] - 49.06185) < 1e-3
+
+    base = _simulate(
+        Decimal(1), Decimal("7.629395"), Decimal(0), Decimal(1), Decimal("0.5"),
+        dt=Decimal("0.01"), duration=Decimal(5), setpoint=Decimal(1),
+        actuator_max=Decimal(100), tracking_time_s=Decimal("0.01"),
+    )
+    delayed = _simulate(
+        Decimal(1), Decimal("7.629395"), Decimal(0), Decimal(1), Decimal("0.5"),
+        dt=Decimal("0.01"), duration=Decimal(5), setpoint=Decimal(1),
+        actuator_max=Decimal(100), tracking_time_s=Decimal("0.01"), delay_samples=8,
+    )
+    assert delayed["overshoot_pct"] > base["overshoot_pct"] + 10
+    assert delayed["settling_s"] > base["settling_s"]

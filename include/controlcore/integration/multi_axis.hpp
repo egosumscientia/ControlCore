@@ -213,6 +213,10 @@ private:
     void check_following_errors() {
         for (std::size_t k = 0; k < axes_.size(); ++k) {
             const FamilyBenchSnapshot state = axes_[k].bench->snapshot();
+            // Position references are only meaningful in position mode. In
+            // speed mode the reference stays at its old value and comparing
+            // it with the integrating position trips every axis spuriously.
+            if (state.mode != control::ControlMode::Position) continue;
             if (std::abs(state.position_rad -
                          state.position_reference_rad) >
                 axes_[k].following_error_limit_rad) {

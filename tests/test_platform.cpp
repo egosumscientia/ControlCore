@@ -198,3 +198,16 @@ int main() {
               << " checks, " << g_failures << " failures\n";
     return g_failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }
+
+TEST(virtual_controller_retains_partial_scan_remainder) {
+    auto bench = controlcore_test::dc_bench_config();
+    integration::FamilyBench axis(bench);
+    VirtualController controller(
+        platform_config(PlatformKind::PlcS7_1200G2, "plc-rem", 10'000'000, 1'000'000'000),
+        &axis);
+    start_over_modbus(controller, 600.0);
+    controller.advance_ms(15);
+    CHECK(controller.scan_count() == 1);
+    controller.advance_ms(5);
+    CHECK(controller.scan_count() == 2);
+}

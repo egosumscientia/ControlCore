@@ -59,8 +59,10 @@ struct ElectricalLoadParameters {
         if (mode == ElectricalLoadMode::ConstantCurrent) {
             value = std::min(value, maximum_voltage / current_setpoint);
         } else if (mode == ElectricalLoadMode::ConstantPower) {
+            // Equivalent resistance V^2/P is smallest at the lowest
+            // admitted voltage, not at the maximum.
             value = std::min(value,
-                             maximum_voltage * maximum_voltage /
+                             minimum_voltage * minimum_voltage /
                                  power_setpoint);
         }
         return std::max(value, short_resistance);

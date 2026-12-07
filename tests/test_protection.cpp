@@ -3,6 +3,7 @@
 #include "controlcore/integration/virtual_hal.hpp"
 #include "controlcore/motors/dc/dc_motor.hpp"
 #include "controlcore/protection/limits.hpp"
+#include "controlcore/protection/family_guard.hpp"
 #include "controlcore/protection/supervisor.hpp"
 #include "controlcore/scenarios/fault_library.hpp"
 #include "controlcore/scenarios/library.hpp"
@@ -19,6 +20,7 @@
 
 namespace core = controlcore::core;
 namespace protection = controlcore::protection;
+namespace control = controlcore::control;
 namespace integration = controlcore::integration;
 namespace motion = controlcore::motion;
 namespace motors = controlcore::motors;
@@ -1468,4 +1470,20 @@ int main() {
     std::cout << registry().size() << " cases, " << g_checks
               << " checks, " << g_failures << " failures\n";
     return g_failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+
+TEST(family_guard_detects_phase_imbalance_with_mean_relative_threshold) {
+    protection::FamilyGuardConfig config;
+    config.instantaneous_balance = true;
+    config.confirmation_ns = 1'000'000;
+    protection::FamilyGuard guard(config);
+    control::FamilyFeedback feedback;
+    feedback.phase_count = 3;
+    feedback.phase_current_a = {1.0, 0.11, 0.11};
+    guard.update(0, feedback, true, false, true);
+    CHECK(guard.output().phase_imbalance);
+    CHECK(!guard.output().phase_loss);
+    const auto trip = guard.update(1'000'000, feedback, true, false, true);
+    CHECK(trip.trip);
+    CHECK(trip.fault == protection::FamilyFault::PhaseImbalance);
 }

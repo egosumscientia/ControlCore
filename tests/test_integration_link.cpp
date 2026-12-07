@@ -329,3 +329,13 @@ int main() {
               << " checks, " << g_failures << " failures\n";
     return g_failures == 0 ? 0 : 1;
 }
+
+TEST(multiaxis_speed_mode_does_not_trip_on_position_reference) {
+    api::MultiAxisRuntime group("dc", "pmdc", 2, {1.0, 1.0}, 0.25, {});
+    group.enable_and_start(100.0);
+    group.advance_ms(500);
+    const auto state = group.snapshot();
+    CHECK(state.at(0).at("faulted") == "false");
+    CHECK(state.at(1).at("faulted") == "false");
+    CHECK(std::abs(std::stod(state.at(1).at("position_rad"))) > 0.20);
+}

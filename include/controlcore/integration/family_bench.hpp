@@ -714,11 +714,15 @@ private:
         const control::FamilyFeedback feedback = read_feedback();
         last_feedback_ = feedback;
 
-        double dt_s = 0.001;
-        if (last_control_ns_ != 0 && now_ns > last_control_ns_) {
+        // The first callback has no previous sample; use the declared control
+        // period instead of a hard-coded 1 ms, which is wrong for 50 us
+        // stepper/SRM benches. Afterwards use the actual elapsed time.
+        double dt_s = static_cast<double>(config_.control_period_ns) * 1.0e-9;
+        if (control_initialized_ && now_ns > last_control_ns_) {
             dt_s = static_cast<double>(now_ns - last_control_ns_) * 1.0e-9;
         }
         last_control_ns_ = now_ns;
+        control_initialized_ = true;
 
         protection::SupervisionInputs inputs;
         inputs.now_ns = now_ns;
@@ -1028,6 +1032,7 @@ private:
 
     std::uint32_t command_sequence_ = 0;
     sim::TimeNs last_control_ns_ = 0;
+    bool control_initialized_ = false;
     double last_speed_rpm_ = 0.0;
     bool speed_history_valid_ = false;
     bool stage_enabled_ = false;

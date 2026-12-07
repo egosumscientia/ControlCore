@@ -90,7 +90,7 @@ def _angle(value: Any) -> float:
     if not math.isfinite(number):
         raise ValueError("ángulo no finito")
     normalized = number % 360.0
-    rounded = round(normalized, 3)
+    rounded = round(normalized, 3) % 360.0
     return 0.0 if rounded == 0 else rounded
 
 

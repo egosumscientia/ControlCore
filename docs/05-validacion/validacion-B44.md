@@ -52,3 +52,5 @@
 
 **Pruebas:** 1 prueba nueva (6 acumuladas) — comparación, aprobación, denegación a técnico, aplicación y reversión en la frontera B17 (runtime sustituido por doble de prueba; la integración PostgreSQL/B17 real se valida en B46.4).
 **Límites:** la aplicación real requiere PostgreSQL y runtime disponibles; sin actividades físicas; la propuesta no garantiza estabilidad física. B44 completado técnicamente y pendiente de aceptación formal.
+
+**Actualización IV-D (2026-12-07):** F18 corrigió el polinomio característico y la respuesta frecuencial para que usen el mismo controlador de error actual que `_simulate` y `motion/pi.hpp` (`C(z)=kp+ki·dt·z/(z−1)+kd(z−1)/(dt·z)`), y añadió el retardo de realimentación al transitorio simulado. Caso K=1, τ=0,5 s, dt=0,25 s, kp=0,1, ki=2,561137: radio espectral 0,905 → 0,753 y PM 22,95° → 49,06°. Evidencia en `docs/05-validacion/matriz-cientifica-fundamento-iv.md#intervencion-iv-d`.

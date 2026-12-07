@@ -917,14 +917,22 @@ inline SfcScanResult SfcRuntime::scan(TimeNs now_ns, bool protections_clear,
             break;
         }
         if (!truthy(condition)) continue;
+        std::vector<bool> target_was_active(transition.target_count, false);
+        for (std::size_t offset = 0; offset < transition.target_count; ++offset) {
+            target_was_active[offset] = active_[transition_steps_[transition.target_start + offset]];
+        }
         for (std::size_t offset = 0; offset < transition.source_count; ++offset) {
             active_[transition_steps_[transition.source_start + offset]] = false;
         }
         for (std::size_t offset = 0; offset < transition.target_count; ++offset) {
             const std::uint16_t target = transition_steps_[transition.target_start + offset];
             active_[target] = true;
-            entered_[target] = now_ns;
-            pulsed_[target] = true;
+            // A self-loop or converging transition to an already-active step
+            // is idempotent: it must not restart the step timer.
+            if (!target_was_active[offset]) {
+                entered_[target] = now_ns;
+                pulsed_[target] = true;
+            }
         }
         result.fired_transition[fired] = static_cast<std::uint16_t>(index);
         ++fired;

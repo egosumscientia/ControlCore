@@ -466,8 +466,10 @@ TEST(braking_policy_respects_absorber_and_power_flow) {
     EnvelopeParameters envelope;
     BrakingPolicy policy(envelope);
     BrakingOptions options;
+    // Positive duty at 1000 rpm still produces negative shaft power because
+    // the back-emf exceeds the applied voltage.
     BrakingDecision decision = policy.decide(1000.0, 0.2, options);
-    CHECK(decision.mode == BrakingMode::None);
+    CHECK(decision.mode == BrakingMode::Dynamic);
     options.regenerative_requested = true;
     decision = policy.decide(1000.0, -0.2, options);
     CHECK(decision.mode == BrakingMode::Freewheel);

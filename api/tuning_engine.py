@@ -168,7 +168,11 @@ def identify(samples: list[dict[str, Any]], *, sample_period_s: str, seed: int |
 def _simulate(kp: Decimal, ki: Decimal, kd: Decimal, gain: Decimal, tau: Decimal, *,
               dt: Decimal, duration: Decimal, setpoint: Decimal, actuator_max: Decimal,
               tracking_time_s: Decimal, settling_hold_samples: int = 5,
-              disturbance: Decimal = Decimal(0), disturbance_start: Decimal | None = None) -> dict[str, Any]:
+              disturbance: Decimal = Decimal(0), disturbance_start: Decimal | None = None,
+              delay_samples: int = 0) -> dict[str, Any]:
+    if delay_samples < 0:
+        _error("TUNING_VALUE_INVALID", "Retardo inválido", "/experiment/delay_samples")
+    delay = int(delay_samples)
     steps = max(1, int(duration / dt))
     # Exact zero-order-hold discretisation of dx/dt = (K u - x - load)/tau.
     # a_d is inside (0,1) for every positive dt, so the sampled plant is
@@ -178,6 +182,7 @@ def _simulate(kp: Decimal, ki: Decimal, kd: Decimal, gain: Decimal, tau: Decimal
     y = Decimal(0)
     integral = Decimal(0)
     previous_error = Decimal(0)
+    command_history: list[Decimal] = [Decimal(0)] * delay
     trace: list[float] = []
     iae = Decimal(0)
     peak = Decimal(0)
@@ -205,9 +210,14 @@ def _simulate(kp: Decimal, ki: Decimal, kd: Decimal, gain: Decimal, tau: Decimal
             # the raw Euler factor it stays bounded for any sampling period.
             correction = Decimal(1) - Decimal(str(math.exp(-float(dt / tracking_time_s))))
             integral += (command - unsaturated) * correction
+        if delay:
+            delayed_command = command_history[0]
+            command_history = command_history[1:] + [command]
+        else:
+            delayed_command = command
         previous_error = error
         iae += abs(error) * dt
-        y = a_d * y + one_minus_a * (gain * command - load)
+        y = a_d * y + one_minus_a * (gain * delayed_command - load)
         trace.append(float(y))
         peak = max(peak, y)
         if rise_index is None and y >= setpoint * Decimal("0.9"):
@@ -299,8 +309,10 @@ def margins(kp: Decimal, ki: Decimal, kd: Decimal, gain: Decimal, tau: Decimal, 
     coefficients[0] += 1.0                      # z^(d+2)
     coefficients[1] += -(1.0 + a)               # z^(d+1)
     coefficients[2] += a                        # z^d
-    coefficients[degree - 1] += b * kp_f        # z
-    coefficients[degree] += -b * kp_f + b * ki_f * dt_f
+    # Integrator uses the current error, so its numerator carries z:
+    # C(z)=kp+kd(z-1)/(dt z)+ki dt z/(z-1).
+    coefficients[degree - 1] += b * (kp_f + ki_f * dt_f)  # z
+    coefficients[degree] += -b * kp_f
     if kd_f:
         coefficients[degree - 2] += b * kd_f / dt_f
         coefficients[degree - 1] -= 2.0 * b * kd_f / dt_f
@@ -315,9 +327,9 @@ def margins(kp: Decimal, ki: Decimal, kd: Decimal, gain: Decimal, tau: Decimal, 
     for index in range(count):
         omega = low * (high / low) ** (index / (count - 1))
         z = complex(math.cos(omega * dt_f), math.sin(omega * dt_f))
-        controller = kp_f + ki_f * dt_f / (z - 1.0)
+        controller = kp_f + ki_f * dt_f * z / (z - 1.0)
         if kd_f:
-            controller += kd_f * (z - 1.0) / dt_f
+            controller += kd_f * (z - 1.0) / (dt_f * z)
         plant = b * z ** (-delay) / (z - a)
         loop = controller * plant
         points.append((omega, abs(loop), math.degrees(math.atan2(loop.imag, loop.real))))
@@ -414,7 +426,7 @@ def tune(plant_model: dict[str, Any], experiment: dict[str, Any], algorithm: dic
     def cost(kp: Decimal, ki: Decimal) -> tuple[float, dict[str, Any]]:
         result = _simulate(kp, ki, kd, gain, tau, dt=dt, duration=duration, setpoint=setpoint,
                            actuator_max=actuator_max, tracking_time_s=tracking_time,
-                           settling_hold_samples=hold_samples)
+                           settling_hold_samples=hold_samples, delay_samples=delay_samples)
         penalty = 0.0
         if result["overshoot_pct"] > float(overshoot_max):
             penalty += (result["overshoot_pct"] - float(overshoot_max)) * 100
@@ -453,7 +465,7 @@ def tune(plant_model: dict[str, Any], experiment: dict[str, Any], algorithm: dic
         _error("TUNING_UNSTABLE", "Restricción de asentamiento violada", "/algorithm/constraints/settling_max_s")
     disturbance = _simulate(best_kp, best_ki, kd, gain, tau, dt=dt, duration=duration, setpoint=setpoint,
                             actuator_max=actuator_max, tracking_time_s=tracking_time,
-                            settling_hold_samples=hold_samples,
+                            settling_hold_samples=hold_samples, delay_samples=delay_samples,
                             disturbance=setpoint * Decimal("0.2"),
                             disturbance_start=duration / 2)
     return {

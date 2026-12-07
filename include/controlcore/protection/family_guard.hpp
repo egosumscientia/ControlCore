@@ -127,9 +127,12 @@ public:
             }
             output_.phase_loss =
                 minimum < config_.phase_loss_fraction * maximum;
+            // Deviation relative to the phase mean. A threshold relative to
+            // the maximum is algebraically unreachable for valid phase counts
+            // once phase_loss (<10 % of maximum) has been excluded.
             output_.phase_imbalance =
-                !output_.phase_loss &&
-                deviation > config_.imbalance_fraction * maximum;
+                !output_.phase_loss && mean > 0.0 &&
+                deviation > config_.imbalance_fraction * mean;
         }
         output_.overspeed =
             feedback.speed_valid &&
@@ -152,10 +155,10 @@ public:
         else if (output_.step_loss) candidate = FamilyFault::StepLoss;
 
         if (candidate == FamilyFault::None) {
-            pending_since_ns_ = 0;
+            pending_since_ns_ = -1;
             return output_;
         }
-        if (pending_fault_ != candidate || pending_since_ns_ == 0) {
+        if (pending_fault_ != candidate || pending_since_ns_ < 0) {
             pending_fault_ = candidate;
             pending_since_ns_ = now_ns;
         }
@@ -180,7 +183,7 @@ public:
         latched_ = false;
         latched_fault_ = FamilyFault::None;
         pending_fault_ = FamilyFault::None;
-        pending_since_ns_ = 0;
+        pending_since_ns_ = -1;
         return true;
     }
 
@@ -199,7 +202,7 @@ private:
     bool latched_ = false;
     FamilyFault latched_fault_ = FamilyFault::None;
     FamilyFault pending_fault_ = FamilyFault::None;
-    TimeNs pending_since_ns_ = 0;
+    TimeNs pending_since_ns_ = -1;
 };
 
 }  // namespace controlcore::protection

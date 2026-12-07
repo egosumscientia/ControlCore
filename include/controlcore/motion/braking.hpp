@@ -34,9 +34,15 @@ public:
                                          double signed_duty,
                                          BrakingOptions options) const {
         BrakingDecision decision;
-        const bool braking =
-            (speed_rpm > 0.0 && signed_duty < 0.0) ||
-            (speed_rpm < 0.0 && signed_duty > 0.0);
+        const double omega = speed_rpm / kRadToRpm;
+        const double current =
+            (signed_duty * envelope_.parameters().bus_voltage -
+             envelope_.parameters().back_emf_constant * omega) /
+            envelope_.parameters().armature_resistance;
+        // Braking means negative shaft power P=Kt*i*omega, not merely a duty
+        // sign opposite to speed. Near the back-emf the current can still be
+        // braking for a positive duty.
+        const bool braking = omega != 0.0 && current * omega < 0.0;
         if (!braking) return decision;
 
         if (options.regenerative_requested) {
@@ -49,11 +55,6 @@ public:
             return decision;
         }
         if (options.dynamic_available) {
-            const double omega = speed_rpm / kRadToRpm;
-            const double current =
-                (signed_duty * envelope_.parameters().bus_voltage -
-                 envelope_.parameters().back_emf_constant * omega) /
-                envelope_.parameters().armature_resistance;
             decision.mode = BrakingMode::Dynamic;
             decision.requires_current_limit =
                 std::abs(current) > envelope_.parameters().current_limit;
