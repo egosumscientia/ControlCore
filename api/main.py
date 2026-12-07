@@ -164,6 +164,25 @@ class ReportExportRequest(ReportPreviewRequest):
     format: Literal["csv", "pdf"] = "csv"
 
 
+class PortfolioInstallItem(BaseModel):
+    code: str
+    document: dict[str, Any]
+    catalog: dict[str, Any]
+
+
+class PortfolioInstallRequest(BaseModel):
+    projects: list[PortfolioInstallItem]
+
+
+class PortfolioSimulateRequest(BaseModel):
+    seed: int | None = Field(default=None, ge=0)
+
+
+class PortfolioCloneRequest(BaseModel):
+    code: str
+    name: str
+
+
 class SpatialReportRequest(BaseModel):
     options: dict[str, Any] = Field(default_factory=dict)
 
@@ -969,6 +988,72 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
                 "X-Export-Id": manifest["export_id"],
             },
         )
+
+    # ---- B47 consolidation: portfolio permanente ------------------------
+    @app.get("/api/v1/portfolio")
+    def portfolio_list(
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> list[dict[str, Any]]:
+        return current_service(request).portfolio_list()
+
+    @app.get("/api/v1/portfolio/{code}")
+    def portfolio_get(
+        code: str,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        entry = current_service(request).portfolio.get(code)
+        if entry is None:
+            raise HTTPException(status_code=404, detail={"code": "PORTFOLIO_NOT_FOUND", "message": code})
+        return entry
+
+    @app.post("/api/v1/portfolio/install")
+    def portfolio_install(
+        payload: PortfolioInstallRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("technician")),
+    ) -> dict[str, Any]:
+        return current_service(request).portfolio_install(
+            [item.model_dump() for item in payload.projects], session["username"], session["role"],
+        )
+
+    @app.post("/api/v1/portfolio/{code}/simulate")
+    def portfolio_simulate(
+        code: str,
+        payload: PortfolioSimulateRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).portfolio_simulate(code, session["username"], session["role"], payload.seed)
+
+    @app.get("/api/v1/portfolio/{code}/simulation/latest")
+    def portfolio_latest(
+        code: str,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        run = current_service(request).portfolio_latest_run(code)
+        if run is None:
+            raise HTTPException(status_code=404, detail={"code": "PORTFOLIO_SIMULATION_MISSING", "message": code})
+        return run
+
+    @app.post("/api/v1/portfolio/{code}/restore")
+    def portfolio_restore(
+        code: str,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("technician")),
+    ) -> dict[str, Any]:
+        return current_service(request).portfolio_restore(code, session["username"], session["role"])
+
+    @app.post("/api/v1/portfolio/{code}/clone")
+    def portfolio_clone(
+        code: str,
+        payload: PortfolioCloneRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("technician")),
+    ) -> dict[str, Any]:
+        return current_service(request).portfolio_clone(code, payload.code, payload.name, session["username"], session["role"])
 
     # ---- Fase IX: ingeniería de proyectos (B41) -------------------------
     # ---- B42: dimensionamiento ------------------------------------------

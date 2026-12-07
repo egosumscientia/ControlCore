@@ -15,6 +15,7 @@ from engineering_service import EngineeringService
 from history_acquisition import HistoryAcquisition
 from history_store import InMemoryHistoryStore, PostgresHistoryStore
 from persistence import PostgresStore
+from portfolio_service import PortfolioService
 from report_contract import catalog as report_catalog_contract
 from report_contract import templates as report_templates_contract
 from report_engine import build_report, build_spatial_report
@@ -222,6 +223,7 @@ class RuntimeService:
                 self.history_store = InMemoryHistoryStore()
         self.history = HistoryAcquisition(self, self.history_store)
         self.engineering = EngineeringService(self)
+        self.portfolio = PortfolioService(self.engineering, self.spatial_store, self)
         self.history_autostart = os.environ.get("CONTROLCORE_HISTORY_AUTOSTART", "1") != "0"
         self.last_sync_error = ""
         self._synced_events = 0
@@ -357,6 +359,25 @@ class RuntimeService:
 
     def spatial_validate(self, document: dict[str, Any], catalog: dict[str, Any]) -> list[dict[str, Any]]:
         return validate_document(document, catalog)
+
+    # ---- B47 consolidation: permanent portfolio ---------------------------
+    def portfolio_list(self) -> list[dict[str, Any]]:
+        return self.portfolio.list()
+
+    def portfolio_install(self, projects: list[dict[str, Any]], actor: str, role: str) -> dict[str, Any]:
+        return self.portfolio.install(projects, actor=actor, role=role)
+
+    def portfolio_simulate(self, code: str, actor: str, role: str, seed: int | None = None) -> dict[str, Any]:
+        return self.portfolio.simulate(code, actor=actor, role=role, seed=seed)
+
+    def portfolio_latest_run(self, code: str) -> dict[str, Any] | None:
+        return self.portfolio.latest_run(code)
+
+    def portfolio_restore(self, code: str, actor: str, role: str) -> dict[str, Any]:
+        return self.portfolio.restore(code, actor=actor, role=role)
+
+    def portfolio_clone(self, code: str, new_code: str, name: str, actor: str, role: str) -> dict[str, Any]:
+        return self.portfolio.clone(code, new_code=new_code, name=name, actor=actor, role=role)
 
     def spatial_report(self, spatial_id: str, options: dict[str, Any] | None = None, actor: str = "api") -> dict[str, Any] | None:
         record = self._spatial_store().get(spatial_id)

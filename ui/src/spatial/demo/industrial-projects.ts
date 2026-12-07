@@ -47,6 +47,11 @@ const ROLES: Record<string, string> = {
 
 const catalog: SymbolCatalog = INDUSTRIAL_CATALOG;
 
+const PORTFOLIO_CODE: Record<string, string> = {
+  pumping: "CC-P01", conveyor: "CC-P02", ventilation: "CC-P03", lifting: "CC-P04",
+  "compressed-air": "CC-P05", winder: "CC-P06", positioning: "CC-P07", multiaxis: "CC-P08",
+};
+
 function frames(id: string) {
   return [
     { frame_id: `site:${id}`, kind: "site" as const, parent_id: null, name: "Instalación virtual", origin_mm: { x: 0, y: 0 }, rotation_deg: 0 },
@@ -152,13 +157,13 @@ function build(
       ...visual,
       binding_id: visual.id || `vb-${visual.spatial_id}-${visual.part_id || "all"}-${visual.property}-${index + 1}`,
     })),
-    alarms: [],
-    controls: [],
+    alarms: components.length ? [{ binding_id: `alarm-${id}`, spatial_id: components[0].id, source: `prj-${PORTFOLIO_CODE[id] || id}` }] : [],
+    controls: components.length ? [{ spatial_id: components[0].id, surface: "family", commands: ["start", "stop"] }] : [],
   };
   const draft: SpatialDocument = {
     contract: "controlcore.spatial/1",
     schema_version: 1,
-    spatial_id: `industrial:${id}`,
+    spatial_id: `spatial:${PORTFOLIO_CODE[id] || id}`,
     revision: 1,
     title,
     units: { length: "mm", angle: "deg" },
@@ -172,7 +177,15 @@ function build(
     bindings,
     relations,
     metadata: {
-      project_id: id,
+      project_id: `prj-${PORTFOLIO_CODE[id] || id}`,
+      portfolio_code: PORTFOLIO_CODE[id] || id,
+      sequence_id: `seq-${PORTFOLIO_CODE[id] || id}`,
+      scenario_id: `scn-${PORTFOLIO_CODE[id] || id}-nominal`,
+      references: {
+        project_id: `prj-${PORTFOLIO_CODE[id] || id}`,
+        sequence_id: `seq-${PORTFOLIO_CODE[id] || id}`,
+        scenario_id: `scn-${PORTFOLIO_CODE[id] || id}-nominal`,
+      },
       demo: true,
       virtual: true,
       category: "B47.6",
@@ -197,13 +210,13 @@ export function createPumpingProject(): SpatialDocument {
       { from: "pump-1", fromPort: "discharge", to: "tank-1", toPort: "suction" },
     ],
     [
-      { spatial_id: "motor-1", quantity: "shaft_angle_deg", unit: "deg" },
-      { spatial_id: "pump-1", quantity: "shaft_angle_deg", unit: "deg" },
+      { spatial_id: "motor-1", quantity: "shaft_speed_rpm", unit: "rpm" },
+      { spatial_id: "pump-1", quantity: "shaft_speed_rpm", unit: "rpm" },
       { spatial_id: "pump-1", quantity: "flow_l_min", unit: "L/min" },
     ],
     [
-      { spatial_id: "motor-1", property: "rotation", quantity: "shaft_angle_deg", unit: "deg", integration: "direct", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
-      { spatial_id: "pump-1", property: "rotation", part_id: "impeller", quantity: "shaft_angle_deg", unit: "deg", integration: "direct", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
+      { spatial_id: "motor-1", property: "rotation", quantity: "shaft_speed_rpm", unit: "rpm", integration: "integrate", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
+      { spatial_id: "pump-1", property: "rotation", part_id: "impeller", quantity: "shaft_speed_rpm", unit: "rpm", integration: "integrate", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
       { spatial_id: "pump-1", property: "flow", quantity: "flow_l_min", unit: "L/min", integration: "direct", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
     ],
     [{ relation_id: "rel-motor-pump", kind: "coupling", from: { placement_id: "motor-1" }, to: { placement_id: "pump-1" }, ratio: 1, unit: "ratio", sign: 1, source: "explicit_model", model_ref: "B43:shaft-coupling" }],
@@ -223,16 +236,16 @@ export function createConveyorProject(): SpatialDocument {
       { from: "conveyor-1", fromPort: "outfeed", to: "roller-1", toPort: "infeed" },
     ],
     [
-      { spatial_id: "gearmotor-1", quantity: "shaft_angle_deg", unit: "deg" },
-      { spatial_id: "conveyor-1", quantity: "position_mm", unit: "mm" },
-      { spatial_id: "product-1", quantity: "position_mm", unit: "mm" },
-      { spatial_id: "roller-1", quantity: "shaft_angle_deg", unit: "deg" },
+      { spatial_id: "gearmotor-1", quantity: "shaft_speed_rpm", unit: "rpm" },
+      { spatial_id: "conveyor-1", quantity: "velocity_mm_s", unit: "mm/s" },
+      { spatial_id: "product-1", quantity: "velocity_mm_s", unit: "mm/s" },
+      { spatial_id: "roller-1", quantity: "shaft_speed_rpm", unit: "rpm" },
     ],
     [
-      { spatial_id: "gearmotor-1", property: "rotation", part_id: "output", quantity: "shaft_angle_deg", unit: "deg", integration: "direct", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
-      { spatial_id: "conveyor-1", property: "translation_x", part_id: "belt", quantity: "position_mm", unit: "mm", integration: "direct", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
-      { spatial_id: "product-1", property: "translation_x", part_id: "product", quantity: "position_mm", unit: "mm", integration: "direct", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
-      { spatial_id: "roller-1", property: "rotation", part_id: "roller", quantity: "shaft_angle_deg", unit: "deg", integration: "direct", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
+      { spatial_id: "gearmotor-1", property: "rotation", part_id: "output", quantity: "shaft_speed_rpm", unit: "rpm", integration: "integrate", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
+      { spatial_id: "conveyor-1", property: "translation_x", part_id: "belt", quantity: "velocity_mm_s", unit: "mm/s", integration: "integrate", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
+      { spatial_id: "product-1", property: "translation_x", part_id: "product", quantity: "velocity_mm_s", unit: "mm/s", integration: "integrate", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
+      { spatial_id: "roller-1", property: "rotation", part_id: "roller", quantity: "shaft_speed_rpm", unit: "rpm", integration: "integrate", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
     ],
     [{ relation_id: "rel-gear-conveyor", kind: "belt", from: { placement_id: "gearmotor-1" }, to: { placement_id: "conveyor-1" }, ratio: 1, unit: "ratio", sign: 1, source: "explicit_model", model_ref: "B43:belt-drive" }],
   );
@@ -250,14 +263,14 @@ export function createVentilationProject(): SpatialDocument {
       { from: "duct-1", fromPort: "air_out", to: "damper-1", toPort: "air_in" },
     ],
     [
-      { spatial_id: "fan-1", quantity: "shaft_angle_deg", unit: "deg" },
+      { spatial_id: "fan-1", quantity: "shaft_speed_rpm", unit: "rpm" },
       { spatial_id: "duct-1", quantity: "flow_l_min", unit: "L/min" },
-      { spatial_id: "damper-1", quantity: "shaft_angle_deg", unit: "deg" },
+      { spatial_id: "damper-1", quantity: "operating_state", unit: "1" },
     ],
     [
-      { spatial_id: "fan-1", property: "rotation", part_id: "fan", quantity: "shaft_angle_deg", unit: "deg", integration: "direct", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
+      { spatial_id: "fan-1", property: "rotation", part_id: "fan", quantity: "shaft_speed_rpm", unit: "rpm", integration: "integrate", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
       { spatial_id: "duct-1", property: "flow", part_id: "flow", quantity: "flow_l_min", unit: "L/min", integration: "direct", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
-      { spatial_id: "damper-1", property: "rotation", part_id: "blade", quantity: "shaft_angle_deg", unit: "deg", integration: "direct", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
+      { spatial_id: "damper-1", property: "state", quantity: "operating_state", unit: "1", integration: "direct", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
     ],
     [{ relation_id: "rel-fan-duct", kind: "belt", from: { placement_id: "fan-1" }, to: { placement_id: "duct-1" }, ratio: 1, unit: "ratio", sign: 1, source: "explicit_model", model_ref: "B43:air-flow" }],
   );
@@ -276,12 +289,14 @@ export function createLiftingProject(): SpatialDocument {
       { from: "cable-1", fromPort: "load", to: "load-1", toPort: "load" },
     ],
     [
-      { spatial_id: "hoist-1", quantity: "shaft_angle_deg", unit: "deg" },
-      { spatial_id: "pulley-1", quantity: "shaft_angle_deg", unit: "deg" },
+      { spatial_id: "hoist-1", quantity: "shaft_speed_rpm", unit: "rpm" },
+      { spatial_id: "pulley-1", quantity: "shaft_speed_rpm", unit: "rpm" },
+      { spatial_id: "load-1", quantity: "velocity_mm_s", unit: "mm/s" },
     ],
     [
-      { spatial_id: "hoist-1", property: "rotation", part_id: "drum", quantity: "shaft_angle_deg", unit: "deg", integration: "direct", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
-      { spatial_id: "pulley-1", property: "rotation", part_id: "pulley", quantity: "shaft_angle_deg", unit: "deg", integration: "direct", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
+      { spatial_id: "hoist-1", property: "rotation", part_id: "drum", quantity: "shaft_speed_rpm", unit: "rpm", integration: "integrate", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
+      { spatial_id: "pulley-1", property: "rotation", part_id: "pulley", quantity: "shaft_speed_rpm", unit: "rpm", integration: "integrate", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
+      { spatial_id: "load-1", property: "translation_y", part_id: "load", quantity: "velocity_mm_s", unit: "mm/s", integration: "integrate", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
     ],
     [{ relation_id: "rel-hoist-load", kind: "hoist", from: { placement_id: "hoist-1" }, to: { placement_id: "load-1" }, ratio: 1256.637, unit: "mm/rev", sign: -1, source: "explicit_model", model_ref: "B43:hoist-drum" }],
   );
@@ -299,14 +314,14 @@ export function createCompressedAirProject(): SpatialDocument {
       { from: "air-tank-1", fromPort: "air_out", to: "air-valve-1", toPort: "air_in" },
     ],
     [
-      { spatial_id: "compressor-1", quantity: "shaft_angle_deg", unit: "deg" },
+      { spatial_id: "compressor-1", quantity: "shaft_speed_rpm", unit: "rpm" },
       { spatial_id: "air-tank-1", quantity: "pressure_bar", unit: "bar" },
-      { spatial_id: "air-valve-1", quantity: "position_mm", unit: "mm" },
+      { spatial_id: "air-valve-1", quantity: "operating_state", unit: "1" },
     ],
     [
-      { spatial_id: "compressor-1", property: "rotation", part_id: "rotor", quantity: "shaft_angle_deg", unit: "deg", integration: "direct", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
-      { spatial_id: "air-tank-1", property: "scale_y", part_id: "level", quantity: "pressure_bar", unit: "bar", integration: "direct", sign: 1, scale: 0.05, offset: 0, stale_after_ms: 1000 },
-      { spatial_id: "air-valve-1", property: "translation_x", part_id: "spool", quantity: "position_mm", unit: "mm", integration: "direct", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
+      { spatial_id: "compressor-1", property: "rotation", part_id: "rotor", quantity: "shaft_speed_rpm", unit: "rpm", integration: "integrate", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
+      { spatial_id: "air-tank-1", property: "scale_y", part_id: "level", quantity: "pressure_bar", unit: "bar", integration: "direct", sign: 1, scale: 0.2, offset: 0, stale_after_ms: 1000 },
+      { spatial_id: "air-valve-1", property: "state", quantity: "operating_state", unit: "1", integration: "direct", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
     ],
     [{ relation_id: "rel-compressor-tank", kind: "coupling", from: { placement_id: "compressor-1" }, to: { placement_id: "air-tank-1" }, ratio: 1, unit: "ratio", sign: 1, source: "explicit_model", model_ref: "B43:compressor" }],
   );
@@ -324,17 +339,14 @@ export function createWinderProject(): SpatialDocument {
       { from: "web-1", fromPort: "web", to: "unwinder-1", toPort: "web" },
     ],
     [
-      { spatial_id: "winder-1", quantity: "shaft_angle_deg", unit: "deg" },
-      { spatial_id: "winder-1", quantity: "diameter_mm", unit: "mm" },
-      { spatial_id: "unwinder-1", quantity: "shaft_angle_deg", unit: "deg" },
-      { spatial_id: "web-1", quantity: "position_mm", unit: "mm" },
+      { spatial_id: "winder-1", quantity: "shaft_speed_rpm", unit: "rpm" },
+      { spatial_id: "unwinder-1", quantity: "shaft_speed_rpm", unit: "rpm" },
+      { spatial_id: "web-1", quantity: "velocity_mm_s", unit: "mm/s" },
     ],
     [
-      { spatial_id: "winder-1", property: "rotation", part_id: "drum", quantity: "shaft_angle_deg", unit: "deg", integration: "direct", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
-      { spatial_id: "winder-1", property: "scale_x", part_id: "drum", quantity: "diameter_mm", unit: "mm", integration: "direct", sign: 1, scale: 0.005, offset: 0, stale_after_ms: 1000 },
-      { spatial_id: "winder-1", property: "scale_y", part_id: "drum", quantity: "diameter_mm", unit: "mm", integration: "direct", sign: 1, scale: 0.005, offset: 0, stale_after_ms: 1000 },
-      { spatial_id: "unwinder-1", property: "rotation", part_id: "drum", quantity: "shaft_angle_deg", unit: "deg", integration: "direct", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
-      { spatial_id: "web-1", property: "translation_x", part_id: "web", quantity: "position_mm", unit: "mm", integration: "direct", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
+      { spatial_id: "winder-1", property: "rotation", part_id: "drum", quantity: "shaft_speed_rpm", unit: "rpm", integration: "integrate", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
+      { spatial_id: "unwinder-1", property: "rotation", part_id: "drum", quantity: "shaft_speed_rpm", unit: "rpm", integration: "integrate", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
+      { spatial_id: "web-1", property: "translation_x", part_id: "web", quantity: "velocity_mm_s", unit: "mm/s", integration: "integrate", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
     ],
     [{ relation_id: "rel-winder-web", kind: "belt", from: { placement_id: "winder-1" }, to: { placement_id: "web-1" }, ratio: 1, unit: "ratio", sign: 1, source: "explicit_model", model_ref: "B43:web-line" }],
   );
@@ -352,14 +364,14 @@ export function createPositioningProject(): SpatialDocument {
       { from: "screw-1", fromPort: "output", to: "table-1", toPort: "input" },
     ],
     [
-      { spatial_id: "screw-1", quantity: "shaft_angle_deg", unit: "deg" },
-      { spatial_id: "table-1", quantity: "position_mm", unit: "mm" },
-      { spatial_id: "motor-p", quantity: "shaft_angle_deg", unit: "deg" },
+      { spatial_id: "screw-1", quantity: "shaft_speed_rpm", unit: "rpm" },
+      { spatial_id: "table-1", quantity: "velocity_mm_s", unit: "mm/s" },
+      { spatial_id: "motor-p", quantity: "shaft_speed_rpm", unit: "rpm" },
     ],
     [
-      { spatial_id: "screw-1", property: "rotation", part_id: "screw", quantity: "shaft_angle_deg", unit: "deg", integration: "direct", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
-      { spatial_id: "table-1", property: "translation_x", part_id: "table", quantity: "position_mm", unit: "mm", integration: "direct", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
-      { spatial_id: "motor-p", property: "rotation", quantity: "shaft_angle_deg", unit: "deg", integration: "direct", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
+      { spatial_id: "screw-1", property: "rotation", part_id: "screw", quantity: "shaft_speed_rpm", unit: "rpm", integration: "integrate", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
+      { spatial_id: "table-1", property: "translation_x", part_id: "table", quantity: "velocity_mm_s", unit: "mm/s", integration: "integrate", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
+      { spatial_id: "motor-p", property: "rotation", quantity: "shaft_speed_rpm", unit: "rpm", integration: "integrate", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
     ],
     [{ relation_id: "rel-screw-table", kind: "lead_screw", from: { placement_id: "screw-1" }, to: { placement_id: "table-1" }, ratio: 5, unit: "mm/rev", sign: 1, source: "explicit_model", model_ref: "B43:lead-screw-5mm" }],
   );
@@ -378,14 +390,15 @@ export function createMultiAxisProject(): SpatialDocument {
     ],
     [
       { spatial_id: "multi-1", quantity: "position_mm", unit: "mm" },
-      { spatial_id: "motor-x", quantity: "shaft_angle_deg", unit: "deg" },
-      { spatial_id: "motor-y", quantity: "shaft_angle_deg", unit: "deg" },
+      { spatial_id: "multi-1", quantity: "position_y_mm", unit: "mm" },
+      { spatial_id: "motor-x", quantity: "shaft_speed_rpm", unit: "rpm" },
+      { spatial_id: "motor-y", quantity: "shaft_speed_rpm", unit: "rpm" },
     ],
     [
       { spatial_id: "multi-1", property: "translation_x", part_id: "x_axis", quantity: "position_mm", unit: "mm", integration: "direct", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
       { spatial_id: "multi-1", property: "translation_y", part_id: "y_axis", quantity: "position_y_mm", unit: "mm", integration: "direct", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
-      { spatial_id: "motor-x", property: "rotation", quantity: "shaft_angle_deg", unit: "deg", integration: "direct", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
-      { spatial_id: "motor-y", property: "rotation", quantity: "shaft_angle_deg", unit: "deg", integration: "direct", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
+      { spatial_id: "motor-x", property: "rotation", quantity: "shaft_speed_rpm", unit: "rpm", integration: "integrate", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
+      { spatial_id: "motor-y", property: "rotation", quantity: "shaft_speed_rpm", unit: "rpm", integration: "integrate", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000 },
     ],
     [{ relation_id: "rel-x-multi", kind: "coupling", from: { placement_id: "motor-x" }, to: { placement_id: "multi-1" }, ratio: 1, unit: "ratio", sign: 1, source: "explicit_model", model_ref: "B43:multiaxis-x" }],
   );
@@ -400,32 +413,16 @@ const FAN_RPM = 900;
 const HOIST_RPM = 30;
 const HOIST_RADIUS_MM = 200;
 const COMPRESSOR_RPM = 980;
-const WINDER_LINE_MM_S = 2000;
-const WINDER_GROWTH_MM_S = 10;
-const WINDER_D0_MM = 200;
 const SCREW_RPM = 300;
 const SCREW_PITCH_MM = 5;
-
-function winderAngleDeg(tMs: number): number {
-  // Modelo simulado: integración numérica del diámetro creciente.
-  const t = tMs / 1000;
-  const steps = Math.max(1, Math.ceil(t / 0.01));
-  const dt = t / steps;
-  let angle = 0;
-  for (let index = 0; index < steps; index += 1) {
-    const diameter = WINDER_D0_MM + WINDER_GROWTH_MM_S * dt * (index + 0.5);
-    angle += (2 * WINDER_LINE_MM_S / diameter) * dt;
-  }
-  return (angle * 180) / Math.PI;
-}
 
 export const INDUSTRIAL_PROJECTS: IndustrialProject[] = [
   {
     id: "pumping", label: "Sistema de bombeo", create: createPumpingProject,
-    readings: (tMs) => [
-      reading("motor-1", "shaft_angle_deg", SHAFT_ANGLE(PUMP_RPM, tMs)),
-      reading("pump-1", "shaft_angle_deg", SHAFT_ANGLE(PUMP_RPM, tMs)),
-      reading("pump-1", "flow_l_min", 120),
+    readings: () => [
+      reading("motor-1", "shaft_speed_rpm", PUMP_RPM),
+      reading("pump-1", "shaft_speed_rpm", PUMP_RPM),
+      reading("pump-1", "flow_l_min", 12),
     ],
     reference: (tMs) => [
       { spatial_id: "motor-1", property: "rotation", value: SHAFT_ANGLE(PUMP_RPM, tMs) },
@@ -434,81 +431,73 @@ export const INDUSTRIAL_PROJECTS: IndustrialProject[] = [
   },
   {
     id: "conveyor", label: "Transportadora industrial", create: createConveyorProject,
-    readings: (tMs) => [
-      reading("gearmotor-1", "shaft_angle_deg", SHAFT_ANGLE(60, tMs)),
-      reading("conveyor-1", "position_mm", 500 * (tMs / 1000)),
-      reading("product-1", "position_mm", 500 * (tMs / 1000)),
-      reading("roller-1", "shaft_angle_deg", ((500 * (tMs / 1000)) / 100) * (180 / Math.PI)),
+    readings: () => [
+      reading("gearmotor-1", "shaft_speed_rpm", 60),
+      reading("conveyor-1", "velocity_mm_s", 500),
+      reading("product-1", "velocity_mm_s", 500),
+      reading("roller-1", "shaft_speed_rpm", 60),
     ],
     reference: (tMs) => [
       { spatial_id: "product-1", property: "translation_x", part_id: "product", value: 500 * (tMs / 1000) },
-      { spatial_id: "roller-1", property: "rotation", part_id: "roller", value: ((500 * (tMs / 1000)) / 100) * (180 / Math.PI) },
+      { spatial_id: "roller-1", property: "rotation", part_id: "roller", value: SHAFT_ANGLE(60, tMs) },
     ],
   },
   {
     id: "ventilation", label: "Sistema de ventilación", create: createVentilationProject,
-    readings: (tMs) => [
-      reading("fan-1", "shaft_angle_deg", SHAFT_ANGLE(FAN_RPM, tMs)),
-      reading("duct-1", "flow_l_min", 800),
-      reading("damper-1", "shaft_angle_deg", 45),
+    readings: () => [
+      reading("fan-1", "shaft_speed_rpm", FAN_RPM),
+      reading("duct-1", "flow_l_min", 3000),
+      reading("damper-1", "operating_state", 1),
     ],
     reference: (tMs) => [
       { spatial_id: "fan-1", property: "rotation", part_id: "fan", value: SHAFT_ANGLE(FAN_RPM, tMs) },
-      { spatial_id: "damper-1", property: "rotation", part_id: "blade", value: 45 },
     ],
   },
   {
     id: "lifting", label: "Sistema de elevación", create: createLiftingProject,
-    readings: (tMs) => [
-      reading("hoist-1", "shaft_angle_deg", SHAFT_ANGLE(HOIST_RPM, tMs)),
-      reading("pulley-1", "shaft_angle_deg", SHAFT_ANGLE(HOIST_RPM, tMs)),
+    readings: () => [
+      reading("hoist-1", "shaft_speed_rpm", HOIST_RPM),
+      reading("pulley-1", "shaft_speed_rpm", HOIST_RPM),
+      reading("load-1", "velocity_mm_s", -(2 * Math.PI * HOIST_RADIUS_MM * HOIST_RPM / 60)),
     ],
     reference: (tMs) => [
       { spatial_id: "hoist-1", property: "rotation", part_id: "drum", value: SHAFT_ANGLE(HOIST_RPM, tMs) },
-      { spatial_id: "load-1", property: "translation_y", value: -(2 * Math.PI * HOIST_RADIUS_MM * HOIST_RPM / 60) * (tMs / 1000) },
+      { spatial_id: "load-1", property: "translation_y", part_id: "load", value: -(2 * Math.PI * HOIST_RADIUS_MM * HOIST_RPM / 60) * (tMs / 1000) },
     ],
   },
   {
     id: "compressed-air", label: "Sistema de aire comprimido", create: createCompressedAirProject,
-    readings: (tMs) => [
-      reading("compressor-1", "shaft_angle_deg", SHAFT_ANGLE(COMPRESSOR_RPM, tMs)),
-      reading("air-tank-1", "pressure_bar", 8),
-      reading("air-valve-1", "position_mm", 20),
+    readings: () => [
+      reading("compressor-1", "shaft_speed_rpm", COMPRESSOR_RPM),
+      reading("air-tank-1", "pressure_bar", 2),
+      reading("air-valve-1", "operating_state", 1),
     ],
     reference: (tMs) => [
       { spatial_id: "compressor-1", property: "rotation", part_id: "rotor", value: SHAFT_ANGLE(COMPRESSOR_RPM, tMs) },
-      { spatial_id: "air-tank-1", property: "scale_y", part_id: "level", value: 8 * 0.05 },
+      { spatial_id: "air-tank-1", property: "scale_y", part_id: "level", value: 2 * 0.2 },
     ],
   },
   {
     id: "winder", label: "Bobinadora industrial", create: createWinderProject,
-    readings: (tMs) => [
-      reading("winder-1", "shaft_angle_deg", winderAngleDeg(tMs)),
-      reading("winder-1", "diameter_mm", WINDER_D0_MM + WINDER_GROWTH_MM_S * (tMs / 1000)),
-      reading("unwinder-1", "shaft_angle_deg", winderAngleDeg(tMs)),
-      reading("web-1", "position_mm", WINDER_LINE_MM_S * (tMs / 1000)),
+    readings: () => [
+      reading("winder-1", "shaft_speed_rpm", 60),
+      reading("unwinder-1", "shaft_speed_rpm", 60),
+      reading("web-1", "velocity_mm_s", 1000),
     ],
-    reference: (tMs) => {
-      const diameter = WINDER_D0_MM + WINDER_GROWTH_MM_S * (tMs / 1000);
-      const angleRad = (2 * WINDER_LINE_MM_S / WINDER_GROWTH_MM_S) * Math.log(diameter / WINDER_D0_MM);
-      return [
-        { spatial_id: "winder-1", property: "rotation", part_id: "drum", value: (angleRad * 180) / Math.PI },
-        { spatial_id: "winder-1", property: "scale_x", part_id: "drum", value: diameter * 0.005 },
-      ];
-    },
+    reference: (tMs) => [
+      { spatial_id: "winder-1", property: "rotation", part_id: "drum", value: SHAFT_ANGLE(60, tMs) },
+      { spatial_id: "web-1", property: "translation_x", part_id: "web", value: 1000 * (tMs / 1000) },
+    ],
   },
   {
     id: "positioning", label: "Mesa de posicionamiento", create: createPositioningProject,
-    readings: (tMs) => {
-      const angle = SHAFT_ANGLE(SCREW_RPM, tMs);
-      return [
-        reading("screw-1", "shaft_angle_deg", angle),
-        reading("table-1", "position_mm", (angle / 360) * SCREW_PITCH_MM),
-        reading("motor-p", "shaft_angle_deg", angle),
-      ];
-    },
+    readings: () => [
+      reading("screw-1", "shaft_speed_rpm", SCREW_RPM),
+      reading("table-1", "velocity_mm_s", (SCREW_RPM / 60) * SCREW_PITCH_MM),
+      reading("motor-p", "shaft_speed_rpm", SCREW_RPM),
+    ],
     reference: (tMs) => [
-      { spatial_id: "table-1", property: "translation_x", part_id: "table", value: (SHAFT_ANGLE(SCREW_RPM, tMs) / 360) * SCREW_PITCH_MM },
+      { spatial_id: "table-1", property: "translation_x", part_id: "table", value: (SCREW_RPM / 60) * SCREW_PITCH_MM * (tMs / 1000) },
       { spatial_id: "screw-1", property: "rotation", part_id: "screw", value: SHAFT_ANGLE(SCREW_RPM, tMs) },
     ],
   },
@@ -520,8 +509,8 @@ export const INDUSTRIAL_PROJECTS: IndustrialProject[] = [
       return [
         reading("multi-1", "position_mm", x),
         reading("multi-1", "position_y_mm", y),
-        reading("motor-x", "shaft_angle_deg", x * 3),
-        reading("motor-y", "shaft_angle_deg", y * 3),
+        reading("motor-x", "shaft_speed_rpm", 60),
+        reading("motor-y", "shaft_speed_rpm", 60),
       ];
     },
     reference: (tMs) => [

@@ -25,7 +25,7 @@ describe("B47.6 proyectos industriales demostrativos", () => {
     for (const project of INDUSTRIAL_PROJECTS) {
       const first = project.create();
       const second = project.create();
-      expect(first.spatial_id).toBe(`industrial:${project.id}`);
+      expect(first.spatial_id).toBe(`spatial:CC-P0${INDUSTRIAL_PROJECTS.indexOf(project) + 1}`);
       expect(first.integrity.digest).toBe(second.integrity.digest);
       ids.add(first.spatial_id);
       const errors = validateSpatialDocument(first, INDUSTRIAL_CATALOG).filter((entry) => entry.severity === "error");
@@ -44,10 +44,10 @@ describe("B47.6 proyectos industriales demostrativos", () => {
   it("valida movimientos contra referencias analíticas independientes", () => {
     for (const project of INDUSTRIAL_PROJECTS) {
       const document = project.create();
-      const engine = new AnimationEngine(document);
       for (const tMs of [1000, 5000, 10000]) {
+        const engine = new AnimationEngine(document);
         engine.setReadings(project.readings(tMs));
-        engine.seek(tMs);
+        engine.advance(tMs);
         const frames = engine.frame();
         for (const reference of project.reference(tMs)) {
           const frame = frames.find((entry) => entry.spatial_id === reference.spatial_id);
