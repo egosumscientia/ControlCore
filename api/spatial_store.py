@@ -7,7 +7,10 @@ C++ no enlaza PostgreSQL; esta capa es la única autoridad de persistencia.
 from __future__ import annotations
 
 import json
+from contextlib import nullcontext
 from typing import Any
+
+from memory_transaction import synchronized
 
 try:
     import psycopg
@@ -74,6 +77,7 @@ class InMemorySpatialStore:
     def initialize(self) -> bool:
         return True
 
+    @synchronized
     def list(self) -> list[dict[str, Any]]:
         return [
             {
@@ -86,6 +90,7 @@ class InMemorySpatialStore:
             for spatial_id, entry in sorted(self.documents.items())
         ]
 
+    @synchronized
     def get(self, spatial_id: str) -> dict[str, Any] | None:
         entry = self.documents.get(spatial_id)
         if not entry:
@@ -93,15 +98,18 @@ class InMemorySpatialStore:
         revision = next((item for item in self.revisions_by_id[spatial_id] if item["revision"] == entry["head"]["revision"]), None)
         return revision
 
+    @synchronized
     def revisions(self, spatial_id: str, limit: int = 50) -> list[dict[str, Any]]:
         return [
             {key: item[key] for key in ("revision", "digest", "actor", "operation", "created_at")}
             for item in sorted(self.revisions_by_id.get(spatial_id, []), key=lambda item: item["revision"], reverse=True)[:limit]
         ]
 
+    @synchronized
     def get_revision(self, spatial_id: str, revision: int) -> dict[str, Any] | None:
         return next((item for item in self.revisions_by_id.get(spatial_id, []) if item["revision"] == revision), None)
 
+    @synchronized
     def create(self, document: dict[str, Any], catalog: dict[str, Any], actor: str) -> dict[str, Any]:
         spatial_id = document["spatial_id"]
         if spatial_id in self.documents:
@@ -114,6 +122,7 @@ class InMemorySpatialStore:
         self.audit.append({"spatial_id": spatial_id, "revision": 1, "actor": actor, "operation": "create", "result": "accepted", "digest": record["digest"]})
         return record
 
+    @synchronized
     def save(self, document: dict[str, Any], catalog: dict[str, Any], expected_revision: int, actor: str) -> dict[str, Any]:
         spatial_id = document["spatial_id"]
         entry = self.documents.get(spatial_id)
@@ -131,6 +140,7 @@ class InMemorySpatialStore:
         self.audit.append({"spatial_id": spatial_id, "revision": revision, "actor": actor, "operation": "save", "result": "accepted", "digest": record["digest"]})
         return record
 
+    @synchronized
     def import_revision(self, document: dict[str, Any], catalog: dict[str, Any], actor: str, detail: dict[str, Any]) -> dict[str, Any]:
         spatial_id = document["spatial_id"]
         entry = self.documents.get(spatial_id)
@@ -141,6 +151,7 @@ class InMemorySpatialStore:
         self.audit[-1]["detail"] = detail
         return record
 
+    @synchronized
     def audit_entries(self, spatial_id: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
         entries = [entry for entry in self.audit if spatial_id is None or entry["spatial_id"] == spatial_id]
         return list(reversed(entries[-limit:]))
@@ -190,8 +201,10 @@ class PostgresSpatialStore:
                 cursor.execute("SELECT spatial_id, title, revision, digest, updated_at FROM spatial_document JOIN spatial_head USING (spatial_id) ORDER BY spatial_id")
                 return [{"spatial_id": row[0], "title": row[1], "revision": row[2], "digest": row[3], "updated_at": row[4].isoformat()} for row in cursor.fetchall()]
 
-    def get(self, spatial_id: str) -> dict[str, Any] | None:
-        with self._connect() as connection:
+    def get(self, spatial_id: str, *, connection=None) -> dict[str, Any] | None:
+        if connection is not None:
+            connection.execute("SELECT revision FROM spatial_head WHERE spatial_id=%s FOR UPDATE", (spatial_id,))
+        with self._connect() if connection is None else nullcontext(connection) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT revision, digest, payload, catalog, actor, operation, created_at FROM spatial_revision WHERE spatial_id=%s ORDER BY revision DESC LIMIT 1", (spatial_id,))
                 row = cursor.fetchone()
@@ -203,8 +216,8 @@ class PostgresSpatialStore:
                 cursor.execute("SELECT revision, digest, actor, operation, created_at FROM spatial_revision WHERE spatial_id=%s ORDER BY revision DESC LIMIT %s", (spatial_id, limit))
                 return [{"revision": row[0], "digest": row[1], "actor": row[2], "operation": row[3], "created_at": row[4].isoformat()} for row in cursor.fetchall()]
 
-    def get_revision(self, spatial_id: str, revision: int) -> dict[str, Any] | None:
-        with self._connect() as connection:
+    def get_revision(self, spatial_id: str, revision: int, *, connection=None) -> dict[str, Any] | None:
+        with self._connect() if connection is None else nullcontext(connection) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT revision, digest, payload, catalog, actor, operation, created_at FROM spatial_revision WHERE spatial_id=%s AND revision=%s", (spatial_id, revision))
                 row = cursor.fetchone()
@@ -245,8 +258,8 @@ class PostgresSpatialStore:
             connection.commit()
             return result
 
-    def save(self, document: dict[str, Any], catalog: dict[str, Any], expected_revision: int, actor: str) -> dict[str, Any]:
-        with self._connect() as connection:
+    def save(self, document: dict[str, Any], catalog: dict[str, Any], expected_revision: int, actor: str, *, connection=None) -> dict[str, Any]:
+        with self._connect() if connection is None else nullcontext(connection) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT revision FROM spatial_head WHERE spatial_id=%s FOR UPDATE", (document.get("spatial_id"),))
                 row = cursor.fetchone()
@@ -255,7 +268,6 @@ class PostgresSpatialStore:
                 if row[0] != expected_revision:
                     raise SpatialConflict(f"revisión esperada {expected_revision}, cabeza {row[0]}")
                 result = self._insert(cursor, document, catalog, expected_revision + 1, actor, "save")
-            connection.commit()
             return result
 
     def import_revision(self, document: dict[str, Any], catalog: dict[str, Any], actor: str, detail: dict[str, Any]) -> dict[str, Any]:

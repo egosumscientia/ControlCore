@@ -36,6 +36,7 @@ type RequestOptions = {
   method?: string;
   body?: unknown;
   token?: string | null;
+  signal?: AbortSignal;
 };
 
 export class ApiClient {
@@ -90,6 +91,7 @@ export class ApiClient {
       response = await fetch(path, {
         method: options.method ?? "GET",
         headers,
+        signal: options.signal,
         body: options.body === undefined ? undefined : JSON.stringify(options.body),
       });
     } catch {
@@ -192,12 +194,12 @@ export class ApiClient {
     );
   }
 
-  health() {
-    return this.request<Health>("/api/v1/health");
+  health(signal?: AbortSignal) {
+    return this.request<Health>("/api/v1/health", { signal });
   }
 
-  state() {
-    return this.request<StateSnapshot>("/api/v1/state", { token: this.token });
+  state(signal?: AbortSignal) {
+    return this.request<StateSnapshot>("/api/v1/state", { token: this.token, signal });
   }
 
   command(type: string, referenceRpm: number) {
@@ -245,8 +247,8 @@ export class ApiClient {
     });
   }
 
-  alarms() {
-    return this.request<Alarm[]>("/api/v1/alarms", { token: this.token });
+  alarms(signal?: AbortSignal) {
+    return this.request<Alarm[]>("/api/v1/alarms", { token: this.token, signal });
   }
 
   acknowledgeAlarm(id: string) {

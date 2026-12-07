@@ -222,12 +222,15 @@ class EngineeringService:
         record = self.store.branch("project", project_id, draft, actor)
         return self._view(record)
 
-    def rollback(self, project_id: str, target_revision: int, *, actor: str, role: str) -> dict[str, Any]:
-        head = self._require(project_id)
+    def rollback(self, project_id: str, target_revision: int, *, actor: str, role: str, connection=None) -> dict[str, Any]:
+        options = {} if connection is None else {"connection": connection}
+        head = self.store.get("project", project_id, **options)
+        if head is None:
+            raise EngineeringError("PROJECT_REFERENCE_MISSING", f"Proyecto '{project_id}' inexistente", status_code=404)
         self._authorize(role, "project.write", head["payload"], actor)
         if head["status"] in {"en_revision", "archivado"}:
             raise EngineeringConflict("PROJECT_IMMUTABLE", "No se revierte una revisión congelada o archivada")
-        target = self.store.get_revision("project", project_id, target_revision)
+        target = self.store.get_revision("project", project_id, target_revision, **options)
         if target is None:
             raise EngineeringError("PROJECT_REFERENCE_MISSING", "Revisión destino inexistente", status_code=404)
         payload = json.loads(json.dumps(target["payload"], ensure_ascii=False))
@@ -240,7 +243,7 @@ class EngineeringService:
         payload["integrity"] = {"algorithm": "SHA-256", "digest": ""}
         payload = seal_document(payload)
         validate_project(payload)
-        record = self.store.branch("project", project_id, payload, actor)
+        record = self.store.branch("project", project_id, payload, actor, **options)
         return self._view(record)
 
     def change_status(self, project_id: str, target: str, *, actor: str, role: str) -> dict[str, Any]:

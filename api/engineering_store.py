@@ -9,7 +9,10 @@ chain. A record's approved revision is never overwritten.
 from __future__ import annotations
 
 import json
+from contextlib import contextmanager, nullcontext
 from typing import Any
+
+from memory_transaction import revision_transaction, synchronized
 
 try:
     import psycopg
@@ -123,6 +126,13 @@ class InMemoryEngineeringStore:
     def available_check(self) -> bool:
         return True
 
+    @contextmanager
+    def project_transaction(self, project_id):
+        with revision_transaction(project_id, self.projects, audit=self.audit):
+            with revision_transaction(("project", project_id), self.records, self.heads, audit=self.audit):
+                yield
+
+    @synchronized
     def create(self, record_type: str, document: dict[str, Any], actor: str) -> dict[str, Any]:
         key = (record_type, document["record_id"])
         if key in self.heads:
@@ -137,6 +147,7 @@ class InMemoryEngineeringStore:
         self._audit(record_type, payload["record_id"], revision, actor, "create", "accepted", record["digest"], {})
         return record
 
+    @synchronized
     def save(self, record_type: str, document: dict[str, Any], expected_revision: int, actor: str) -> dict[str, Any]:
         key = (record_type, document["record_id"])
         head = self.heads.get(key)
@@ -156,6 +167,7 @@ class InMemoryEngineeringStore:
         self._audit(record_type, payload["record_id"], revision, actor, "save", "accepted", record["digest"], {})
         return record
 
+    @synchronized
     def branch(self, record_type: str, record_id: str, document: dict[str, Any], actor: str) -> dict[str, Any]:
         key = (record_type, record_id)
         head = self.heads.get(key)
@@ -171,6 +183,7 @@ class InMemoryEngineeringStore:
         self._audit(record_type, record_id, revision, actor, "branch", "accepted", record["digest"], {})
         return record
 
+    @synchronized
     def status(self, record_type: str, record_id: str, document: dict[str, Any], actor: str, operation: str) -> dict[str, Any]:
         key = (record_type, record_id)
         head = self.heads.get(key)
@@ -218,15 +231,18 @@ class InMemoryEngineeringStore:
         body = {"record_type": record_type, "record_id": record_id, "revision": revision, "actor": actor, "operation": operation, "result": result, "digest": digest, "detail": detail, "previous_entry_hash": previous}
         self.audit.append({**body, "entry_hash": sha256_hex(canonical_json(body))})
 
+    @synchronized
     def get(self, record_type: str, record_id: str) -> dict[str, Any] | None:
         head = self.heads.get((record_type, record_id))
         if head is None:
             return None
         return self.get_revision(record_type, record_id, head["revision"])
 
+    @synchronized
     def get_revision(self, record_type: str, record_id: str, revision: int) -> dict[str, Any] | None:
         return next((item for item in self.records.get((record_type, record_id), []) if item["revision"] == revision), None)
 
+    @synchronized
     def list(self, record_type: str, *, status: str | None = None) -> list[dict[str, Any]]:
         entries = []
         for (kind, record_id), head in sorted(self.heads.items()):
@@ -237,14 +253,17 @@ class InMemoryEngineeringStore:
                 entries.append(record)
         return entries
 
+    @synchronized
     def revisions(self, record_type: str, record_id: str, limit: int = 50) -> list[dict[str, Any]]:
         rows = sorted(self.records.get((record_type, record_id), []), key=lambda item: item["revision"], reverse=True)
         return [{key: row[key] for key in ("revision", "digest", "content_hash", "status", "actor", "operation", "created_at")} for row in rows[:limit]]
 
+    @synchronized
     def audit_entries(self, record_id: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
         rows = [row for row in self.audit if record_id is None or row["record_id"] == record_id]
         return list(reversed(rows[-max(1, min(limit, 1000)):]))
 
+    @synchronized
     def verify_audit(self) -> bool:
         previous = ""
         for row in self.audit:
@@ -325,33 +344,37 @@ class PostgresEngineeringStore:
         payload = {**document, "revision": expected_revision + 1, "previous_revision": expected_revision}
         return self._insert(record_type, payload, actor, "save", expected=expected_revision)
 
-    def branch(self, record_type: str, record_id: str, document: dict[str, Any], actor: str) -> dict[str, Any]:
+    @contextmanager
+    def transaction(self):
         with self._connect() as connection:
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT revision FROM engineering_head WHERE record_type=%s AND record_id=%s FOR UPDATE", (record_type, record_id))
-                row = cursor.fetchone()
-                if row is None:
-                    raise EngineeringConflict("PROJECT_REFERENCE_MISSING", f"'{record_id}' no existe")
-                revision = row[0] + 1
-        payload = {**document, "revision": revision, "previous_revision": revision - 1}
-        return self._insert(record_type, payload, actor, "branch", expected=revision - 1)
+            connection.isolation_level = psycopg.IsolationLevel.READ_COMMITTED
+            # Acquire before any engineering or spatial head locks. The global
+            # tail and its successor must be read and inserted under one lock.
+            connection.execute("LOCK TABLE engineering_audit IN SHARE ROW EXCLUSIVE MODE")
+            yield connection
+
+    def branch(self, record_type: str, record_id: str, document: dict[str, Any], actor: str, *, connection=None) -> dict[str, Any]:
+        return self._advance(record_type, record_id, document, actor, "branch", connection)
 
     def status(self, record_type: str, record_id: str, document: dict[str, Any], actor: str, operation: str) -> dict[str, Any]:
-        with self._connect() as connection:
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT revision FROM engineering_head WHERE record_type=%s AND record_id=%s FOR UPDATE", (record_type, record_id))
-                row = cursor.fetchone()
-                if row is None:
-                    raise EngineeringConflict("PROJECT_REFERENCE_MISSING", f"'{record_id}' no existe")
-                revision = row[0] + 1
-        payload = {**document, "revision": revision, "previous_revision": revision - 1}
-        return self._insert(record_type, payload, actor, operation, expected=revision - 1)
+        return self._advance(record_type, record_id, document, actor, operation)
 
-    def _insert(self, record_type: str, payload: dict[str, Any], actor: str, operation: str, *, expected: int | None) -> dict[str, Any]:
+    def _advance(self, record_type, record_id, document, actor, operation, connection=None):
+        with self.transaction() if connection is None else nullcontext(connection) as connection:
+            row = connection.execute(
+                "SELECT revision FROM engineering_head WHERE record_type=%s AND record_id=%s FOR UPDATE",
+                (record_type, record_id),
+            ).fetchone()
+            if row is None:
+                raise EngineeringConflict("PROJECT_REFERENCE_MISSING", f"'{record_id}' no existe")
+            payload = {**document, "revision": row[0] + 1, "previous_revision": row[0]}
+            return self._insert(record_type, payload, actor, operation, expected=row[0], connection=connection)
+
+    def _insert(self, record_type: str, payload: dict[str, Any], actor: str, operation: str, *, expected: int | None, connection=None) -> dict[str, Any]:
         digest = sha256_hex(canonical_json({key: value for key, value in payload.items() if key != "integrity"}))
         content = content_hash(payload)
         try:
-            with self._connect() as connection:
+            with self.transaction() if connection is None else nullcontext(connection) as connection:
                 with connection.cursor() as cursor:
                     cursor.execute("SELECT revision, status FROM engineering_head WHERE record_type=%s AND record_id=%s FOR UPDATE", (record_type, payload["record_id"]))
                     head = cursor.fetchone()
@@ -367,9 +390,11 @@ class PostgresEngineeringStore:
                     cursor.execute(
                         """INSERT INTO engineering_revision
                         (record_type, record_id, revision, previous_revision, status, digest, content_hash, payload, actor, operation)
-                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                        RETURNING record_type, record_id, revision, previous_revision, status, digest, content_hash, payload, created_at, actor, operation""",
                         (record_type, payload["record_id"], payload["revision"], payload.get("previous_revision"), payload["status"], digest, content, _jsonb(payload), actor, operation),
                     )
+                    record = self._row(cursor.fetchone())
                     cursor.execute(
                         """INSERT INTO engineering_head (record_type, record_id, revision, digest, status)
                         VALUES (%s,%s,%s,%s,%s)
@@ -394,13 +419,12 @@ class PostgresEngineeringStore:
                         VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
                         (record_type, payload["record_id"], payload["revision"], actor, operation, "accepted", digest, previous_hash, sha256_hex(canonical_json(body)), _jsonb({})),
                     )
-                connection.commit()
+                return record
         except EngineeringError:
             raise
         except Exception as error:
             self.last_error = str(error)
             raise
-        return self.get_revision(record_type, payload["record_id"], payload["revision"])  # type: ignore[return-value]
 
     @staticmethod
     def _row(row) -> dict[str, Any]:
@@ -411,8 +435,8 @@ class PostgresEngineeringStore:
             "actor": row[9], "operation": row[10],
         }
 
-    def get(self, record_type: str, record_id: str) -> dict[str, Any] | None:
-        with self._connect() as connection:
+    def get(self, record_type: str, record_id: str, *, connection=None) -> dict[str, Any] | None:
+        with self._connect() if connection is None else nullcontext(connection) as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
                     """SELECT record_type, record_id, revision, previous_revision, status, digest, content_hash, payload, created_at, actor, operation
@@ -422,8 +446,8 @@ class PostgresEngineeringStore:
                 row = cursor.fetchone()
         return self._row(row) if row else None
 
-    def get_revision(self, record_type: str, record_id: str, revision: int) -> dict[str, Any] | None:
-        with self._connect() as connection:
+    def get_revision(self, record_type: str, record_id: str, revision: int, *, connection=None) -> dict[str, Any] | None:
+        with self._connect() if connection is None else nullcontext(connection) as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
                     """SELECT record_type, record_id, revision, previous_revision, status, digest, content_hash, payload, created_at, actor, operation

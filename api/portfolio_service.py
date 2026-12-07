@@ -3,18 +3,23 @@
 from __future__ import annotations
 
 import copy
+from contextlib import nullcontext
 from datetime import datetime, timezone
 from typing import Any
+from uuid import uuid4
 
 from engineering_contract import EngineeringError, canonical_json, seal_document, sha256_hex
 from engineering_service import EngineeringService
+from engineering_store import InMemoryEngineeringStore, PostgresEngineeringStore
+from memory_transaction import revision_transaction
 from portfolio_definitions import (
     PROJECT_IDS,
     SPECS,
     definition,
     project_document,
 )
-from spatial_contract import require_valid
+from spatial_contract import SpatialConflict, require_valid
+from spatial_store import InMemorySpatialStore, PostgresSpatialStore
 
 
 CATALOG_DOC = {"kind": "catalog_component"}
@@ -60,7 +65,7 @@ class PortfolioService:
                 "application_id": application["record_id"] if application else None,
                 "sequence_id": sequence["record_id"] if sequence else None,
                 "commissioning_ids": sorted(row["record_id"] for row in protocols),
-                "simulation_run_id": runs[-1]["record_id"] if runs else None,
+                "simulation_run_id": max(runs, key=lambda row: (row["payload"]["created_at"], row["record_id"]))["record_id"] if runs else None,
                 "reference_revision": int((payload.get("provenance") or {}).get("reference_revision", 1)),
             })
             result.append(entry)
@@ -237,7 +242,7 @@ class PortfolioService:
         else:
             result = self.engineering.simulate_application_core(f"app-{code}", steps=3000, dt_s="0.001", role=role)
             signals = self._single_axis_signals(code, result.get("trace") or [])
-        run_id = self._next_run_id(code)
+        run_id = f"run-{code}-{uuid4().hex}"
         payload = {
             "schema_version": "controlcore.simulation_run/1",
             "record_id": run_id,
@@ -275,13 +280,6 @@ class PortfolioService:
             "state": sealed["state"], "validity": sealed["validity"],
             "scenario_ref": scenario, "data_class": "simulado",
         }
-
-    def _next_run_id(self, code: str) -> str:
-        existing = {row["record_id"] for row in self.engineering.store.list("simulation_run")}
-        index = 1
-        while f"run-{code}-{index:03d}" in existing:
-            index += 1
-        return f"run-{code}-{index:03d}"
 
     def _single_axis_signals(self, code: str, trace: list[dict[str, Any]]) -> list[dict[str, Any]]:
         mapping = definition(code)["signals"]
@@ -324,21 +322,42 @@ class PortfolioService:
         return 1
 
     def restore(self, code: str, *, actor: str, role: str) -> dict[str, Any]:
-        item = definition(code)
-        head = self.engineering.store.get("project", item["project_id"])
-        if head is None:
-            raise EngineeringError("PORTFOLIO_NOT_INSTALLED", "Proyecto no instalado", status_code=404)
-        reference = self._reference_revision(head["payload"])
-        restored = self.engineering.rollback(item["project_id"], reference, actor=actor, role=role)
-        installation = next((row for row in restored["document"].get("installations", [])), {})
-        spatial_id = installation.get("spatial_id")
-        spatial_restored = None
-        if spatial_id:
-            first = self.spatial_store.get_revision(spatial_id, 1)
-            current = self.spatial_store.get(spatial_id)
-            if first is not None and current is not None and current["revision"] != 1:
-                spatial_restored = self.spatial_store.save(first["payload"], first["catalog"], current["revision"], actor)
-        return {"code": code, "project_revision": restored["revision"], "spatial_revision": spatial_restored["revision"] if spatial_restored else None}
+        project_id = definition(code)["project_id"]
+        store = self.engineering.store
+        spatial = self.spatial_store
+        if isinstance(store, PostgresEngineeringStore) and isinstance(spatial, PostgresSpatialStore) and store.uri == spatial.uri:
+            transaction = store.transaction()
+        elif isinstance(store, InMemoryEngineeringStore) and isinstance(spatial, InMemorySpatialStore):
+            transaction = store.project_transaction(project_id)
+        else:
+            raise EngineeringError("PORTFOLIO_STORAGE_UNAVAILABLE", "Proyecto y plano requieren un almacén transaccional común", status_code=503)
+
+        with transaction as connection:
+            options = {} if connection is None else {"connection": connection}
+            head = store.get("project", project_id, **options)
+            if head is None:
+                raise EngineeringError("PORTFOLIO_NOT_INSTALLED", "Proyecto no instalado", status_code=404)
+            reference = self._reference_revision(head["payload"])
+            restored = self.engineering.rollback(project_id, reference, actor=actor, role=role, **options)
+            installation = next(iter(restored["document"].get("installations", [])), {})
+            spatial_id = installation.get("spatial_id")
+            spatial_restored = None
+            if spatial_id:
+                spatial_transaction = (
+                    revision_transaction(spatial_id, spatial.documents, spatial.revisions_by_id, audit=spatial.audit)
+                    if connection is None else nullcontext()
+                )
+                with spatial_transaction:
+                    current = spatial.get(spatial_id, **options)
+                    first = spatial.get_revision(spatial_id, 1, **options)
+                    if current is None or first is None:
+                        raise EngineeringError("PORTFOLIO_SPATIAL_MISSING", "No se puede recuperar la revisión de referencia del plano", status_code=409)
+                    if current["revision"] != 1:
+                        try:
+                            spatial_restored = spatial.save(first["payload"], first["catalog"], current["revision"], actor, **options)
+                        except SpatialConflict as error:
+                            raise EngineeringError("PORTFOLIO_SPATIAL_CONFLICT", str(error), status_code=409) from error
+            return {"code": code, "project_revision": restored["revision"], "spatial_revision": spatial_restored["revision"] if spatial_restored else None}
 
     def clone(self, code: str, *, new_code: str, name: str, actor: str, role: str) -> dict[str, Any]:
         item = definition(code)

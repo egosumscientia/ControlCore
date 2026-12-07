@@ -2,34 +2,38 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { StateSnapshot } from "../types";
 
-const mocks = vi.hoisted(() => ({
-  state: vi.fn(),
-  health: vi.fn(),
-  alarms: vi.fn(),
-  events: vi.fn(),
-  audit: vi.fn(),
-  access: vi.fn(),
-  users: vi.fn(),
-  configuration: vi.fn(),
-  me: vi.fn(),
-  login: vi.fn(),
-  logout: vi.fn(),
-  command: vi.fn(),
-  acknowledgeAlarm: vi.fn(),
-  createUser: vi.fn(),
-  deactivateUser: vi.fn(),
-  labCommunication: vi.fn(),
-  families: vi.fn(),
-  family: vi.fn(),
-  selectFamily: vi.fn(),
-  familyCommand: vi.fn(),
-  familyAdvance: vi.fn(),
-  familyFault: vi.fn(),
-  validateConfiguration: vi.fn(),
-  changeConfiguration: vi.fn(),
-  setToken: vi.fn(),
-  telemetryUrl: () => "ws://localhost/ws/v1/telemetry",
-}));
+const mocks = vi.hoisted(() => {
+  let token: string | null = null;
+  return {
+    state: vi.fn(),
+    health: vi.fn(),
+    alarms: vi.fn(),
+    events: vi.fn(),
+    audit: vi.fn(),
+    access: vi.fn(),
+    users: vi.fn(),
+    configuration: vi.fn(),
+    me: vi.fn(),
+    login: vi.fn(),
+    logout: vi.fn(),
+    command: vi.fn(),
+    acknowledgeAlarm: vi.fn(),
+    createUser: vi.fn(),
+    deactivateUser: vi.fn(),
+    labCommunication: vi.fn(),
+    families: vi.fn(),
+    family: vi.fn(),
+    selectFamily: vi.fn(),
+    familyCommand: vi.fn(),
+    familyAdvance: vi.fn(),
+    familyFault: vi.fn(),
+    validateConfiguration: vi.fn(),
+    changeConfiguration: vi.fn(),
+    setToken: vi.fn((value: string | null) => { token = value; }),
+    getToken: () => token,
+    telemetryUrl: () => "ws://localhost/ws/v1/telemetry",
+  };
+});
 
 vi.mock("../api", () => {
   class ApiError extends Error {

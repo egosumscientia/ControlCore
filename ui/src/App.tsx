@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, api } from "./api";
+import { useSupervisionRefresh } from "./useSupervisionRefresh";
 import { Badge, Banner } from "./components";
 import type { TrendPoint } from "./components";
 import { stateTone } from "./format";
@@ -339,92 +340,52 @@ export default function App() {
     setHistory((current) => appendHistory(current, next));
   }, []);
 
+  useEffect(() => {
+    api.setToken(token);
+  }, [token]);
+
+  const { refresh, stop: stopRefresh } = useSupervisionRefresh(
+    token, applyState, setHealth, setAlarms, setError, setWsOnline,
+  );
+
   const logout = useCallback(async () => {
-    try {
-      if (token) await api.logout();
-    } catch {
-      // The local session is cleared even if the API is unreachable.
-    }
+    stopRefresh();
+    const revoke = token ? api.logout() : undefined;
     sessionStorage.removeItem("cc_token");
     api.setToken(null);
     setToken(null);
     setUser(null);
     setState(null);
     setHealth(null);
+    setAlarms([]);
+    setWsOnline(false);
     setHistory(EMPTY_HISTORY);
-  }, [token]);
+    try {
+      await revoke;
+    } catch {
+      // The local session is cleared even if the API is unreachable.
+    }
+  }, [stopRefresh, token]);
 
   useEffect(() => {
-    api.setToken(token);
     if (!token) {
       setUser(null);
       return;
     }
+    let active = true;
     api.me()
-      .then((me) => setUser({ username: me.username, role: me.role }))
+      .then((me) => {
+        if (active && api.getToken() === token) setUser({ username: me.username, role: me.role });
+      })
       .catch(() => {
+        if (!active || api.getToken() !== token) return;
+        stopRefresh();
         sessionStorage.removeItem("cc_token");
         api.setToken(null);
         setToken(null);
       });
-  }, [token]);
-
-  const refresh = useCallback(async () => {
-    if (!token) return;
-    try {
-      const [nextState, nextHealth, nextAlarms] = await Promise.all([
-        api.state(),
-        api.health(),
-        api.alarms(),
-      ]);
-      applyState(nextState);
-      setHealth(nextHealth);
-      setAlarms(nextAlarms);
-      setError("");
-    } catch (failure) {
-      setError(
-        failure instanceof ApiError
-          ? `${failure.code}: ${failure.message}`
-          : "API no disponible",
-      );
-    }
-  }, [applyState, token]);
-
-  useEffect(() => {
-    if (!token) return;
-    void refresh();
-    const poll = window.setInterval(() => void refresh(), 1000);
-    return () => window.clearInterval(poll);
-  }, [refresh, token]);
-
-  useEffect(() => {
-    if (!token) return;
-    let socket: WebSocket | null = null;
-    let retry = 0;
-    let stopped = false;
-    const connect = () => {
-      socket = new WebSocket(api.telemetryUrl());
-      socket.onopen = () => setWsOnline(true);
-      socket.onmessage = (message) => {
-        try {
-          applyState(JSON.parse(message.data) as StateSnapshot);
-        } catch {
-          // A malformed frame is ignored; the polling path remains active.
-        }
-      };
-      socket.onclose = () => {
-        setWsOnline(false);
-        if (!stopped) retry = window.setTimeout(connect, 2000);
-      };
-      socket.onerror = () => socket?.close();
-    };
-    connect();
-    return () => {
-      stopped = true;
-      window.clearTimeout(retry);
-      socket?.close();
-    };
-  }, [applyState, token]);
+    return () => { active = false; };
+  }, [stopRefresh, token]);
 
   useEffect(() => {
     if (!token || !user) return;
