@@ -135,6 +135,26 @@ def test_l2_and_l3_are_mutually_exclusive(client):
     client.post(f"/api/v1/engineering/sequences/runtime/l2/{l2_run.json()['run_id']}/stop", headers=h)
 
 
+def test_l2_transition_is_registered_in_b18_in_the_same_scan(client):
+    technician, _artifact = seed(client)
+    h = headers(technician)
+    started = client.post("/api/v1/engineering/sequences/seq-l2/runtime/l2/start", headers=h)
+    assert started.status_code == 200
+    run_id = started.json()["run_id"]
+    advanced = client.post(
+        f"/api/v1/engineering/sequences/runtime/l2/{run_id}/advance",
+        json={"milliseconds": 2, "inputs": {}}, headers=h,
+    )
+    assert advanced.status_code == 200, advanced.text
+    assert advanced.json()["snapshot"]["last_transition_ids"] == ["t0"]
+    events = client.get("/api/v1/events", headers=h).json()
+    matching = [item for item in events if item["code"] == "B45_L2_TRANSITION"]
+    assert matching
+    assert matching[-1]["correlation"] == f"b45-l2:{run_id}"
+    assert matching[-1]["source"] == "diagnostics"
+    client.post(f"/api/v1/engineering/sequences/runtime/l2/{run_id}/stop", headers=h)
+
+
 def test_l2_safe_state_on_b15_protection_and_b18_alarm(client):
     technician, _artifact = seed(client)
     h = headers(technician)
