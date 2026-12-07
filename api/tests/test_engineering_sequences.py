@@ -276,3 +276,56 @@ def test_sequence_cannot_ignore_real_b15_protection(client, app):
     assert safe.status_code == 200, safe.text
     assert safe.json()["status"] == "seguro"
     assert safe.json()["protection_source"] == "B15"
+
+
+def test_sequence_events_and_alarms_are_transferred_to_b18():
+    user_directory.reset(); session_store.clear(); access_log.clear()
+    service = RuntimeService(autostep=False)
+    service.engineering.store = InMemoryEngineeringStore()
+    service.engineering.persistent = False
+    app = create_app(service)
+    with TestClient(app) as client:
+        technician = login(client, "technician")
+        admin = login(client, "admin")
+        h = headers(technician)
+        assert client.post("/api/v1/engineering/projects", json={"document": project_document(), "references": references()}, headers=h).status_code == 201
+        assert client.post("/api/v1/engineering/sequences", json=payload(), headers=h).status_code == 201
+        client.post("/api/v1/engineering/sequences/seq-001/status", json={"status": "en_revision"}, headers=h)
+        client.post("/api/v1/engineering/sequences/seq-001/status", json={"status": "aprobado"}, headers=headers(admin))
+        started = client.post("/api/v1/engineering/sequences/seq-001/runtime/start", headers=h)
+        assert started.status_code == 200, started.text
+        run_id = started.json()["run_id"]
+
+        transition = client.post(
+            f"/api/v1/engineering/sequences/runtime/{run_id}/scan",
+            json={"inputs": {"start": {"value": True, "valid": True}}, "now_ms": 0}, headers=h,
+        )
+        assert transition.status_code == 200, transition.text
+        assert transition.json()["transitions"] == ["t0"]
+        assert transition.json()["b18"]["status"] == "registrado"
+        assert transition.json()["b18"]["events"]
+
+        watchdog = client.post(
+            f"/api/v1/engineering/sequences/runtime/{run_id}/scan",
+            json={"inputs": {}, "now_ms": 100}, headers=h,
+        )
+        assert watchdog.status_code == 200, watchdog.text
+        assert watchdog.json()["alarms"] == ["watchdog"]
+        alarm_ids = watchdog.json()["b18"]["alarms"]
+        assert alarm_ids
+
+        alarms = client.get("/api/v1/alarms", headers=h).json()
+        transferred = [item for item in alarms if item["code"] == "B45_WATCHDOG"]
+        assert transferred and transferred[0]["state"] == "active"
+        assert transferred[0]["source"] == "diagnostics"
+        assert transferred[0]["correlation"] == f"b45:{run_id}"
+
+        events = client.get("/api/v1/events", headers=h).json()
+        assert any(item["code"] == "B45_WATCHDOG" for item in events)
+        assert any(item["code"] == "B45_TRANSITION" for item in events)
+
+        stopped = client.post(f"/api/v1/engineering/sequences/runtime/{run_id}/stop", headers=h)
+        assert stopped.status_code == 200, stopped.text
+        assert stopped.json()["b18"]["resolved"] == alarm_ids
+        after = client.get("/api/v1/alarms", headers=h).json()
+        assert all(item["state"] == "resolved" for item in after if item["id"] in alarm_ids)

@@ -33,6 +33,14 @@ PYBIND11_MODULE(controlcore_core, module) {
              py::arg("updates"))
         .def("acknowledge_alarm", &Runtime::acknowledge_alarm,
              py::arg("id"), py::arg("identity"), py::arg("role"))
+        .def("record_external_event", &Runtime::record_external_event,
+             py::arg("code"), py::arg("cause"), py::arg("correlation"),
+             py::arg("context") = "")
+        .def("record_external_alarm", &Runtime::record_external_alarm,
+             py::arg("code"), py::arg("cause"), py::arg("correlation"),
+             py::arg("severity") = "trip")
+        .def("resolve_external_alarm", &Runtime::resolve_external_alarm,
+             py::arg("id"), py::arg("cause") = "condition cleared")
         .def("events", &Runtime::events)
         .def("alarms", &Runtime::alarms)
         .def("audit", &Runtime::audit)

@@ -87,6 +87,7 @@ class EngineeringService:
         self.store = InMemoryEngineeringStore()
         self.persistent = False
         self.last_error = ""
+        self._sequence_alarms: dict[str, list[str]] = {}
         if runtime_service is not None:
             postgres = PostgresEngineeringStore(runtime_service.store.uri)
             if postgres.initialize():
@@ -985,7 +986,44 @@ class EngineeringService:
             command_channel_enabled=bool(payload.get("command_channel_enabled", True)),
         )
         result["protection_source"] = protection_source
+        self._forward_sequence_diagnostics(run_id, result)
         return result
+
+    def _core_runtime(self) -> Any | None:
+        if self.runtime is None:
+            return None
+        return getattr(self.runtime, "runtime", None)
+
+    def _forward_sequence_diagnostics(self, run_id: str, result: dict[str, Any]) -> None:
+        """Decoupled B45 -> B18 transfer.
+
+        B45 only publishes events and alarms; B18 owns lifecycle,
+        acknowledgment and persistence. No control or protection state is
+        written by this bridge.
+        """
+        core = self._core_runtime()
+        if core is None or not hasattr(core, "record_external_alarm"):
+            result["b18"] = {"status": "no_disponible", "alarms": [], "events": []}
+            return
+        correlation = f"b45:{run_id}"
+        event_ids: list[str] = []
+        for transition in result.get("transitions", []):
+            event_ids.append(core.record_external_event(
+                "B45_TRANSITION", str(transition), correlation, f"run={run_id}"
+            ))
+        alarm_ids = self._sequence_alarms.setdefault(run_id, [])
+        for reason in result.get("alarms", []):
+            alarm_id = core.record_external_alarm(
+                f"B45_{str(reason).upper()}", f"sequence {reason}", correlation, "trip"
+            )
+            if alarm_id and alarm_id not in alarm_ids:
+                alarm_ids.append(alarm_id)
+        result["b18"] = {
+            "status": "registrado",
+            "correlation": correlation,
+            "alarms": list(alarm_ids),
+            "events": event_ids,
+        }
 
     def stop_sequence(self, run_id: str, *, actor: str, role: str) -> dict[str, Any]:
         runtime = self._runtimes().get(run_id)
@@ -993,6 +1031,13 @@ class EngineeringService:
             raise EngineeringError("SEQUENCE_RUN_MISSING", "Ejecución inexistente", status_code=404)
         self._authorize(role, "sequence.execute")
         result = runtime.stop()
+        core = self._core_runtime()
+        resolved: list[str] = []
+        if core is not None and hasattr(core, "resolve_external_alarm"):
+            for alarm_id in self._sequence_alarms.pop(run_id, []):
+                if core.resolve_external_alarm(alarm_id, "sequence stopped"):
+                    resolved.append(alarm_id)
+        result["b18"] = {"resolved": resolved}
         execution = {
             "record_id": run_id,
             "revision": 1,

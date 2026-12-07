@@ -36,7 +36,8 @@ public:
 
     [[nodiscard]] const Alarm* activate(
         const std::string& code, Severity severity, EventSource source,
-        const std::string& correlation, TimeNs now_ns) {
+        const std::string& correlation, TimeNs now_ns,
+        const std::string& cause = "activation") {
         for (const Alarm& alarm : alarms_) {
             if (alarm.code == code && alarm.correlation == correlation &&
                 is_active(alarm)) {
@@ -61,7 +62,7 @@ public:
         event.source = source;
         event.state = EventState::Active;
         event.code = code;
-        event.cause = "activation";
+        event.cause = cause;
         event.context = "alarm=" + alarm.id;
         event.correlation = correlation;
         (void)log_.append(std::move(event));

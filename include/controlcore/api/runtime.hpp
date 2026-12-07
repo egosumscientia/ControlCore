@@ -239,6 +239,42 @@ public:
         return ok;
     }
 
+    // Decoupled B45 -> B18 ingestion. These methods only append to the B18
+    // event log and alarm registry; they never touch the control cycle,
+    // protection latches, enablement or the state machine.
+    std::string record_external_event(const std::string& code,
+                                      const std::string& cause,
+                                      const std::string& correlation,
+                                      const std::string& context = "") {
+        diagnostics::Event event;
+        event.timestamp_ns = now_ns_;
+        event.type = diagnostics::EventType::StateTransition;
+        event.severity = external_severity("info");
+        event.source = diagnostics::EventSource::Diagnostics;
+        event.state = diagnostics::EventState::Recorded;
+        event.code = code;
+        event.cause = cause;
+        event.context = context;
+        event.correlation = correlation;
+        const diagnostics::Event stored = diagnostics_.log().append(std::move(event));
+        return std::to_string(stored.id);
+    }
+
+    std::string record_external_alarm(const std::string& code,
+                                      const std::string& cause,
+                                      const std::string& correlation,
+                                      const std::string& severity = "trip") {
+        const diagnostics::Alarm* alarm = diagnostics_.alarms().activate(
+            code, external_severity(severity),
+            diagnostics::EventSource::Diagnostics, correlation, now_ns_, cause);
+        return alarm == nullptr ? std::string() : alarm->id;
+    }
+
+    bool resolve_external_alarm(const std::string& id,
+                                const std::string& cause = "condition cleared") {
+        return diagnostics_.alarms().resolve(id, now_ns_, cause);
+    }
+
     std::map<std::string, std::string> change_configuration(
         const std::map<std::string, double>& updates, const std::string& identity,
         int role, const std::string& reason,
@@ -635,6 +671,14 @@ private:
     private:
         config::MemoryCentralPersistence memory_;
     };
+
+    [[nodiscard]] static protection::Severity external_severity(
+        const std::string& severity) {
+        if (severity == "info") return protection::Severity::Info;
+        if (severity == "warning") return protection::Severity::Warning;
+        if (severity == "critical") return protection::Severity::Critical;
+        return protection::Severity::Trip;
+    }
 
     [[nodiscard]] static state::CommandType command_type(
         const std::string& type) {
