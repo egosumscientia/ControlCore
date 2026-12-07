@@ -413,9 +413,55 @@ export class ApiClient {
 
 
 
+  engineeringOptions() {
+    return this.request<Record<string, any>>("/api/v1/engineering/options", { token: this.token });
+  }
+
+  engineeringReportTypes() {
+    return this.request<Array<Record<string, any>>>("/api/v1/engineering/report-types", { token: this.token });
+  }
+
+  engineeringReportPreview(projectId: string, reportType: string, assetId?: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/projects/${encodeURIComponent(projectId)}/reports/preview`, {
+      method: "POST", token: this.token, body: { report_type: reportType, asset_id: assetId || null },
+    });
+  }
+
+  engineeringReportGenerate(projectId: string, reportType: string, assetId?: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/projects/${encodeURIComponent(projectId)}/reports`, {
+      method: "POST", token: this.token, body: { report_type: reportType, asset_id: assetId || null },
+    });
+  }
+
+  engineeringReports(projectId: string, reportType?: string) {
+    const query = new URLSearchParams();
+    if (reportType) query.set("report_type", reportType);
+    const suffix = query.toString() ? `?${query}` : "";
+    return this.request<Array<Record<string, any>>>(`/api/v1/engineering/projects/${encodeURIComponent(projectId)}/reports${suffix}`, { token: this.token });
+  }
+
+  engineeringReportGet(projectId: string, reportId: string, revision = 1) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/projects/${encodeURIComponent(projectId)}/reports/${encodeURIComponent(reportId)}?revision=${revision}`, { token: this.token });
+  }
+
+  async engineeringReportExportStored(projectId: string, reportId: string, format: "csv" | "pdf", revision = 1) {
+    const response = await this.download(`/api/v1/engineering/projects/${encodeURIComponent(projectId)}/reports/${encodeURIComponent(reportId)}/export?format=${format}&revision=${revision}`, { token: this.token });
+    return { blob: await response.blob(), filename: `${reportId}.${format}` };
+  }
+
   engineeringCommissioningList(projectId: string) {
     const query = new URLSearchParams({ project_id: projectId });
     return this.request<Array<Record<string, any>>>(`/api/v1/engineering/commissioning?${query}`, { token: this.token });
+  }
+
+  engineeringCommissioningGet(protocolId: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/commissioning/${encodeURIComponent(protocolId)}`, { token: this.token });
+  }
+
+  engineeringCommissioningSave(protocolId: string, document: unknown, expectedRevision: number) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/commissioning/${encodeURIComponent(protocolId)}`, {
+      method: "PUT", token: this.token, body: { document, expected_revision: expectedRevision },
+    });
   }
 
   engineeringCommissioningCreate(body: unknown) {
@@ -441,6 +487,10 @@ export class ApiClient {
 
   engineeringSequenceCreate(body: unknown) {
     return this.request<Record<string, any>>("/api/v1/engineering/sequences", { method: "POST", token: this.token, body });
+  }
+
+  engineeringSequenceGet(sequenceId: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/sequences/${encodeURIComponent(sequenceId)}`, { token: this.token });
   }
 
   engineeringSequenceSave(sequenceId: string, document: unknown, expectedRevision: number) {
@@ -476,6 +526,16 @@ export class ApiClient {
     return this.request<Array<Record<string, any>>>(`/api/v1/engineering/tuning?${query}`, { token: this.token });
   }
 
+  engineeringTuningGet(tuningId: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/tuning/${encodeURIComponent(tuningId)}`, { token: this.token });
+  }
+
+  engineeringTuningSave(tuningId: string, document: unknown, expectedRevision: number) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/tuning/${encodeURIComponent(tuningId)}`, {
+      method: "PUT", token: this.token, body: { document, expected_revision: expectedRevision },
+    });
+  }
+
   engineeringTuningCreate(body: unknown) {
     return this.request<Record<string, any>>("/api/v1/engineering/tuning", { method: "POST", token: this.token, body });
   }
@@ -493,8 +553,24 @@ export class ApiClient {
     return this.request<Array<Record<string, any>>>(`/api/v1/engineering/applications?${query}`, { token: this.token });
   }
 
+  engineeringApplicationGet(applicationId: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/applications/${encodeURIComponent(applicationId)}`, { token: this.token });
+  }
+
+  engineeringApplicationSave(applicationId: string, document: unknown, expectedRevision: number) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/applications/${encodeURIComponent(applicationId)}`, {
+      method: "PUT", token: this.token, body: { document, expected_revision: expectedRevision },
+    });
+  }
+
   engineeringApplicationCreate(body: unknown) {
     return this.request<Record<string, any>>("/api/v1/engineering/applications", { method: "POST", token: this.token, body });
+  }
+
+  engineeringApplicationSimulateMultiaxis(applicationId: string, body: Record<string, unknown>) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/applications/${encodeURIComponent(applicationId)}/simulate-multiaxis`, {
+      method: "POST", token: this.token, body,
+    });
   }
 
   engineeringApplicationEvaluate(applicationId: string, speedRadS: string) {
@@ -519,6 +595,21 @@ export class ApiClient {
 
   engineeringSizingSensitivity(sizingId: string) {
     return this.request<Record<string, any>>(`/api/v1/engineering/sizing/${encodeURIComponent(sizingId)}/sensitivity`, { method: "POST", token: this.token, body: {} });
+  }
+
+  engineeringSizingList(projectId: string) {
+    const query = new URLSearchParams({ project_id: projectId });
+    return this.request<Array<Record<string, any>>>(`/api/v1/engineering/sizing?${query}`, { token: this.token });
+  }
+
+  engineeringSizingGet(sizingId: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/sizing/${encodeURIComponent(sizingId)}`, { token: this.token });
+  }
+
+  engineeringSizingSave(sizingId: string, document: unknown, expectedRevision: number) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/sizing/${encodeURIComponent(sizingId)}`, {
+      method: "PUT", token: this.token, body: { document, expected_revision: expectedRevision },
+    });
   }
 
   engineeringProjects() {
@@ -587,6 +678,28 @@ export class ApiClient {
       method: "POST",
       token: this.token,
       body: {},
+    });
+  }
+
+  engineeringClone(projectId: string, body: { project_id: string; code: string; name: string }) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/projects/${encodeURIComponent(projectId)}/clone`, {
+      method: "POST", token: this.token, body,
+    });
+  }
+
+  engineeringDocumentAdd(projectId: string, document: Record<string, unknown>) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/projects/${encodeURIComponent(projectId)}/documents`, {
+      method: "POST", token: this.token, body: { document },
+    });
+  }
+
+  engineeringDocumentGet(projectId: string, documentId: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/projects/${encodeURIComponent(projectId)}/documents/${encodeURIComponent(documentId)}`, { token: this.token });
+  }
+
+  engineeringPermissions(projectId: string, permissions: Array<Record<string, unknown>>) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/projects/${encodeURIComponent(projectId)}/permissions`, {
+      method: "PUT", token: this.token, body: { permissions },
     });
   }
 

@@ -1,0 +1,123 @@
+.engineering-workspace .field-grid {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0;
+}
+
+.engineering-workspace .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.engineering-workspace .field > span:first-child {
+  font-size: 0.78rem;
+  color: #9fb6c8;
+}
+
+.engineering-workspace .field-row {
+  display: flex;
+  align-items: stretch;
+}
+
+.engineering-workspace .field-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.engineering-workspace .field .unit {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+  border: 1px solid #3a4b5c;
+  border-left: 0;
+  border-radius: 0 6px 6px 0;
+  background: #1c2733;
+  color: #b9cad8;
+  font-size: 0.76rem;
+  white-space: nowrap;
+}
+
+.engineering-workspace .field-row input {
+  border-radius: 6px 0 0 6px;
+}
+
+.engineering-workspace .field-row input:only-child {
+  border-radius: 6px;
+}
+
+.engineering-workspace .form-section {
+  border: 1px solid #2d3c4a;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin: 10px 0;
+}
+
+.engineering-workspace .form-section legend {
+  color: #cfe0ee;
+  padding: 0 6px;
+  font-weight: 600;
+}
+
+.engineering-workspace .action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+  align-items: center;
+}
+
+.engineering-workspace .entity-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 6px 0;
+}
+
+.engineering-workspace .entity-table th,
+.engineering-workspace .entity-table td {
+  border-bottom: 1px solid #2d3c4a;
+  padding: 4px 6px;
+  vertical-align: top;
+}
+
+.engineering-workspace .entity-table input,
+.engineering-workspace .entity-table select {
+  width: 100%;
+  min-width: 70px;
+}
+
+.engineering-workspace .tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 4px 0;
+}
+
+.engineering-workspace .tag-list li {
+  background: #1c2733;
+  border: 1px solid #3a4b5c;
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 0.78rem;
+}
+
+.engineering-workspace .chart-wrap {
+  background: #0f1720;
+  border: 1px solid #2d3c4a;
+  border-radius: 8px;
+  padding: 8px;
+  margin-top: 8px;
+}
+
+.engineering-workspace .form-message {
+  margin: 6px 0;
+  color: #7fd1a2;
+}
+
+.engineering-workspace .inline-hint {
+  color: #9fb6c8;
+  font-size: 0.8rem;
+}

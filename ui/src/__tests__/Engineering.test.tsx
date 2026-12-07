@@ -13,6 +13,15 @@ const mocks = vi.hoisted(() => ({
   engineeringArchive: vi.fn(),
   engineeringExport: vi.fn(),
   engineeringImport: vi.fn(),
+  engineeringOptions: vi.fn(),
+  engineeringSizingList: vi.fn(),
+  engineeringApplications: vi.fn(),
+  engineeringTuningList: vi.fn(),
+  engineeringSequences: vi.fn(),
+  engineeringCommissioningList: vi.fn(),
+  engineeringReportTypes: vi.fn(),
+  engineeringReports: vi.fn(),
+  families: vi.fn(),
 }));
 
 vi.mock("../api", () => {
@@ -26,6 +35,15 @@ describe("EngineeringWorkspace", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.engineeringProjects.mockResolvedValue([]);
+    mocks.engineeringOptions.mockResolvedValue({ capabilities: ["project.read"], catalog: { components: {} } });
+    mocks.engineeringSizingList.mockResolvedValue([]);
+    mocks.engineeringApplications.mockResolvedValue([]);
+    mocks.engineeringTuningList.mockResolvedValue([]);
+    mocks.engineeringSequences.mockResolvedValue([]);
+    mocks.engineeringCommissioningList.mockResolvedValue([]);
+    mocks.engineeringReportTypes.mockResolvedValue([{ report_type: "consolidated", title: "Informe consolidado de ingeniería" }]);
+    mocks.engineeringReports.mockResolvedValue([]);
+    mocks.families.mockResolvedValue([{ family: "dc", variant: "pmdc", label: "DC" }]);
   });
 
   it("shows the empty state and creates a project identity", async () => {
@@ -36,7 +54,7 @@ describe("EngineeringWorkspace", () => {
 
     render(<EngineeringWorkspace />);
     expect(await screen.findByText("Sin proyectos.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Crear" }));
+    fireEvent.click(screen.getByRole("button", { name: "Crear proyecto" }));
     await waitFor(() => expect(mocks.engineeringCreate).toHaveBeenCalledTimes(1));
     expect(await screen.findByText(/Proyecto prj-001 creado/)).toBeInTheDocument();
     expect(await screen.findByText("Aplicaciones industriales B43")).toBeInTheDocument();

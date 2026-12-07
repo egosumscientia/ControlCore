@@ -11,8 +11,9 @@ test("engineering project runs from creation to commissioning report", async ({ 
   await workspace.getByLabel("Identificador").first().fill(projectId);
   await workspace.getByLabel("Código").fill("LINEA-E2E");
   await workspace.getByLabel("Nombre").fill("Línea de auditoría");
-  await workspace.getByRole("button", { name: "Crear", exact: true }).first().click();
+  await workspace.getByRole("button", { name: "Crear proyecto" }).click();
   await expect(workspace.getByText(new RegExp(`Proyecto ${projectId} creado`))).toBeVisible();
+  await expect(workspace.locator("textarea")).toHaveCount(0);
 
   const sizing = workspace.getByRole("region", { name: "Dimensionamiento B42" });
   await expect(sizing).toBeVisible();
@@ -41,8 +42,7 @@ test("engineering project runs from creation to commissioning report", async ({ 
   await expect(sequences.getByText(/t=1 ms/)).toBeVisible();
 
   const commissioning = workspace.getByRole("region", { name: "Puesta en marcha virtual B46" });
-  await commissioning.getByLabel("Escenario").fill("scn-audit");
-  await commissioning.getByRole("button", { name: "Insertar plantilla B7/B9 editable" }).click();
+  await commissioning.getByRole("button", { name: "Añadir caso" }).click();
   await commissioning.getByRole("button", { name: "Crear", exact: true }).click();
   await expect(commissioning.getByText(/Protocolo .* creado/)).toBeVisible();
   await commissioning.getByRole("button", { name: "Revisión", exact: true }).click();

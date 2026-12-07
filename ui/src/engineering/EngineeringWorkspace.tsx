@@ -6,6 +6,20 @@ import { ApplicationPanel } from "./ApplicationPanel";
 import { TuningPanel } from "./TuningPanel";
 import { SequencePanel } from "./SequencePanel";
 import { CommissioningPanel } from "./CommissioningPanel";
+import { ReportsEngineeringPanel } from "./ReportsEngineeringPanel";
+import {
+  AssetsEditor,
+  DocumentIntegrityBanner,
+  DocumentsEditor,
+  InstallationsEditor,
+  PermissionsEditor,
+  ProjectMetaEditor,
+  ProjectScopeEditor,
+  ScenariosEditor,
+  TraceabilityEditor,
+} from "./ProjectEditors";
+import { ActionRow, FieldGrid, TextField } from "./fields";
+import "./engineering.css";
 
 type ProjectView = {
   project_id: string;
@@ -38,6 +52,12 @@ const EMPTY_FORM = {
   code: "LINEA-01",
   name: "Nueva línea",
   timezone: "America/Bogota",
+  installation_id: "inst-01",
+  installation_name: "Instalación principal",
+  asset_id: "motor-01",
+  asset_name: "Motor principal",
+  family: "dc",
+  variant: "pmdc",
 };
 
 function newProject(form: typeof EMPTY_FORM) {
@@ -50,16 +70,20 @@ function newProject(form: typeof EMPTY_FORM) {
       timezone: form.timezone,
       description: "",
     },
-    scope: { installation_ids: ["inst-01"], asset_ids: ["motor-01"], axis_ids: ["axis-01"] },
+    scope: {
+      installation_ids: [form.installation_id],
+      asset_ids: [form.asset_id],
+      axis_ids: [],
+    },
     installations: [{
-      installation_id: "inst-01", name: "Instalación principal", site: null, spatial_id: null,
-      timezone: form.timezone, asset_ids: ["motor-01"], status: "activa",
+      installation_id: form.installation_id, name: form.installation_name, site: null,
+      spatial_id: null, timezone: form.timezone, asset_ids: [form.asset_id], status: "activa",
     }],
     assets: [{
-      asset_id: "motor-01", name: "Motor principal", asset_kind: "motor",
-      family: "dc", variant: "pm",
-      catalog_ref: { kind: "catalog_component", id: "b22-motor-dc-gr63x55", revision: "3" },
-      configuration_ref: null, axis_ids: ["axis-01"], parent_asset_id: null, status: "activo",
+      asset_id: form.asset_id, name: form.asset_name, asset_kind: "motor",
+      family: form.family, variant: form.variant,
+      catalog_ref: null, configuration_ref: null, axis_ids: [],
+      parent_asset_id: null, status: "activo",
     }],
     configurations: [],
     scenarios: [],
@@ -69,25 +93,26 @@ function newProject(form: typeof EMPTY_FORM) {
   };
 }
 
-function downloadJson(value: unknown, filename: string) {
-  const blob = new Blob([JSON.stringify(value, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
-}
-
-export function EngineeringWorkspace() {
+export function EngineeringWorkspace({
+  role = "technician",
+  onMultiaxisFrame,
+}: {
+  role?: string;
+  onMultiaxisFrame?: (axes: Array<Record<string, any>>, meta: Record<string, any>) => void;
+}) {
   const [projects, setProjects] = useState<ProjectView[]>([]);
   const [selected, setSelected] = useState<ProjectView | null>(null);
+  const [draft, setDraft] = useState<Record<string, any> | null>(null);
   const [revisions, setRevisions] = useState<Revision[]>([]);
   const [traceability, setTraceability] = useState<Traceability | null>(null);
+  const [options, setOptions] = useState<{ capabilities: string[]; catalog: Record<string, any> }>({ capabilities: [], catalog: {} });
   const [form, setForm] = useState(EMPTY_FORM);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const canWrite = role === "technician" || role === "admin";
+  const canApprove = role === "admin";
 
   const refresh = useCallback(async () => {
     try {
@@ -104,8 +129,22 @@ export function EngineeringWorkspace() {
 
   useEffect(() => {
     void refresh();
-    // Load once; subsequent refreshes are explicit after mutations.
+    api.engineeringOptions()
+      .then((result) => setOptions({
+        capabilities: result.capabilities ?? [],
+        catalog: result.catalog ?? {},
+      }))
+      .catch(() => setError("No fue posible cargar el catálogo B22 de ingeniería"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const updateDraft = useCallback((mutator: (next: Record<string, any>) => void) => {
+    setDraft((current) => {
+      if (!current) return current;
+      const next = structuredClone(current);
+      mutator(next);
+      return next;
+    });
   }, []);
 
   const open = async (projectId: string) => {
@@ -114,11 +153,18 @@ export function EngineeringWorkspace() {
     try {
       const project = await api.engineeringProject(projectId) as ProjectView;
       setSelected(project);
+      setDraft(structuredClone(project.document ?? {}));
       setForm({
         project_id: project.project_id,
         code: project.document?.project?.code ?? project.code,
         name: project.document?.project?.name ?? project.name,
         timezone: project.document?.project?.timezone ?? "America/Bogota",
+        installation_id: project.document?.installations?.[0]?.installation_id ?? "inst-01",
+        installation_name: project.document?.installations?.[0]?.name ?? "Instalación principal",
+        asset_id: project.document?.assets?.[0]?.asset_id ?? "motor-01",
+        asset_name: project.document?.assets?.[0]?.name ?? "Motor principal",
+        family: project.document?.assets?.[0]?.family ?? "dc",
+        variant: project.document?.assets?.[0]?.variant ?? "pmdc",
       });
       const [history, trace] = await Promise.all([
         api.engineeringRevisions(projectId) as Promise<Revision[]>,
@@ -134,6 +180,10 @@ export function EngineeringWorkspace() {
   };
 
   const create = async () => {
+    if (!form.project_id.trim() || !form.installation_id.trim() || !form.asset_id.trim()) {
+      setError("Identificador de proyecto, instalación y equipo son obligatorios.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -149,18 +199,20 @@ export function EngineeringWorkspace() {
   };
 
   const save = async () => {
-    if (!selected?.document) return;
+    if (!selected || !draft) return;
     setBusy(true);
     setError("");
     try {
-      const document = JSON.parse(JSON.stringify(selected.document));
-      document.project.code = form.code;
-      document.project.name = form.name;
-      document.project.timezone = form.timezone;
-      const saved = await api.engineeringSave(selected.project_id, document, selected.revision) as ProjectView;
+      const saved = await api.engineeringSave(selected.project_id, draft, selected.revision) as ProjectView;
       setSelected(saved);
+      setDraft(structuredClone(saved.document ?? {}));
       setMessage(`Guardado: revisión ${saved.revision}.`);
-      await open(selected.project_id);
+      const [history, trace] = await Promise.all([
+        api.engineeringRevisions(selected.project_id) as Promise<Revision[]>,
+        api.engineeringTraceability(selected.project_id) as Promise<Traceability>,
+      ]);
+      setRevisions(history);
+      setTraceability(trace);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "No fue posible guardar");
     } finally {
@@ -175,6 +227,7 @@ export function EngineeringWorkspace() {
     try {
       const updated = await api.engineeringStatus(selected.project_id, status) as ProjectView;
       setSelected(updated);
+      setDraft(structuredClone(updated.document ?? {}));
       setMessage(`Estado: ${updated.status}.`);
       await open(selected.project_id);
     } catch (failure) {
@@ -184,39 +237,44 @@ export function EngineeringWorkspace() {
     }
   };
 
-  const engineeringReport = async () => {
+  const clone = async () => {
     if (!selected) return;
-    setBusy(true); setError("");
+    setBusy(true);
+    setError("");
     try {
-      const result = await api.engineeringReport(selected.project_id) as Record<string, any>;
-      downloadJson(result, `${selected.project_id}-engineering-report.json`);
-      setMessage(`Informe B40 ${result.report.report_id.slice(0, 20)}… generado.`);
-    } catch (failure) { setError(failure instanceof Error ? failure.message : "Informe rechazado"); }
-    finally { setBusy(false); }
-  };
-
-  const exportEngineeringReport = async (format: "csv" | "pdf") => {
-    if (!selected) return;
-    setBusy(true); setError("");
-    try {
-      const result = await api.engineeringReportExport(selected.project_id, format);
-      const url = URL.createObjectURL(result.blob);
-      const anchor = document.createElement("a");
-      anchor.href = url; anchor.download = result.filename; anchor.click();
-      URL.revokeObjectURL(url);
-      setMessage(`Informe ${format.toUpperCase()} descargado.`);
-    } catch (failure) { setError(failure instanceof Error ? failure.message : "Exportación rechazada"); }
-    finally { setBusy(false); }
+      const suffix = String(Date.now()).slice(-5);
+      const cloned = await api.engineeringClone(selected.project_id, {
+        project_id: `${selected.project_id}-copy-${suffix}`,
+        code: `${selected.code}-COPY-${suffix}`,
+        name: `${selected.name} (copia)`,
+      }) as ProjectView;
+      setMessage(`Proyecto duplicado como ${cloned.project_id}.`);
+      await refresh();
+      await open(cloned.project_id);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Duplicación rechazada");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const exportBundle = async () => {
     if (!selected) return;
+    setBusy(true);
     try {
       const bundle = await api.engineeringExport(selected.project_id);
-      downloadJson(bundle, `${selected.project_id}.bundle.json`);
+      const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `${selected.project_id}.bundle.json`;
+      anchor.click();
+      URL.revokeObjectURL(url);
       setMessage(`Bundle ${bundle.sha256.slice(0, 16)}… · ${bundle.bytes} bytes.`);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Exportación rechazada");
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -247,12 +305,23 @@ export function EngineeringWorkspace() {
     [selected],
   );
 
+  const editorProps = {
+    projectId: selected?.project_id ?? "",
+    document: draft ?? {},
+    update: updateDraft,
+    catalog: options.catalog,
+    capabilities: options.capabilities,
+    role,
+    onSaved: (value: string) => { setMessage(value); void open(selected?.project_id ?? ""); },
+    onError: setError,
+  };
+
   return (
     <section className="engineering-workspace" aria-label="Ingeniería de proyectos">
       <header className="panel-header">
         <div>
           <h2>Ingeniería de proyectos</h2>
-          <p className="muted">B41 · identidad, revisiones, permisos, trazabilidad y bundles</p>
+          <p className="muted">B41 · formularios estructurados · revisiones · permisos · trazabilidad · bundles</p>
         </div>
         <Badge tone={selected?.status === "aprobado" ? "good" : "neutral"}>
           {selected?.status ?? "sin selección"}
@@ -281,11 +350,19 @@ export function EngineeringWorkspace() {
           </ul>
           <hr />
           <h3>Nuevo proyecto</h3>
-          <label>Identificador<input value={form.project_id} onChange={(event) => setForm({ ...form, project_id: event.target.value })} /></label>
-          <label>Código<input value={form.code} onChange={(event) => setForm({ ...form, code: event.target.value })} /></label>
-          <label>Nombre<input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
-          <label>Zona IANA<input value={form.timezone} onChange={(event) => setForm({ ...form, timezone: event.target.value })} /></label>
-          <button type="button" disabled={busy} onClick={() => void create()}>Crear</button>
+          <FieldGrid columns={1}>
+            <TextField label="Identificador" value={form.project_id} onChange={(value) => setForm({ ...form, project_id: value })} />
+            <TextField label="Código" value={form.code} onChange={(value) => setForm({ ...form, code: value })} />
+            <TextField label="Nombre" value={form.name} onChange={(value) => setForm({ ...form, name: value })} />
+            <TextField label="Zona IANA" value={form.timezone} onChange={(value) => setForm({ ...form, timezone: value })} />
+            <TextField label="Instalación (ID)" value={form.installation_id} onChange={(value) => setForm({ ...form, installation_id: value })} />
+            <TextField label="Instalación (nombre)" value={form.installation_name} onChange={(value) => setForm({ ...form, installation_name: value })} />
+            <TextField label="Equipo (ID)" value={form.asset_id} onChange={(value) => setForm({ ...form, asset_id: value })} />
+            <TextField label="Equipo (nombre)" value={form.asset_name} onChange={(value) => setForm({ ...form, asset_name: value })} />
+            <TextField label="Familia B7" value={form.family} onChange={(value) => setForm({ ...form, family: value })} />
+            <TextField label="Variante B7" value={form.variant} onChange={(value) => setForm({ ...form, variant: value })} />
+          </FieldGrid>
+          <button type="button" disabled={busy || !canWrite} onClick={() => void create()}>Crear proyecto</button>
           <label style={{ marginTop: 12 }}>
             Importar bundle
             <input type="file" accept="application/json,.json" onChange={(event) => {
@@ -296,33 +373,35 @@ export function EngineeringWorkspace() {
         </aside>
 
         <article className="panel">
-          {!selected ? (
+          {!selected || !draft ? (
             <div className="empty-state">Seleccione un proyecto para abrir su revisión vigente.</div>
           ) : (
             <>
-              <h3>{selected.document?.project?.name ?? selected.name}</h3>
+              <h3>{draft.project?.name ?? selected.name}</h3>
               <p className="muted">
                 {selected.project_id} · revisión {selected.revision} · {selected.digest?.slice(0, 16)}…
               </p>
               {selected.warnings?.length ? (
                 <Banner tone="warning" title="Referencias no verificadas" detail={selected.warnings.join(" · ")} />
               ) : null}
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                <label>Código<input value={form.code} onChange={(event) => setForm({ ...form, code: event.target.value })} /></label>
-                <label>Nombre<input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
-                <label>Zona IANA<input value={form.timezone} onChange={(event) => setForm({ ...form, timezone: event.target.value })} /></label>
-              </div>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
-                <button type="button" disabled={busy || ["aprobado", "archivado", "en_revision"].includes(selected.status)} onClick={() => void save()}>Guardar revisión</button>
-                <button type="button" disabled={busy || selected.status !== "borrador"} onClick={() => void transition("en_revision")}>Enviar a revisión</button>
-                <button type="button" disabled={busy || selected.status !== "en_revision"} onClick={() => void transition("aprobado")}>Aprobar</button>
-                <button type="button" disabled={busy || !["aprobado", "obsoleto"].includes(selected.status)} onClick={() => void api.engineeringBranch(selected.project_id).then(() => open(selected.project_id))}>Rama de trabajo</button>
+              <DocumentIntegrityBanner document={draft} />
+              <ProjectMetaEditor {...editorProps} />
+              <ProjectScopeEditor {...editorProps} />
+              <InstallationsEditor {...editorProps} />
+              <AssetsEditor {...editorProps} />
+              <ScenariosEditor {...editorProps} />
+              <DocumentsEditor {...editorProps} />
+              <PermissionsEditor {...editorProps} />
+              <TraceabilityEditor {...editorProps} />
+              <ActionRow>
+                <button type="button" disabled={busy || !canWrite || ["aprobado", "archivado", "en_revision"].includes(selected.status)} onClick={() => void save()}>Guardar revisión</button>
+                <button type="button" disabled={busy || !canWrite || selected.status !== "borrador"} onClick={() => void transition("en_revision")}>Enviar a revisión</button>
+                <button type="button" disabled={busy || !canApprove || selected.status !== "en_revision"} onClick={() => void transition("aprobado")}>Aprobar</button>
+                <button type="button" disabled={busy || !canWrite || !["aprobado", "obsoleto"].includes(selected.status)} onClick={() => void api.engineeringBranch(selected.project_id).then(() => open(selected.project_id))}>Rama de trabajo</button>
+                <button type="button" className="ghost" disabled={busy || !canWrite} onClick={() => void clone()}>Duplicar proyecto</button>
                 <button type="button" className="ghost" onClick={() => void exportBundle()}>Exportar bundle</button>
-                <button type="button" className="ghost" disabled={busy} onClick={() => void engineeringReport()}>Informe de ingeniería</button>
-                <button type="button" className="ghost" disabled={busy} onClick={() => void exportEngineeringReport("csv")}>Informe CSV</button>
-                <button type="button" className="ghost" disabled={busy} onClick={() => void exportEngineeringReport("pdf")}>Informe PDF</button>
-                <button type="button" className="ghost" disabled={busy || selected.status === "archivado"} onClick={() => void api.engineeringArchive(selected.project_id).then(() => open(selected.project_id))}>Archivar</button>
-              </div>
+                <button type="button" className="ghost" disabled={busy || !canWrite || selected.status === "archivado"} onClick={() => void api.engineeringArchive(selected.project_id).then(() => open(selected.project_id))}>Archivar</button>
+              </ActionRow>
               <h4>Revisiones</h4>
               <table>
                 <thead><tr><th>Rev.</th><th>Estado</th><th>Actor</th><th>Operación</th><th>SHA-256</th></tr></thead>
@@ -350,11 +429,12 @@ export function EngineeringWorkspace() {
           )}
         </article>
       </div>
-      {selected ? <SizingPanel project={selected} /> : null}
-      {selected ? <ApplicationPanel project={selected} /> : null}
-      {selected ? <TuningPanel project={selected} /> : null}
-      {selected ? <SequencePanel project={selected} /> : null}
-      {selected ? <CommissioningPanel project={selected} /> : null}
+      {selected ? <SizingPanel project={selected} role={role} /> : null}
+      {selected ? <ApplicationPanel project={selected} role={role} onMultiaxisFrame={onMultiaxisFrame} /> : null}
+      {selected ? <TuningPanel project={selected} role={role} /> : null}
+      {selected ? <SequencePanel project={selected} role={role} /> : null}
+      {selected ? <CommissioningPanel project={selected} role={role} /> : null}
+      {selected ? <ReportsEngineeringPanel project={selected} /> : null}
     </section>
   );
 }

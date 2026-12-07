@@ -183,6 +183,39 @@ export default function App() {
     }
   }, [spatialDocument.spatial_id]);
 
+  const onMultiaxisFrame = useCallback((axes: Array<Record<string, any>>, meta: Record<string, any>) => {
+    if (!telemetryRef.current) return;
+    const motors = spatialDocument.bindings.equipment.filter((entry) => entry.role === "motor");
+    if (!motors.length) {
+      setSpatialPersist("Multieje calculado; no hay motores vinculados en la Estación 2D.");
+      return;
+    }
+    const trace = Array.isArray(meta.trace) && meta.trace.length
+      ? meta.trace
+      : [{ axis_speeds: axes.map((axis) => axis.speed_rpm) }];
+    let ingested = 0;
+    for (const row of trace) {
+      const speeds = row.axis_speeds ?? axes.map((axis) => axis.speed_rpm);
+      const values = speeds.map((speed: string | number, index: number) => {
+        const motor = motors[index % motors.length];
+        const numeric = Number(speed);
+        return {
+          functional_id: motor.functional_id,
+          quantity: "speed_rpm",
+          value: Number.isFinite(numeric) ? numeric : null,
+          unit: "rpm",
+          status: Number.isFinite(numeric) ? ("valid" as const) : ("invalid" as const),
+          timestamp_ms: Date.now(),
+        };
+      });
+      telemetrySeq.current += 1;
+      telemetryRef.current.ingest({ sequence: telemetrySeq.current, timestamp_ms: Date.now(), values });
+      ingested += 1;
+    }
+    setTelemetryTick((value) => value + 1);
+    setSpatialPersist(`Multieje ${meta.applicationId ?? ""} · ${ingested} tramas publicadas en Estación 2D · ${String(meta.trace_sha256 ?? "").slice(0, 12)}…`);
+  }, [spatialDocument]);
+
   const onSpatialCommand = useCallback(async (intent: CommandIntent) => {
     const result = await executeCommandIntent(intent, (type, reference) => api.command(type, reference));
     setSpatialCommand(result.accepted ? `${intent.command}: ${result.stages.join(" → ")}` : `Rechazado: ${result.reason}`);
@@ -537,7 +570,7 @@ export default function App() {
               />
               </>
             ) : null}
-            {tab === "engineering" ? <EngineeringWorkspace /> : null}
+            {tab === "engineering" ? <EngineeringWorkspace role={user.role} onMultiaxisFrame={onMultiaxisFrame} /> : null}
             {tab === "reports" ? (
               <ReportsPanel role={user.role} context={reportsContext} />
             ) : null}
