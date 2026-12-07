@@ -14,7 +14,7 @@ Sólo se incorporan documentos cuya licencia permite distribución en el reposit
 
 ## Consulta externa
 
-Los archivos consultados pero no incorporados por licencia (MIT OCW, *Feedback Systems*, *Modern Robotics*, *FNC*, SI, JCGM, DLMF, NIST y PostgreSQL) tienen URL y SHA-256 completo en [`CONSULTED.md`](CONSULTED.md).
+Los archivos consultados pero no incorporados por licencia (MIT OCW, *Feedback Systems*, *Modern Robotics*, *FNC*, SI, JCGM, DLMF, NIST, PostgreSQL, ACC 2022, AUTOMATIKA 2002, Chalmers 2004, Gubner 2007, KTU 2020, DAS 2016, Modbus y MQTT) tienen URL y SHA-256 completo en [`CONSULTED.md`](CONSULTED.md).
 
 ## Reglas
 

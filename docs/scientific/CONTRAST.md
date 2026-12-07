@@ -41,6 +41,14 @@ Las copias incorporadas al repositorio son sólo de dominio público o con licen
 | `TC-FIPS180-4` | FIPS 180-4 (2015) | copia incorporada | `0455b4…eb82` | §6.2.2 SHA-256; §5.1.1 padding |
 | `M-DLMF` | NIST DLMF, liberación vigente | 2026-12-07 | HTML | §3.3 interpolación; §4.2 log/exp; §4.14 periodicidad; §4.28 hiperbólicas |
 | `EM-IET-SRM` | DOI 10.1049/iet-epa.2020.0059 | 2026-12-07 | sólo metadatos | resumen/DOI; sin ecuaciones |
+| `EM-BLDC-ACC` | ACC 2022, DOI 10.23919/ACC53348.2022.9867705 | 2026-12-07 | `6e9096…337a` | ecs. (1)–(4); 6SC y FCEM trapezoidal |
+| `EM-SRM-AUTOMATIKA` | AUTOMATIKA 43(2002) 3–4 | 2026-12-07 | `757ba6…8b0e` | ecs. (3)–(5); flujo, coenergía, par |
+| `CT-BONGIORNO` | Chalmers Lic. 515L, 2004 | 2026-12-07 | `bc4c8f…674c` | §3.2.4 ecs. (3.38)–(3.41) |
+| `SP-GUBNER` | UW-Madison, 2007 | 2026-12-07 | `7abc32…92d0` | §7.1 ec. (7.2); §7.3 ecs. (7.7)–(7.11) |
+| `MT-MT-KTU` | Elektronika ir Elektrotechnika 26(1), 2020 | 2026-12-07 | `96686a…5d4e` | definiciones M, T y M/T |
+| `PE-RATA` | DAS 2016 | 2026-12-07 | `aaf12d…0327` | ecs. (1)–(6); chopper |
+| `ST-MODBUS` | V1.1b3, 2012 | 2026-12-07 | `98cc87…f029` | función 03/16, PDU, excepciones |
+| `ST-MQTT5` | OASIS Standard 2019 | 2026-12-07 | `e8f8e9…de20` | cabecera, CONNECT/PUBLISH, UTF-8 |
 
 ## 3. Evidencia específica
 
@@ -122,7 +130,7 @@ Las copias incorporadas al repositorio son sólo de dominio público o con licen
 - **Formulación:** media rama `⟨var⟩ = d·Vdc`; `m = Vpk/(Vdc/2)`; SPWM `m ≤ 1`; inyección de tercera armónica/SVM plena `m ≤ 2/√3 ≈ 1,1547`; neutro flotante `Vnr = (Var+Vbr+Vcr)/3`; dead time con diodos antiparalelos.
 - **Derivación:** promedio de la onda cuadrada de la rama; para carga equilibrada, la suma de fases fija el neutro; los diodos conducen durante el dead time.
 - **Implementación:** `power/h_bridges/h_bridge.hpp`; `power/inverters/inverter.hpp`; `control/modulation.hpp`.
-- **Conclusión:** F25, F36 y P07 conformes. F23/P08 con discrepancia: el código satura en `m=1` (SPWM) aunque la función se denomine SVM; no implementa la cabeza `2/√3`.
+- **Conclusión:** F25, F36 y P07 conformes. F23/P08 quedaron conformes en IV-D.3: el límite lineal `2/√3` está implementado y el banco usa `SpaceVector`; la cabeza de tensión se aprovecha.
 
 ### EV11 — Rectificadores y rizado de bus
 
@@ -146,7 +154,7 @@ Las copias incorporadas al repositorio son sólo de dominio público o con licen
 - **Formulación:** estabilidad de un sistema lineal por autovalores; márgenes de ganancia y fase sobre `L(jω)`; PID ideal `C(s)=kp+ki/s+kd·s`; implementación discreta `I(tk+1)=I(tk)+ki·h·e(tk)+h/Taw·(sat(ua)−ua)`; derivada por diferencia backward.
 - **Derivación:** linealización y criterio de Nyquist; la integral se aproxima por suma y la derivada por diferencia backward, que es estable para todo `h>0` con `Tf/(Tf+h)<1`.
 - **Implementación:** `control/controller.hpp`; `motion/pi.hpp`; `api/tuning_engine.py`; `integration/family_bench.hpp`; `integration/platform_device_link.hpp`.
-- **Conclusión:** conforme en F06, F18, F28, F31, C03, C07, C16, T02, T03, F40 (anti-windup escalar). El anti-windup vectorial dq de C06 sigue pendiente y se declara.
+- **Conclusión:** conforme en F06, F18, F28, F31, C03, C07, C16, T02, T03, F40. El anti-windup vectorial de C06 se añadió con Bongiorno ecs. (3.38)–(3.41) y se verifica en `test_control`.
 
 ### EV14 — Métodos numéricos
 
@@ -170,7 +178,7 @@ Las copias incorporadas al repositorio son sólo de dominio público o con licen
 - **Formulación:** gas ideal `P·v = R·T`; compresión politrópica `P·Vⁿ = cte`; NASA `Tt3/Tt2 = (pt3/pt2)^((γ−1)/γ)`, `CW = cp·Tt2[(CPR)^((γ−1)/γ)−1]/ηc`; afinidad DOE ecs. (3-20)–(3-22): `V̇∝n`, `Hp∝n²`, `p∝n³`.
 - **Derivación:** conservación de energía en flujo estacionario y relación isentrópica; la potencia de bomba/ventilador se obtiene de `ρgQH/η` y las leyes de afinidad de la semejanza geométrica.
 - **Implementación:** `api/application_engine.py` (`_compressor_model`); `api/sizing_engine.py`.
-- **Conclusión:** A02/A03 conformes; A04/F09 con discrepancia en el modo por defecto `flow_work` (`Q·Δp`), mientras el modo `isentropic` coincide con NASA. La aproximación queda declarada.
+- **Conclusión:** A02/A03 conformes. A04/F09 conformes en IV-D.3: con propiedades de gas el modo isentrópico es el predeterminado; `flow_work` (`Q·Δp`) queda como aproximación declarada de baja razón de presiones.
 
 ### EV17 — Metrología, unidades e incertidumbre
 
@@ -190,11 +198,11 @@ Las copias incorporadas al repositorio son sólo de dominio público o con licen
 
 ### EV19 — Integridad, serialización y hash
 
-- **Referencia:** RFC 8785 §3.2.2.3; FIPS 180-4 §6.2.2 y §5.1.1.
-- **Formulación:** serialización JSON de números según ECMAScript/IEEE 754; SHA-256 procesa bloques de 512 bits y produce un digest de 256 bits.
-- **Derivación:** la canonicalización elimina ambigüedades de representación; el hash de 256 bits hace inviable la colisión práctica. Serializar sólo 6 dígitos destruye información antes del hash.
+- **Referencia:** FIPS 180-4 §6.2.2 y §5.1.1; RFC 8785 §3.2.2.3 (no aplicable al formato propio).
+- **Formulación:** SHA-256 procesa bloques de 512 bits y produce un digest de 256 bits. Formato propio `CONTROLCORE-COMM`: campos separados por `;`, enteros en decimal, `double` con `std::setprecision(17)` y locale clásico; cadenas como `longitud:valor;`; actualizaciones como `parámetro,valor;`; el último campo no lleva `;`.
+- **Derivación:** la serialización determinista elimina ambigüedades; 17 dígitos significativos preservan el `double` completo y evitan la colisión de 6 dígitos. El formato no es JSON, por lo que JCS no es un requisito; se documenta como contrato propio y se versiona (`v1` de 6 dígitos para evidencia histórica).
 - **Implementación:** `communication/message.hpp`; `api/report_engine.py`.
-- **Conclusión:** F35 `B`: FIPS 180-4 respalda SHA-256 y el sello de 17 dígitos evita la colisión, pero el payload es un formato propio con `;`, no JSON; RFC 8785 §3.2.2.3 exige la serialización JSON canónica de ECMAScript (representación más corta que round-trips), no 17 dígitos fijos. H11 parcial porque el formato de informe es de implementación.
+- **Conclusión:** F35 `A` con FIPS 180-4. H11 parcial porque el formato de informe es de implementación.
 
 ### EV20 — Funciones elementales estables
 
@@ -214,7 +222,7 @@ Las copias incorporadas al repositorio son sólo de dominio público o con licen
 
 - **Referencia:** Davarpanah, Mohammadi y Kirtley, *Modelling of switched reluctance machines*, IET EPA, 2020, DOI 10.1049/iet-epa.2020.0059.
 - **Estado:** DOI y autores verificados en Crossref; texto completo no descargado; no se citan ecuaciones.
-- **Conclusión:** M09–M11 y F15 no pueden cerrar el mapa de flujo/coenergía SRM con esta fuente; se usa el principio general de coenergía (EV06) y se marca la parte específica como pendiente.
+- **Conclusión:** esta fuente sólo aporta DOI/resumen y no cierra el mapa SRM. M10, M11 y F15 se cerraron con EV26 (AUTOMATIKA 2002); M09 (paso a paso) sigue parcial.
 
 ### EV23 — Sin formulación científica contrastable
 
@@ -226,35 +234,87 @@ Las copias incorporadas al repositorio son sólo de dominio público o con licen
 - **Referencia:** obra comercial o norma no consultada.
 - **Conclusión:** E04 (actuador lineal), C02 (Butterworth digital), A07 (bobinado/web) y D05 (selección de componentes) no tienen formulación específica en las fuentes abiertas consultadas. Se registran como `D`; no se inventan ecuaciones ni parámetros.
 
-## 4. Discrepancias demostradas
+### EV25 — BLDC trapezoidal y conmutación de seis pasos
 
-1. **A04/F09 — compresor.** El modo por defecto `flow_work` usa `Q·Δp/η`; NASA da `CW = cp·Tt2[(CPR)^((γ−1)/γ)−1]/ηc`. El modo `isentropic` implementado coincide con NASA; el modo por defecto es una aproximación de baja razón de presiones y debe declararse como tal. No se corrige código en esta intervención.
-2. **P08/F23 — SVM.** Perreault lec. 23 documenta `m = Vpk/(Vdc/2)`, SPWM `m≤1` y tercera armónica/SVM hasta `2/√3`. El código satura el índice en `0,5·Vbus` (`m=1`); la convención es coherente con SPWM, no con SVM plena. Queda registrado.
-3. **M05 — BLDC trapezoidal.** Kirtley desarrolla PM brushless senoidal; la proyección trapezoidal de FCEM no está en la fuente. Parcial.
-4. **M09–M11/F15 — SRM/paso a paso.** El principio de coenergía está contrastado; el mapa de flujo, la tabla y la conmutación específicos no tienen texto abierto. El artículo autorizado sólo aporta DOI/resumen.
-5. **C02 — Butterworth digital.** No hay texto autorizado consultado que fije el diseño biquad por transformación bilineal; se requiere `CT-FRANKLIN`, `CT-OGATA` o `SP-*`.
-6. **C01/F30/F38 — M/T.** La definición de velocidad y el encoder están contrastados; el estimador M/T con ventana de plausibilidad no está en las fuentes abiertas.
-7. **F14 — cobertura.** La exposición y la unión de intervalos son definiciones matemáticas, pero ninguna fuente autorizada consultada fija el denominador; se marca `D`.
-8. **F11 — aceptación.** JCGM 106 §8.2 admite aceptación simple; el código la usa sin banda de guarda (§8.3). Es una limitación declarada, no una conformidad metrológica.
-9. **C06/F40 — anti-windup vectorial.** FBS ec. (11.17) cubre el anti-windup escalar; el lazo dq vectorial no tiene una formulación única en la fuente y sigue pendiente.
-10. **F22/F33/F34 — límites y ángulo.** SI fija dimensiones, no el convenio de intervalo cerrado ni el rango `[0,360)`. Se mantienen como convenciones declaradas.
-11. **D04/F05 — térmica.** La estructura RC está contrastada; `η`, `Rth`, `Cth` y la segmentación de pérdidas son parámetros declarados o calibrables, no valores de la fuente.
-12. **P10 — chopper/regeneración.** La topología y el bus están contrastados; la ecuación específica de absorción regenerativa no está en la fuente consultada.
+- **Referencia:** Pozo Fortunić et al., ACC 2022, DOI 10.23919/ACC53348.2022.9867705, ecs. (1)–(4).
+- **Formulación:** `v = R i + L di/dt + e`, `θe=npθ`, `e=Ke np ω [f(θe), f(θe−2π/3), f(θe+2π/3)]ᵀ`, perfil trapezoidal `f` por serie de Fourier, par `τe=(ea ia+eb ib+ec ic)/ω`.
+- **Derivación:** la potencia electromagnética `eᵀi` dividida por `ω` da el par; el perfil `f` tiene 120° de meseta y transiciones de 60°.
+- **Implementación:** `motors/common/transforms.hpp` (`trapezoid_wave`, `bldc_waveforms`); `motors/bldc/bldc_motor.hpp`.
+- **Conclusión:** el perfil anterior tenía una discontinuidad en `2π/3` y no coincidía con la serie trapezoidal; se corrigió a la forma continua 120°/−120° con transiciones de 60°. Caso θe=90°, ia=1 A, ib=−1 A: par 1,5→2,0·Kt (+33 %). M05 conforme; D-03 resuelta.
+
+### EV26 — SRM: flujo, coenergía, saturación y par
+
+- **Referencia:** Masic, Corda y Smaka, AUTOMATIKA 43(2002) 3–4, 109–117, §2.1–2.3, ecs. (3)–(5).
+- **Formulación:** `Wco(θ,i)=∫₀^i Ψ(θ,i′)di′`; `T(θ,i)=∂Wco/∂θ|i`; `v=Ri+dΨ/dt`; tabla `Ψ(θ,i)` con saturación.
+- **Derivación:** la coenergía es la integral del flujo respecto de la corriente; el par es su derivada parcial a corriente constante. El mapa analítico `Ψ=L(θ)i_sat tanh(i/i_sat)` tiene `Wco=L i_sat² log cosh(i/i_sat)` y `T=dL/dθ i_sat² log cosh(...)`, que satisface ambas relaciones.
+- **Implementación:** `motors/srm/flux_map.hpp`; `motors/srm/srm_motor.hpp`.
+- **Conclusión:** M10, M11 y F15 conformes. El mapa tanh es una aproximación declarada, no un mapa de fabricante; la tabla interpolada usa FNC §5.2.
+
+### EV27 — Butterworth, bilineal y biquad
+
+- **Referencia:** Gubner, *An Introduction to Discrete-Time Signal Processing*, 2007, §7.1 ec. (7.2), §7.3 ecs. (7.7)–(7.11).
+- **Formulación:** `s=2(z−1)/(T(z+1))`; `|H(jω)|²=H₀²/[1+(ω/ωc)^{2n}]`; prewarping `ω=2 tan(π f T)/T`; polos `sk=ωc e^{jπ(n+2k−1)/(2n)}`.
+- **Derivación:** para `n=2`, `H(s)=1/(s²+√2s+1)`; sustituir la bilineal y normalizar da `b0=k²/(1+√2k+k²)`, `b1=2b0`, `b2=b0`, `a1=2(k²−1)/(...)`, `a2=(1−√2k+k²)/(...)` con `k=tan(π fc T)`.
+- **Implementación:** `motion/filter.hpp` (`Butterworth2`).
+- **Conclusión:** C02 conforme; D-05 resuelta. El filtro es de segundo orden; no se generaliza a órdenes superiores sin nuevo diseño.
+
+### EV28 — Encoder M/T
+
+- **Referencia:** Akkaya y Kazan, *Elektronika ir Elektrotechnika* 26(1), 2020, DOI 10.5755/j01.eie.26.1.25307, descripción de M, T y M/T.
+- **Formulación:** M cuenta pulsos en una ventana; T mide el periodo entre pulsos; M/T combina ambos. Con `M1` pulsos, `M2` pulsos de reloj de frecuencia `fc` y `Z` pulsos por revolución, `n=60 fc M1/(Z M2)`.
+- **Derivación:** `T=M2/fc`; `n=60 M1/(Z T)=60 fc M1/(Z M2)`. La implementación usa marcas temporales en ns, equivalentes a `M2/fc`.
+- **Implementación:** `motion/measurement.hpp` (`MtSpeedEstimator`); `firmware/control_task.hpp`.
+- **Conclusión:** C01, F30 y F38 conformes; D-06 resuelta. La ventana de plausibilidad y el rechazo son reglas de validez del contrato, no una ecuación de la fuente.
+
+### EV29 — Límite vectorial y anti-windup dq
+
+- **Referencia:** Bongiorno, Chalmers Licentiate 515L, 2004, §3.2.4, ecs. (3.38)–(3.41).
+- **Formulación:** límite de la tensión de referencia al hexágono/MAE; back-calculation `i_er=(u_r*−u_ff−Δu_i)/kp`; corrección del integrador cuando la tensión aplicada difiere de la demandada.
+- **Derivación:** la tensión del VSC está limitada por el bus; si el vector demandado excede el límite, la tensión aplicada se reduce y el integrador debe corregirse con la diferencia para no acumular error.
+- **Implementación:** `control/current_loop.hpp`; `motion/pi.hpp` (`apply_external_limit`).
+- **Conclusión:** C06 conforme tras corregir ambos integradores con la tensión vectorial aplicada; D-09 resuelta. El límite es circular (`|u|≤Vmax`), no el hexágono MAE completo; se declara.
+
+### EV30 — Frenado dinámico y chopper
+
+- **Referencia:** Rata y Rata, DAS 2016, ecs. (1)–(6).
+- **Formulación:** `TB=J Δω/tB`; `Ppeak=TB ω`; `D=tB/tC`; `PRb=D Ppeak`; `RB=VDC²/Ppeak`.
+- **Derivación:** la energía cinética se disipa en el resistor; la potencia media es la potencia pico por el ciclo de servicio; la resistencia se dimensiona para la tensión de bus y la potencia pico.
+- **Implementación:** `power/braking/braking.hpp`.
+- **Conclusión:** P10 conforme para el chopper promedio y la absorción por resistor; D-12 resuelta. La inhibición regenerativa a red es una decisión de topología, no una ecuación de la fuente.
+
+### EV31 — Protocolos oficiales
+
+- **Referencia:** Modbus V1.1b3 (2012), funciones 03/16 y excepciones; OASIS MQTT 5.0 (2019), cabecera fija, CONNECT/PUBLISH y UTF-8; OPC UA Online Reference, NodeId, codificación binaria y códigos de estado.
+- **Conclusión:** X03/X10 y los aspectos de trama de E09 tienen referencia oficial. PROFINET/DCP sigue sin texto oficial gratuito; F39 y la parte DCP de X10 permanecen `E`. MQTT no está implementado; su ficha se conserva como referencia, sin contraste de código.
+
+## 4. Resolución de D-01 a D-13
+
+| ID | Estado | Resolución |
+| --- | --- | --- |
+| D-01 | Resuelta | Con propiedades de gas, el compresor usa `isentropic` por defecto; sin ellas conserva `flow_work`, declarado como aproximación de baja razón de presiones. Caso 100→300 kPa, 0,01 m³/s, η=0,7: 2857,14 W (`flow_work`) → 1843,69 W (isentrópico, −35,47 %). |
+| D-02 | Resuelta | `voltage_to_svm` acepta el dominio lineal completo `m≤2/√3`; el banco usa modulación `SpaceVector`. A 24 V, la tensión de fase máxima pasa de 12 V a 13,856 V (+15,47 %). |
+| D-03 | Resuelta | El perfil trapezoidal anterior tenía una discontinuidad en `2π/3`; se sustituyó por la forma continua 120°/−120° con transiciones de 60° (ACC 2022, ecs. (1)–(4)). |
+| D-04 | Resuelta | AUTOMATIKA 2002, ecs. (3)–(5): `Wco=∫Ψdi`, `T=∂Wco/∂θ`; el mapa tanh y la tabla interpolada quedan contrastados. |
+| D-05 | Resuelta | Gubner §7.1/§7.3: bilineal y Butterworth; los coeficientes biquad se derivan y coinciden con `Butterworth2`. |
+| D-06 | Resuelta | KTU 2020: M, T y M/T; `n=60fcM1/(ZM2)`; la implementación usa marcas temporales equivalentes. |
+| D-07 | Definición formal | La exposición y la unión de intervalos se justifican como definiciones matemáticas propias; no se atribuyen a una fuente estadística. F14 permanece `D` y no se declara cita. |
+| D-08 | Documentada | JCGM 106 §8.2 aceptación simple; §8.3 banda de guarda no implementada. Se declara limitación metrológica, no conformidad. |
+| D-09 | Resuelta | Bongiorno §3.2.4 ecs. (3.38)–(3.41); se corrigieron ambos integradores con la tensión vectorial aplicada. Prueba `dq_current_loop_vector_limit_corrects_both_integrators`. |
+| D-10 | Convención | SI fija dimensiones; el intervalo cerrado y `[0,360)` son convenciones propias documentadas. F22/F33/F34 permanecen `C`. |
+| D-11 | Identificación | La estructura RC (DOE vol. 2 ec. (2-6)) y los mecanismos de pérdida (Kirtley Notes 3) están contrastados; `η`, `Rth`, `Cth` y la segmentación son parámetros a identificar. No se inventan coeficientes. |
+| D-12 | Resuelta | Rata y Rata, DAS 2016, ecs. (1)–(6): `PRb=D·Ppeak`, `RB=VDC²/Ppeak`; el chopper promedio es conforme. |
+| D-13 | Resuelta | JCS no es un requisito: el payload es un formato propio con `;`, no JSON. Se documenta el formato y se elimina la atribución a RFC 8785; FIPS 180-4 §6.2.2 respalda SHA-256. F35 pasa a `A`. |
 
 ## 5. Impedimentos y publicaciones indispensables
 
-Para cerrar el 100 % documental, makeAutomatic debe adquirir o autorizar el texto de:
+Para cerrar las filas que aún dependen de normas o textos no accesibles, makeAutomatic debe adquirir o autorizar:
 
 - **IEC 61800** (edición aplicable): F24, C13–C18, X08 y límites de accionamientos.
 - **IEC 61131-3 y IEC 60848** (edición aplicable): C15, C18, F29, E09.
 - **IEC 61508 / ISO 13849 / IEC 62061** (edición aplicable): seguridad funcional y paradas de grupo.
-- **PROFINET/DCP** (edición aplicable): F39 y X10.
-- **Modbus V1.1b3** (texto): X03, E09, E10.
-- **MQTT 5.0 y OPC UA** (texto): X10 y protocolos.
-- **IEEE 754-2019** (texto): serialización y punto flotante.
-- **CT-FRANKLIN / CT-OGATA / SP-OPPENHEIM / SP-PROAKIS**: C02 y estimador M/T.
-- **EM-KRISHNAN-SRM**: mapa SRM específico (M09–M11, F15).
+- **PROFINET/DCP** (edición aplicable): F39 y X10; no hay texto oficial gratuito.
+- **IEEE 754-2019** (texto): representación de punto flotante.
 - **ME-CRAIG / ME-BUDYNAS**: actuador lineal y bobinado (E04, A07).
-- **FNC / FBS / MR / Kirtley / Perreault**: ya consultados en ediciones abiertas; se conservan como referencia principal.
+- **Mapas de fabricante SRM**: datos, no ecuación; el modelo general ya está contrastado.
 
-No se declara conformidad normativa, validación experimental ni aptitud industrial. Las citas anteriores son documentales; las pruebas internas existentes no se reejecutaron en esta intervención.
+No se declara conformidad normativa, validación experimental ni aptitud industrial. Las citas son documentales; las pruebas focalizadas se ejecutaron sólo en macOS y no sustituyen ensayos físicos.

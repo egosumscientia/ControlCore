@@ -1,6 +1,6 @@
 # Biblioteca científica ControlCore
 
-**Autoridad:** makeAutomatic. **Estado:** biblioteca autorizada con contraste documental IV-D.2-R; no implica validación experimental ni conformidad normativa.
+**Autoridad:** makeAutomatic. **Estado:** biblioteca autorizada con contraste documental IV-D.3; no implica validación experimental ni conformidad normativa.
 
 Esta carpeta contiene la política científica permanente, el catálogo de fuentes autorizadas, las fichas de fuentes, la trazabilidad hacia la matriz del Fundamento IV y las discrepancias conocidas. Ninguna formulación, ecuación, hipótesis, algoritmo o decisión científica puede sustentarse en una fuente ausente de `AUTHORIZED_SOURCES.md` o en conocimiento interno del agente.
 
@@ -24,7 +24,7 @@ Esta carpeta contiene la política científica permanente, el catálogo de fuent
 | Metadatos verificados | Título, autoría, editorial y año cotejados; no implica texto consultado. |
 | DOI verificado | El identificador resuelve al registro editorial correcto. |
 | Descargada | Existe copia lícita en `sources/` con SHA-256. |
-| Consultada | El contenido fue leído y se citó sección/ecuación. En IV-D.2-R, 58 filas alcanzan cita específica (A+B) y 59 quedan parciales. |
+| Consultada | El contenido fue leído y se citó sección/ecuación. En IV-D.3, 68 filas alcanzan cita específica (A+B) y 50 quedan parciales. |
 
 ## Regla de incorporación
 

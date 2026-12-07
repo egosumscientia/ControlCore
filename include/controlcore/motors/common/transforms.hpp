@@ -36,15 +36,17 @@ inline void dq_to_abc(double d, double q, double theta,
     return angle;
 }
 
-// Normalized trapezoidal back-EMF shape with 120 electrical degrees of flat
-// top and 60 degrees of linear transition. The sum of the three phases is zero.
+// Normalized 120-degree trapezoidal back-EMF: +1 for 120 electrical degrees,
+// -1 for 120 degrees, and 60-degree linear transitions split at the zero
+// crossings. The previous piecewise form had a discontinuity at 2*pi/3 and did
+// not match the trapezoidal Fourier series (D-03).
 [[nodiscard]] inline double trapezoid_wave(double theta) {
     const double x = wrap_angle(theta) / kTwoPi;  // [0, 1)
-    if (x < 1.0 / 6.0) return x * 6.0;
-    if (x < 0.5) return 1.0;
-    if (x < 2.0 / 3.0) return 1.0 - (x - 0.5) * 6.0;
-    if (x < 5.0 / 6.0) return -1.0;
-    return -1.0 + (x - 5.0 / 6.0) * 6.0;
+    if (x < 1.0 / 12.0) return 12.0 * x;                 // 0..30 deg
+    if (x < 5.0 / 12.0) return 1.0;                      // 30..150 deg
+    if (x < 7.0 / 12.0) return 1.0 - 12.0 * (x - 5.0 / 12.0);  // 150..210
+    if (x < 11.0 / 12.0) return -1.0;                    // 210..330
+    return -1.0 + 12.0 * (x - 11.0 / 12.0);              // 330..360
 }
 
 inline void bldc_waveforms(double theta_e, double& fa, double& fb,

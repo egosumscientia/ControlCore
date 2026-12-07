@@ -362,8 +362,11 @@ private:
                 config.dc_source = source();
                 config.link = link();
                 config.inverter.mode = power::BridgeMode::Averaged;
+                // The controller emits a space-vector modulation index whose
+                // linear range extends to 2/sqrt(3); the inverter must apply
+                // the matching common-mode offset.
                 config.inverter.modulation =
-                    power::PwmModulation::Sinusoidal;
+                    power::PwmModulation::SpaceVector;
                 config.inverter.switch_device =
                     power::reference_ideal_switch();
                 config.inverter.diode_device = power::reference_ideal_switch();

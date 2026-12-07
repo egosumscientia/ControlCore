@@ -11,6 +11,12 @@
 
 namespace controlcore::control {
 
+// Linear modulation limit of a two-level voltage-source inverter. The peak
+// phase voltage is Vdc/sqrt(3); expressed as peak phase over Vdc/2 this is
+// 2/sqrt(3) = 1.1547005383792515. Space-vector modulation reaches this limit;
+// sinusoidal modulation only reaches 1.0.
+inline constexpr double kSvmLinearLimit = 1.1547005383792515;
+
 // Sine-triangle modulation duties for a three-phase full bridge. The returned
 // values are normalized pole duties in [0,1] with 0.5 as the neutral point.
 [[nodiscard]] inline std::array<double, 3> sine_phase_duties(
@@ -114,9 +120,9 @@ struct SvmResult {
     bool limited = false;
 };
 
-[[nodiscard]] inline SvmResult voltage_to_svm(double alpha_v, double beta_v,
-                                               double bus_voltage_v,
-                                               double limit = 0.95) {
+[[nodiscard]] inline SvmResult voltage_to_svm(
+    double alpha_v, double beta_v, double bus_voltage_v,
+    double limit = kSvmLinearLimit) {
     SvmResult result;
     result.angle_rad = std::atan2(beta_v, alpha_v);
     const double magnitude = std::hypot(alpha_v, beta_v);
@@ -131,8 +137,9 @@ struct SvmResult {
         result.angle_rad = 0.0;
         result.limited = true;
     }
-    if (result.modulation_index > limit) {
-        result.modulation_index = limit;
+    const double linear_limit = std::clamp(limit, 0.0, kSvmLinearLimit);
+    if (result.modulation_index > linear_limit * (1.0 + 1.0e-12)) {
+        result.modulation_index = linear_limit;
         result.limited = true;
     }
     return result;

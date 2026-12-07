@@ -100,6 +100,11 @@ TEST(transforms_are_consistent) {
         bldc_waveforms(theta, fa, fb, fc);
         CHECK_NEAR(fa + fb + fc, 0.0, 1e-12);
     }
+    // D-03: 120-degree flats with continuous 60-degree transitions.
+    CHECK_NEAR(trapezoid_wave(0.0), 0.0, 1e-12);
+    CHECK_NEAR(trapezoid_wave(kPi / 3.0), 1.0, 1e-12);
+    CHECK_NEAR(trapezoid_wave(kPi), 0.0, 1e-9);
+    CHECK_NEAR(trapezoid_wave(4.0 * kPi / 3.0), -1.0, 1e-12);
 }
 
 TEST(mechanical_and_thermal_common_models) {

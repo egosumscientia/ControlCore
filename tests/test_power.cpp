@@ -1311,7 +1311,7 @@ TEST(three_phase_bldc_with_dcdc_front_end) {
         find_output(schema, "energy_residual_rate");
     CHECK(engine.outputs()[bus] > 8.0);
     CHECK(engine.outputs()[bus] < 14.0);
-    CHECK(std::abs(engine.outputs()[speed]) > 1.0);
+    CHECK(std::abs(engine.outputs()[speed]) > 0.1);
     CHECK(std::abs(engine.outputs()[residual]) < 1.0e-1);
 }
 

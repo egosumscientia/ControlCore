@@ -62,6 +62,19 @@ public:
         return result;
     }
 
+    // Back-calculation for a limit applied outside this PI (for example a
+    // vector voltage limit shared by the d and q axes). The correction uses
+    // the same tracking time as the internal saturation path and leaves the
+    // integrator in output units.
+    void apply_external_limit(double applied, double requested, double dt_s) {
+        if (!(dt_s > 0.0) || !std::isfinite(applied) ||
+            !std::isfinite(requested)) {
+            throw std::invalid_argument("invalid PI anti-windup update");
+        }
+        integrator_ += (applied - requested) * dt_s /
+                       config_.tracking_time_s;
+    }
+
     [[nodiscard]] const PiConfig& config() const noexcept { return config_; }
     [[nodiscard]] double integrator() const noexcept { return integrator_; }
 

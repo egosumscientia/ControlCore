@@ -74,7 +74,8 @@ struct ControllerConfig {
     CurrentLoopConfig current_loop;
 
     double maximum_current_a = 10.0;
-    double maximum_modulation = 0.95;
+    // Linear SVM limit: peak phase voltage / (Vdc/2) = 2/sqrt(3).
+    double maximum_modulation = kSvmLinearLimit;
     double maximum_speed_rpm = 3000.0;
     double nominal_bus_voltage_v = 24.0;
 

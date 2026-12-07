@@ -160,9 +160,7 @@ def validate_application(document: dict[str, Any], *, project: dict[str, Any] | 
         discharge = _number(parameters["discharge_pressure_pa"], "/parameters/discharge_pressure_pa", "Pa")
         if suction <= 0:
             _error("APPLICATION_PARAMETER_INVALID", "Presión absoluta de aspiración positiva requerida", "/parameters/suction_pressure_pa")
-        mode = parameters.get("thermodynamic_model", "flow_work")
-        if not isinstance(mode, str) or mode not in {"flow_work", "isentropic", "polytropic"}:
-            _error("APPLICATION_PARAMETER_INVALID", "Modelo termodinámico no admitido", "/parameters/thermodynamic_model")
+        mode = _compressor_mode(parameters)
         if mode != "flow_work":
             if discharge <= suction:
                 _error("APPLICATION_PARAMETER_INVALID", "La descarga debe superar la aspiración", "/parameters/discharge_pressure_pa")
@@ -282,6 +280,27 @@ def _rated_speed(document: dict[str, Any]) -> Decimal:
     return Decimal(0)
 
 
+def _compressor_mode(parameters: dict[str, Any]) -> str:
+    """Select the compression model without breaking legacy documents.
+
+    An explicit ``thermodynamic_model`` always wins. When it is absent and the
+    three ideal-gas properties are declared, the scientifically general
+    isentropic model is the default; documents without those properties keep
+    the legacy ``flow_work`` approximation, which is only valid for a small
+    pressure ratio.
+    """
+    mode = parameters.get("thermodynamic_model")
+    if mode is None:
+        required = ("suction_temperature_k", "specific_heat_ratio",
+                    "gas_constant_j_kg_k")
+        if all(name in parameters for name in required):
+            return "isentropic"
+        return "flow_work"
+    if not isinstance(mode, str) or mode not in {"flow_work", "isentropic", "polytropic"}:
+        _error("APPLICATION_PARAMETER_INVALID", "Modelo termodinámico no admitido", "/parameters/thermodynamic_model")
+    return mode
+
+
 def _compressor_model(document: dict[str, Any], speed_rad_s: Decimal) -> tuple[Decimal, Decimal, list[str], dict[str, Any]]:
     """Compressor load law with an explicit thermodynamic option.
 
@@ -310,7 +329,9 @@ def _compressor_model(document: dict[str, Any], speed_rad_s: Decimal) -> tuple[D
         discharge_effective = suction + (discharge - suction) * speed_ratio * speed_ratio
     else:
         discharge_effective = discharge
-    mode = parameters.get("thermodynamic_model", "flow_work")
+    mode = _compressor_mode(parameters)
+    selection = ("explicit" if "thermodynamic_model" in parameters
+                 else ("gas_properties" if mode == "isentropic" else "legacy"))
     pressure_ratio = discharge_effective / suction
     if mode == "flow_work":
         flow = flow_rated * speed_ratio
@@ -323,6 +344,8 @@ def _compressor_model(document: dict[str, Any], speed_rad_s: Decimal) -> tuple[D
             torque = flow_rated * (discharge - suction) / (efficiency * rated)
         details = {
             "model": mode,
+            "model_selection": selection,
+            "domain": "incompressible/low pressure ratio; Q*delta_p approximation",
             "pressure_ratio": _fmt(pressure_ratio),
             "mass_flow_kg_s": None,
             "specific_work_j_kg": None,
@@ -361,6 +384,8 @@ def _compressor_model(document: dict[str, Any], speed_rad_s: Decimal) -> tuple[D
         torque = flow_rated * density * specific_work_decimal / rated
     details = {
         "model": mode,
+        "model_selection": selection,
+        "domain": "ideal gas, constant cp, isentropic/polytropic with efficiency",
         "pressure_ratio": _fmt(pressure_ratio),
         "mass_flow_kg_s": _fmt(mass_flow),
         "specific_work_j_kg": _fmt(specific_work_decimal),

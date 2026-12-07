@@ -919,9 +919,33 @@ TEST(svm_index_uses_peak_phase_over_half_bus) {
     const auto result = control::voltage_to_svm(10.0, 0.0, 24.0);
     CHECK_NEAR(result.modulation_index, 10.0 / 12.0, 1e-12);
     CHECK(!result.limited);
+    // Full linear SVM: Vdc/sqrt(3) maps to 2/sqrt(3).
+    const auto full = control::voltage_to_svm(24.0 / std::sqrt(3.0), 0.0, 24.0);
+    CHECK_NEAR(full.modulation_index, control::kSvmLinearLimit, 1e-12);
+    CHECK(!full.limited);
     const auto limited = control::voltage_to_svm(20.0, 0.0, 24.0);
-    CHECK_NEAR(limited.modulation_index, 0.95, 1e-12);
+    CHECK_NEAR(limited.modulation_index, control::kSvmLinearLimit, 1e-12);
     CHECK(limited.limited);
+}
+
+TEST(dq_current_loop_vector_limit_corrects_both_integrators) {
+    control::CurrentLoopConfig config;
+    config.maximum_voltage_v = 20.0;
+    config.d_axis = motion::PiConfig{0.0, 30.0, 0.002, -20.0, 20.0};
+    config.q_axis = motion::PiConfig{0.0, 30.0, 0.002, -20.0, 20.0};
+    control::CurrentLoop loop(config);
+    control::CurrentLoopOutput output;
+    for (int k = 0; k < 1000; ++k) {
+        output = loop.update(20.0, 20.0, 0.0, 0.0, 0.0, 0.001);
+    }
+    CHECK_NEAR(std::hypot(output.d_voltage_v, output.q_voltage_v), 20.0,
+               1e-9);
+    // Without the shared-vector correction the integrators would sit at 20.
+    // With it they converge to the applied per-axis voltage 20/sqrt(2).
+    CHECK(std::abs(loop.d_integrator()) < 15.0);
+    CHECK(std::abs(loop.q_integrator()) < 15.0);
+    CHECK(loop.d_integrator() > 0.0);
+    CHECK(loop.q_integrator() > 0.0);
 }
 
 TEST(dc_speed_mode_respects_current_reference_limit) {

@@ -26,6 +26,15 @@ Estos archivos no se incorporan al repositorio por licencia (MIT OCW CC BY-NC-SA
 | `jcgm100.pdf` | https://www.bipm.org/documents/20126/2071204/JCGM_100_2008_E.pdf | `41bbf068fbc0d7986c98691b2d1af6680cb3044f6a1a89b3560933ed9ef9626c` |
 | `jcgm106.pdf` | https://www.bipm.org/documents/20126/2071204/JCGM_106_2012_E.pdf | `ba029f2b71cb3123ad8d6043814f6c70096e5ac35e28715b74b1bbc0d2eee87f` |
 
+| `bldc.pdf` | https://darko-project.eu/wp-content/uploads/papers/2022/Comparing%20Digital%20Imp.pdf | `6e9096b21540e11aed774b6c6c49532fcee8ff049fa4f283917946637807337a` |
+| `srm2.pdf` | https://hrcak.srce.hr/file/10138 | `757ba6fb1047171a0e7f226fec023b8175656e5cad6077cd79e0ae539a408b0e` |
+| `gubner.pdf` | https://gubner.ece.wisc.edu/ece431/ece431notesDir/ece431notes2007Dec26.pdf | `7abc32d914cd00194a7256e0459405dd2de9e42c1f0aa08617579c9d151092d0` |
+| `mt.pdf` | https://www.eejournal.ktu.lt/index.php/elt/article/download/25307/12981 | `96686a5fe2f3eaf9da388b4ae1d0f6647204030217472c311ac050036ca55d4e` |
+| `aw.pdf` | https://publications.lib.chalmers.se/records/fulltext/16316.pdf | `bc4c8f86d51db2e8ed53ab07e5f22e6f99d34b8db30f64e9f1377607d3ac674c` |
+| `regen.pdf` | http://www.eed.usv.ro/das/dvd2016/data/papers/A40-paper.pdf | `aaf12dbbd3a3a4497a9dc7017258bd16f51226b4710268503a0c017d7d580327` |
+| `modbus2.pdf` | https://modbus.org/docs/Modbus_Application_Protocol_V1_1b3.pdf (espejo pusr.com) | `98cc8754b6414a2f8c79578ce77d07acc2de351cfc21cdf70c846d70d2f0f029` |
+| `mqtt.pdf` | https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.pdf | `e8f8e9d2467618d5c5a6398bdf971cb90cdbe2c8e33242e028f442bee8e5de20` |
+
 Los cuatro PDF del DOE y la página NASA sí están incorporados; sus hashes están en `README.md`.
 
 ## Páginas HTML

@@ -531,6 +531,29 @@ def thermo_payload(model: str = "isentropic", compressor_type: str = "reciprocat
     return item
 
 
+def test_compressor_defaults_to_isentropic_when_gas_properties_exist(client):
+    technician = seed_project(client)
+    implicit = thermo_payload("isentropic")
+    del implicit["parameters"]["thermodynamic_model"]
+    implicit["application"]["application_id"] = "app-thermo-implicit"
+    created = client.post("/api/v1/engineering/applications", json=implicit,
+                          headers=headers(technician))
+    assert created.status_code == 201, created.text
+    body = created.json()["document"]["load_model"]["operating_point"]
+    details = body["process_details"]
+    assert details["model"] == "isentropic"
+    assert details["model_selection"] == "gas_properties"
+
+    explicit = thermo_payload("isentropic")
+    explicit["application"]["application_id"] = "app-thermo-explicit"
+    reference = client.post("/api/v1/engineering/applications", json=explicit,
+                            headers=headers(technician))
+    assert reference.status_code == 201, reference.text
+    reference_body = reference.json()["document"]["load_model"]["operating_point"]
+    assert abs(float(body["load_power_w"]["value"]) -
+               float(reference_body["load_power_w"]["value"])) < 1e-6
+
+
 def test_isentropic_and_polytropic_compression_models(client):
     technician = seed_project(client)
     gamma, gas_constant, suction_temperature = 1.4, 287.0, 300.0

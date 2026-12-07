@@ -23,4 +23,13 @@ Cada ficha registra identidad, ubicación oficial, licencia, estado de acceso y 
 | `TC-POSTGRES18` | [TC-POSTGRES18.md](TC-POSTGRES18.md) | consultado §9.21 |
 | `TC-RFC8785` | [TC-RFC8785.md](TC-RFC8785.md) | incorporado; §3.2.2.3 |
 | `TC-FIPS180-4` | [TC-FIPS180-4.md](TC-FIPS180-4.md) | incorporado; §6.2.2 |
+| `EM-BLDC-ACC` | [EM-BLDC-ACC.md](EM-BLDC-ACC.md) | consultado ecs. (1)–(4) |
+| `EM-SRM-AUTOMATIKA` | [EM-SRM-AUTOMATIKA.md](EM-SRM-AUTOMATIKA.md) | consultado ecs. (3)–(5) |
+| `CT-BONGIORNO` | [CT-BONGIORNO.md](CT-BONGIORNO.md) | consultado §3.2.4 |
+| `SP-GUBNER` | [SP-GUBNER.md](SP-GUBNER.md) | consultado §7.1/§7.3 |
+| `MT-MT-KTU` | [MT-MT-KTU.md](MT-MT-KTU.md) | consultado M/T |
+| `PE-RATA` | [PE-RATA.md](PE-RATA.md) | consultado ecs. (1)–(6) |
+| `ST-MODBUS` | [ST-MODBUS.md](ST-MODBUS.md) | consultado V1.1b3 |
+| `ST-MQTT5` | [ST-MQTT5.md](ST-MQTT5.md) | consultado OASIS 2019 |
+| `ST-OPCUA` | [ST-OPCUA.md](ST-OPCUA.md) | consultado referencia en línea |
 | `ST-PROFINET` | [ST-PROFINET.md](ST-PROFINET.md) | sin edición/texto |

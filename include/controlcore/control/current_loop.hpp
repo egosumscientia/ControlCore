@@ -63,6 +63,8 @@ public:
         double q_voltage = q_pi.value +
                            omega * (config_.d_inductance_h * d_current_a +
                                     config_.flux_linkage_wb);
+        const double requested_d_voltage = d_voltage;
+        const double requested_q_voltage = q_voltage;
         const double magnitude = std::hypot(d_voltage, q_voltage);
         CurrentLoopOutput result;
         if (magnitude > config_.maximum_voltage_v) {
@@ -70,6 +72,11 @@ public:
             d_voltage *= scale;
             q_voltage *= scale;
             result.saturated = true;
+            // D-09: the scalar PI anti-windup only sees its per-axis limit.
+            // When the shared voltage vector is limited, both integrators
+            // must also be corrected against the actually applied voltage.
+            d_axis_.apply_external_limit(d_voltage, requested_d_voltage, dt_s);
+            q_axis_.apply_external_limit(q_voltage, requested_q_voltage, dt_s);
         }
         result.d_voltage_v = d_voltage;
         result.q_voltage_v = q_voltage;
@@ -83,6 +90,13 @@ public:
 
     [[nodiscard]] const CurrentLoopConfig& config() const noexcept {
         return config_;
+    }
+    // Diagnostic accessors for the d/q integrators (output units).
+    [[nodiscard]] double d_integrator() const noexcept {
+        return d_axis_.integrator();
+    }
+    [[nodiscard]] double q_integrator() const noexcept {
+        return q_axis_.integrator();
     }
 
 private:

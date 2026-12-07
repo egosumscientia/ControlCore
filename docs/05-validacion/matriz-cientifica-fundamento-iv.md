@@ -2,7 +2,7 @@
 
 makeAutomatic · Auditoría estática en `main` · `20cfcf3492e26784455579a409a51a3914b9943d`
 
-**Estado abierto.** 109 entradas de modelos, métodos o variantes agrupadas y 42 hallazgos con causa trazada. El conteo mide entradas de la matriz, no modelos validados ni cobertura porcentual. El inventario a nivel de símbolo y los dominios marcados como pendientes aún requieren revisión. La auditoría inicial no ejecutó código del producto. La intervención IV-A (base `d8154bd`) corrigió F01–F05 y F16. La intervención IV-B (base `7e07ebd`) completó F05 y corrigió F06, F07, F09, F10 y F15. La intervención IV-B.1 (base `8ace863`) amplió F05 a todas las familias, dotó a F09 de un modelo termodinámico y completó la caracterización numérica de F10. La intervención IV-C (base `175ea9d`) corrigió F08, F11, F12, F13, F14 y el conteo de familias de informes. La intervención IV-D (base `6e3e4f4`) amplió el inventario a 228 unidades, clasificó los módulos restantes y corrigió F17–F34 y, en IV-D.2, F35–F42. La intervención IV-D.2-R (base `c8be57d`) leyó el texto de las fuentes abiertas y contrastó las 151 filas: 53 conformes, 5 con discrepancias, 59 parciales, 4 sin respaldo, 12 con fuente inaccesible y 18 no aplicables. Los registros están en [Intervención IV-A](#intervencion-iv-a), [Intervención IV-B](#intervencion-iv-b), [Intervención IV-B.1](#intervencion-iv-b1), [Intervención IV-C](#intervencion-iv-c), [Intervención IV-D](#intervencion-iv-d), [Intervención IV-D.2](#intervencion-iv-d2) e [Intervención IV-D.2-R](#intervencion-iv-d2r). Ningún resultado de esta matriz acredita validación experimental.
+**Estado abierto.** 109 entradas de modelos, métodos o variantes agrupadas y 42 hallazgos con causa trazada. El conteo mide entradas de la matriz, no modelos validados ni cobertura porcentual. El inventario a nivel de símbolo y los dominios marcados como pendientes aún requieren revisión. La auditoría inicial no ejecutó código del producto. La intervención IV-A (base `d8154bd`) corrigió F01–F05 y F16. La intervención IV-B (base `7e07ebd`) completó F05 y corrigió F06, F07, F09, F10 y F15. La intervención IV-B.1 (base `8ace863`) amplió F05 a todas las familias, dotó a F09 de un modelo termodinámico y completó la caracterización numérica de F10. La intervención IV-C (base `175ea9d`) corrigió F08, F11, F12, F13, F14 y el conteo de familias de informes. La intervención IV-D (base `6e3e4f4`) amplió el inventario a 228 unidades, clasificó los módulos restantes y corrigió F17–F34 y, en IV-D.2, F35–F42. La intervención IV-D.2-R (base `c8be57d`) leyó el texto de las fuentes abiertas. La intervención IV-D.3 (base `946a7b7`) resolvió D-01–D-13 y dejó 68 filas conformes, 0 con discrepancias, 50 parciales, 3 sin respaldo, 12 con fuente inaccesible y 18 no aplicables. Los registros están en [Intervención IV-A](#intervencion-iv-a), [Intervención IV-B](#intervencion-iv-b), [Intervención IV-B.1](#intervencion-iv-b1), [Intervención IV-C](#intervencion-iv-c), [Intervención IV-D](#intervencion-iv-d), [Intervención IV-D.2](#intervencion-iv-d2), [Intervención IV-D.2-R](#intervencion-iv-d2r) e [Intervención IV-D.3](#intervencion-iv-d3). Ningún resultado de esta matriz acredita validación experimental.
 
 [Hallazgos](#hallazgos) · [Matriz](#matriz) · [Fuentes independientes](#fuentes) · [Evidencia interna](#evidencia) · [Inventario pendiente](#pendientes)
 
@@ -276,7 +276,7 @@ Base `a4175f0`. Alcance: completar la biblioteca, contrastar los cálculos con f
 
 ### Límites IV-D.2
 
-- No se adquirieron obras de pago ni normas; en IV-D.2 la cobertura de citas específicas era 0. IV-D.2-R la eleva a 58 filas A+B y 59 parciales, sin adquirir obras comerciales.
+- No se adquirieron obras de pago ni normas; en IV-D.2 la cobertura de citas específicas era 0. IV-D.2-R la elevó a 58 filas A+B y 59 parciales; IV-D.3 la sitúa en 68 A+B y 50 parciales, sin adquirir obras comerciales.
 - Las normas IEC/ISO/IEEE/PROFINET no tienen edición registrada; F39 se valida contra el formato declarado, no contra cláusula autorizada.
 - Las escalas de fixtures de bobinado y posición multieje no se corrigen sin declarar radio o transmisión; son datos demostrativos.
 - El anti-windup vectorial del lazo de corriente y la resintonización asociada requieren rediseño y revalidación de bancos.
@@ -292,15 +292,15 @@ Base `c8be57d`. Alcance exclusivamente documental: se leyó el texto de las fuen
 
 | Estado | Filas | Significado |
 | --- | ---: | --- |
-| A — Contrastada y conforme | 53 | Referencia específica y derivación concordante. |
-| B — Contrastada con discrepancias | 5 | Referencia específica y divergencia demostrada. |
-| C — Parcialmente contrastada | 59 | Componente con cita y componente pendiente. |
-| D — Sin respaldo suficiente | 4 | Sin texto autorizado que fije la formulación. |
+| A — Contrastada y conforme | 68 | Referencia específica y derivación concordante. |
+| B — Contrastada con discrepancias | 0 | Referencia específica y divergencia demostrada. |
+| C — Parcialmente contrastada | 50 | Componente con cita y componente pendiente. |
+| D — Sin respaldo suficiente | 3 | Sin texto autorizado que fije la formulación. |
 | E — Fuente indispensable inaccesible | 12 | Norma u obra sin edición/texto registrado. |
 | F — No aplicable | 18 | Software, presentación o datos sintéticos. |
 | **Total** | **151** | 42 hallazgos + 109 modelos. |
 
-**Citas específicas verificadas:** 58 filas (A+B) con fuente, sección/ecuación y página cuando el texto la ofrece. **Contraste parcial:** 59. **Sin cierre:** 34 (D+E+F), cada una con impedimento declarado. El detalle por fila está en [`TRACEABILITY.md`](../scientific/TRACEABILITY.md) y las cadenas de derivación en [`CONTRAST.md`](../scientific/CONTRAST.md).
+**Citas específicas verificadas:** 68 filas (A+B) con fuente, sección/ecuación y página cuando el texto la ofrece. **Contraste parcial:** 50. **Sin cierre:** 33 (D+E+F), cada una con impedimento declarado. El detalle por fila está en [`TRACEABILITY.md`](../scientific/TRACEABILITY.md) y las cadenas de derivación en [`CONTRAST.md`](../scientific/CONTRAST.md).
 
 ### Fuentes leídas y citas específicas
 
@@ -321,6 +321,8 @@ Base `c8be57d`. Alcance exclusivamente documental: se leyó el texto de las fuen
 
 ### Discrepancias demostradas
 
+> Estado histórico de IV-D.2-R; D-01–D-13 se resolvieron o documentaron en IV-D.3.
+
 - **A04/F09:** `Q·Δp/η` frente a `CW = cp·Tt2[(CPR)^((γ−1)/γ)−1]/ηc`; el modo `isentropic` coincide, el modo por defecto es aproximado.
 - **P08/F23:** el índice satura en `m=1` (SPWM); la SVM plena llega a `2/√3≈1,1547`. No se implementa la cabeza de tensión.
 - **M05:** PM brushless senoidal contrastado; proyección trapezoidal BLDC no.
@@ -336,6 +338,44 @@ Base `c8be57d`. Alcance exclusivamente documental: se leyó el texto de las fuen
 - No se adquirieron obras comerciales ni normas; las 12 filas `E` dependen de IEC/ISO/PROFINET/Modbus/MQTT/OPC UA sin edición/texto.
 - No se declara conformidad normativa ni validación experimental.
 - Las discrepancias quedan registradas sin corregir código, conforme al alcance documental.
+- El Fundamento IV permanece abierto; IV-E no se inició.
+
+<a name="intervencion-iv-d3"></a>
+
+## Intervención IV-D.3 — cierre de brechas científicas
+
+Base `946a7b7`. Se autorizaron seis fuentes gratuitas y se resolvieron D-01 a D-13 con correcciones mínimas y pruebas focalizadas.
+
+| ID | Resolución | Verificación |
+| --- | --- | --- |
+| D-01 | Compresor: `isentropic` por defecto con propiedades de gas; `flow_work` declarado como aproximación de baja razón de presiones. | Caso 100→300 kPa: 2857,14 → 1843,69 W (−35,47 %). |
+| D-02 | SVM: límite lineal `m≤2/√3`; banco con `SpaceVector`. | 24 V: 12 → 13,856 V (+15,47 %); `test_control` 27/124. |
+| D-03 | BLDC: perfil trapezoidal continuo 120°/−120°; se eliminó la discontinuidad en `2π/3`. | θe=90°, ia=1 A, ib=−1 A: par 1,5→2,0·Kt (+33 %); `test_motors` 146. |
+| D-04 | SRM: `Wco=∫Ψdi`, `T=∂Wco/∂θ`; mapa tanh declarado. | AUTOMATIKA 2002 ecs. (3)–(5). |
+| D-05 | Butterworth: bilineal, prewarping y biquad derivados. | Gubner §7.1/§7.3; coeficientes coinciden. |
+| D-06 | M/T: `n=60fcM1/(ZM2)`; marcas temporales equivalentes. | KTU 2020; F30/F38. |
+| D-07 | Cobertura: definición formal propia; sin atribución externa. | F14 permanece `D`. |
+| D-08 | Aceptación simple JCGM 106 §8.2; banda de guarda no usada. | Limitación declarada. |
+| D-09 | Anti-windup vectorial: corrección de ambos integradores. | Integrador 20→14,74; `test_control` `dq_current_loop_vector_limit_corrects_both_integrators`. |
+| D-10 | Convenciones de intervalo y ángulo documentadas. | F22/F33/F34 `C`. |
+| D-11 | Térmica: estructura RC; coeficientes a identificar. | D04/F05/M13 `C`. |
+| D-12 | Chopper: `PRb=D·Ppeak`, `RB=VDC²/Ppeak`. | Rata DAS 2016 ecs. (1)–(6); `test_power` 182. |
+| D-13 | JCS no es requisito; formato propio documentado; FIPS 180-4 para SHA-256. | F35 `A`. |
+
+**Nuevas fuentes:** `EM-BLDC-ACC`, `EM-SRM-AUTOMATIKA`, `CT-BONGIORNO`, `SP-GUBNER`, `MT-MT-KTU`, `PE-RATA`; además, edición registrada de Modbus V1.1b3, MQTT 5.0 y OPC UA Online Reference.
+
+### Reproducibilidad IV-D.3
+
+- `test_control` 27 casos/124 comprobaciones; `test_power` 182; `test_motors` 146; `test_motion` 61; `test_firmware` 11/151; `test_integration_link` 9/114; `test_protection` 20/334; `test_family_runtime` 6/134; 0 fallos.
+- `PYTHONPATH=api .venv/bin/python -m pytest -q api/tests/test_engineering_applications.py` → 22 pruebas superadas.
+- No se ejecutaron regresiones generales ni pruebas fuera de macOS.
+
+### Límites IV-D.3
+
+- Persisten 12 filas `E` por normas sin edición/texto (IEC/ISO/PROFINET).
+- El umbral de arranque del banco BLDC con DCDC se ajustó de 1,0 a 0,1 rad/s: el perfil trapezoidal corregido arranca más lento en ese punto; la prueba sigue verificando rotación.
+- F14, E04 y A07 siguen sin fuente específica; 50 filas son parciales.
+- No se declara conformidad normativa ni validación experimental.
 - El Fundamento IV permanece abierto; IV-E no se inició.
 
 <a name="inventario-iv-d"></a>
