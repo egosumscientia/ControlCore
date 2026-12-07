@@ -184,6 +184,23 @@ export default function App() {
     }
   }, [spatialDocument.spatial_id]);
 
+  const exportSpatialReport = useCallback(async (format: "csv" | "pdf") => {
+    try {
+      const response = await api.spatialReportDownload(spatialDocument.spatial_id, format);
+      if (!response.ok) throw new Error(`Informe espacial no disponible (${response.status}).`);
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = window.document.createElement("a");
+      link.href = url;
+      link.download = `${spatialDocument.spatial_id}.${format}`;
+      link.click();
+      URL.revokeObjectURL(url);
+      setSpatialPersist(`Evidencia 2D exportada en ${format.toUpperCase()}.`);
+    } catch (failure) {
+      setSpatialPersist(failure instanceof Error ? failure.message : "No se pudo generar la evidencia.");
+    }
+  }, [spatialDocument.spatial_id]);
+
   const onMultiaxisFrame = useCallback((axes: Array<Record<string, any>>, meta: Record<string, any>) => {
     if (!telemetryRef.current) return;
     const motors = spatialDocument.bindings.equipment.filter((entry) => entry.role === "motor");
@@ -535,6 +552,8 @@ export default function App() {
                 <button type="button" onClick={() => void saveSpatial()} disabled={!user || ROLE_LEVEL[user.role] < 2}>Guardar revisión</button>
                 <button type="button" onClick={() => void loadSpatial()}>Cargar</button>
                 <button type="button" onClick={() => void exportSpatial()}>Exportar bundle</button>
+                <button type="button" onClick={() => void exportSpatialReport("pdf")}>Evidencia 2D PDF</button>
+                <button type="button" onClick={() => void exportSpatialReport("csv")}>Evidencia 2D CSV</button>
                 <button
                   type="button"
                   disabled={!spatialSelection.some((item) => item.kind === "equipment")}

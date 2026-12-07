@@ -36,6 +36,8 @@ componente), todas superadas.
 | `test_b47_contract.py` | contrato aditivo, unidades, partes, relaciones, ciclos, rechazo | 5/5 |
 | `test_b47_persistence.py` | round-trip, revisiones, recuperación, aislamiento | 2/2 en memoria |
 | `test_b47_persistence.py` con PostgreSQL aislado | 8 proyectos, revisión 2, recuperación, limpieza | 3/3 |
+| `test_b47_report.py` | familia R-ESP-01, seis secciones, figura, CSV/PDF, determinismo, endpoint | 4/4 |
+| `test_sequence_l2.py` | runtime SFC L2 y ciclo de control sin cambios | 4/4 |
 
 Script reproducible: `api/run_b47_postgres_test.sh` (PostgreSQL 18.7 temporal).
 
@@ -75,7 +77,21 @@ se preserva por ausencia de cambios y por las pruebas focalizadas existentes.
 - Campos `bindings.visual` y `relations` conservados en JSONB y digest.
 - Limpieza de la base temporal tras la prueba; sin datos publicados.
 
-## 5. Limitaciones
+## 5. Informes B40 ampliados
+
+- Familia `R-ESP-01` con tipo `spatial_evidence`.
+- Secciones: plano, inventario, dimensiones y vinculaciones, movimiento y
+  sincronización, estados y evidencias, trazabilidad.
+- Figura 2D vectorial en el documento y dibujada en el PDF; el CSV conserva solo
+  datos tabulares.
+- Las 16 familias y los 25 tipos anteriores de B40 permanecen disponibles y
+  sin cambios. `R-ESP-01` se registra de forma aditiva y se genera por el
+  endpoint espacial dedicado; el catálogo operativo general conserva sus 17
+  entradas y 7 plantillas.
+- Vista previa, documento persistido y exportaciones usan el mismo sobre
+  canónico y el mismo `content_hash`.
+
+## 6. Limitaciones
 
 - Validación virtual; no física, eléctrica, mecánica, térmica ni normativa.
 - jsdom no sustituye una medición de navegador físico; la frecuencia se midió

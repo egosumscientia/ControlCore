@@ -17,7 +17,7 @@ from history_store import InMemoryHistoryStore, PostgresHistoryStore
 from persistence import PostgresStore
 from report_contract import catalog as report_catalog_contract
 from report_contract import templates as report_templates_contract
-from report_engine import build_report
+from report_engine import build_report, build_spatial_report
 from report_export import export_bytes, samples_csv
 from spatial_contract import (
     SpatialValidationError,
@@ -357,6 +357,20 @@ class RuntimeService:
 
     def spatial_validate(self, document: dict[str, Any], catalog: dict[str, Any]) -> list[dict[str, Any]]:
         return validate_document(document, catalog)
+
+    def spatial_report(self, spatial_id: str, options: dict[str, Any] | None = None, actor: str = "api") -> dict[str, Any] | None:
+        record = self._spatial_store().get(spatial_id)
+        if record is None:
+            return None
+        return build_spatial_report(record["payload"], record.get("catalog"), options=options, actor=actor)
+
+    def spatial_report_export(self, spatial_id: str, fmt: str, options: dict[str, Any] | None = None, actor: str = "api") -> tuple[bytes, str, str, dict[str, Any]] | None:
+        document = self.spatial_report(spatial_id, options, actor)
+        if document is None:
+            return None
+        data, media, filename, manifest = export_bytes(document, fmt)
+        self.history_store.save_export(manifest, actor=actor)
+        return data, media, filename, manifest
 
     # ---- B40.1: adquisición y persistencia histórica ----------------------
     def history_start(self) -> None:

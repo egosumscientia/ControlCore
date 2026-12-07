@@ -875,6 +875,11 @@ class ReportBuilder:
                 family, [], status="no_disponible", quality="no_calculable",
                 limitations=["El expediente de ingeniería se genera desde /api/v1/engineering/projects/{id}/report"],
             )
+        if family == "R-ESP-01":
+            return self._section(
+                family, [], status="no_disponible", quality="no_calculable",
+                limitations=["La evidencia espacial se genera desde /api/v1/spatial/{id}/report"],
+            )
         raise ReportValidationError("REPORT_FAMILY_UNKNOWN", "Familia desconocida", path="/families")
 
     # ---- build -----------------------------------------------------------
@@ -1531,3 +1536,492 @@ def build_engineering_report(
     document["content_hash"] = content_hash(document)
     validate_report(document)
     return document
+
+
+# ---------------------------------------------------------------------------
+# B47.7 — evidencia espacial 2D (familia R-ESP-01)
+# ---------------------------------------------------------------------------
+
+SPATIAL_REPORT_TYPES: dict[str, str] = {
+    "spatial_evidence": "Evidencia espacial 2D de máquina",
+}
+
+
+def _spatial_metric(
+    metric_id: str,
+    label: str,
+    value: Any,
+    unit: str = "count",
+    *,
+    coverage: str = "1",
+    quality: str = "valida",
+    source: str = "spatial",
+) -> dict[str, Any]:
+    if value is None:
+        return {
+            "metric_id": metric_id, "label": label, "magnitude": "count",
+            "value": None, "aggregation": "count", "coverage": "0",
+            "quality": "no_calculable", "data_mode": "simulado",
+            "sources": [{"kind": "spatial", "ref": source}],
+        }
+    if isinstance(value, bool):
+        value = 1 if value else 0
+    return {
+        "metric_id": metric_id, "label": label, "magnitude": "count",
+        "value": str(value), "unit": unit, "aggregation": "count",
+        "coverage": coverage, "quality": quality, "data_mode": "simulado",
+        "sources": [{"kind": "spatial", "ref": source}],
+    }
+
+
+def _spatial_table(table_id: str, title: str, columns: list[tuple[str, str, str]], rows: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "table_id": table_id,
+        "title": title,
+        "columns": [{"key": key, "label": label, "type": kind, "unit": None} for key, label, kind in columns],
+        "rows": rows,
+        "truncated": False,
+        "row_count": len(rows),
+    }
+
+
+def _plan_figure(document: dict[str, Any]) -> dict[str, Any]:
+    placements = document.get("placements") or []
+    routes = document.get("routes") or []
+    points: list[tuple[float, float]] = []
+    for placement in placements:
+        anchor = placement.get("anchor_mm") or {}
+        footprint = placement.get("footprint_mm") or {}
+        x = float(anchor.get("x", 0)) + float(footprint.get("x", 0))
+        y = float(anchor.get("y", 0)) + float(footprint.get("y", 0))
+        points.extend([(x, y), (x + float(footprint.get("width", 1)), y + float(footprint.get("height", 1)))])
+    for route in routes:
+        for point in route.get("waypoints_mm") or []:
+            points.append((float(point.get("x", 0)), float(point.get("y", 0))))
+    if not points:
+        points = [(0.0, 0.0), (1000.0, 1000.0)]
+    min_x = min(point[0] for point in points)
+    min_y = min(point[1] for point in points)
+    max_x = max(point[0] for point in points)
+    max_y = max(point[1] for point in points)
+    width = max(1.0, max_x - min_x)
+    height = max(1.0, max_y - min_y)
+    margin = max(width, height) * 0.04
+    view_w = width + margin * 2
+    view_h = height + margin * 2
+
+    def screen(x: float, y: float) -> tuple[float, float]:
+        return (x - min_x + margin, max_y - y + margin)
+
+    svg_parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {view_w:.2f} {view_h:.2f}" role="img" aria-label="Plano 2D de máquina">',
+        f'<rect x="0" y="0" width="{view_w:.2f}" height="{view_h:.2f}" fill="#f7fafc"/>',
+    ]
+    plan_routes = []
+    for route in routes:
+        route_points = [screen(float(point.get("x", 0)), float(point.get("y", 0))) for point in route.get("waypoints_mm") or []]
+        plan_routes.append({"id": route.get("route_id", ""), "domain": route.get("domain", ""), "points": route_points})
+        if len(route_points) > 1:
+            svg_parts.append(
+                '<polyline points="' + " ".join(f"{x:.2f},{y:.2f}" for x, y in route_points)
+                + '" fill="none" stroke="#5f6f7e" stroke-width="2"/>'
+            )
+    plan_placements = []
+    for placement in placements:
+        anchor = placement.get("anchor_mm") or {}
+        footprint = placement.get("footprint_mm") or {}
+        x = float(anchor.get("x", 0)) + float(footprint.get("x", 0))
+        y = float(anchor.get("y", 0)) + float(footprint.get("y", 0))
+        w = max(1.0, float(footprint.get("width", 1)))
+        h = max(1.0, float(footprint.get("height", 1)))
+        sx, sy = screen(x, y + h)
+        label = str(placement.get("metadata", {}).get("label") or placement.get("placement_id", ""))
+        plan_placements.append({"id": placement.get("placement_id", ""), "label": label, "x": sx, "y": sy, "width": w, "height": h})
+        svg_parts.append(f'<rect x="{sx:.2f}" y="{sy:.2f}" width="{w:.2f}" height="{h:.2f}" fill="#dbe7f2" stroke="#243242" stroke-width="2"/>')
+        svg_parts.append(f'<text x="{sx + w / 2:.2f}" y="{sy + h / 2:.2f}" text-anchor="middle" dominant-baseline="middle" font-size="{max(9.0, min(w, h) * 0.18):.2f}" fill="#16212b">{_svg_text(label)}</text>')
+    svg_parts.append("</svg>")
+    return {
+        "figure_id": "spatial-plan",
+        "title": "Plano 2D de máquina",
+        "kind": "plan",
+        "svg": "".join(svg_parts),
+        "plan": {
+            "bounds": {"min_x": min_x, "min_y": min_y, "width": width, "height": height, "margin": margin},
+            "placements": plan_placements,
+            "routes": plan_routes,
+        },
+    }
+
+
+def _svg_text(value: str) -> str:
+    return (
+        value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        .replace('"', "&quot;").replace("'", "&#39;")
+    )
+
+
+def _spatial_section(
+    section_id: str,
+    title: str,
+    metrics: list[dict[str, Any]],
+    period: dict[str, Any],
+    scope: dict[str, Any],
+    *,
+    tables: list[dict[str, Any]] | None = None,
+    series: list[dict[str, Any]] | None = None,
+    figures: list[dict[str, Any]] | None = None,
+    findings: list[dict[str, Any]] | None = None,
+    limitations: list[str] | None = None,
+    status: str | None = None,
+) -> dict[str, Any]:
+    if status is None:
+        if not metrics or all(item.get("value") is None for item in metrics):
+            status = "vacio"
+        elif any(item.get("value") is None for item in metrics):
+            status = "parcial"
+        else:
+            status = "completo"
+    return {
+        "section_id": section_id,
+        "family": "R-ESP-01",
+        "title": title,
+        "status": status,
+        "period": period,
+        "scope": scope,
+        "metrics": metrics,
+        "series": series or [],
+        "tables": tables or [],
+        "figures": figures or [],
+        "findings": findings or [],
+        "quality": {
+            "coverage": next((item.get("coverage") for item in metrics if item.get("value") is not None), "0"),
+            "gaps": [],
+            "excluded": 0,
+            "conflicts": 0,
+        },
+        "limitations": limitations or [],
+        "provenance": {
+            "sessions": [],
+            "sources": [{"kind": "spatial", "ref": "B39+B47"}],
+            "data_modes": ["simulado"],
+        },
+    }
+
+
+def build_spatial_report(
+    document: dict[str, Any],
+    catalog: dict[str, Any] | None = None,
+    *,
+    options: dict[str, Any] | None = None,
+    actor: str = "api",
+) -> dict[str, Any]:
+    from spatial_contract import validate_document as validate_spatial_document
+
+    request_options = options or {}
+    family = "R-ESP-01"
+    template = normalize_template("espacial")
+    installation_id = str(request_options.get("installation_id") or "spatial")
+    scope = normalize_scope({"installation_id": installation_id, "spatial_id": document.get("spatial_id", "")})
+    now = datetime.now(timezone.utc).isoformat()
+    period_input = request_options.get("period") or {"start": now, "end": now, "timezone": "UTC", "granularity": "none"}
+    period = normalize_period(period_input)
+    revision = int(document.get("revision", 1))
+    digest = str((document.get("integrity") or {}).get("digest", ""))
+    report_options = {
+        "include_simulated": True,
+        "correction_state": "vigente",
+        "detail": True,
+        "spatial_report_type": "spatial_evidence",
+        "spatial_revision": revision,
+        "spatial_digest": digest,
+    }
+    identity_period = {key: period[key] for key in ("start", "end", "timezone", "semi_open", "granularity", "dst_fold") if key in period}
+    template_ref = f"{template['template_id']}@{template['version']}"
+
+    placements = document.get("placements") or []
+    routes = document.get("routes") or []
+    bindings = document.get("bindings") or {}
+    relations = document.get("relations") or []
+    visual = bindings.get("visual") or []
+    issues = validate_spatial_document(document, catalog)
+    errors = [issue for issue in issues if issue.get("severity") == "error"]
+    warnings = [issue for issue in issues if issue.get("severity") == "warning"]
+    connected = set()
+    for route in routes:
+        for endpoint in (route.get("from") or {}, route.get("to") or {}):
+            if endpoint.get("kind") == "port":
+                connected.add(endpoint.get("placement_id"))
+    for relation in relations:
+        connected.add((relation.get("from") or {}).get("placement_id"))
+        connected.add((relation.get("to") or {}).get("placement_id"))
+    disconnected = [placement.get("placement_id") for placement in placements if placement.get("placement_id") not in connected]
+    domain_counts: dict[str, int] = {}
+    for route in routes:
+        domain = str(route.get("domain", ""))
+        domain_counts[domain] = domain_counts.get(domain, 0) + 1
+
+    plan = _plan_figure(document)
+    inventory_rows = []
+    for placement in placements:
+        anchor = placement.get("anchor_mm") or {}
+        footprint = placement.get("footprint_mm") or {}
+        symbol_id = str(placement.get("symbol_id", ""))
+        definition = ((catalog or {}).get("symbols") or {}).get(symbol_id) or {}
+        inventory_rows.append({
+            "placement_id": placement.get("placement_id", ""),
+            "label": str(placement.get("metadata", {}).get("label") or definition.get("label") or placement.get("placement_id", "")),
+            "symbol_id": symbol_id,
+            "equipment_kind": str(placement.get("equipment_kind", "")),
+            "x_mm": anchor.get("x", 0),
+            "y_mm": anchor.get("y", 0),
+            "width_mm": footprint.get("width", 0),
+            "height_mm": footprint.get("height", 0),
+            "rotation_deg": placement.get("rotation_deg", 0),
+        })
+    connection_rows = []
+    for route in routes:
+        connection_rows.append({
+            "route_id": route.get("route_id", ""),
+            "domain": route.get("domain", ""),
+            "connection_type": route.get("connection_type", ""),
+            "from": (route.get("from") or {}).get("placement_id", ""),
+            "to": (route.get("to") or {}).get("placement_id", ""),
+            "functional_connection_ref": route.get("functional_connection_ref", ""),
+        })
+    binding_rows = []
+    for binding in visual:
+        binding_rows.append({
+            "binding_id": binding.get("binding_id", ""),
+            "spatial_id": binding.get("spatial_id", ""),
+            "property": binding.get("property", ""),
+            "part_id": binding.get("part_id", ""),
+            "quantity": binding.get("quantity", ""),
+            "unit": binding.get("unit", ""),
+            "integration": binding.get("integration", ""),
+            "sign": binding.get("sign", ""),
+            "scale": binding.get("scale", ""),
+            "offset": binding.get("offset", ""),
+            "stale_after_ms": binding.get("stale_after_ms", ""),
+        })
+    relation_rows = []
+    for relation in relations:
+        relation_rows.append({
+            "relation_id": relation.get("relation_id", ""),
+            "kind": relation.get("kind", ""),
+            "from": (relation.get("from") or {}).get("placement_id", ""),
+            "to": (relation.get("to") or {}).get("placement_id", ""),
+            "ratio": relation.get("ratio", ""),
+            "unit": relation.get("unit", ""),
+            "sign": relation.get("sign", ""),
+            "model_ref": relation.get("model_ref", ""),
+        })
+    references = (document.get("metadata") or {}).get("references") or {}
+    trace_rows = [
+        {"key": "spatial_id", "value": document.get("spatial_id", "")},
+        {"key": "revision", "value": revision},
+        {"key": "digest", "value": digest},
+        {"key": "project_id", "value": references.get("project_id", "")},
+        {"key": "sequence_id", "value": references.get("sequence_id", "")},
+        {"key": "scenario_id", "value": references.get("scenario_id", "")},
+        {"key": "models", "value": ", ".join(sorted({str(row["model_ref"]) for row in relation_rows if row["model_ref"]}))},
+    ]
+    motion_series = request_options.get("motion_series") or []
+    state_rows = request_options.get("states") or []
+    event_rows = request_options.get("events") or []
+    findings = [
+        {
+            "finding_id": f"spatial-event-{index + 1}",
+            "kind": "evento",
+            "severity": str(event.get("severity", "")) or None,
+            "state": str(event.get("state", "")),
+            "start": str(event.get("time", "")),
+            "end": None,
+            "title": str(event.get("kind", "Evento")),
+            "description": str(event.get("description", "")),
+            "evidence_refs": [str(event.get("id", ""))],
+            "limitations": ["sin_causa_demostrada"],
+            "human_review": None,
+        }
+        for index, event in enumerate(event_rows)
+    ]
+
+    sections = [
+        _spatial_section(
+            "spatial-plan", "Plano 2D y estructura",
+            [
+                _spatial_metric("components", "Componentes", len(placements)),
+                _spatial_metric("routes", "Conexiones", len(routes)),
+                _spatial_metric("visual_bindings", "Vinculaciones físicas", len(visual)),
+                _spatial_metric("relations", "Relaciones explícitas", len(relations)),
+                _spatial_metric("errors", "Errores de vinculación", len(errors), quality="valida" if not errors else "no_valida"),
+                _spatial_metric("disconnected", "Componentes sin conexión", len(disconnected), quality="valida" if not disconnected else "parcial"),
+            ],
+            period, scope,
+            figures=[plan],
+            limitations=["plano_de_representacion", "no_es_plano_electrico_ni_mecanico_aprobado"],
+        ),
+        _spatial_section(
+            "spatial-inventory", "Inventario de componentes",
+            [
+                _spatial_metric("inventory_count", "Componentes inventariados", len(inventory_rows)),
+                _spatial_metric("routes_count", "Conexiones inventariadas", len(connection_rows)),
+            ],
+            period, scope,
+            tables=[
+                _spatial_table("components", "Componentes", [
+                    ("placement_id", "Componente", "string"), ("label", "Etiqueta", "string"),
+                    ("symbol_id", "Símbolo", "string"), ("equipment_kind", "Tipo", "string"),
+                    ("x_mm", "X", "decimal"), ("y_mm", "Y", "decimal"),
+                    ("width_mm", "Ancho", "decimal"), ("height_mm", "Alto", "decimal"),
+                ], inventory_rows),
+                _spatial_table("connections", "Conexiones", [
+                    ("route_id", "Ruta", "string"), ("domain", "Dominio", "string"),
+                    ("connection_type", "Tipo", "string"), ("from", "Desde", "string"),
+                    ("to", "Hasta", "string"), ("functional_connection_ref", "Referencia funcional", "string"),
+                ], connection_rows),
+            ],
+            limitations=["inventario_derivado_del_documento_espacial"],
+        ),
+        _spatial_section(
+            "spatial-bindings", "Dimensiones y vinculaciones",
+            [
+                _spatial_metric("dimensions", "Componentes con dimensiones", sum(1 for row in inventory_rows if row["width_mm"] and row["height_mm"])),
+                _spatial_metric("bindings", "Vínculos visuales", len(binding_rows)),
+                _spatial_metric("binding_warnings", "Avisos de vinculación", len(warnings), quality="valida" if not warnings else "parcial"),
+            ],
+            period, scope,
+            tables=[
+                _spatial_table("visual_bindings", "Vinculaciones físicas", [
+                    ("binding_id", "Vínculo", "string"), ("spatial_id", "Componente", "string"),
+                    ("property", "Propiedad", "string"), ("part_id", "Parte", "string"),
+                    ("quantity", "Magnitud", "string"), ("unit", "Unidad", "string"),
+                    ("integration", "Integración", "string"), ("sign", "Signo", "string"),
+                    ("scale", "Escala", "decimal"), ("offset", "Desplazamiento", "decimal"),
+                    ("stale_after_ms", "Frescura", "decimal"),
+                ], binding_rows),
+            ],
+            limitations=["magnitudes_provienen_de_modelos_existentes", "sin_ecuaciones_fisicas_duplicadas"],
+        ),
+        _spatial_section(
+            "spatial-motion", "Movimiento y sincronización",
+            [
+                _spatial_metric("motion_series", "Series de movimiento", len(motion_series), quality="valida" if motion_series else "no_calculable"),
+                _spatial_metric("relations", "Relaciones cinemáticas", len(relation_rows)),
+            ],
+            period, scope,
+            series=motion_series,
+            tables=[
+                _spatial_table("relations", "Relaciones explícitas", [
+                    ("relation_id", "Relación", "string"), ("kind", "Tipo", "string"),
+                    ("from", "Desde", "string"), ("to", "Hasta", "string"),
+                    ("ratio", "Relación", "decimal"), ("unit", "Unidad", "string"),
+                    ("sign", "Signo", "string"), ("model_ref", "Modelo", "string"),
+                ], relation_rows),
+            ],
+            limitations=[] if motion_series else ["sin_muestras_de_movimiento"],
+            status="completo" if motion_series else "parcial",
+        ),
+        _spatial_section(
+            "spatial-states", "Estados, perturbaciones y fallas",
+            [
+                _spatial_metric("states", "Estados registrados", len(state_rows), quality="valida" if state_rows else "no_calculable"),
+                _spatial_metric("events", "Eventos registrados", len(event_rows)),
+            ],
+            period, scope,
+            tables=[
+                _spatial_table("states", "Estados visuales reproducibles", [
+                    ("asset_id", "Componente", "string"), ("state", "Estado", "string"),
+                    ("time", "Instante", "string"), ("quality", "Calidad", "string"),
+                ], state_rows),
+            ],
+            findings=findings,
+            limitations=[] if state_rows else ["sin_estados_registrados"],
+            status="completo" if state_rows else "parcial",
+        ),
+        _spatial_section(
+            "spatial-traceability", "Trazabilidad",
+            [
+                _spatial_metric("revision", "Revisión espacial", revision),
+                _spatial_metric("models", "Modelos referenciados", len({row["model_ref"] for row in relation_rows if row["model_ref"]})),
+            ],
+            period, scope,
+            tables=[
+                _spatial_table("traceability", "Trazabilidad", [
+                    ("key", "Campo", "string"), ("value", "Valor", "string"),
+                ], trace_rows),
+            ],
+            limitations=["trazabilidad_declarada_en_el_documento"],
+        ),
+    ]
+
+    metrics = [metric for section in sections for metric in section["metrics"]]
+    if all(metric.get("value") is None for metric in metrics):
+        status = "vacio"
+    elif any(section["status"] in ("parcial", "vacio", "no_disponible", "invalido") for section in sections):
+        status = "parcial"
+    else:
+        status = "completo"
+    coverages = [float(metric["coverage"]) for metric in metrics if metric.get("coverage") is not None]
+    coverage = decimal_text(Decimal(str(sum(coverages) / len(coverages)))) if coverages else None
+    document_out: dict[str, Any] = {
+        "schema_version": "controlcore.report/1",
+        "report_id": report_identity(
+            families=[family],
+            scope=scope,
+            period=identity_period,
+            options=report_options,
+            template_ref=template_ref,
+        ),
+        "revision": 1,
+        "content_hash": "",
+        "previous_revision": None,
+        "generated_at": now,
+        "generator": {"name": "ControlCore", "version": "0.55.0"},
+        "template": {
+            "template_id": template["template_id"],
+            "version": template["version"],
+            "locale": template["locale"],
+            "branding": template["branding"],
+        },
+        "families": [family],
+        "scope": scope,
+        "period": period,
+        "options": report_options,
+        "summary": {
+            "status": status,
+            "metrics": [
+                {
+                    "metric_id": metric["metric_id"], "label": metric["label"], "value": metric["value"],
+                    "unit": metric["unit"], "coverage": metric["coverage"], "quality": metric["quality"],
+                }
+                for metric in metrics[:8]
+            ],
+            "findings_count": sum(len(section.get("findings", [])) for section in sections),
+            "coverage": coverage,
+            "data_modes": {"fisico": 0, "simulado": len(metrics), "desconocido": 0},
+        },
+        "sections": sections,
+        "data_quality": {
+            "population": len(placements), "included": len(placements), "excluded": 0,
+            "coverage": coverage, "gaps": [], "stale": 0, "invalid": len(errors), "absent": len(disconnected),
+            "duplicates": 0, "conflicts": 0, "data_modes": {"fisico": 0, "simulado": len(metrics), "desconocido": 0},
+        },
+        "provenance": {
+            "input_revision_set": "sha256:" + sha256_hex(canonical_json({"spatial_id": document.get("spatial_id", ""), "revision": revision, "digest": digest})),
+            "sessions": [],
+            "configuration_versions": [],
+            "scenarios": [str(references.get("scenario_id"))] if references.get("scenario_id") else [],
+            "spatial_revisions": [f"{document.get('spatial_id', '')}@{revision}"],
+            "validation_level": "virtual",
+        },
+        "limitations": sorted({
+            "representacion_2d_no_es_plano_aprobado",
+            "sin_validacion_fisica_ni_industrial",
+            "sin_declaraciones_pl_sil",
+            *[item for section in sections for item in section.get("limitations", [])],
+        }),
+        "artifacts": [{"kind": "spatial_evidence", "ref": f"{document.get('spatial_id', '')}@{revision}"}],
+    }
+    document_out["content_hash"] = content_hash(document_out)
+    validate_report(document_out)
+    return document_out

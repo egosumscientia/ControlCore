@@ -738,3 +738,18 @@ Verificación documental realizada el 2026-12-06:
 
 - **1.0 — 2026-12-06 — B40.0:** arquitectura del módulo de reportes e históricos; separación de capas; estrategia de reutilización efectiva; contratos, modelo temporal, identidad, adquisición, persistencia, consultas, indicadores, API, UI, CSV/PDF, presupuestos, 40 requisitos derivados y criterios por etapa. Documento sin código funcional ni actividades físicas.
 - **1.1 — 2026-12-06 — B40.6:** B40.1–B40.6 implementados y validados; Fase VIII cerrada técnicamente; evidencia en `validacion-B40.1.md` a `validacion-B40.6.md` y `matriz-cumplimiento-B40.md`.
+
+## Ampliación B47.7 — evidencia espacial 2D
+
+B47.7 añade la familia `R-ESP-01` (`spatial_evidence`) sin alterar las 16
+familias ni los 25 tipos existentes. La familia es aditiva y no se lista en el
+catálogo operativo general; se genera por el endpoint espacial dedicado. Reutiliza el sobre canónico
+`controlcore.report/1`, la identidad, el hash, la validación y las
+exportaciones CSV/PDF del motor B40.
+
+Secciones: plano 2D, inventario de componentes y conexiones, dimensiones y
+vinculaciones físicas, movimiento y sincronización, estados y evidencias, y
+trazabilidad. La figura del plano se deriva del documento espacial; el PDF la
+dibuja con primitivas seguras y el CSV contiene únicamente datos tabulares.
+La generación está disponible en `POST /api/v1/spatial/{id}/report` y la
+exportación en `POST /api/v1/spatial/{id}/report/export`.

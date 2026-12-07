@@ -17,7 +17,7 @@ from typing import Any
 from xml.sax.saxutils import escape
 
 from reportlab import rl_config
-from reportlab.graphics.shapes import Drawing, Line, PolyLine, String
+from reportlab.graphics.shapes import Drawing, Line, PolyLine, Rect, String
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
@@ -243,6 +243,37 @@ def _chart(series: dict[str, Any], width: float = 470, height: float = 130) -> D
     return drawing
 
 
+def _plan_drawing(figure: dict[str, Any], width: float = 470, height: float = 190) -> Drawing | None:
+    plan = figure.get("plan") or {}
+    bounds = plan.get("bounds") or {}
+    placements = plan.get("placements") or []
+    routes = plan.get("routes") or []
+    if not placements and not routes:
+        return None
+    margin = float(bounds.get("margin", 0) or 0)
+    view_w = float(bounds.get("width", 1) or 1) + margin * 2
+    view_h = float(bounds.get("height", 1) or 1) + margin * 2
+    pad = 12
+    scale = min((width - pad * 2) / view_w, (height - pad * 2) / view_h)
+    drawing = Drawing(width, height)
+    drawing.add(Rect(0, 0, width, height, fillColor=colors.HexColor("#f7fafc"), strokeColor=LIGHT))
+    for route in routes:
+        points = [(pad + x * scale, height - pad - y * scale) for x, y in route.get("points") or []]
+        if len(points) > 1:
+            drawing.add(PolyLine(points, strokeColor=GREY, strokeWidth=0.7))
+    for placement in placements:
+        x = pad + float(placement.get("x", 0) or 0) * scale
+        y = height - pad - (float(placement.get("y", 0) or 0) + float(placement.get("height", 0) or 0)) * scale
+        w = max(1.0, float(placement.get("width", 1) or 1) * scale)
+        h = max(1.0, float(placement.get("height", 1) or 1) * scale)
+        drawing.add(Rect(x, y, w, h, fillColor=colors.HexColor("#dbe7f2"), strokeColor=NAVY, strokeWidth=0.7))
+        label = str(placement.get("label", ""))
+        if label and w > 18 and h > 8:
+            drawing.add(String(x + w / 2, y + h / 2 - 2, label[:18], textAnchor="middle", fontSize=5, fillColor=INK))
+    drawing.add(String(pad, height - 8, "Plano 2D de representación · no es plano aprobado", fontSize=5.5, fillColor=GREY))
+    return drawing
+
+
 def _styles():
     styles = getSampleStyleSheet()
     styles.add(ParagraphStyle(name="CCBrand", parent=styles["Title"], fontName="Helvetica-Bold", fontSize=24, textColor=NAVY, spaceAfter=4))
@@ -426,6 +457,14 @@ def pdf_bytes(document: dict[str, Any]) -> bytes:
                 if chart is not None:
                     flow.append(Paragraph(escape(f"{_magnitude_label(series.get('metric_id', ''))} ({series.get('unit', '')})"), styles["CCH2"]))
                     flow.append(chart)
+                    flow.append(Spacer(1, 2 * mm))
+            for figure in section.get("figures", []):
+                if figure.get("kind") != "plan":
+                    continue
+                drawing = _plan_drawing(figure)
+                if drawing is not None:
+                    flow.append(Paragraph(escape(str(figure.get("title", "Plano 2D"))), styles["CCH2"]))
+                    flow.append(drawing)
                     flow.append(Spacer(1, 2 * mm))
             for table in section.get("tables", []):
                 if not table.get("columns"):

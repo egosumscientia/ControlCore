@@ -420,3 +420,12 @@ El CSV y el PDF se generan desde el mismo documento canónico que la pantalla. S
 
 - **1.0 — 2026-12-06 — B40.0:** catálogo funcional de 16 informes, períodos, filtros, indicadores, fórmulas, condiciones de validez, estados, fuentes, plantillas y exportaciones. Documento sin código funcional.
 - **1.1 — 2026-12-06 — B40.6:** los 16 informes implementados y verificados; R-OPE-04 y R-MAG-04 condicionales declarados; comparación temporal en R-OPE-02 y de escenarios en R-SIM-02.
+
+## Ampliación B47.7
+
+La familia `R-ESP-01` incorpora evidencia espacial 2D al motor B40: plano,
+inventario, dimensiones, vinculaciones, movimiento, estados y trazabilidad.
+No modifica los 25 tipos existentes ni sus contratos. El CSV es tabular; el PDF
+incluye la figura del plano. El informe se genera desde el documento espacial
+persistido y conserva revisión, digest y referencias de proyecto, secuencia y
+escenario.

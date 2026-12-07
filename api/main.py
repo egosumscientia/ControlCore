@@ -164,6 +164,14 @@ class ReportExportRequest(ReportPreviewRequest):
     format: Literal["csv", "pdf"] = "csv"
 
 
+class SpatialReportRequest(BaseModel):
+    options: dict[str, Any] = Field(default_factory=dict)
+
+
+class SpatialReportExportRequest(SpatialReportRequest):
+    format: Literal["csv", "pdf"] = "csv"
+
+
 class EngineeringProjectCreateRequest(BaseModel):
     document: dict[str, Any]
     references: dict[str, Any] | None = None
@@ -927,6 +935,40 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
             return current_service(request).spatial_audit(spatial_id, limit)
         except RuntimeError as error:
             raise HTTPException(status_code=503, detail={"code": "SPATIAL_UNAVAILABLE", "message": str(error)}) from error
+
+    @app.post("/api/v1/spatial/{spatial_id}/report")
+    def spatial_report(
+        spatial_id: str,
+        payload: SpatialReportRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        document = current_service(request).spatial_report(spatial_id, payload.options, session["username"])
+        if document is None:
+            raise HTTPException(status_code=404, detail={"code": "SPATIAL_NOT_FOUND", "message": spatial_id})
+        return document
+
+    @app.post("/api/v1/spatial/{spatial_id}/report/export")
+    def spatial_report_export(
+        spatial_id: str,
+        payload: SpatialReportExportRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> Response:
+        result = current_service(request).spatial_report_export(spatial_id, payload.format, payload.options, session["username"])
+        if result is None:
+            raise HTTPException(status_code=404, detail={"code": "SPATIAL_NOT_FOUND", "message": spatial_id})
+        data, media, filename, manifest = result
+        return Response(
+            content=data,
+            media_type=media,
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "X-Report-Id": manifest["report_id"],
+                "X-Content-Hash": manifest["content_hash"],
+                "X-Export-Id": manifest["export_id"],
+            },
+        )
 
     # ---- Fase IX: ingeniería de proyectos (B41) -------------------------
     # ---- B42: dimensionamiento ------------------------------------------

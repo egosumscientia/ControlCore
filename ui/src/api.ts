@@ -339,6 +339,19 @@ export class ApiClient {
     );
   }
 
+  spatialReport(spatialId: string, options: Record<string, unknown> = {}) {
+    return this.request<Record<string, unknown>>(
+      `/api/v1/spatial/${encodeURIComponent(spatialId)}/report`, { method: "POST", token: this.token, body: { options } },
+    );
+  }
+
+  spatialReportDownload(spatialId: string, format: "csv" | "pdf", options: Record<string, unknown> = {}) {
+    return this.download(
+      `/api/v1/spatial/${encodeURIComponent(spatialId)}/report/export`,
+      { method: "POST", token: this.token, body: { format, options } },
+    );
+  }
+
   spatialImport(bundleBase64: string) {
     return this.request<{ spatial_id: string; revision: number; digest: string; bundle_id: string }>(
       "/api/v1/spatial/import", { method: "POST", token: this.token, body: { bundle_base64: bundleBase64 } },
