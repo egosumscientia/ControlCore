@@ -47,7 +47,7 @@ FAMILIES: dict[str, dict[str, Any]] = {
     "R-SIM-01": {"title": "Escenario reproducible", "audiences": ["engineering"], "periods": ["personalizado"]},
     "R-SIM-02": {"title": "Comparación de escenarios", "audiences": ["engineering"], "periods": ["personalizado"]},
     "R-ING-01": {"title": "Ingeniería de proyecto", "audiences": ["engineering"], "periods": ["personalizado"]},
-    "R-ESP-01": {"title": "Evidencia espacial 2D de máquina", "audiences": ["engineering", "technician"], "periods": ["personalizado"], "catalog_visible": False},
+    "R-ESP-01": {"title": "Evidencia espacial 2D de máquina", "audiences": ["engineering", "technician"], "periods": ["personalizado"]},
 }
 
 TEMPLATES: dict[str, dict[str, Any]] = {
@@ -58,7 +58,7 @@ TEMPLATES: dict[str, dict[str, Any]] = {
     "instalacion": {"title": "Instalación", "families": ["R-ACT-03"], "audience": "supervisor"},
     "escenario": {"title": "Escenario", "families": ["R-SIM-01", "R-SIM-02"], "audience": "engineering"},
     "ingenieria": {"title": "Expediente de ingeniería", "families": ["R-ING-01"], "audience": "engineering"},
-    "espacial": {"title": "Evidencia espacial 2D", "families": ["R-ESP-01"], "audience": "engineering", "catalog_visible": False},
+    "espacial": {"title": "Evidencia espacial 2D", "families": ["R-ESP-01"], "audience": "engineering"},
 }
 
 

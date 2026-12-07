@@ -1161,6 +1161,8 @@ def build_engineering_report(
     report_type: str,
     commissioning_runs: list[dict[str, Any]] | None = None,
     asset_id: str | None = None,
+    spatial_document: dict[str, Any] | None = None,
+    spatial_catalog: dict[str, Any] | None = None,
     actor: str = "api",
 ) -> dict[str, Any]:
     if report_type not in ENGINEERING_REPORT_TYPES:
@@ -1487,6 +1489,60 @@ def build_engineering_report(
             *commissioning_sections(),
         ]
 
+    if spatial_document:
+        plan = _plan_figure(spatial_document, spatial_catalog, None)
+        spatial_placements = spatial_document.get("placements") or []
+        spatial_routes = spatial_document.get("routes") or []
+        spatial_bindings = (spatial_document.get("bindings") or {}).get("visual") or []
+        inventory = [
+            {
+                "placement_id": placement.get("placement_id", ""),
+                "symbol_id": placement.get("symbol_id", ""),
+                "width_mm": (placement.get("footprint_mm") or {}).get("width", 0),
+                "height_mm": (placement.get("footprint_mm") or {}).get("height", 0),
+                "rotation_deg": placement.get("rotation_deg", 0),
+            }
+            for placement in spatial_placements
+        ]
+        connection_rows = [
+            {
+                "route_id": route.get("route_id", ""),
+                "domain": route.get("domain", ""),
+                "connection_type": route.get("connection_type", ""),
+            }
+            for route in spatial_routes
+        ]
+        sections.append({
+            "section_id": "spatial-evidence",
+            "family": "R-ING-01",
+            "title": "Evidencia espacial 2D",
+            "status": "completo",
+            "period": period,
+            "scope": scope,
+            "metrics": [
+                _eng_metric("spatial_components", "Componentes del plano", len(spatial_placements)),
+                _eng_metric("spatial_connections", "Conexiones del plano", len(spatial_routes)),
+                _eng_metric("spatial_bindings", "Vinculaciones físicas", len(spatial_bindings)),
+            ],
+            "series": [],
+            "tables": [
+                _eng_table("spatial_components", "Componentes y dimensiones", [
+                    ("placement_id", "Componente", "string"), ("symbol_id", "Símbolo", "string"),
+                    ("width_mm", "Ancho", "decimal"), ("height_mm", "Alto", "decimal"),
+                    ("rotation_deg", "Rotación", "decimal"),
+                ], inventory),
+                _eng_table("spatial_connections", "Conexiones", [
+                    ("route_id", "Ruta", "string"), ("domain", "Dominio", "string"),
+                    ("connection_type", "Tipo", "string"),
+                ], connection_rows),
+            ],
+            "figures": [plan],
+            "findings": [],
+            "quality": {"coverage": "1", "gaps": [], "excluded": 0, "conflicts": 0},
+            "limitations": ["plano_de_representacion", "sin_validacion_fisica"],
+            "provenance": {"sessions": [], "sources": [{"kind": "spatial", "ref": spatial_document.get("spatial_id", "")}], "data_modes": ["simulado"]},
+        })
+
     counts = {key: len(_artifact_blocks(records, key)) for key in ("sizing", "application", "tuning", "sequence", "commissioning")}
     all_metrics = [metric for section in sections for metric in section["metrics"]]
     present = sum(1 for metric in all_metrics if metric.get("value") is not None)
@@ -1585,9 +1641,75 @@ def _spatial_table(table_id: str, title: str, columns: list[tuple[str, str, str]
     }
 
 
-def _plan_figure(document: dict[str, Any]) -> dict[str, Any]:
+PLAN_CATEGORY_COLORS = {
+    "motor": "#1f5f8b", "drive": "#6b4a1f", "supply": "#7a2f2f", "sensor": "#315a7a",
+    "controller": "#4a4a6b", "load": "#166b63", "protection": "#6a3d00", "connectivity": "#4d5865",
+    "transmission": "#5b4a8a", "fluid": "#1f6f7a", "conveying": "#3f6b3a", "air": "#2b5f8f",
+    "lifting": "#7a5a00", "pneumatic": "#3f5a78", "winding": "#7a3f5f", "motion": "#4a5f6b",
+}
+PLAN_DOMAIN_COLORS = {
+    "electrical": "#b45309", "mechanical": "#334155", "communication": "#0f766e",
+    "containment": "#6b7280", "hydraulic": "#1d4ed8", "pneumatic": "#7c3aed",
+}
+PLAN_STATUS_COLORS = {"ok": "#1b5e20", "warn": "#8a4b00", "alarm": "#a01818", "unknown": "#4a5560"}
+
+
+def _plan_color(value: str | None, body: str, contrast: str = "#ffffff") -> str:
+    if not value or value in ("body",):
+        return body
+    if value == "stroke":
+        return "#243242"
+    if value == "contrast":
+        return contrast
+    if value in ("none", "transparent"):
+        return "none"
+    return value
+
+
+def _path_points(d: str) -> list[tuple[float, float]]:
+    import re
+    tokens = re.findall(r"[MLQZmlqz]|[-+]?\d*\.?\d+", d)
+    points: list[tuple[float, float]] = []
+    index = 0
+    command = "M"
+    current = (0.0, 0.0)
+    while index < len(tokens):
+        token = tokens[index]
+        if token.upper() in {"M", "L", "Q", "Z"}:
+            command = token.upper()
+            index += 1
+            if command == "Z":
+                if points:
+                    points.append(points[0])
+                continue
+        try:
+            if command in {"M", "L"}:
+                x, y = float(tokens[index]), float(tokens[index + 1])
+                index += 2
+                current = (x, y)
+                points.append(current)
+                command = "L"
+            elif command == "Q":
+                x1, y1, x, y = (float(tokens[index + offset]) for offset in range(4))
+                index += 4
+                start = current
+                for step in range(1, 9):
+                    t = step / 8
+                    px = (1 - t) ** 2 * start[0] + 2 * (1 - t) * t * x1 + t ** 2 * x
+                    py = (1 - t) ** 2 * start[1] + 2 * (1 - t) * t * y1 + t ** 2 * y
+                    points.append((px, py))
+                current = (x, y)
+            else:
+                index += 1
+        except (IndexError, ValueError):
+            break
+    return points
+
+
+def _plan_figure(document: dict[str, Any], catalog: dict[str, Any] | None = None, states: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     placements = document.get("placements") or []
     routes = document.get("routes") or []
+    symbols = (catalog or {}).get("symbols") or {}
     points: list[tuple[float, float]] = []
     for placement in placements:
         anchor = placement.get("anchor_mm") or {}
@@ -1613,32 +1735,103 @@ def _plan_figure(document: dict[str, Any]) -> dict[str, Any]:
     def screen(x: float, y: float) -> tuple[float, float]:
         return (x - min_x + margin, max_y - y + margin)
 
+    status_by_spatial: dict[str, str] = {}
+    for row in states or []:
+        asset = str(row.get("asset_id", ""))
+        state = str(row.get("state", ""))
+        if asset and state.startswith("operating_state="):
+            status_by_spatial[asset] = "alarm" if "0" in state else "ok"
+
+    shapes: list[dict[str, Any]] = []
+    plan_placements = []
+    for placement in placements:
+        placement_id = str(placement.get("placement_id", ""))
+        anchor = placement.get("anchor_mm") or {}
+        footprint = placement.get("footprint_mm") or {}
+        ax, ay = float(anchor.get("x", 0)), float(anchor.get("y", 0))
+        rotation = float(placement.get("rotation_deg", 0) or 0)
+        radians = rotation * 3.141592653589793 / 180.0
+        cos_r, sin_r = __import__("math").cos(radians), __import__("math").sin(radians)
+
+        def transform(local_x: float, local_y: float) -> tuple[float, float]:
+            world_x = ax + local_x * cos_r - local_y * sin_r
+            world_y = ay + local_x * sin_r + local_y * cos_r
+            return screen(world_x, world_y)
+
+        symbol_id = str(placement.get("symbol_id", ""))
+        definition = symbols.get(symbol_id) or {}
+        category = str(definition.get("category") or definition.get("equipment_kind") or "load")
+        body = PLAN_CATEGORY_COLORS.get(category, PLAN_CATEGORY_COLORS.get(str(definition.get("equipment_kind", "")), "#4d5865"))
+        primitives = list(definition.get("primitives") or [])
+        for part in definition.get("moving_parts") or []:
+            primitives.extend(part.get("primitives") or [])
+        for primitive in primitives:
+            if primitive.get("part_id"):
+                continue
+            kind = primitive.get("type")
+            fill = _plan_color(primitive.get("fill"), body)
+            stroke = _plan_color(primitive.get("stroke"), body)
+            stroke_width = float(primitive.get("strokeWidth", 8) or 8)
+            if kind == "rect":
+                x, y = float(primitive.get("x", 0)), float(primitive.get("y", 0))
+                w, h = float(primitive.get("width", 1)), float(primitive.get("height", 1))
+                corners = [transform(x, y), transform(x + w, y), transform(x + w, y + h), transform(x, y + h)]
+                shapes.append({"type": "polygon", "points": corners, "fill": fill, "stroke": stroke, "width": stroke_width})
+            elif kind == "circle":
+                cx, cy = transform(float(primitive.get("cx", 0)), float(primitive.get("cy", 0)))
+                shapes.append({"type": "circle", "cx": cx, "cy": cy, "r": float(primitive.get("r", 1)), "fill": fill, "stroke": stroke, "width": stroke_width})
+            elif kind == "line":
+                shapes.append({"type": "line", "points": [transform(float(primitive.get("x1", 0)), float(primitive.get("y1", 0))), transform(float(primitive.get("x2", 0)), float(primitive.get("y2", 0)))], "stroke": stroke, "width": stroke_width})
+            elif kind in ("polyline", "polygon"):
+                local = [(float(p[0]), float(p[1])) for p in primitive.get("points") or []]
+                shapes.append({"type": kind, "points": [transform(x, y) for x, y in local], "fill": fill if kind == "polygon" else "none", "stroke": stroke, "width": stroke_width})
+            elif kind == "path":
+                local = _path_points(str(primitive.get("d", "")))
+                if local:
+                    shapes.append({"type": "polyline", "points": [transform(x, y) for x, y in local], "fill": "none", "stroke": stroke, "width": stroke_width})
+            elif kind == "text":
+                tx, ty = transform(float(primitive.get("x", 0)), float(primitive.get("y", 0)))
+                shapes.append({"type": "text", "x": tx, "y": ty, "text": str(primitive.get("text", "")), "size": float(primitive.get("size", 120)), "anchor": str(primitive.get("anchor", "middle")), "fill": _plan_color(primitive.get("fill"), body, "#243242")})
+        # footprint outline
+        fx, fy = float(footprint.get("x", 0)), float(footprint.get("y", 0))
+        fw, fh = float(footprint.get("width", 1)), float(footprint.get("height", 1))
+        outline = [transform(fx, fy), transform(fx + fw, fy), transform(fx + fw, fy + fh), transform(fx, fy + fh)]
+        shapes.append({"type": "polygon", "points": outline, "fill": "none", "stroke": "#94a3b8", "width": 3})
+        anchor_screen = screen(ax, ay)
+        status = status_by_spatial.get(placement_id, "unknown")
+        shapes.append({"type": "circle", "cx": anchor_screen[0], "cy": anchor_screen[1], "r": 28, "fill": "none", "stroke": PLAN_STATUS_COLORS[status], "width": 6})
+        label = str(placement.get("metadata", {}).get("label") or definition.get("label") or placement_id)
+        plan_placements.append({
+            "id": placement_id, "label": label,
+            "x": transform(fx, fy + fh)[0], "y": transform(fx, fy + fh)[1],
+            "width": fw, "height": fh, "rotation_deg": rotation, "status": status,
+        })
+
+    plan_routes = []
+    for route in routes:
+        route_points = [screen(float(point.get("x", 0)), float(point.get("y", 0))) for point in route.get("waypoints_mm") or []]
+        domain = str(route.get("domain", ""))
+        plan_routes.append({"id": route.get("route_id", ""), "domain": domain, "points": route_points})
+        if len(route_points) > 1:
+            shapes.append({"type": "polyline", "points": route_points, "fill": "none", "stroke": PLAN_DOMAIN_COLORS.get(domain, "#5f6f7e"), "width": 8})
+
     svg_parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {view_w:.2f} {view_h:.2f}" role="img" aria-label="Plano 2D de máquina">',
         f'<rect x="0" y="0" width="{view_w:.2f}" height="{view_h:.2f}" fill="#f7fafc"/>',
     ]
-    plan_routes = []
-    for route in routes:
-        route_points = [screen(float(point.get("x", 0)), float(point.get("y", 0))) for point in route.get("waypoints_mm") or []]
-        plan_routes.append({"id": route.get("route_id", ""), "domain": route.get("domain", ""), "points": route_points})
-        if len(route_points) > 1:
-            svg_parts.append(
-                '<polyline points="' + " ".join(f"{x:.2f},{y:.2f}" for x, y in route_points)
-                + '" fill="none" stroke="#5f6f7e" stroke-width="2"/>'
-            )
-    plan_placements = []
-    for placement in placements:
-        anchor = placement.get("anchor_mm") or {}
-        footprint = placement.get("footprint_mm") or {}
-        x = float(anchor.get("x", 0)) + float(footprint.get("x", 0))
-        y = float(anchor.get("y", 0)) + float(footprint.get("y", 0))
-        w = max(1.0, float(footprint.get("width", 1)))
-        h = max(1.0, float(footprint.get("height", 1)))
-        sx, sy = screen(x, y + h)
-        label = str(placement.get("metadata", {}).get("label") or placement.get("placement_id", ""))
-        plan_placements.append({"id": placement.get("placement_id", ""), "label": label, "x": sx, "y": sy, "width": w, "height": h})
-        svg_parts.append(f'<rect x="{sx:.2f}" y="{sy:.2f}" width="{w:.2f}" height="{h:.2f}" fill="#dbe7f2" stroke="#243242" stroke-width="2"/>')
-        svg_parts.append(f'<text x="{sx + w / 2:.2f}" y="{sy + h / 2:.2f}" text-anchor="middle" dominant-baseline="middle" font-size="{max(9.0, min(w, h) * 0.18):.2f}" fill="#16212b">{_svg_text(label)}</text>')
+    for shape in shapes:
+        kind = shape["type"]
+        if kind == "polygon":
+            svg_parts.append(f'<polygon points="{" ".join(f"{x:.2f},{y:.2f}" for x, y in shape["points"])}" fill="{shape.get("fill", "none")}" stroke="{shape.get("stroke", "none")}" stroke-width="{shape.get("width", 2):.2f}"/>')
+        elif kind == "polyline":
+            svg_parts.append(f'<polyline points="{" ".join(f"{x:.2f},{y:.2f}" for x, y in shape["points"])}" fill="none" stroke="{shape.get("stroke", "none")}" stroke-width="{shape.get("width", 2):.2f}"/>')
+        elif kind == "line":
+            (x1, y1), (x2, y2) = shape["points"]
+            svg_parts.append(f'<line x1="{x1:.2f}" y1="{y1:.2f}" x2="{x2:.2f}" y2="{y2:.2f}" stroke="{shape.get("stroke", "none")}" stroke-width="{shape.get("width", 2):.2f}"/>')
+        elif kind == "circle":
+            svg_parts.append(f'<circle cx="{shape["cx"]:.2f}" cy="{shape["cy"]:.2f}" r="{shape["r"]:.2f}" fill="{shape.get("fill", "none")}" stroke="{shape.get("stroke", "none")}" stroke-width="{shape.get("width", 2):.2f}"/>')
+        elif kind == "text":
+            svg_parts.append(f'<text x="{shape["x"]:.2f}" y="{shape["y"]:.2f}" text-anchor="{shape.get("anchor", "middle")}" dominant-baseline="middle" font-size="{shape.get("size", 120):.2f}" fill="{shape.get("fill", "#243242")}">{_svg_text(shape.get("text", ""))}</text>')
     svg_parts.append("</svg>")
     return {
         "figure_id": "spatial-plan",
@@ -1649,6 +1842,7 @@ def _plan_figure(document: dict[str, Any]) -> dict[str, Any]:
             "bounds": {"min_x": min_x, "min_y": min_y, "width": width, "height": height, "margin": margin},
             "placements": plan_placements,
             "routes": plan_routes,
+            "shapes": shapes,
         },
     }
 
@@ -1760,7 +1954,7 @@ def build_spatial_report(
         domain = str(route.get("domain", ""))
         domain_counts[domain] = domain_counts.get(domain, 0) + 1
 
-    plan = _plan_figure(document)
+    plan = _plan_figure(document, catalog, request_options.get("states"))
     inventory_rows = []
     for placement in placements:
         anchor = placement.get("anchor_mm") or {}

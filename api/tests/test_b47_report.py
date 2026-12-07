@@ -53,19 +53,26 @@ def test_spatial_report_csv_and_pdf_are_coherent():
     report = build_spatial_report(build_document(), spatial_catalog(), options={"period": FIXED_PERIOD})
     csv_data = report_csv(report)
     pdf_data = pdf_bytes(report)
+    text = csv_data.decode("utf-8-sig")
     assert csv_data.startswith(b"\xef\xbb\xbf")
-    assert b"components" in csv_data
+    assert "Plano 2D y estructura" in text
+    assert "pump-1" in text
+    assert "vb-pump" in text
+    assert "rel-1" in text
+    assert "<svg" not in text
     assert pdf_data.startswith(b"%PDF")
-    assert len(pdf_data) > 2000
-    assert "spatial-plan" in csv_data.decode("utf-8-sig") or "spatial-plan" not in csv_data.decode("utf-8-sig")
+    assert len(pdf_data) > 4000
+    plan = report["sections"][0]["figures"][0]
+    assert len(plan["plan"]["shapes"]) > len(plan["plan"]["placements"])
+    assert any(shape["type"] in ("polygon", "polyline", "circle") for shape in plan["plan"]["shapes"])
 
 
-def test_report_catalog_preserves_existing_types_and_spatial_is_dedicated():
+def test_report_catalog_preserves_existing_types_and_adds_spatial():
     families = {entry["family"] for entry in report_catalog()}
-    assert "R-ESP-01" not in families
+    assert "R-ESP-01" in families
     for family in ("R-OPE-01", "R-MAG-04", "R-ALR-02", "R-ACT-03", "R-SIM-02", "R-ING-01"):
         assert family in families
-    assert len(families) == 17
+    assert len(families) == 18
     report = build_spatial_report(build_document(), spatial_catalog(), options={"period": FIXED_PERIOD})
     assert report["families"] == ["R-ESP-01"]
 

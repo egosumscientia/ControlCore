@@ -1463,11 +1463,24 @@ class EngineeringService:
         self._authorize(role, "project.read")
         head = self._require(project_id)
         artifacts = self._project_artifacts(project_id)
+        spatial_document = None
+        spatial_catalog = None
+        for installation in head["payload"].get("installations", []):
+            spatial_id = installation.get("spatial_id")
+            if spatial_id and self.runtime is not None and getattr(self.runtime, "spatial_available", False):
+                try:
+                    record = self.runtime.spatial_get(spatial_id)
+                except Exception:
+                    record = None
+                if record:
+                    spatial_document = record.get("document")
+                    spatial_catalog = record.get("catalog")
+                    break
         from report_engine import build_engineering_report
         document = build_engineering_report(
             project=head["payload"], artifacts=artifacts, report_type=report_type,
             commissioning_runs=self._engineering_commissioning_runs(artifacts),
-            asset_id=asset_id, actor=actor,
+            asset_id=asset_id, spatial_document=spatial_document, spatial_catalog=spatial_catalog, actor=actor,
         )
         return {"report": document, "saved": None}
 

@@ -16,7 +16,7 @@ from history_acquisition import HistoryAcquisition
 from history_store import InMemoryHistoryStore, PostgresHistoryStore
 from persistence import PostgresStore
 from portfolio_service import PortfolioService
-from report_contract import catalog as report_catalog_contract
+from report_contract import ReportValidationError, catalog as report_catalog_contract
 from report_contract import templates as report_templates_contract
 from report_engine import build_report, build_spatial_report
 from report_export import export_bytes, samples_csv
@@ -379,11 +379,87 @@ class RuntimeService:
     def portfolio_clone(self, code: str, new_code: str, name: str, actor: str, role: str) -> dict[str, Any]:
         return self.portfolio.clone(code, new_code=new_code, name=name, actor=actor, role=role)
 
+    def _project_for_spatial(self, spatial_id: str) -> dict[str, Any] | None:
+        for record in self.engineering.store.list("project"):
+            for installation in record["payload"].get("installations", []):
+                if installation.get("spatial_id") == spatial_id:
+                    return record["payload"]
+        return None
+
+    def _spatial_evidence(self, spatial_id: str, document: dict[str, Any]) -> dict[str, Any]:
+        references = (document.get("metadata") or {}).get("references") or {}
+        project_id = str(references.get("project_id") or (document.get("metadata") or {}).get("project_id") or "")
+        if not project_id:
+            project = self._project_for_spatial(spatial_id)
+            project_id = str((project or {}).get("record_id", ""))
+        if not project_id:
+            return {}
+        runs = [
+            row["payload"] for row in self.engineering.store.list("simulation_run")
+            if row["payload"].get("project_id") == project_id
+        ]
+        runs.sort(key=lambda row: row.get("created_at", ""))
+        latest = runs[-1] if runs else None
+        motion_series = []
+        states = []
+        if latest:
+            grouped: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+            for sample in latest.get("signals") or []:
+                for value in sample.get("values") or []:
+                    key = (str(value.get("spatial_id", "")), str(value.get("quantity", "")), str(value.get("unit", "")))
+                    grouped.setdefault(key, []).append({"t_ms": sample.get("t_ms", 0), "value": value.get("value")})
+            for (spatial, quantity, unit), points in sorted(grouped.items()):
+                motion_series.append({
+                    "series_id": f"{spatial}.{quantity}", "metric_id": f"{spatial}.{quantity}", "unit": unit,
+                    "points": [{"start": f"{point['t_ms']} ms", "value": str(point["value"])} for point in points],
+                })
+            final = (latest.get("signals") or [{}])[-1]
+            for value in final.get("values") or []:
+                states.append({
+                    "asset_id": str(value.get("spatial_id", "")),
+                    "state": f"{value.get('quantity', '')}={value.get('value', '')} {value.get('unit', '')}".strip(),
+                    "time": f"{final.get('t_ms', 0)} ms",
+                    "quality": "valida",
+                })
+        protocols = {
+            row["payload"].get("protocol", {}).get("protocol_id")
+            for row in self.engineering.store.list("commissioning")
+            if row["payload"].get("protocol", {}).get("project_id") == project_id
+        }
+        events = []
+        for row in self.engineering.store.list("commissioning_run"):
+            payload = row["payload"]
+            if payload.get("protocol_id") not in protocols:
+                continue
+            verdict = payload.get("verdict") or {}
+            status = str(verdict.get("status", "inconclusive"))
+            events.append({
+                "id": payload.get("run_id", row["record_id"]),
+                "kind": "Puesta en marcha con falla" if "fault" in str(payload.get("protocol_id", "")) else "Puesta en marcha nominal",
+                "description": f"protocolo {payload.get('protocol_id', '')}: {status}",
+                "time": str(payload.get("created_at", "")),
+                "severity": "warning" if status != "pass" else "info",
+                "state": status,
+            })
+        return {
+            "motion_series": motion_series,
+            "states": states,
+            "events": events,
+            "evidence": {
+                "simulation_run_id": latest.get("record_id") if latest else None,
+                "simulation_trace_sha256": latest.get("trace_sha256") if latest else None,
+                "project_id": project_id,
+            },
+        }
+
     def spatial_report(self, spatial_id: str, options: dict[str, Any] | None = None, actor: str = "api") -> dict[str, Any] | None:
         record = self._spatial_store().get(spatial_id)
         if record is None:
             return None
-        return build_spatial_report(record["payload"], record.get("catalog"), options=options, actor=actor)
+        merged = dict(options or {})
+        if not merged.get("motion_series"):
+            merged.update(self._spatial_evidence(spatial_id, record["payload"]))
+        return build_spatial_report(record["payload"], record.get("catalog"), options=merged, actor=actor)
 
     def spatial_report_export(self, spatial_id: str, fmt: str, options: dict[str, Any] | None = None, actor: str = "api") -> tuple[bytes, str, str, dict[str, Any]] | None:
         document = self.spatial_report(spatial_id, options, actor)
@@ -570,6 +646,24 @@ class RuntimeService:
         }
 
     def report_preview(self, request: dict[str, Any], actor: str = "api") -> dict[str, Any]:
+        families = {str(item) for item in (request.get("families") or [])}
+        template = request.get("template")
+        if "R-ESP-01" in families or template == "espacial" or (isinstance(template, dict) and template.get("template_id") == "espacial"):
+            extra = families - {"R-ESP-01"}
+            if extra:
+                raise ReportValidationError("REPORT_FAMILY_INVALID", "R-ESP-01 no se combina con otras familias", path="/families")
+            scope = request.get("scope") or {}
+            options = dict(request.get("options") or {})
+            spatial_id = str(scope.get("spatial_id") or options.get("spatial_id") or "")
+            if not spatial_id:
+                raise ReportValidationError("REPORT_SCOPE_INVALID", "spatial_id requerido para R-ESP-01", path="/scope/spatial_id")
+            record = self._spatial_store().get(spatial_id)
+            if record is None:
+                raise ReportValidationError("REPORT_SCOPE_INVALID", "Escena espacial inexistente", path="/scope/spatial_id")
+            options["period"] = request.get("period")
+            options["installation_id"] = scope.get("installation_id") or "spatial"
+            options.update(self._spatial_evidence(spatial_id, record["payload"]))
+            return build_spatial_report(record["payload"], record.get("catalog"), options=options, actor=actor)
         return build_report(
             self.history_store,
             request,

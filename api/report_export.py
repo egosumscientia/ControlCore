@@ -17,7 +17,7 @@ from typing import Any
 from xml.sax.saxutils import escape
 
 from reportlab import rl_config
-from reportlab.graphics.shapes import Drawing, Line, PolyLine, Rect, String
+from reportlab.graphics.shapes import Circle, Drawing, Line, Polygon, PolyLine, Rect, String
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
@@ -245,11 +245,12 @@ def _chart(series: dict[str, Any], width: float = 470, height: float = 130) -> D
 
 def _plan_drawing(figure: dict[str, Any], width: float = 470, height: float = 190) -> Drawing | None:
     plan = figure.get("plan") or {}
-    bounds = plan.get("bounds") or {}
+    shapes = plan.get("shapes") or []
     placements = plan.get("placements") or []
     routes = plan.get("routes") or []
-    if not placements and not routes:
+    if not shapes and not placements and not routes:
         return None
+    bounds = plan.get("bounds") or {}
     margin = float(bounds.get("margin", 0) or 0)
     view_w = float(bounds.get("width", 1) or 1) + margin * 2
     view_h = float(bounds.get("height", 1) or 1) + margin * 2
@@ -257,20 +258,58 @@ def _plan_drawing(figure: dict[str, Any], width: float = 470, height: float = 19
     scale = min((width - pad * 2) / view_w, (height - pad * 2) / view_h)
     drawing = Drawing(width, height)
     drawing.add(Rect(0, 0, width, height, fillColor=colors.HexColor("#f7fafc"), strokeColor=LIGHT))
-    for route in routes:
-        points = [(pad + x * scale, height - pad - y * scale) for x, y in route.get("points") or []]
-        if len(points) > 1:
-            drawing.add(PolyLine(points, strokeColor=GREY, strokeWidth=0.7))
-    for placement in placements:
-        x = pad + float(placement.get("x", 0) or 0) * scale
-        y = height - pad - (float(placement.get("y", 0) or 0) + float(placement.get("height", 0) or 0)) * scale
-        w = max(1.0, float(placement.get("width", 1) or 1) * scale)
-        h = max(1.0, float(placement.get("height", 1) or 1) * scale)
-        drawing.add(Rect(x, y, w, h, fillColor=colors.HexColor("#dbe7f2"), strokeColor=NAVY, strokeWidth=0.7))
-        label = str(placement.get("label", ""))
-        if label and w > 18 and h > 8:
-            drawing.add(String(x + w / 2, y + h / 2 - 2, label[:18], textAnchor="middle", fontSize=5, fillColor=INK))
-    drawing.add(String(pad, height - 8, "Plano 2D de representación · no es plano aprobado", fontSize=5.5, fillColor=GREY))
+
+    def paint(value: str | None):
+        if not value or value == "none":
+            return None
+        return colors.HexColor(value)
+
+    def point(x: float, y: float) -> tuple[float, float]:
+        return (pad + float(x) * scale, height - pad - float(y) * scale)
+
+    if shapes:
+        for shape in shapes:
+            kind = shape.get("type")
+            stroke = paint(shape.get("stroke"))
+            fill = paint(shape.get("fill"))
+            stroke_width = max(0.2, float(shape.get("width", 2) or 2) * scale)
+            if kind in ("polygon", "polyline"):
+                points = [point(x, y) for x, y in shape.get("points") or []]
+                if len(points) < 2:
+                    continue
+                flat = [coordinate for pair in points for coordinate in pair]
+                if kind == "polygon":
+                    drawing.add(Polygon(flat, fillColor=fill, strokeColor=stroke, strokeWidth=stroke_width))
+                else:
+                    drawing.add(PolyLine(flat, strokeColor=stroke, strokeWidth=stroke_width))
+            elif kind == "line":
+                points = [point(x, y) for x, y in shape.get("points") or []]
+                if len(points) == 2:
+                    drawing.add(Line(points[0][0], points[0][1], points[1][0], points[1][1], strokeColor=stroke, strokeWidth=stroke_width))
+            elif kind == "circle":
+                cx, cy = point(float(shape.get("cx", 0)), float(shape.get("cy", 0)))
+                drawing.add(Circle(cx, cy, max(0.2, float(shape.get("r", 1)) * scale), fillColor=fill, strokeColor=stroke, strokeWidth=stroke_width))
+            elif kind == "text":
+                text = str(shape.get("text", ""))
+                if not text:
+                    continue
+                size = max(2.2, min(7.0, float(shape.get("size", 120) or 120) * scale))
+                x, y = point(float(shape.get("x", 0)), float(shape.get("y", 0)))
+                if shape.get("anchor") == "middle":
+                    x -= len(text) * size * 0.28
+                drawing.add(String(x, y - size * 0.35, text[:24], fontSize=size, fillColor=paint(shape.get("fill")) or INK))
+    else:
+        for route in routes:
+            points = [point(x, y) for x, y in route.get("points") or []]
+            if len(points) > 1:
+                drawing.add(PolyLine(points, strokeColor=GREY, strokeWidth=0.7))
+        for placement in placements:
+            x = pad + float(placement.get("x", 0) or 0) * scale
+            y = height - pad - (float(placement.get("y", 0) or 0) + float(placement.get("height", 0) or 0)) * scale
+            w = max(1.0, float(placement.get("width", 1) or 1) * scale)
+            h = max(1.0, float(placement.get("height", 1) or 1) * scale)
+            drawing.add(Rect(x, y, w, h, fillColor=colors.HexColor("#dbe7f2"), strokeColor=NAVY, strokeWidth=0.7))
+    drawing.add(String(pad, height - 8, "Plano 2D de representación · geometría, símbolos y estados del documento", fontSize=5.5, fillColor=GREY))
     return drawing
 
 

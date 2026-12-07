@@ -165,7 +165,7 @@ def request_body(start: datetime, end: datetime, family: str = "R-OPE-01") -> di
     }
 
 
-def test_catalog_has_seventeen_families():
+def test_catalog_has_engineering_and_spatial_families():
     user_directory.reset()
     session_store.clear()
     access_log.clear()
@@ -174,10 +174,10 @@ def test_catalog_has_seventeen_families():
     with TestClient(app) as client:
         operator = login(client, "operator")
         catalog = client.get("/api/v1/reports/catalog", headers=headers(operator)).json()
-        assert len(catalog) == 17
-        assert {item["family"] for item in catalog} >= {"R-OPE-01", "R-SIM-02"}
+        assert len(catalog) == 18
+        assert {item["family"] for item in catalog} >= {"R-OPE-01", "R-SIM-02", "R-ESP-01"}
         templates = client.get("/api/v1/reports/templates", headers=headers(operator)).json()
-        assert len(templates) == 7
+        assert len(templates) == 8
 
 
 def test_all_sixteen_reports_build_with_contract_and_determinism():
