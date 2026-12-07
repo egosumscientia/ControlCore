@@ -1,13 +1,17 @@
 import { catalogEntry, portsForSymbol } from "./catalog";
 import { normalizeSpatialDocument, roundAngle, sealSpatialDocument } from "./contracts";
 import type {
+  ConnectionDomain,
+  ConnectionType,
   PointMm,
   RectMm,
   SpatialDocument,
   SpatialLayer,
   SpatialPlacement,
+  SpatialRelation,
   SpatialRoute,
   SymbolCatalog,
+  VisualBinding,
 } from "./types";
 
 export type ChangeOrigin = "human" | "import" | "generation";
@@ -402,4 +406,192 @@ export class DocumentHistory {
     this.redoStack = [];
     this.changes = [];
   }
+}
+
+// --- B47.5: operaciones de biblioteca, conexión, vinculación y referencias ---
+
+function nextId(prefix: string, existing: Set<string>): string {
+  let index = existing.size + 1;
+  let candidate = `${prefix}-${index}`;
+  while (existing.has(candidate)) {
+    index += 1;
+    candidate = `${prefix}-${index}`;
+  }
+  return candidate;
+}
+
+export function insertPlacement(
+  document: SpatialDocument,
+  catalog: SymbolCatalog,
+  symbolId: string,
+  frameId: string,
+  anchorMm: PointMm,
+): EditResult {
+  const definition = catalog.symbols[symbolId];
+  if (!definition) throw new EditorError("SPATIAL_SYMBOL_MISSING", `Símbolo inexistente '${symbolId}'.`);
+  if (!document.frames.some((frame) => frame.frame_id === frameId)) {
+    throw new EditorError("SPATIAL_FRAME_MISSING", `Marco inexistente '${frameId}'.`);
+  }
+  if (document.layers.find((layer) => layer.layer_id === "equipment")?.locked) {
+    throw new EditorError("SPATIAL_LAYER_LOCKED", "La capa de equipos está bloqueada.");
+  }
+  const next = normalizeSpatialDocument(clone(document));
+  const id = nextId("placement", new Set(next.placements.map((entry) => entry.placement_id)));
+  const width = definition.dimensions_mm?.width || definition.bbox_mm?.width || 700;
+  const height = definition.dimensions_mm?.height || definition.bbox_mm?.height || 500;
+  next.placements.push({
+    placement_id: id,
+    frame_id: frameId,
+    symbol_id: symbolId,
+    catalog_ref: symbolId,
+    equipment_kind: definition.equipment_kind,
+    anchor_mm: { x: Math.round(anchorMm.x), y: Math.round(anchorMm.y) },
+    rotation_deg: 0,
+    footprint_mm: { x: -Math.round(width / 2), y: -Math.round(height / 2), width: Math.round(width), height: Math.round(height) },
+    layer_id: "equipment",
+    metadata: { label: definition.label },
+    provenance: { origin: "manual" },
+  });
+  return {
+    document: bump(next),
+    change: { type: "insert", ids: [id], origin: "human", after: { symbol_id: symbolId } },
+  };
+}
+
+export function resizePlacementTo(document: SpatialDocument, placementId: string, width: number, height: number): EditResult {
+  const [placement] = assertEditable(document, [placementId]);
+  if (!(width > 0) || !(height > 0)) throw new EditorError("SPATIAL_FOOTPRINT", "Dimensiones inválidas.");
+  const next = normalizeSpatialDocument(clone(document));
+  const target = next.placements.find((entry) => entry.placement_id === placementId)!;
+  target.footprint_mm = {
+    x: target.footprint_mm.x,
+    y: target.footprint_mm.y,
+    width: Math.round(width),
+    height: Math.round(height),
+  };
+  return {
+    document: bump(next),
+    change: { type: "resize", ids: [placementId], origin: "human", before: placement.footprint_mm, after: target.footprint_mm },
+  };
+}
+
+function worldPort(placement: SpatialPlacement, point: PointMm): PointMm {
+  const radians = ((placement.rotation_deg || 0) * Math.PI) / 180;
+  return {
+    x: Math.round(placement.anchor_mm.x + point.x * Math.cos(radians) - point.y * Math.sin(radians)),
+    y: Math.round(placement.anchor_mm.y + point.x * Math.sin(radians) + point.y * Math.cos(radians)),
+  };
+}
+
+export function addRoute(
+  document: SpatialDocument,
+  catalog: SymbolCatalog,
+  fromPlacementId: string,
+  fromPortId: string,
+  toPlacementId: string,
+  toPortId: string,
+): EditResult {
+  const fromPlacement = document.placements.find((entry) => entry.placement_id === fromPlacementId);
+  const toPlacement = document.placements.find((entry) => entry.placement_id === toPlacementId);
+  if (!fromPlacement || !toPlacement) throw new EditorError("SPATIAL_PLACEMENT_MISSING", "Colocación de ruta inexistente.");
+  const fromPort = portsForSymbol(catalog, fromPlacement.symbol_id || fromPlacement.catalog_ref).find((entry) => entry.port_id === fromPortId);
+  const toPort = portsForSymbol(catalog, toPlacement.symbol_id || toPlacement.catalog_ref).find((entry) => entry.port_id === toPortId);
+  if (!fromPort || !toPort) throw new EditorError("SPATIAL_PORT_MISSING", "Puerto de ruta inexistente.");
+  if (fromPort.domain !== toPort.domain) {
+    throw new EditorError("SPATIAL_PORT_DOMAIN_MISMATCH", `Dominio incompatible: ${fromPort.domain} / ${toPort.domain}.`);
+  }
+  const connectionType = fromPort.connection_types.find((type) => toPort.connection_types.includes(type));
+  if (!connectionType) {
+    throw new EditorError("SPATIAL_PORT_DOMAIN_MISMATCH", "Los puertos no comparten un tipo de conexión.");
+  }
+  const next = normalizeSpatialDocument(clone(document));
+  const routeId = nextId("route", new Set(next.routes.map((entry) => entry.route_id)));
+  const start = worldPort(fromPlacement, fromPort.position_mm);
+  const end = worldPort(toPlacement, toPort.position_mm);
+  next.routes.push({
+    route_id: routeId,
+    domain: fromPort.domain as ConnectionDomain,
+    connection_type: connectionType as ConnectionType,
+    layer_id: "connection",
+    from: { kind: "port", placement_id: fromPlacementId, port_id: fromPortId },
+    to: { kind: "port", placement_id: toPlacementId, port_id: toPortId },
+    waypoints_mm: [start, end],
+    provenance: { origin: "manual" },
+  });
+  return {
+    document: bump(next),
+    change: { type: "route:add", ids: [routeId], origin: "human", after: { from: fromPlacementId, to: toPlacementId } },
+  };
+}
+
+export function upsertVisualBinding(document: SpatialDocument, binding: VisualBinding): EditResult {
+  const next = normalizeSpatialDocument(clone(document));
+  next.bindings.visual = [...(next.bindings.visual || [])];
+  const index = next.bindings.visual.findIndex((entry) => entry.binding_id === binding.binding_id);
+  if (index >= 0) next.bindings.visual[index] = clone(binding);
+  else next.bindings.visual.push(clone(binding));
+  return {
+    document: bump(next),
+    change: { type: index >= 0 ? "visual:update" : "visual:add", ids: [binding.binding_id], origin: "human" },
+  };
+}
+
+export function removeVisualBinding(document: SpatialDocument, bindingId: string): EditResult {
+  const next = normalizeSpatialDocument(clone(document));
+  next.bindings.visual = (next.bindings.visual || []).filter((entry) => entry.binding_id !== bindingId);
+  return { document: bump(next), change: { type: "visual:remove", ids: [bindingId], origin: "human" } };
+}
+
+export function upsertTelemetryBinding(
+  document: SpatialDocument,
+  binding: { binding_id: string; spatial_id: string; quantity: string; unit: string; source: string; aggregation: "instant" | "mean" | "max" | "min" | "sum"; stale_after_ms: number },
+): EditResult {
+  const next = normalizeSpatialDocument(clone(document));
+  next.bindings.telemetry = [...next.bindings.telemetry];
+  const index = next.bindings.telemetry.findIndex((entry) => entry.binding_id === binding.binding_id);
+  if (index >= 0) next.bindings.telemetry[index] = clone(binding);
+  else next.bindings.telemetry.push(clone(binding));
+  return {
+    document: bump(next),
+    change: { type: index >= 0 ? "telemetry:update" : "telemetry:add", ids: [binding.binding_id], origin: "human" },
+  };
+}
+
+export function removeTelemetryBinding(document: SpatialDocument, bindingId: string): EditResult {
+  const next = normalizeSpatialDocument(clone(document));
+  next.bindings.telemetry = next.bindings.telemetry.filter((entry) => entry.binding_id !== bindingId);
+  return { document: bump(next), change: { type: "telemetry:remove", ids: [bindingId], origin: "human" } };
+}
+
+export function upsertRelation(document: SpatialDocument, relation: SpatialRelation): EditResult {
+  const next = normalizeSpatialDocument(clone(document));
+  next.relations = [...(next.relations || [])];
+  const index = next.relations.findIndex((entry) => entry.relation_id === relation.relation_id);
+  if (index >= 0) next.relations[index] = clone(relation);
+  else next.relations.push(clone(relation));
+  return {
+    document: bump(next),
+    change: { type: index >= 0 ? "relation:update" : "relation:add", ids: [relation.relation_id], origin: "human" },
+  };
+}
+
+export function removeRelation(document: SpatialDocument, relationId: string): EditResult {
+  const next = normalizeSpatialDocument(clone(document));
+  next.relations = (next.relations || []).filter((entry) => entry.relation_id !== relationId);
+  return { document: bump(next), change: { type: "relation:remove", ids: [relationId], origin: "human" } };
+}
+
+export function setSpatialReferences(
+  document: SpatialDocument,
+  references: { project_id?: string; sequence_id?: string; scenario_id?: string },
+): EditResult {
+  const next = normalizeSpatialDocument(clone(document));
+  next.metadata = {
+    ...(next.metadata || {}),
+    references: {
+      ...((next.metadata?.references as Record<string, unknown>) || {}),
+      ...Object.fromEntries(Object.entries(references).filter(([, value]) => Boolean(value))),
+    },
+  };
+  return { document: bump(next), change: { type: "references", ids: [], origin: "human", after: references } };
 }

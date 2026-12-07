@@ -3,24 +3,36 @@ import { ControlCoreSpatial2D } from "./ControlCoreSpatial2D";
 import {
   DocumentHistory,
   EditorError,
+  addRoute,
   addRouteWaypoint,
   alignPlacements,
   deletePlacements,
   distributePlacements,
   duplicatePlacements,
+  insertPlacement,
   movePlacements,
   rebindRoute,
+  removeRelation,
   removeRouteWaypoint,
+  removeTelemetryBinding,
+  removeVisualBinding,
   renamePlacement,
   resizePlacement,
+  resizePlacementTo,
   rotatePlacements,
   setLayerLocked,
   setLayerVisibility,
+  setSpatialReferences,
   updateRouteWaypoint,
+  upsertRelation,
+  upsertTelemetryBinding,
+  upsertVisualBinding,
   type AlignMode,
   type SceneChange,
 } from "./editor";
 import { portsForSymbol } from "./catalog";
+import { VISUAL_MAGNITUDES, visualPartsFor, validateVisualBindings } from "./physical-bindings";
+import { validateRelationRules } from "./composition";
 import {
   SpatialTelemetryAdapter,
   buildCommandIntent,
@@ -37,12 +49,16 @@ import {
 } from "./connectivity";
 import type {
   ControlCoreSpatial2DHandle,
+  RelationKind,
   SpatialDocument,
   SpatialMode,
   SpatialPlacement,
   SpatialRoute,
   SpatialSelection,
   SymbolCatalog,
+  SymbolPrimitive,
+  VisualBinding,
+  VisualProperty,
 } from "./types";
 import "./workspace.css";
 
@@ -63,9 +79,36 @@ export interface SpatialWorkspaceProps {
   alarms?: SpatialAlarm[];
   role?: CommandRole;
   onCommandIntent?: (intent: CommandIntent) => void;
+  projects?: Array<{ id: string; label: string; create: () => SpatialDocument }>;
+  sequences?: Array<{ id: string; label: string }>;
+  scenarios?: Array<{ id: string; label: string }>;
+  onProjectLoad?: (projectId: string) => void;
 }
 
 type Gesture = { ids: string[]; before: SpatialDocument; mode: "move" | "resize" } | null;
+
+const PREVIEW_COLORS: Record<string, string> = { body: "#dbe7f2", stroke: "#243242", contrast: "#1f5f8b", muted: "#8a97a5", none: "none", transparent: "none" };
+
+function previewColor(value: string | undefined, fallback: string): string {
+  if (!value) return fallback;
+  return PREVIEW_COLORS[value] || value;
+}
+
+function SymbolPreview({ primitives, label }: { primitives: SymbolPrimitive[]; label: string }) {
+  return (
+    <svg viewBox="-400 -300 800 600" role="img" aria-label={label} className="cc-ws-preview">
+      {primitives.map((primitive, index) => {
+        if (primitive.type === "rect") return <rect key={index} x={primitive.x} y={primitive.y} width={primitive.width} height={primitive.height} rx={primitive.rx || 0} fill={previewColor(primitive.fill, "#dbe7f2")} stroke={previewColor(primitive.stroke, "#243242")} strokeWidth={primitive.strokeWidth || 8} />;
+        if (primitive.type === "circle") return <circle key={index} cx={primitive.cx} cy={primitive.cy} r={primitive.r} fill={previewColor(primitive.fill, "#dbe7f2")} stroke={previewColor(primitive.stroke, "#243242")} strokeWidth={primitive.strokeWidth || 8} />;
+        if (primitive.type === "line") return <line key={index} x1={primitive.x1} y1={primitive.y1} x2={primitive.x2} y2={primitive.y2} stroke={previewColor(primitive.stroke, "#243242")} strokeWidth={primitive.strokeWidth || 8} />;
+        if (primitive.type === "polyline") return <polyline key={index} points={primitive.points.map((point) => point.join(",")).join(" ")} fill="none" stroke={previewColor(primitive.stroke, "#243242")} strokeWidth={primitive.strokeWidth || 8} />;
+        if (primitive.type === "polygon") return <polygon key={index} points={primitive.points.map((point) => point.join(",")).join(" ")} fill={previewColor(primitive.fill, "#dbe7f2")} stroke={previewColor(primitive.stroke, "#243242")} strokeWidth={primitive.strokeWidth || 8} />;
+        if (primitive.type === "path") return <path key={index} d={primitive.d} fill={previewColor(primitive.fill, "none")} stroke={previewColor(primitive.stroke, "#243242")} strokeWidth={primitive.strokeWidth || 8} />;
+        return <text key={index} x={primitive.x} y={primitive.y} textAnchor="middle" dominantBaseline="middle" fontSize={primitive.size || 120} fill={previewColor(primitive.fill, "#243242")}>{primitive.text}</text>;
+      })}
+    </svg>
+  );
+}
 
 export function SpatialWorkspace({
   document: incoming,
@@ -84,6 +127,10 @@ export function SpatialWorkspace({
   alarms = [],
   role = "operator",
   onCommandIntent,
+  projects = [],
+  sequences = [],
+  scenarios = [],
+  onProjectLoad,
 }: SpatialWorkspaceProps) {
   const [current, setCurrent] = useState<SpatialDocument>(incoming);
   const [, setVersion] = useState(0);
@@ -93,6 +140,22 @@ export function SpatialWorkspace({
   const [message, setMessage] = useState("");
   const [connectivityMessage, setConnectivityMessage] = useState("");
   const [rebind, setRebind] = useState<{ end: "from" | "to"; placementId: string; portId: string }>({ end: "from", placementId: "", portId: "" });
+  const [libraryQuery, setLibraryQuery] = useState("");
+  const [libraryGroup, setLibraryGroup] = useState("all");
+  const [routeForm, setRouteForm] = useState({ fromPlacement: "", fromPort: "", toPlacement: "", toPort: "" });
+  const [relationForm, setRelationForm] = useState({ kind: "coupling" as RelationKind, toPlacement: "", ratio: 1, unit: "ratio", sign: 1 as 1 | -1 });
+  const [bindingForm, setBindingForm] = useState({
+    property: "rotation" as VisualProperty,
+    partId: "",
+    quantity: "shaft_angle_deg",
+    unit: "deg",
+    integration: "direct" as "direct" | "integrate",
+    sign: 1 as 1 | -1,
+    scale: 1,
+    offset: 0,
+    staleAfterMs: 1000,
+  });
+  const [telemetryForm, setTelemetryForm] = useState({ quantity: "shaft_angle_deg", unit: "deg", source: "B43", staleAfterMs: 1000 });
   const componentRef = useRef<ControlCoreSpatial2DHandle | null>(null);
   const historyRef = useRef<DocumentHistory | null>(null);
   const engineRef = useRef<AnimationEngine | null>(null);
@@ -212,6 +275,65 @@ export function SpatialWorkspace({
     if (selectedIds.length !== 1) return null;
     return current.routes.find((route) => route.route_id === selectedIds[0]) || null;
   }, [selectedIds, current]);
+
+  const libraryGroups = useMemo(() => {
+    const entries = (catalog.entries || []).filter((entry) => Boolean((entry.metadata as Record<string, unknown> | undefined)?.category_group));
+    const groups = new Map<string, typeof entries>();
+    for (const entry of entries) {
+      const group = String((entry.metadata as Record<string, unknown>).category_group);
+      const list = groups.get(group) || [];
+      list.push(entry);
+      groups.set(group, list);
+    }
+    return [...groups.entries()].sort(([left], [right]) => left.localeCompare(right));
+  }, [catalog]);
+
+  const libraryEntries = useMemo(() => {
+    const query = libraryQuery.trim().toLowerCase();
+    return (catalog.entries || []).filter((entry) => {
+      const group = String((entry.metadata as Record<string, unknown> | undefined)?.category_group || "");
+      if (!group) return false;
+      if (libraryGroup !== "all" && group !== libraryGroup) return false;
+      if (!query) return true;
+      return `${entry.label} ${entry.catalog_id} ${group}`.toLowerCase().includes(query);
+    });
+  }, [catalog, libraryQuery, libraryGroup]);
+
+  const diagnostics = useMemo(() => {
+    const visual = validateVisualBindings(current, catalog);
+    const relations = validateRelationRules(current, catalog);
+    const seen = new Set<string>();
+    return [...visual, ...relations].filter((entry) => {
+      const key = `${entry.code}:${entry.path}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [current, catalog]);
+
+  const connectedPlacements = useMemo(() => {
+    const ids = new Set<string>();
+    for (const route of current.routes) {
+      if (route.from.kind === "port") ids.add(route.from.placement_id);
+      if (route.to.kind === "port") ids.add(route.to.placement_id);
+    }
+    for (const relation of current.relations || []) {
+      ids.add(relation.from.placement_id);
+      ids.add(relation.to.placement_id);
+    }
+    return ids;
+  }, [current]);
+  const disconnected = current.placements.filter((placement) => !connectedPlacements.has(placement.placement_id)).length;
+  const selectedParts = selectedPlacements.length === 1 ? visualPartsFor(current, catalog, selectedPlacements[0].placement_id) : [];
+  const selectedVisualBindings = selectedPlacements.length === 1
+    ? (current.bindings.visual || []).filter((entry) => entry.spatial_id === selectedPlacements[0].placement_id)
+    : [];
+  const selectedTelemetry = selectedPlacements.length === 1
+    ? current.bindings.telemetry.filter((entry) => entry.spatial_id === selectedPlacements[0].placement_id)
+    : [];
+  const references = (current.metadata?.references as Record<string, string> | undefined) || {};
+  const errorCount = diagnostics.filter((entry) => entry.severity === "error").length;
+  const staleCount = telemetry ? telemetry.snapshot().filter((reading) => reading.status === "stale" || reading.status === "invalid").length : 0;
 
   const handleSelection = useCallback((list: SpatialSelection[]) => {
     setSelection(list);
@@ -358,6 +480,114 @@ export function SpatialWorkspace({
     return portsForSymbol(catalog, placement?.symbol_id || placement?.catalog_ref);
   }, [catalog, current, rebind.placementId]);
 
+  const insertSymbol = (symbolId: string) => {
+    const target = selectedPlacements[0];
+    const frame = target?.frame_id
+      || current.frames.find((entry) => entry.kind === "level")?.frame_id
+      || current.frames[0]?.frame_id;
+    if (!frame) {
+      setMessage("No hay marcos disponibles para insertar.");
+      return;
+    }
+    let anchor = { x: 0, y: 0 };
+    if (target) {
+      anchor = { x: target.anchor_mm.x + 900, y: target.anchor_mm.y };
+    } else {
+      const level = current.frames.find((entry) => entry.kind === "level") || current.frames[0];
+      const extent = level.extent_mm;
+      anchor = { x: (extent?.x || 0) + (extent?.width || 3000) / 2, y: (extent?.y || 0) + (extent?.height || 2000) / 2 };
+    }
+    try {
+      const result = insertPlacement(current, catalog, symbolId, frame, anchor);
+      apply(result.document, result.change);
+      const id = result.change.ids[0];
+      setSelection([{ kind: "equipment", id, item_id: id, label: catalog.symbols[symbolId]?.label || id }]);
+    } catch (error) {
+      announce(error);
+    }
+  };
+
+  const connectPlacements = () => {
+    if (!routeForm.fromPlacement || !routeForm.toPlacement || !routeForm.fromPort || !routeForm.toPort) return;
+    run(() => addRoute(current, catalog, routeForm.fromPlacement, routeForm.fromPort, routeForm.toPlacement, routeForm.toPort));
+  };
+
+  const addVisualBinding = () => {
+    const placement = selectedPlacements[0];
+    if (!placement) return;
+    const magnitude = VISUAL_MAGNITUDES[bindingForm.quantity];
+    const unit = magnitude?.units.includes(bindingForm.unit) ? bindingForm.unit : magnitude?.units[0];
+    if (!unit) {
+      setMessage("Seleccione una magnitud y unidad válidas.");
+      return;
+    }
+    const binding: VisualBinding = {
+      binding_id: `vb-${placement.placement_id}-${bindingForm.partId || "all"}-${bindingForm.property}`,
+      spatial_id: placement.placement_id,
+      property: bindingForm.property,
+      ...(bindingForm.partId ? { part_id: bindingForm.partId } : {}),
+      quantity: bindingForm.quantity,
+      unit,
+      integration: bindingForm.integration,
+      sign: bindingForm.sign,
+      scale: Number.isFinite(bindingForm.scale) ? bindingForm.scale : 1,
+      offset: Number.isFinite(bindingForm.offset) ? bindingForm.offset : 0,
+      stale_after_ms: bindingForm.staleAfterMs,
+    };
+    run(() => upsertVisualBinding(current, binding));
+  };
+
+  const addTelemetryBinding = () => {
+    const placement = selectedPlacements[0];
+    if (!placement) return;
+    const magnitude = VISUAL_MAGNITUDES[telemetryForm.quantity];
+    const unit = magnitude?.units.includes(telemetryForm.unit) ? telemetryForm.unit : magnitude?.units[0];
+    if (!unit) {
+      setMessage("Magnitud de telemetría inválida.");
+      return;
+    }
+    run(() => upsertTelemetryBinding(current, {
+      binding_id: `tel-${placement.placement_id}-${telemetryForm.quantity}`,
+      spatial_id: placement.placement_id,
+      quantity: telemetryForm.quantity,
+      unit,
+      source: telemetryForm.source || "B43",
+      aggregation: "instant",
+      stale_after_ms: telemetryForm.staleAfterMs,
+    }));
+  };
+
+  const addRelationBinding = () => {
+    const placement = selectedPlacements[0];
+    if (!placement || !relationForm.toPlacement) return;
+    run(() => upsertRelation(current, {
+      relation_id: `rel-${placement.placement_id}-${relationForm.toPlacement}`,
+      kind: relationForm.kind,
+      from: { placement_id: placement.placement_id },
+      to: { placement_id: relationForm.toPlacement },
+      ratio: relationForm.ratio,
+      unit: relationForm.unit,
+      sign: relationForm.sign,
+      source: "explicit_model",
+    }));
+  };
+
+  const changeReference = (key: "project_id" | "sequence_id" | "scenario_id", value: string) => {
+    run(() => setSpatialReferences(current, { ...references, [key]: value }));
+  };
+
+  const loadProject = (projectId: string) => {
+    const project = projects.find((entry) => entry.id === projectId);
+    if (!project) return;
+    const document = project.create();
+    lastEmitted.current = document;
+    setCurrent(document);
+    historyRef.current = new DocumentHistory(document);
+    onChangeRef.current?.(document, { type: "project:load", ids: [projectId], origin: "generation" });
+    onProjectLoad?.(projectId);
+    setMessage(`Proyecto cargado: ${project.label}`);
+  };
+
   const applyRebind = () => {
     if (!selectedRoute || !rebind.placementId || !rebind.portId) return;
     run(() => rebindRoute(current, catalog, selectedRoute.route_id, rebind.end, rebind.placementId, rebind.portId));
@@ -366,10 +596,18 @@ export function SpatialWorkspace({
   return (
     <section className="cc-ws" id="cc-spatial-workspace" tabIndex={0} aria-label="Editor de estación espacial">
       <div className="cc-ws-toolbar" role="toolbar" aria-label="Herramientas de edición">
+        {projects.length ? (
+          <label className="cc-ws-field">Proyecto
+            <select value="" onChange={(event) => loadProject(event.target.value)}>
+              <option value="">—</option>
+              {projects.map((project) => <option key={project.id} value={project.id}>{project.label}</option>)}
+            </select>
+          </label>
+        ) : null}
         <label className="cc-ws-field">Modo
           <select value={mode} onChange={(event) => onModeChange?.(event.target.value as SpatialMode)}>
-            <option value="view" disabled={!allowedModes.includes("view")}>Visualización</option>
-            <option value="edit" disabled={!allowedModes.includes("edit")}>Edición</option>
+            <option value="view" disabled={!allowedModes.includes("view")}>Supervisión</option>
+            <option value="edit" disabled={!allowedModes.includes("edit")}>Diseño</option>
             <option value="operate" disabled={!allowedModes.includes("operate")}>Operación</option>
             <option value="simulate" disabled={!allowedModes.includes("simulate")}>Simulación</option>
           </select>
@@ -411,6 +649,39 @@ export function SpatialWorkspace({
       </div>
 
       <div className="cc-ws-body">
+        <aside className="cc-ws-library" aria-label="Biblioteca de componentes">
+          <h3>Biblioteca</h3>
+          <label className="cc-ws-field">Buscar
+            <input type="search" value={libraryQuery} onChange={(event) => setLibraryQuery(event.target.value)} placeholder="bomba, engranaje…" />
+          </label>
+          <label className="cc-ws-field">Grupo
+            <select value={libraryGroup} onChange={(event) => setLibraryGroup(event.target.value)}>
+              <option value="all">Todos</option>
+              {libraryGroups.map(([group]) => <option key={group} value={group}>{group}</option>)}
+            </select>
+          </label>
+          <div className="cc-ws-library-grid">
+            {libraryEntries.map((entry) => {
+              const definition = catalog.symbols[entry.symbol_id];
+              if (!definition) return null;
+              return (
+                <button
+                  type="button"
+                  key={entry.catalog_id}
+                  className="cc-ws-library-item"
+                  title={`${entry.label} · ${entry.catalog_id}`}
+                  disabled={mode !== "edit"}
+                  onClick={() => insertSymbol(entry.symbol_id)}
+                >
+                  <SymbolPreview primitives={definition.primitives} label={entry.label} />
+                  <span>{entry.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          {libraryEntries.length === 0 ? <p className="cc-ws-muted">Sin coincidencias.</p> : null}
+          <p className="cc-ws-muted">{libraryEntries.length} componentes · inserción en el marco seleccionado</p>
+        </aside>
         <div className="cc-ws-canvas" style={{ height }}>
           <ControlCoreSpatial2D
             ref={componentRef}
@@ -434,8 +705,113 @@ export function SpatialWorkspace({
               <label>X mm<input type="number" value={selectedPlacements[0].anchor_mm.x} onChange={(event) => updatePlacementField(selectedPlacements[0], "x", event.target.value)} /></label>
               <label>Y mm<input type="number" value={selectedPlacements[0].anchor_mm.y} onChange={(event) => updatePlacementField(selectedPlacements[0], "y", event.target.value)} /></label>
               <label>Rotación °<input type="number" value={selectedPlacements[0].rotation_deg} onChange={(event) => updatePlacementField(selectedPlacements[0], "rotation", event.target.value)} /></label>
+              <label>Ancho mm<input type="number" value={selectedPlacements[0].footprint_mm.width} onChange={(event) => run(() => resizePlacementTo(current, selectedPlacements[0].placement_id, Number(event.target.value), selectedPlacements[0].footprint_mm.height))} /></label>
+              <label>Alto mm<input type="number" value={selectedPlacements[0].footprint_mm.height} onChange={(event) => run(() => resizePlacementTo(current, selectedPlacements[0].placement_id, selectedPlacements[0].footprint_mm.width, Number(event.target.value)))} /></label>
               <div className="cc-ws-muted">Símbolo: {selectedPlacements[0].symbol_id}</div>
-              <div className="cc-ws-muted">Capa: {selectedPlacements[0].layer_id}</div>
+              <div className="cc-ws-muted">Capa: {selectedPlacements[0].layer_id} · partes móviles: {selectedParts.length}</div>
+
+              <h4>Partes móviles y vinculaciones</h4>
+              {selectedParts.length ? <div className="cc-ws-muted">Partes: {selectedParts.join(", ")}</div> : <div className="cc-ws-muted">El símbolo no declara partes móviles.</div>}
+              {selectedVisualBindings.map((binding) => (
+                <div key={binding.binding_id} className="cc-ws-reading">
+                  <strong>{binding.property}{binding.part_id ? `/${binding.part_id}` : ""}</strong> ← {binding.quantity} [{binding.unit}]
+                  <button type="button" onClick={() => run(() => removeVisualBinding(current, binding.binding_id))}>Quitar</button>
+                </div>
+              ))}
+              <div className="cc-ws-form">
+                <label>Propiedad
+                  <select value={bindingForm.property} onChange={(event) => setBindingForm({ ...bindingForm, property: event.target.value as VisualProperty })}>
+                    {["rotation", "translation_x", "translation_y", "scale_x", "scale_y", "flow", "state", "visibility"].map((property) => <option key={property} value={property}>{property}</option>)}
+                  </select>
+                </label>
+                <label>Parte
+                  <select value={bindingForm.partId} onChange={(event) => setBindingForm({ ...bindingForm, partId: event.target.value })}>
+                    <option value="">Símbolo completo</option>
+                    {selectedParts.map((part) => <option key={part} value={part}>{part}</option>)}
+                  </select>
+                </label>
+                <label>Magnitud
+                  <select value={bindingForm.quantity} onChange={(event) => {
+                    const magnitude = VISUAL_MAGNITUDES[event.target.value];
+                    setBindingForm({ ...bindingForm, quantity: event.target.value, unit: magnitude?.units[0] || "" });
+                  }}>
+                    {Object.keys(VISUAL_MAGNITUDES).map((quantity) => <option key={quantity} value={quantity}>{quantity}</option>)}
+                  </select>
+                </label>
+                <label>Unidad
+                  <select value={bindingForm.unit} onChange={(event) => setBindingForm({ ...bindingForm, unit: event.target.value })}>
+                    {(VISUAL_MAGNITUDES[bindingForm.quantity]?.units || []).map((unit) => <option key={unit} value={unit}>{unit}</option>)}
+                  </select>
+                </label>
+                <label>Integración
+                  <select value={bindingForm.integration} onChange={(event) => setBindingForm({ ...bindingForm, integration: event.target.value as "direct" | "integrate" })}>
+                    <option value="direct">directa</option><option value="integrate">integrada</option>
+                  </select>
+                </label>
+                <label>Signo
+                  <select value={bindingForm.sign} onChange={(event) => setBindingForm({ ...bindingForm, sign: Number(event.target.value) as 1 | -1 })}>
+                    <option value={1}>+1</option><option value={-1}>−1</option>
+                  </select>
+                </label>
+                <label>Escala<input type="number" step="0.1" value={bindingForm.scale} onChange={(event) => setBindingForm({ ...bindingForm, scale: Number(event.target.value) })} /></label>
+                <label>Desplazamiento<input type="number" step="0.1" value={bindingForm.offset} onChange={(event) => setBindingForm({ ...bindingForm, offset: Number(event.target.value) })} /></label>
+                <button type="button" onClick={addVisualBinding} disabled={mode !== "edit"}>Vincular propiedad</button>
+              </div>
+
+              <h4>Telemetría de origen</h4>
+              {selectedTelemetry.map((binding) => (
+                <div key={binding.binding_id} className="cc-ws-reading">
+                  {binding.quantity} [{binding.unit}] · {binding.source}
+                  <button type="button" onClick={() => run(() => removeTelemetryBinding(current, binding.binding_id))}>Quitar</button>
+                </div>
+              ))}
+              <div className="cc-ws-form">
+                <label>Magnitud
+                  <select value={telemetryForm.quantity} onChange={(event) => {
+                    const magnitude = VISUAL_MAGNITUDES[event.target.value];
+                    setTelemetryForm({ ...telemetryForm, quantity: event.target.value, unit: magnitude?.units[0] || "" });
+                  }}>
+                    {Object.keys(VISUAL_MAGNITUDES).map((quantity) => <option key={quantity} value={quantity}>{quantity}</option>)}
+                  </select>
+                </label>
+                <label>Unidad
+                  <select value={telemetryForm.unit} onChange={(event) => setTelemetryForm({ ...telemetryForm, unit: event.target.value })}>
+                    {(VISUAL_MAGNITUDES[telemetryForm.quantity]?.units || []).map((unit) => <option key={unit} value={unit}>{unit}</option>)}
+                  </select>
+                </label>
+                <label>Fuente<input value={telemetryForm.source} onChange={(event) => setTelemetryForm({ ...telemetryForm, source: event.target.value })} /></label>
+                <label>Frescura ms<input type="number" value={telemetryForm.staleAfterMs} onChange={(event) => setTelemetryForm({ ...telemetryForm, staleAfterMs: Number(event.target.value) })} /></label>
+                <button type="button" onClick={addTelemetryBinding} disabled={mode !== "edit"}>Añadir telemetría</button>
+              </div>
+
+              <h4>Relación funcional</h4>
+              <div className="cc-ws-form">
+                <label>Tipo
+                  <select value={relationForm.kind} onChange={(event) => setRelationForm({ ...relationForm, kind: event.target.value as RelationKind, unit: event.target.value === "lead_screw" ? "mm/rev" : "ratio" })}>
+                    {["gear", "belt", "coupling", "pulley", "lead_screw", "rack_pinion", "hoist"].map((kind) => <option key={kind} value={kind}>{kind}</option>)}
+                  </select>
+                </label>
+                <label>Con
+                  <select value={relationForm.toPlacement} onChange={(event) => setRelationForm({ ...relationForm, toPlacement: event.target.value })}>
+                    <option value="">—</option>
+                    {current.placements.filter((entry) => entry.placement_id !== selectedPlacements[0].placement_id).map((entry) => <option key={entry.placement_id} value={entry.placement_id}>{entry.placement_id}</option>)}
+                  </select>
+                </label>
+                <label>Ratio<input type="number" step="0.1" value={relationForm.ratio} onChange={(event) => setRelationForm({ ...relationForm, ratio: Number(event.target.value) })} /></label>
+                <label>Unidad<input value={relationForm.unit} onChange={(event) => setRelationForm({ ...relationForm, unit: event.target.value })} /></label>
+                <label>Signo
+                  <select value={relationForm.sign} onChange={(event) => setRelationForm({ ...relationForm, sign: Number(event.target.value) as 1 | -1 })}>
+                    <option value={1}>+1</option><option value={-1}>−1</option>
+                  </select>
+                </label>
+                <button type="button" onClick={addRelationBinding} disabled={mode !== "edit" || !relationForm.toPlacement}>Relacionar</button>
+              </div>
+              {(current.relations || []).filter((relation) => relation.from.placement_id === selectedPlacements[0].placement_id || relation.to.placement_id === selectedPlacements[0].placement_id).map((relation) => (
+                <div className="cc-ws-reading" key={relation.relation_id}>
+                  {relation.relation_id}: {relation.kind} {relation.ratio}{relation.unit === "mm/rev" ? " mm/rev" : ":1"}
+                  <button type="button" onClick={() => run(() => removeRelation(current, relation.relation_id))}>Quitar</button>
+                </div>
+              ))}
               {selectedReadings.map((reading) => (
                 <div key={`${reading.spatial_id}:${reading.quantity}`} className={`cc-ws-reading is-${reading.status}`}>
                   {reading.quantity}: {reading.value === null ? "— sin datos" : `${reading.value} ${reading.unit}`} · {reading.status}
@@ -491,6 +867,67 @@ export function SpatialWorkspace({
               <button type="button" onClick={applyRebind} disabled={!rebind.placementId || !rebind.portId}>Reasignar y validar</button>
             </div>
           ) : null}
+
+          <h3>Conectar componentes</h3>
+          <div className="cc-ws-form">
+            <label>Desde
+              <select value={routeForm.fromPlacement} onChange={(event) => setRouteForm({ ...routeForm, fromPlacement: event.target.value, fromPort: "" })}>
+                <option value="">—</option>
+                {current.placements.map((placement) => <option key={placement.placement_id} value={placement.placement_id}>{placement.placement_id}</option>)}
+              </select>
+            </label>
+            <label>Puerto origen
+              <select value={routeForm.fromPort} onChange={(event) => setRouteForm({ ...routeForm, fromPort: event.target.value })}>
+                <option value="">—</option>
+                {portsForSymbol(catalog, current.placements.find((placement) => placement.placement_id === routeForm.fromPlacement)?.symbol_id).map((port) => (
+                  <option key={port.port_id} value={port.port_id}>{port.port_id} ({port.domain})</option>
+                ))}
+              </select>
+            </label>
+            <label>Hasta
+              <select value={routeForm.toPlacement} onChange={(event) => setRouteForm({ ...routeForm, toPlacement: event.target.value, toPort: "" })}>
+                <option value="">—</option>
+                {current.placements.map((placement) => <option key={placement.placement_id} value={placement.placement_id}>{placement.placement_id}</option>)}
+              </select>
+            </label>
+            <label>Puerto destino
+              <select value={routeForm.toPort} onChange={(event) => setRouteForm({ ...routeForm, toPort: event.target.value })}>
+                <option value="">—</option>
+                {portsForSymbol(catalog, current.placements.find((placement) => placement.placement_id === routeForm.toPlacement)?.symbol_id).map((port) => (
+                  <option key={port.port_id} value={port.port_id}>{port.port_id} ({port.domain})</option>
+                ))}
+              </select>
+            </label>
+            <button type="button" onClick={connectPlacements} disabled={mode !== "edit" || !routeForm.fromPort || !routeForm.toPort}>Crear conexión</button>
+          </div>
+
+          <h3>Indicadores</h3>
+          <div className={`cc-ws-quality ${errorCount ? "is-error" : ""}`}>{errorCount} errores de vinculación · {disconnected} componentes sin conexión · {staleCount} lecturas obsoletas o inválidas</div>
+          {diagnostics.slice(0, 6).map((entry) => (
+            <div className={`cc-ws-message is-${entry.severity}`} key={`${entry.code}:${entry.path}`}>{entry.code}: {entry.message}</div>
+          ))}
+
+          <h3>Referencias</h3>
+          <div className="cc-ws-form">
+            <label>Proyecto
+              <select value={references.project_id || ""} onChange={(event) => changeReference("project_id", event.target.value)}>
+                <option value="">—</option>
+                {projects.map((project) => <option key={project.id} value={project.id}>{project.label}</option>)}
+              </select>
+            </label>
+            <label>Secuencia SFC
+              <select value={references.sequence_id || ""} onChange={(event) => changeReference("sequence_id", event.target.value)}>
+                <option value="">—</option>
+                {sequences.map((sequence) => <option key={sequence.id} value={sequence.id}>{sequence.label}</option>)}
+              </select>
+            </label>
+            <label>Escenario
+              <select value={references.scenario_id || ""} onChange={(event) => changeReference("scenario_id", event.target.value)}>
+                <option value="">—</option>
+                {scenarios.map((scenario) => <option key={scenario.id} value={scenario.id}>{scenario.label}</option>)}
+              </select>
+            </label>
+          </div>
 
           <h3>Conectividad</h3>
           <div className="cc-ws-muted">
