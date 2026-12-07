@@ -10,9 +10,9 @@
 |---|---|---|---|
 | C01 | Ocho proyectos diferenciados con requisitos, parámetros, dimensionamiento, selección, plano, modelos, controladores, secuencias, escenarios, perturbaciones, protocolos e informes | `portfolio_definitions.py`, `portfolio_service.py`, `test_portfolio_install.py`, `validacion-C01.md` | Completado técnicamente |
 | C01 | Idempotencia y no sobrescritura | Instalación repetida devuelve `existing`; prueba dedicada | Completado técnicamente |
-| C02 | Biblioteca permanente accesible desde la interfaz | Pendiente de panel y despliegue operativo | En ejecución |
-| C03 | Fidelidad gráfica y dinámica individual | Pendiente de verificación por proyecto | En ejecución |
-| C04 | R-ESP-01 integrado y PDF fiel | Pendiente | En ejecución |
+| C02 | Biblioteca permanente accesible desde la interfaz | `PortfolioPanel`, API `/api/v1/portfolio`, instalación operativa PostgreSQL y Playwright | Completado técnicamente |
+| C03 | Fidelidad gráfica y dinámica individual | `portfolio-fidelity.test.ts` (8/8) y `test_portfolio_fidelity.py` con referencias analíticas | Completado técnicamente |
+| C04 | R-ESP-01 integrado y PDF fiel | Catálogo 18/8, evidencia persistida, plano vectorial SVG/PDF y sección `spatial-evidence` en ingeniería | Completado técnicamente |
 | C05 | Validación final con navegador y PostgreSQL operativo | Pendiente | En ejecución |
 
 ---

@@ -17,6 +17,7 @@ import {
 } from "./panels";
 import { EngineeringWorkspace } from "./engineering/EngineeringWorkspace";
 import { ReportsPanel, type ReportContext } from "./reports";
+import { PortfolioPanel, type PortfolioEntry } from "./PortfolioPanel";
 import { SpatialWorkspace } from "./spatial/SpatialWorkspace";
 import { INDUSTRIAL_CATALOG } from "./spatial/catalog";
 import { createDemoDocument } from "./spatial/demo/scenes";
@@ -47,6 +48,7 @@ type Tab =
   | "family"
   | "lab"
   | "spatial"
+  | "portfolio"
   | "reports"
   | "engineering";
 
@@ -121,19 +123,22 @@ export default function App() {
   const [spatialPersist, setSpatialPersist] = useState("");
   const [spatialSelection, setSpatialSelection] = useState<SpatialSelection[]>([]);
   const [reportsContext, setReportsContext] = useState<ReportContext | null>(null);
+  const [portfolioSim, setPortfolioSim] = useState<{ entry: PortfolioEntry; run: Record<string, any> } | null>(null);
+  const [portfolioAlarm, setPortfolioAlarm] = useState<{ alarm_id: string; source: string; state: "active"; severity: "warning" | "info" | "trip" | "critical"; protection: boolean } | null>(null);
+  const portfolioTimer = useRef<number | null>(null);
   const spatialAdapter = useMemo(() => {
     const adapter = new SpatialTelemetryAdapter(spatialDocument);
     telemetryRef.current = adapter;
     return adapter;
   }, [spatialDocument.spatial_id]);
   useEffect(() => {
-    if (!state || !telemetryRef.current) return;
+    if (portfolioSim || !state || !telemetryRef.current) return;
     const motor = spatialDocument.bindings.equipment.find((entry) => entry.role === "motor");
     if (!motor) return;
     telemetrySeq.current += 1;
     telemetryRef.current.ingest(frameFromState(state, motor.functional_id, telemetrySeq.current));
     setTelemetryTick((value) => value + 1);
-  }, [state, spatialDocument]);
+  }, [state, spatialDocument, portfolioSim]);
   const saveSpatial = useCallback(async () => {
     if (!user || ROLE_LEVEL[user.role] < 2) { setSpatialPersist("Se requiere rol técnico para guardar."); return; }
     try {
@@ -233,6 +238,95 @@ export default function App() {
     setTelemetryTick((value) => value + 1);
     setSpatialPersist(`Multieje ${meta.applicationId ?? ""} · ${ingested} tramas publicadas en Estación 2D · ${String(meta.trace_sha256 ?? "").slice(0, 12)}…`);
   }, [spatialDocument]);
+
+  const stopPortfolioSimulation = useCallback(() => {
+    if (portfolioTimer.current !== null) {
+      window.clearInterval(portfolioTimer.current);
+      portfolioTimer.current = null;
+    }
+    setPortfolioSim(null);
+  }, []);
+
+  const openPortfolioProject = useCallback((entry: PortfolioEntry, document: Parameters<typeof setSpatialDocument>[0]) => {
+    stopPortfolioSimulation();
+    setSpatialDocument(document);
+    setSpatialRevision(entry.spatial_revision || 1);
+    setSpatialMode("edit");
+    setPortfolioAlarm(null);
+    setTab("spatial");
+  }, [stopPortfolioSimulation]);
+
+  const startPortfolioSimulation = useCallback((entry: PortfolioEntry, run: Record<string, any>, document: Parameters<typeof setSpatialDocument>[0]) => {
+    stopPortfolioSimulation();
+    setSpatialDocument(document);
+    setSpatialRevision(entry.spatial_revision || 1);
+    setSpatialMode("simulate");
+    setPortfolioAlarm(null);
+    setTab("spatial");
+    setSpatialPersist(`${entry.code}: simulación ${run.run_id} · ${String(run.trace_sha256 || "").slice(0, 12)}…`);
+    setPortfolioSim({ entry, run });
+  }, [stopPortfolioSimulation]);
+
+  const runPortfolioFault = useCallback((entry: PortfolioEntry, run: Record<string, any>) => {
+    stopPortfolioSimulation();
+    const verdict = run.verdict?.status ?? "sin_veredicto";
+    setPortfolioAlarm(verdict === "pass" ? null : {
+      alarm_id: String(run.run_id || `fault-${entry.code}`),
+      source: entry.project_id,
+      state: "active",
+      severity: "trip",
+      protection: true,
+    });
+    setSpatialPersist(`${entry.code}: perturbación/falla ${verdict} · ${String(run.run_id || "").slice(0, 20)}`);
+  }, [stopPortfolioSimulation]);
+
+  const openPortfolioReports = useCallback((entry: PortfolioEntry) => {
+    setReportsContext({ spatialId: entry.spatial_id, assetId: entry.project_id, label: `${entry.code} · ${entry.name}` });
+    setTab("reports");
+  }, []);
+
+  useEffect(() => {
+    if (!portfolioSim || !spatialAdapter) return;
+    const signals = (portfolioSim.run.signals as Array<{ t_ms: number; values: Array<Record<string, any>> }> | undefined) || [];
+    if (!signals.length) return;
+    const duration = Math.max(1, signals[signals.length - 1].t_ms || 1);
+    const started = performance.now();
+    let index = -1;
+    const tick = () => {
+      const elapsed = performance.now() - started;
+      if (elapsed > duration) {
+        stopPortfolioSimulation();
+        setSpatialPersist(`${portfolioSim.entry.code}: simulación finalizada en ${(duration / 1000).toFixed(1)} s de simulación.`);
+        return;
+      }
+      while (index + 1 < signals.length && signals[index + 1].t_ms <= elapsed) index += 1;
+      if (index < 0) return;
+      const sample = signals[index];
+      telemetrySeq.current += 1;
+      telemetryRef.current?.ingest({
+        sequence: telemetrySeq.current,
+        timestamp_ms: elapsed,
+        values: (sample.values || []).map((value) => ({
+          spatial_id: String(value.spatial_id || ""),
+          quantity: String(value.quantity || ""),
+          value: typeof value.value === "number" ? value.value : null,
+          unit: String(value.unit || ""),
+          status: "valid" as const,
+          timestamp_ms: elapsed,
+        })),
+      });
+      setTelemetryTick((value) => value + 1);
+    };
+    portfolioTimer.current = window.setInterval(tick, 50);
+    tick();
+    return () => {
+      if (portfolioTimer.current !== null) {
+        window.clearInterval(portfolioTimer.current);
+        portfolioTimer.current = null;
+      }
+    };
+  }, [portfolioSim, spatialAdapter, stopPortfolioSimulation]);
+
 
   const onSpatialCommand = useCallback(async (intent: CommandIntent) => {
     const result = await executeCommandIntent(intent, (type, reference) => api.command(type, reference));
@@ -400,6 +494,7 @@ export default function App() {
     { id: "users", label: "Usuarios", minimum: 3 },
     { id: "family", label: "Multifamilia", minimum: 2 },
     { id: "spatial", label: "Estación 2D", minimum: 1 },
+    { id: "portfolio", label: "Portafolio", minimum: 1 },
     { id: "reports", label: "Reportes", minimum: 1 },
     { id: "engineering", label: "Ingeniería", minimum: 1 },
     { id: "lab", label: "Laboratorio", minimum: 3 },
@@ -546,6 +641,16 @@ export default function App() {
               />
             ) : null}
             {tab === "family" ? <FamilyPanel /> : null}
+            {tab === "portfolio" ? (
+              <PortfolioPanel
+                role={user?.role || "operator"}
+                onOpen={openPortfolioProject}
+                onSimulate={startPortfolioSimulation}
+                onStop={stopPortfolioSimulation}
+                onFault={runPortfolioFault}
+                onOpenReports={openPortfolioReports}
+              />
+            ) : null}
             {tab === "spatial" ? (
               <>
               <div className="row-actions" style={{ marginBottom: 8 }}>
@@ -582,7 +687,10 @@ export default function App() {
                 onModeChange={setSpatialMode}
                 telemetry={spatialAdapter}
                 telemetryTick={telemetryTick}
-                alarms={alarms.map((alarm) => ({ alarm_id: alarm.id, source: alarm.source, state: alarm.state, severity: alarm.severity }))}
+                alarms={[
+                  ...alarms.map((alarm) => ({ alarm_id: alarm.id, source: alarm.source, state: alarm.state, severity: alarm.severity })),
+                  ...(portfolioAlarm ? [portfolioAlarm] : []),
+                ]}
                 role={(user?.role as "operator" | "technician" | "admin") || "none"}
                 onCommandIntent={(intent) => void onSpatialCommand(intent)}
                 onSelectionChange={setSpatialSelection}

@@ -339,6 +339,34 @@ export class ApiClient {
     );
   }
 
+  portfolioList() {
+    return this.request<Array<Record<string, any>>>("/api/v1/portfolio", { token: this.token });
+  }
+
+  portfolioGet(code: string) {
+    return this.request<Record<string, any>>(`/api/v1/portfolio/${encodeURIComponent(code)}`, { token: this.token });
+  }
+
+  portfolioInstall(projects: Array<{ code: string; document: unknown; catalog: unknown }>) {
+    return this.request<Record<string, any>>("/api/v1/portfolio/install", { method: "POST", token: this.token, body: { projects } });
+  }
+
+  portfolioSimulate(code: string, seed?: number) {
+    return this.request<Record<string, any>>(`/api/v1/portfolio/${encodeURIComponent(code)}/simulate`, { method: "POST", token: this.token, body: { seed } });
+  }
+
+  portfolioLatestSimulation(code: string) {
+    return this.request<Record<string, any>>(`/api/v1/portfolio/${encodeURIComponent(code)}/simulation/latest`, { token: this.token });
+  }
+
+  portfolioRestore(code: string) {
+    return this.request<Record<string, any>>(`/api/v1/portfolio/${encodeURIComponent(code)}/restore`, { method: "POST", token: this.token });
+  }
+
+  portfolioClone(code: string, newCode: string, name: string) {
+    return this.request<Record<string, any>>(`/api/v1/portfolio/${encodeURIComponent(code)}/clone`, { method: "POST", token: this.token, body: { code: newCode, name } });
+  }
+
   spatialReport(spatialId: string, options: Record<string, unknown> = {}) {
     return this.request<Record<string, unknown>>(
       `/api/v1/spatial/${encodeURIComponent(spatialId)}/report`, { method: "POST", token: this.token, body: { options } },

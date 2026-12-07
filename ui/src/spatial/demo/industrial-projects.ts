@@ -47,7 +47,7 @@ const ROLES: Record<string, string> = {
 
 const catalog: SymbolCatalog = INDUSTRIAL_CATALOG;
 
-const PORTFOLIO_CODE: Record<string, string> = {
+export const PORTFOLIO_CODE: Record<string, string> = {
   pumping: "CC-P01", conveyor: "CC-P02", ventilation: "CC-P03", lifting: "CC-P04",
   "compressed-air": "CC-P05", winder: "CC-P06", positioning: "CC-P07", multiaxis: "CC-P08",
 };
