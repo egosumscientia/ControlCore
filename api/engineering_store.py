@@ -8,6 +8,7 @@ chain. A record's approved revision is never overwritten.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import threading
 from contextlib import contextmanager, nullcontext
@@ -22,6 +23,7 @@ except ImportError:  # pragma: no cover
     psycopg = None
     Jsonb = None
 
+from pg_pool import get_pool
 from engineering_contract import (
     EngineeringConflict,
     EngineeringError,
@@ -254,7 +256,6 @@ class InMemoryEngineeringStore:
                 entries.append(record)
         return entries
 
-    @synchronized
     def revisions(self, record_type: str, record_id: str, limit: int = 50) -> list[dict[str, Any]]:
         rows = sorted(self.records.get((record_type, record_id), []), key=lambda item: item["revision"], reverse=True)
         return [{key: row[key] for key in ("revision", "digest", "content_hash", "status", "actor", "operation", "created_at")} for row in rows[:limit]]
@@ -315,7 +316,7 @@ class PostgresEngineeringStore:
             raise RuntimeError("psycopg is not installed")
         if not self.uri:
             raise RuntimeError("CONTROLCORE_PG_URI is not configured")
-        return psycopg.connect(self.uri, connect_timeout=2)
+        return get_pool(self.uri).connection()
 
     def initialize(self) -> bool:
         try:
@@ -370,9 +371,9 @@ class PostgresEngineeringStore:
             return
         with self._connect() as connection:
             connection.isolation_level = psycopg.IsolationLevel.READ_COMMITTED
-            # Acquire before any engineering or spatial head locks. The global
-            # tail and its successor must be read and inserted under one lock.
-            connection.execute("LOCK TABLE engineering_audit IN SHARE ROW EXCLUSIVE MODE")
+            # The audit chain is serialized only at append time by the
+            # transaction-scoped advisory lock in _insert. Record/head writes
+            # proceed concurrently; the lock lasts until commit.
             self._local.connection = connection
             try:
                 yield connection
@@ -435,6 +436,12 @@ class PostgresEngineeringStore:
                             ON CONFLICT (project_id) DO UPDATE SET code=EXCLUDED.code, name=EXCLUDED.name, timezone=EXCLUDED.timezone, status=EXCLUDED.status, updated_at=now()""",
                             (payload["record_id"], project["code"], project["name"], project["timezone"], payload["status"], payload["created_by"]),
                         )
+                    # Serialize only the global audit tail, not the whole
+                    # engineering write transaction. The advisory lock is
+                    # transaction-scoped and released on commit/rollback.
+                    cursor.execute(
+                        "SELECT pg_advisory_xact_lock(hashtext('controlcore.engineering.audit'))"
+                    )
                     cursor.execute("SELECT entry_hash FROM engineering_audit ORDER BY id DESC LIMIT 1")
                     previous = cursor.fetchone()
                     previous_hash = previous[0] if previous else ""
@@ -500,6 +507,29 @@ class PostgresEngineeringStore:
                         WHERE h.record_type=%s AND h.status=%s ORDER BY h.record_id""", (record_type, status))
                 return [self._row(row) for row in cursor.fetchall()]
 
+    @synchronized
+    def portfolio_records(self) -> list[dict[str, Any]]:
+        """One bounded query for portfolio listings (V-F16)."""
+        with self._connection() as connection:
+            rows = connection.execute(
+                """
+                SELECT h.record_type, h.record_id, h.revision, h.status, r.payload
+                FROM engineering_head h
+                JOIN engineering_revision r
+                  ON r.record_type=h.record_type AND r.record_id=h.record_id
+                 AND r.revision=h.revision
+                WHERE h.record_type = ANY(%s)
+                ORDER BY h.record_type, h.record_id
+                """,
+                (["project", "application", "sequence", "commissioning",
+                  "simulation_run"],),
+            ).fetchall()
+        return [
+            {"record_type": row[0], "record_id": row[1], "revision": row[2],
+             "status": row[3], "payload": row[4]}
+            for row in rows
+        ]
+
     def revisions(self, record_type: str, record_id: str, limit: int = 50) -> list[dict[str, Any]]:
         with self._connection() as connection:
             with connection.cursor() as cursor:
@@ -558,13 +588,44 @@ class PostgresEngineeringStore:
             return int(row[0])
 
     def add_document(self, project_id: str, document: dict[str, Any], content: bytes | None = None) -> None:
+        if content is not None:
+            actual = "sha256:" + hashlib.sha256(content).hexdigest()
+            if document["sha256"] != actual or int(document["bytes"]) != len(content):
+                raise EngineeringConflict(
+                    "PROJECT_DOCUMENT_INTEGRITY",
+                    "El contenido no coincide con sha256/bytes declarados",
+                )
         with self._connection() as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
-                    """INSERT INTO engineering_document (project_id, document_id, revision, sha256, bytes, media_type, name, content)
-                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (project_id, document_id, revision)
-                    DO UPDATE SET sha256=EXCLUDED.sha256, bytes=EXCLUDED.bytes, media_type=EXCLUDED.media_type,
-                                  name=EXCLUDED.name, content=COALESCE(EXCLUDED.content, engineering_document.content)""",
+                    "SELECT sha256, bytes, content FROM engineering_document "
+                    "WHERE project_id=%s AND document_id=%s AND revision=%s FOR UPDATE",
+                    (project_id, document["document_id"],
+                     int(document.get("revision", 1))),
+                )
+                existing = cursor.fetchone()
+                if existing is not None:
+                    existing_content = bytes(existing[2]) if existing[2] is not None else None
+                    if (existing[0] != document["sha256"] or
+                            int(existing[1]) != int(document["bytes"]) or
+                            (content is not None and existing_content is not None
+                             and existing_content != content)):
+                        raise EngineeringConflict(
+                            "PROJECT_DOCUMENT_CONFLICT",
+                            "No se sustituye el contenido de una revisión documental",
+                        )
+                    if content is not None and existing_content is None:
+                        cursor.execute(
+                            "UPDATE engineering_document SET content=%s "
+                            "WHERE project_id=%s AND document_id=%s AND revision=%s",
+                            (content, project_id, document["document_id"],
+                             int(document.get("revision", 1))),
+                        )
+                    return
+                cursor.execute(
+                    """INSERT INTO engineering_document
+                    (project_id, document_id, revision, sha256, bytes, media_type, name, content)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""",
                     (project_id, document["document_id"], int(document.get("revision", 1)), document["sha256"], int(document["bytes"]), document.get("media_type", "application/octet-stream"), document.get("name", ""), content),
                 )
 

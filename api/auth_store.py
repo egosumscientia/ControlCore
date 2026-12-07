@@ -17,6 +17,8 @@ try:
 except ImportError:  # pragma: no cover
     psycopg = None
 
+from pg_pool import get_pool
+
 MIGRATION_SQL = """
 CREATE TABLE IF NOT EXISTS schema_migration (
     version integer PRIMARY KEY,
@@ -60,7 +62,7 @@ class PostgresAuthStore:
             raise RuntimeError("psycopg is not installed")
         if not self.uri:
             raise RuntimeError("CONTROLCORE_PG_URI is not configured")
-        return psycopg.connect(self.uri, connect_timeout=2)
+        return get_pool(self.uri).connection()
 
     def initialize(self) -> bool:
         try:

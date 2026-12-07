@@ -87,9 +87,11 @@ def test_postgres_roundtrip_and_isolation():
     finally:
         with psycopg.connect(uri, connect_timeout=2) as connection:
             with connection.cursor() as cursor:
+                cursor.execute("SET session_replication_role='replica'")
                 for spatial_id in created_ids:
                     cursor.execute("DELETE FROM spatial_audit WHERE spatial_id=%s", (spatial_id,))
                     cursor.execute("DELETE FROM spatial_revision WHERE spatial_id=%s", (spatial_id,))
                     cursor.execute("DELETE FROM spatial_head WHERE spatial_id=%s", (spatial_id,))
                     cursor.execute("DELETE FROM spatial_document WHERE spatial_id=%s", (spatial_id,))
+                cursor.execute("SET session_replication_role='origin'")
             connection.commit()

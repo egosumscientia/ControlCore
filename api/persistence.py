@@ -16,6 +16,8 @@ try:
 except ImportError:  # pragma: no cover - exercised when dependency is absent
     psycopg = None
 
+from pg_pool import get_pool
+
 
 class PostgresStore:
     def __init__(self, uri: str | None = None) -> None:
@@ -27,7 +29,7 @@ class PostgresStore:
             raise RuntimeError("psycopg is not installed")
         if not self.uri:
             raise RuntimeError("CONTROLCORE_PG_URI is not configured")
-        return psycopg.connect(self.uri, connect_timeout=2)
+        return get_pool(self.uri).connection()
 
     def available(self) -> bool:
         try:

@@ -267,27 +267,30 @@ def test_archive_commit_result_uncertain(tmp_path, monkeypatch, persisted, verif
 
     connections = 0
 
+    @contextmanager
     def open_connection():
         nonlocal connections
         connections += 1
         if connections > 1:
             if not verify:
                 raise psycopg.OperationalError("verification unavailable")
-            return connect()
+            with connect() as connection:
+                yield connection
+            return
 
-        connection = connect()
-        transaction = connection.transaction
+        with connect() as connection:
+            transaction = connection.transaction
 
-        @contextmanager
-        def lose_commit_response():
-            with transaction():
-                yield
-                if not persisted:
-                    raise psycopg.OperationalError("commit response lost")
-            raise psycopg.OperationalError("commit response lost")
+            @contextmanager
+            def lose_commit_response():
+                with transaction():
+                    yield
+                    if not persisted:
+                        raise psycopg.OperationalError("commit response lost")
+                raise psycopg.OperationalError("commit response lost")
 
-        connection.transaction = lose_commit_response
-        return connection
+            connection.transaction = lose_commit_response
+            yield connection
 
     with monkeypatch.context() as patch:
         patch.setattr(store, "_connect", open_connection)

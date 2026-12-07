@@ -51,7 +51,7 @@ def test_migrations_are_idempotent_and_checksum_verified(fresh_uri):
         rows = connection.execute(
             "SELECT version, checksum FROM schema_migration WHERE version >= 4 ORDER BY version"
         ).fetchall()
-        assert [row[0] for row in rows] == [4, 5]
+        assert [row[0] for row in rows] == [4, 5, 6, 7, 8]
         assert all(row[1] for row in rows)
         assert connection.execute(
             "SELECT column_name FROM information_schema.columns "
@@ -333,7 +333,7 @@ def test_foreign_keys_reject_orphans(fresh_uri):
             connection.execute(
                 "INSERT INTO engineering_document "
                 "(project_id, document_id, revision, sha256, bytes) "
-                "VALUES ('missing','d',1,'x',1)"
+                "VALUES ('missing','d',1,'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',1)"
             )
         connection.rollback()
         with pytest.raises(psycopg.errors.ForeignKeyViolation):

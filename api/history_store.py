@@ -20,8 +20,8 @@ from typing import Any
 
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
-from decimal import Decimal, InvalidOperation
 
+from pg_pool import get_pool
 from history_contract import (
     bucket_start,
     coverage_record,
@@ -213,7 +213,8 @@ CREATE TABLE IF NOT EXISTS history_archive (
     rows BIGINT NOT NULL,
     actor TEXT NOT NULL,
     reason TEXT NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    table_name TEXT NOT NULL DEFAULT 'history_sample'
 );
 CREATE TABLE IF NOT EXISTS report_document (
     id BIGSERIAL PRIMARY KEY,
@@ -816,6 +817,13 @@ class PostgresHistoryStore:
             raise RuntimeError("psycopg is not installed")
         if not self.uri:
             raise RuntimeError("CONTROLCORE_PG_URI is not configured")
+        return get_pool(self.uri, autocommit=True, row_factory=dict_row).connection()
+
+    def _new_connection(self):
+        if psycopg is None:
+            raise RuntimeError("psycopg is not installed")
+        if not self.uri:
+            raise RuntimeError("CONTROLCORE_PG_URI is not configured")
         return psycopg.connect(
             self.uri,
             autocommit=True,
@@ -844,7 +852,7 @@ class PostgresHistoryStore:
             return
         connection = self._writer.connection
         if connection is None or connection.closed:
-            connection = self._writer.connection = self._connect()
+            connection = self._writer.connection = self._new_connection()
         yield connection
 
     @contextmanager
@@ -1584,6 +1592,192 @@ class PostgresHistoryStore:
             if temporary_path is not None:
                 temporary_path.unlink(missing_ok=True)
         return {"archived": count, "path": str(path), "sha256": sha256, "bytes": byte_count}
+
+    def _archive_table(self, *, category: str, table: str, time_sql: str,
+                       before_ns: int, archive_dir: str, actor: str,
+                       reason: str, installation_id: str | None = None) -> dict[str, Any]:
+        """Bounded archive/delete for one whitelisted table."""
+        block = 1000
+        row_id = struct.Struct("!q")
+        destination = Path(archive_dir)
+        stamp = uuid4().hex
+        archive_id = f"archive-{stamp}"
+        path = destination / f"{category}-{table}-{stamp}.jsonl"
+        temporary_path = None
+        published = False
+        count = 0
+        byte_count = 0
+        checksum = hashlib.sha256()
+        sql = f"SELECT * FROM {table} WHERE {time_sql}"
+        params: list[Any] = [before_ns]
+        if installation_id is not None and table != "report_export":
+            sql += " AND installation_id=%s"
+            params.append(installation_id)
+        sql += " ORDER BY id LIMIT 100000"
+        destination.mkdir(parents=True, exist_ok=True)
+        try:
+            with self._connect() as connection:
+                connection.execute(
+                    "SELECT pg_advisory_lock(hashtext('controlcore.history.archive'), hashtext(%s))",
+                    (f"{category}:{table}:{installation_id or ''}",),
+                )
+                try:
+                    connection.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
+                    with connection.transaction(), TemporaryFile() as ids:
+                        with connection.cursor(name=f"archive_{table}") as cursor:
+                            cursor.execute(sql, tuple(params))
+                            rows = cursor.fetchmany(block)
+                            if not rows:
+                                return {"archived": 0, "path": "", "sha256": "", "bytes": 0}
+                            with NamedTemporaryFile(dir=destination, delete=False) as output:
+                                temporary_path = Path(output.name)
+                                while rows:
+                                    for row in rows:
+                                        line = (json.dumps(_row(row), ensure_ascii=False,
+                                                           sort_keys=True, default=str) + "\n").encode("utf-8")
+                                        output.write(line)
+                                        checksum.update(line)
+                                        byte_count += len(line)
+                                        ids.write(row_id.pack(row["id"]))
+                                    count += len(rows)
+                                    rows = cursor.fetchmany(block)
+                                output.flush()
+                                os.fsync(output.fileno())
+                        sha256 = checksum.hexdigest()
+                        with temporary_path.open("rb") as persisted:
+                            if hashlib.file_digest(persisted, "sha256").hexdigest() != sha256:
+                                raise OSError("archive verification failed")
+                        os.link(temporary_path, path)
+                        published = True
+                        temporary_path.unlink()
+                        temporary_path = None
+                        _sync_directory(destination)
+                        connection.execute(
+                            "INSERT INTO history_archive "
+                            "(archive_id, installation_id, category, cutoff_ns, path, sha256, "
+                            "bytes, rows, actor, reason, table_name) "
+                            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                            (archive_id, installation_id or "all", category, int(before_ns),
+                             str(path), sha256, byte_count, count, actor, reason, table),
+                        )
+                        ids.seek(0)
+                        while chunk := ids.read(block * row_id.size):
+                            selected = [item for (item,) in row_id.iter_unpack(chunk)]
+                            connection.execute(f"DELETE FROM {table} WHERE id = ANY(%s)", (selected,))
+                    return {"archived": count, "path": str(path), "sha256": sha256,
+                            "bytes": byte_count, "archive_id": archive_id}
+                finally:
+                    connection.execute("SELECT pg_advisory_unlock_all()")
+        except BaseException:
+            if temporary_path is not None:
+                temporary_path.unlink(missing_ok=True)
+            if published:
+                try:
+                    with self._connect() as verification:
+                        keep = verification.execute(
+                            "SELECT 1 FROM history_archive WHERE archive_id=%s",
+                            (archive_id,),
+                        ).fetchone() is not None
+                    if not keep:
+                        path.unlink(missing_ok=True)
+                except Exception:
+                    pass
+            raise
+
+    def apply_retention(self, *, archive_dir: str, actor: str, reason: str,
+                        now_ns: int | None = None,
+                        installation_id: str = "lab") -> dict[str, Any]:
+        now_ns = int(now_ns if now_ns is not None else time.time_ns())
+        with self._connect() as connection:
+            policies = connection.execute(
+                "SELECT category, enabled, days FROM history_retention_policy"
+            ).fetchall()
+        result: dict[str, Any] = {}
+        for row in policies:
+            category = str(row["category"])
+            if not row["enabled"]:
+                result[category] = {"archived": 0, "skipped": True}
+                continue
+            cutoff = now_ns - int(row["days"]) * 86400 * 1_000_000_000
+            if category == "samples":
+                result[category] = self.archive_and_purge(
+                    before_ns=cutoff, actor=actor, reason=reason,
+                    archive_dir=archive_dir, installation_id=installation_id,
+                )
+            elif category == "aggregates":
+                result[category] = self._archive_table(
+                    category="aggregates", table="history_state_interval",
+                    time_sql="start_ns < %s", before_ns=cutoff,
+                    archive_dir=archive_dir, actor=actor, reason=reason,
+                    installation_id=installation_id,
+                )
+            elif category == "events":
+                first = self._archive_table(
+                    category="events", table="history_event_projection",
+                    time_sql="time_ns < %s", before_ns=cutoff,
+                    archive_dir=archive_dir, actor=actor, reason=reason,
+                    installation_id=installation_id,
+                )
+                second = self._archive_table(
+                    category="events", table="history_gap",
+                    time_sql="start_ns < %s", before_ns=cutoff,
+                    archive_dir=archive_dir, actor=actor, reason=reason,
+                    installation_id=installation_id,
+                )
+                result[category] = {"archived": first["archived"] + second["archived"],
+                                    "archives": [first, second]}
+            elif category == "reports":
+                exports = self._archive_table(
+                    category="reports", table="report_export",
+                    time_sql="created_at < to_timestamp(%s/1e9)", before_ns=cutoff,
+                    archive_dir=archive_dir, actor=actor, reason=reason,
+                )
+                documents = self._archive_table(
+                    category="reports", table="report_document",
+                    time_sql="period_end < to_timestamp(%s/1e9)", before_ns=cutoff,
+                    archive_dir=archive_dir, actor=actor, reason=reason,
+                    installation_id=installation_id,
+                )
+                result[category] = {"archived": exports["archived"] + documents["archived"],
+                                    "archives": [exports, documents]}
+        return result
+
+    def restore_archive(self, archive_id: str) -> int:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT path, sha256, category, table_name FROM history_archive "
+                "WHERE archive_id=%s", (archive_id,)
+            ).fetchone()
+        if row is None:
+            raise ValueError("archive not found")
+        path = Path(row["path"])
+        data = path.read_bytes()
+        if hashlib.sha256(data).hexdigest() != row["sha256"]:
+            raise ValueError("archive checksum mismatch")
+        table = row["table_name"] or "history_sample"
+        allowed = {"history_sample", "history_state_interval",
+                   "history_event_projection", "history_gap",
+                   "report_export", "report_document"}
+        if table not in allowed:
+            raise ValueError("archive table not allowed")
+        records = [json.loads(line) for line in data.decode("utf-8").splitlines() if line]
+        if not records:
+            return 0
+        columns = list(records[0].keys())
+        placeholders = ",".join(["%s"] * len(columns))
+        sql = (f"INSERT INTO {table} ({','.join(columns)}) VALUES ({placeholders}) "
+               "ON CONFLICT DO NOTHING")
+        with self._connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.executemany(sql, [tuple(item.get(column) for column in columns)
+                                         for item in records])
+                cursor.execute(
+                    "SELECT setval(pg_get_serial_sequence(%s, 'id'), "
+                    "COALESCE((SELECT MAX(id) FROM " + table + "), 1))",
+                    (table,),
+                )
+        return len(records)
+
 
     def save_report(self, document: dict[str, Any], *, actor: str, reason: str = "") -> dict[str, Any]:
         period = document["period"]

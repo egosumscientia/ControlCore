@@ -167,10 +167,44 @@ ALTER TABLE report_export
 MIGRATIONS = (
     (4, "v-a-history-numeric", HISTORY_NUMERIC_SQL),
     (5, "v-a-referential-integrity", REFERENTIAL_SQL),
+    (6, "v-b-spatial-audit-integrity", r"""CREATE OR REPLACE FUNCTION controlcore_reject_append_only()
+RETURNS trigger AS $$
+BEGIN
+    RAISE EXCEPTION '% is append-only', TG_TABLE_NAME;
+END;
+$$ LANGUAGE plpgsql;
+
+ALTER TABLE spatial_audit ADD COLUMN IF NOT EXISTS previous_entry_hash text NOT NULL DEFAULT '';
+ALTER TABLE spatial_audit ADD COLUMN IF NOT EXISTS entry_hash text NOT NULL DEFAULT '';
+ALTER TABLE spatial_audit ADD COLUMN IF NOT EXISTS chain_version smallint NOT NULL DEFAULT 0;
+DROP TRIGGER IF EXISTS spatial_audit_append_only ON spatial_audit;
+CREATE TRIGGER spatial_audit_append_only
+    BEFORE UPDATE OR DELETE ON spatial_audit
+    FOR EACH ROW EXECUTE FUNCTION controlcore_reject_append_only();"""),
+    (7, "v-b-document-integrity", r"""DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM engineering_document
+        WHERE sha256 !~ '^(sha256:)?[0-9a-f]{64}$'
+           OR (content IS NOT NULL AND octet_length(content) <> bytes)
+    ) THEN
+        RAISE EXCEPTION 'engineering_document has invalid sha256/bytes/content';
+    END IF;
+END $$;
+
+ALTER TABLE engineering_document
+    ADD CONSTRAINT engineering_document_sha256_check
+    CHECK (sha256 ~ '^(sha256:)?[0-9a-f]{64}$');
+ALTER TABLE engineering_document
+    ADD CONSTRAINT engineering_document_content_size_check
+    CHECK (content IS NULL OR octet_length(content) = bytes);"""),
+    (8, "v-b-archive-table", r"""ALTER TABLE history_archive ADD COLUMN IF NOT EXISTS table_name text NOT NULL DEFAULT 'history_sample';"""),
 )
 
 REQUIRED_COLUMNS = {
     "history_sample": {"value_numeric"},
+    "spatial_audit": {"previous_entry_hash", "entry_hash", "chain_version"},
+    "history_archive": {"table_name"},
 }
 REQUIRED_CONSTRAINTS = {
     "engineering_document_project_fk",
@@ -185,7 +219,11 @@ REQUIRED_CONSTRAINTS = {
     "history_event_session_fk",
     "history_gap_session_fk",
     "report_export_document_fk",
+    "engineering_document_sha256_check",
+    "engineering_document_content_size_check",
 }
+
+REQUIRED_TRIGGERS = {"spatial_audit_append_only"}
 
 
 def _checksum(sql: str) -> str:
@@ -227,6 +265,15 @@ def _verify_schema(connection) -> None:
     missing = REQUIRED_CONSTRAINTS - present
     if missing:
         raise RuntimeError(f"schema drift: missing constraints {sorted(missing)}")
+    rows = connection.execute(
+        "SELECT tgname FROM pg_trigger WHERE NOT tgisinternal AND tgname = ANY(%s)",
+        (list(REQUIRED_TRIGGERS),),
+    ).fetchall()
+    present = {(row[0].decode() if isinstance(row[0], bytes) else row[0])
+               for row in rows}
+    missing = REQUIRED_TRIGGERS - present
+    if missing:
+        raise RuntimeError(f"schema drift: missing triggers {sorted(missing)}")
 
 
 def apply_migrations(uri: str | None = None) -> bool:

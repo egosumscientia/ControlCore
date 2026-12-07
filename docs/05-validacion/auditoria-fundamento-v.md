@@ -8,11 +8,12 @@
 
 Se inventariaron 14 componentes de persistencia y se revisaron los esquemas, transacciones, consultas, migraciones, permisos y recuperación. Resultado inicial: **19 hallazgos** (8 altos, 8 medios, 3 bajos). Los altos afectan atomicidad de instalación/importación, permisos revocados, verificación de auditoría, sincronización de configuration/audit/events, concurrencia global y representación numérica de históricos.
 
-**Estado V-A:** resueltos V-F01, V-F02, V-F03, V-F04, V-F05, V-F06, V-F08, V-F09, V-F10 y V-F13. Permanecen abiertos V-F07 (bloqueo global, P1), V-F11, V-F12, V-F14–V-F19. Evidencia en [`validacion-fundamento-v-a.md`](validacion-fundamento-v-a.md).
+**Estado V-A:** resueltos V-F01, V-F02, V-F03, V-F04, V-F05, V-F06, V-F08, V-F09, V-F10 y V-F13.
+**Estado V-B:** resueltos V-F07, V-F11, V-F12, V-F14, V-F15 y V-F16. Permanecen V-F17–V-F19 para V-C. Evidencia en [`validacion-fundamento-v-a.md`](validacion-fundamento-v-a.md) y [`validacion-fundamento-v-b.md`](validacion-fundamento-v-b.md).
 
-No se declara aceptación del Fundamento V. Las conclusiones de rendimiento son estructurales; no hay mediciones de producción ni AWS.
+No se declara aceptación del Fundamento V. Las conclusiones de rendimiento son locales y estructurales; no hay mediciones AWS.
 
-### 1.1 Estado de hallazgos tras V-A
+### 1.1 Estado de hallazgos tras V-A/V-B
 
 | Hallazgo | Severidad | Estado V-A |
 | --- | --- | --- |
@@ -22,14 +23,17 @@ No se declara aceptación del Fundamento V. Las conclusiones de rendimiento son 
 | V-F04 | Alta | Resuelto: desactivación atómica. |
 | V-F05 | Alta | Resuelto: reemplazo de permisos. |
 | V-F06 | Alta | Resuelto: auditoría completa >1000. |
-| V-F07 | Alta | Abierto (V-B): lock global. |
+| V-F07 | Alta | Resuelto V-B: advisory lock sólo en append. |
 | V-F08 | Alta | Resuelto: `value_numeric NUMERIC`. |
 | V-F09 | Media | Resuelto: FKs validadas. |
 | V-F10 | Media | Resuelto: migraciones 4–5. |
-| V-F11 | Media | Abierto (V-B). |
-| V-F12 | Media | Abierto (V-B). |
+| V-F11 | Media | Resuelto V-B: append-only + hash chain. |
+| V-F12 | Media | Resuelto V-B: retención por categorías y restore local. |
 | V-F13 | Media | Resuelto: sesión activa/rol vigente. |
-| V-F14–V-F19 | Media/Baja | Abiertos (V-B). |
+| V-F14 | Media | Resuelto V-B: pool acotado. |
+| V-F15 | Media | Resuelto V-B: integridad documental. |
+| V-F16 | Media | Resuelto V-B: listado agrupado. |
+| V-F17–V-F19 | Media/Baja | Abiertos (V-C). |
 
 ## 2. Inventario y cobertura
 

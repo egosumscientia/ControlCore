@@ -6,6 +6,7 @@ C++ no enlaza PostgreSQL; esta capa es la única autoridad de persistencia.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import threading
 from contextlib import contextmanager, nullcontext
@@ -24,7 +25,12 @@ except ImportError:  # pragma: no cover
 def _jsonb(value):
     return Jsonb(value) if Jsonb is not None else json.dumps(value, ensure_ascii=False)
 
-from spatial_contract import SpatialConflict, seal_document
+
+def _audit_hash(body: dict[str, Any]) -> str:
+    return hashlib.sha256(canonical_json(body).encode("utf-8")).hexdigest()
+
+from pg_pool import get_pool
+from spatial_contract import SpatialConflict, canonical_json, seal_document
 
 SPATIAL_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS spatial_document (
@@ -59,9 +65,15 @@ CREATE TABLE IF NOT EXISTS spatial_audit (
     result TEXT NOT NULL,
     digest TEXT NOT NULL,
     occurred_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    detail JSONB NOT NULL DEFAULT '{}'::jsonb
+    detail JSONB NOT NULL DEFAULT '{}'::jsonb,
+    previous_entry_hash TEXT NOT NULL DEFAULT '',
+    entry_hash TEXT NOT NULL DEFAULT '',
+    chain_version SMALLINT NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS spatial_revision_document ON spatial_revision (spatial_id, revision DESC);
+ALTER TABLE spatial_audit ADD COLUMN IF NOT EXISTS previous_entry_hash TEXT NOT NULL DEFAULT '';
+ALTER TABLE spatial_audit ADD COLUMN IF NOT EXISTS entry_hash TEXT NOT NULL DEFAULT '';
+ALTER TABLE spatial_audit ADD COLUMN IF NOT EXISTS chain_version SMALLINT NOT NULL DEFAULT 0;
 """
 
 
@@ -99,7 +111,6 @@ class InMemorySpatialStore:
         revision = next((item for item in self.revisions_by_id[spatial_id] if item["revision"] == entry["head"]["revision"]), None)
         return revision
 
-    @synchronized
     def revisions(self, spatial_id: str, limit: int = 50) -> list[dict[str, Any]]:
         return [
             {key: item[key] for key in ("revision", "digest", "actor", "operation", "created_at")}
@@ -120,7 +131,11 @@ class InMemorySpatialStore:
                   "actor": actor, "operation": "create", "created_at": "2026-12-06T00:00:00Z"}
         self.documents[spatial_id] = {"title": document.get("title", ""), "head": {"revision": 1, "digest": record["digest"], "updated_at": record["created_at"]}}
         self.revisions_by_id.setdefault(spatial_id, []).append(record)
-        self.audit.append({"spatial_id": spatial_id, "revision": 1, "actor": actor, "operation": "create", "result": "accepted", "digest": record["digest"]})
+        body = {"spatial_id": spatial_id, "revision": 1, "actor": actor,
+                "operation": "create", "result": "accepted",
+                "digest": record["digest"], "detail": {},
+                "previous_entry_hash": next((item["entry_hash"] for item in reversed(self.audit) if item["spatial_id"] == spatial_id), "")}
+        self.audit.append({**body, "entry_hash": _audit_hash(body), "chain_version": 2})
         return record
 
     @synchronized
@@ -138,7 +153,11 @@ class InMemorySpatialStore:
         self.revisions_by_id.setdefault(spatial_id, []).append(record)
         entry["head"] = {"revision": revision, "digest": record["digest"], "updated_at": record["created_at"]}
         entry["title"] = document.get("title", entry.get("title", ""))
-        self.audit.append({"spatial_id": spatial_id, "revision": revision, "actor": actor, "operation": "save", "result": "accepted", "digest": record["digest"]})
+        body = {"spatial_id": spatial_id, "revision": revision, "actor": actor,
+                "operation": "save", "result": "accepted",
+                "digest": record["digest"], "detail": {},
+                "previous_entry_hash": next((item["entry_hash"] for item in reversed(self.audit) if item["spatial_id"] == spatial_id), "")}
+        self.audit.append({**body, "entry_hash": _audit_hash(body), "chain_version": 2})
         return record
 
     @synchronized
@@ -147,15 +166,27 @@ class InMemorySpatialStore:
         entry = self.documents.get(spatial_id)
         if entry:
             return self.save(document, catalog, entry["head"]["revision"], actor)
-        record = self.create(document, catalog, actor)
-        self.audit[-1]["operation"] = "import"
-        self.audit[-1]["detail"] = detail
-        return record
+        return self.create(document, catalog, actor)
 
     @synchronized
     def audit_entries(self, spatial_id: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
         entries = [entry for entry in self.audit if spatial_id is None or entry["spatial_id"] == spatial_id]
         return list(reversed(entries[-limit:]))
+
+    @synchronized
+    def verify_audit(self) -> bool:
+        previous_by_scope: dict[str, str] = {}
+        for row in self.audit:
+            if row.get("chain_version", 0) < 2:
+                continue
+            scope = row["spatial_id"]
+            body = {key: row[key] for key in (
+                "spatial_id", "revision", "actor", "operation", "result",
+                "digest", "detail", "previous_entry_hash")}
+            if row["previous_entry_hash"] != previous_by_scope.get(scope, "") or row["entry_hash"] != _audit_hash(body):
+                return False
+            previous_by_scope[scope] = row["entry_hash"]
+        return True
 
 
 class PostgresSpatialStore:
@@ -170,7 +201,7 @@ class PostgresSpatialStore:
             raise RuntimeError("psycopg is not installed")
         if not self.uri:
             raise RuntimeError("CONTROLCORE_PG_URI is not configured")
-        return psycopg.connect(self.uri, connect_timeout=2)
+        return get_pool(self.uri).connection()
 
     @contextmanager
     def _connection(self, connection=None):
@@ -232,6 +263,24 @@ class PostgresSpatialStore:
                 row = cursor.fetchone()
                 return self._record(row) if row else None
 
+    @synchronized
+    def get_many(self, spatial_ids: list[str]) -> dict[str, dict[str, Any]]:
+        if not spatial_ids:
+            return {}
+        with self._connection() as connection:
+            rows = connection.execute(
+                """
+                SELECT h.spatial_id, r.revision, r.digest, r.payload, r.catalog,
+                       r.actor, r.operation, r.created_at
+                FROM spatial_head h
+                JOIN spatial_revision r
+                  ON r.spatial_id=h.spatial_id AND r.revision=h.revision
+                WHERE h.spatial_id = ANY(%s)
+                """,
+                (spatial_ids,),
+            ).fetchall()
+        return {row[0]: self._record(row[1:]) for row in rows}
+
     def revisions(self, spatial_id: str, limit: int = 50) -> list[dict[str, Any]]:
         with self._connection() as connection:
             with connection.cursor() as cursor:
@@ -249,7 +298,7 @@ class PostgresSpatialStore:
     def _record(row) -> dict[str, Any]:
         return {"revision": row[0], "digest": row[1], "payload": row[2], "catalog": row[3], "actor": row[4], "operation": row[5], "created_at": row[6].isoformat()}
 
-    def _insert(self, cursor, document: dict[str, Any], catalog: dict[str, Any], revision: int, actor: str, operation: str) -> dict[str, Any]:
+    def _insert(self, cursor, document: dict[str, Any], catalog: dict[str, Any], revision: int, actor: str, operation: str, detail: dict[str, Any] | None = None) -> dict[str, Any]:
         sealed = seal_document({**document, "revision": revision})
         digest = sealed["integrity"]["digest"]
         cursor.execute(
@@ -265,8 +314,25 @@ class PostgresSpatialStore:
             (sealed["spatial_id"], revision, digest),
         )
         cursor.execute(
-            "INSERT INTO spatial_audit (spatial_id, revision, actor, operation, result, digest) VALUES (%s,%s,%s,%s,%s,%s)",
-            (sealed["spatial_id"], revision, actor, operation, "accepted", digest),
+            "SELECT pg_advisory_xact_lock(hashtext('controlcore.spatial.audit'), hashtext(%s))",
+            (sealed["spatial_id"],),
+        )
+        previous_row = cursor.execute(
+            "SELECT entry_hash FROM spatial_audit WHERE spatial_id=%s "
+            "AND chain_version >= 2 ORDER BY id DESC LIMIT 1",
+            (sealed["spatial_id"],),
+        ).fetchone()
+        previous = previous_row[0] if previous_row else ""
+        body = {"spatial_id": sealed["spatial_id"], "revision": revision,
+                "actor": actor, "operation": operation, "result": "accepted",
+                "digest": digest, "detail": detail or {},
+                "previous_entry_hash": previous}
+        cursor.execute(
+            "INSERT INTO spatial_audit (spatial_id, revision, actor, operation, "
+            "result, digest, detail, previous_entry_hash, entry_hash, chain_version) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,2)",
+            (sealed["spatial_id"], revision, actor, operation, "accepted", digest,
+             _jsonb(detail or {}), previous, _audit_hash(body)),
         )
         return {"revision": revision, "digest": digest, "payload": sealed, "catalog": catalog, "actor": actor, "operation": operation}
 
@@ -297,15 +363,41 @@ class PostgresSpatialStore:
                 cursor.execute("SELECT revision FROM spatial_head WHERE spatial_id=%s FOR UPDATE", (document.get("spatial_id"),))
                 row = cursor.fetchone()
                 revision = (row[0] + 1) if row else 1
-                result = self._insert(cursor, document, catalog, revision, actor, "import")
-                cursor.execute("UPDATE spatial_audit SET detail=%s WHERE id=currval(pg_get_serial_sequence('spatial_audit','id'))", (_jsonb(detail),))
+                result = self._insert(cursor, document, catalog, revision, actor, "import", detail)
             return result
 
     def audit_entries(self, spatial_id: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
         with self._connection() as connection:
             with connection.cursor() as cursor:
                 if spatial_id:
-                    cursor.execute("SELECT spatial_id, revision, actor, operation, result, digest, occurred_at, detail FROM spatial_audit WHERE spatial_id=%s ORDER BY id DESC LIMIT %s", (spatial_id, limit))
+                    cursor.execute("SELECT spatial_id, revision, actor, operation, result, digest, occurred_at, detail, previous_entry_hash, entry_hash, chain_version FROM spatial_audit WHERE spatial_id=%s ORDER BY id DESC LIMIT %s", (spatial_id, limit))
                 else:
-                    cursor.execute("SELECT spatial_id, revision, actor, operation, result, digest, occurred_at, detail FROM spatial_audit ORDER BY id DESC LIMIT %s", (limit,))
-                return [{"spatial_id": row[0], "revision": row[1], "actor": row[2], "operation": row[3], "result": row[4], "digest": row[5], "occurred_at": row[6].isoformat(), "detail": row[7]} for row in cursor.fetchall()]
+                    cursor.execute("SELECT spatial_id, revision, actor, operation, result, digest, occurred_at, detail, previous_entry_hash, entry_hash, chain_version FROM spatial_audit ORDER BY id DESC LIMIT %s", (limit,))
+                return [{"spatial_id": row[0], "revision": row[1], "actor": row[2], "operation": row[3], "result": row[4], "digest": row[5], "occurred_at": row[6].isoformat(), "detail": row[7], "previous_entry_hash": row[8], "entry_hash": row[9], "chain_version": row[10]} for row in cursor.fetchall()]
+
+    def verify_audit(self) -> bool:
+        with self._connection() as connection:
+            connection.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
+            with connection.cursor(name="spatial_audit_verify") as cursor:
+                cursor.execute(
+                    "SELECT spatial_id, revision, actor, operation, result, digest, "
+                    "detail, previous_entry_hash, entry_hash FROM spatial_audit "
+                    "WHERE chain_version >= 2 ORDER BY spatial_id, id ASC"
+                )
+                previous_by_scope: dict[str, str] = {}
+                while True:
+                    rows = cursor.fetchmany(500)
+                    if not rows:
+                        break
+                    for row in rows:
+                        scope = row[0]
+                        previous = previous_by_scope.get(scope, "")
+                        body = {"spatial_id": scope, "revision": row[1],
+                                "actor": row[2], "operation": row[3],
+                                "result": row[4], "digest": row[5],
+                                "detail": row[6],
+                                "previous_entry_hash": row[7]}
+                        if row[7] != previous or row[8] != _audit_hash(body):
+                            return False
+                        previous_by_scope[scope] = row[8]
+                return True

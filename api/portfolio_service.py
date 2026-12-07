@@ -48,12 +48,16 @@ class PortfolioService:
 
     # ---- views ----------------------------------------------------------
     def list(self) -> list[dict[str, Any]]:
+        store = self.engineering.store
+        spatial = self.spatial_store
+        if isinstance(store, PostgresEngineeringStore) and isinstance(spatial, PostgresSpatialStore):
+            return self._list_batched(store, spatial)
         result = []
         for code in PROJECT_IDS:
             spec = SPECS[code]
             item = definition(code)
             project_id = item["project_id"]
-            head = self.engineering.store.get("project", project_id)
+            head = store.get("project", project_id)
             entry: dict[str, Any] = {
                 "code": code, "name": spec["name"], "kind": item["kind"], "project_id": project_id,
                 "installed": head is not None,
@@ -64,14 +68,11 @@ class PortfolioService:
             payload = head["payload"]
             installation = next((row for row in payload.get("installations", []) if row.get("installation_id") == item["installation_id"]), {})
             spatial_id = installation.get("spatial_id", "")
-            spatial_record = self.spatial_store.get(spatial_id) if spatial_id else None
-            application = self.engineering.store.get("application", f"app-{code}")
-            sequence = self.engineering.store.get("sequence", f"seq-{code}")
-            protocols = [row for row in self.engineering.store.list("commissioning") if row["payload"].get("protocol", {}).get("project_id") == project_id]
-            runs = [
-                row for row in self.engineering.store.list("simulation_run")
-                if row["payload"].get("project_id") == project_id
-            ]
+            spatial_record = spatial.get(spatial_id) if spatial_id else None
+            application = store.get("application", f"app-{code}")
+            sequence = store.get("sequence", f"seq-{code}")
+            protocols = [row for row in store.list("commissioning") if row["payload"].get("protocol", {}).get("project_id") == project_id]
+            runs = [row for row in store.list("simulation_run") if row["payload"].get("project_id") == project_id]
             entry.update({
                 "revision": head["revision"],
                 "status": head["status"],
@@ -81,6 +82,61 @@ class PortfolioService:
                 "sequence_id": sequence["record_id"] if sequence else None,
                 "commissioning_ids": sorted(row["record_id"] for row in protocols),
                 "simulation_run_id": max(runs, key=lambda row: (row["payload"]["created_at"], row["record_id"]))["record_id"] if runs else None,
+                "reference_revision": int((payload.get("provenance") or {}).get("reference_revision", 1)),
+            })
+            result.append(entry)
+        return result
+
+    def _list_batched(self, store, spatial) -> list[dict[str, Any]]:
+        records = store.portfolio_records()
+        by_type: dict[str, dict[str, dict[str, Any]]] = {}
+        for row in records:
+            by_type.setdefault(row["record_type"], {})[row["record_id"]] = row
+        projects = by_type.get("project", {})
+        applications = by_type.get("application", {})
+        sequences = by_type.get("sequence", {})
+        protocols = list(by_type.get("commissioning", {}).values())
+        runs = list(by_type.get("simulation_run", {}).values())
+        spatial_ids = []
+        for item in (definition(code) for code in PROJECT_IDS):
+            project = projects.get(item["project_id"])
+            if project:
+                installation = next((row for row in project["payload"].get("installations", []) if row.get("installation_id") == item["installation_id"]), {})
+                if installation.get("spatial_id"):
+                    spatial_ids.append(installation["spatial_id"])
+        spatial_map = spatial.get_many(spatial_ids) if hasattr(spatial, "get_many") else {
+            spatial_id: spatial.get(spatial_id) for spatial_id in spatial_ids
+        }
+        result = []
+        for code in PROJECT_IDS:
+            spec = SPECS[code]
+            item = definition(code)
+            project_id = item["project_id"]
+            head = projects.get(project_id)
+            entry: dict[str, Any] = {
+                "code": code, "name": spec["name"], "kind": item["kind"], "project_id": project_id,
+                "installed": head is not None,
+            }
+            if head is None:
+                result.append(entry)
+                continue
+            payload = head["payload"]
+            installation = next((row for row in payload.get("installations", []) if row.get("installation_id") == item["installation_id"]), {})
+            spatial_id = installation.get("spatial_id", "")
+            spatial_record = spatial_map.get(spatial_id) if spatial_id else None
+            application = applications.get(f"app-{code}")
+            sequence = sequences.get(f"seq-{code}")
+            project_protocols = [row for row in protocols if row["payload"].get("protocol", {}).get("project_id") == project_id]
+            project_runs = [row for row in runs if row["payload"].get("project_id") == project_id]
+            entry.update({
+                "revision": head["revision"],
+                "status": head["status"],
+                "spatial_id": spatial_id,
+                "spatial_revision": spatial_record["revision"] if spatial_record else None,
+                "application_id": application["record_id"] if application else None,
+                "sequence_id": sequence["record_id"] if sequence else None,
+                "commissioning_ids": sorted(row["record_id"] for row in project_protocols),
+                "simulation_run_id": max(project_runs, key=lambda row: (row["payload"]["created_at"], row["record_id"]))["record_id"] if project_runs else None,
                 "reference_revision": int((payload.get("provenance") or {}).get("reference_revision", 1)),
             })
             result.append(entry)
