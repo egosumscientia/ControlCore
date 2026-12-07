@@ -8,6 +8,7 @@ logic remains in the B13-B19 core exposed by the pybind11 runtime.
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import time
 import uuid
@@ -2233,8 +2234,14 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
             )
         return record
 
+    telemetry_frame = ""
+    telemetry_sampled_at = float("-inf")
+    telemetry_service = None
+    telemetry_interval = 0.1
+
     @app.websocket("/ws/v1/telemetry")
     async def telemetry_socket(websocket: WebSocket, token: str = "") -> None:
+        nonlocal telemetry_frame, telemetry_sampled_at, telemetry_service
         try:
             session_store.resolve(token)
         except PermissionError:
@@ -2243,8 +2250,17 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         await websocket.accept()
         try:
             while True:
-                await websocket.send_json(websocket.app.state.service.state())
-                await asyncio.sleep(0.1)
+                service = websocket.app.state.service
+                now = time.monotonic()
+                # No await between sampling and publication on this event loop.
+                if service is not telemetry_service or now - telemetry_sampled_at >= telemetry_interval:
+                    telemetry_frame = json.dumps(
+                        service.state(), ensure_ascii=False, allow_nan=False, separators=(",", ":"),
+                    )
+                    telemetry_sampled_at = now
+                    telemetry_service = service
+                await websocket.send_text(telemetry_frame)
+                await asyncio.sleep(telemetry_interval)
         except (WebSocketDisconnect, RuntimeError):
             return
 

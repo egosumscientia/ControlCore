@@ -12,6 +12,7 @@ import os
 import queue
 import threading
 import time
+from contextlib import nullcontext
 from typing import Any
 
 from history_contract import MAGNITUDES, decimal_text, new_id, now_iso
@@ -95,7 +96,7 @@ class HistoryAcquisition:
     # ---- lifecycle -------------------------------------------------------
     def start(self) -> None:
         with self._lock:
-            if self.running:
+            if self.running or self._writer is not None:
                 return
             self._ensure_session()
             self._stop.clear()
@@ -108,20 +109,27 @@ class HistoryAcquisition:
     def stop(self) -> None:
         with self._lock:
             if not self.running:
-                self._close_state_interval(self.last_time_ns, self.last_wall_time)
-                self._end_session()
+                if self._writer is not None:
+                    return
+                self._finish_session()
                 return
             self.running = False
             self._stop.set()
         for thread in (self._sampler, self._writer):
             if thread is not None:
-                thread.join(timeout=5.0)
+                thread.join()
         with self._lock:
-            self._flush_direct()
-            self._close_state_interval(self.last_time_ns, self.last_wall_time)
-            self._end_session()
+            self._finish_session()
             self._sampler = None
             self._writer = None
+
+    def _finish_session(self) -> None:
+        writer = getattr(self.store, "writer", nullcontext)
+        with writer():
+            self._flush_direct()
+            self._close_state_interval(self.last_time_ns, self.last_wall_time)
+            self._flush_direct()
+        self._end_session()
 
     def _sampler_loop(self) -> None:
         while not self._stop.is_set():
@@ -132,10 +140,12 @@ class HistoryAcquisition:
             self._stop.wait(self.sample_interval)
 
     def _writer_loop(self) -> None:
-        while not self._stop.is_set():
-            batch = self._next_batch(timeout=0.5)
-            if batch:
-                self._write_batch(batch)
+        writer = getattr(self.store, "writer", nullcontext)
+        with writer():
+            while not self._stop.is_set():
+                batch = self._next_batch(timeout=0.5)
+                if batch:
+                    self._write_batch(batch)
 
     def _next_batch(self, timeout: float) -> list[dict[str, Any]]:
         batch: list[dict[str, Any]] = []
@@ -381,12 +391,16 @@ class HistoryAcquisition:
         for record in batch:
             groups.setdefault(record["kind"], []).append(record["payload"])
         try:
-            if groups["sample"]:
-                self.written += self.store.append_samples(groups["sample"])
-            if groups["state"]:
-                self.written += self.store.append_state_intervals(groups["state"])
-            if groups["event"]:
-                self.written += self.store.append_events(groups["event"])
+            transaction = getattr(self.store, "write_transaction", nullcontext)
+            written = 0
+            with transaction():
+                if groups["sample"]:
+                    written += self.store.append_samples(groups["sample"])
+                if groups["state"]:
+                    written += self.store.append_state_intervals(groups["state"])
+                if groups["event"]:
+                    written += self.store.append_events(groups["event"])
+            self.written += written
             self.last_error = ""
         except Exception as error:  # pragma: no cover - environment dependent
             self.last_error = str(error)

@@ -212,6 +212,8 @@ B40.0 fue exclusivamente documental y arquitectónico. B40.1–B40.6 se completa
 
 Un presupuesto no cumplido se registra con su desviación; no se ajusta retroactivamente sin aprobación.
 
+El [comparativo de eficiencia en macOS](../05-validacion/eficiencia-computacional.md) registra la intervención autorizada sobre retención, adquisición y supervisión y el aislamiento del costo de conversión multieje. La evaluación de capacidad en Debian/AWS queda pendiente.
+
 ### 4.9. Fase IX — Ingeniería integral de máquinas y accionamientos industriales
 
 La Fase IX incorpora la ingeniería integral de máquinas y accionamientos: proyectos, dimensionamiento, aplicaciones, sintonización, secuencias y puesta en marcha virtual. **No reabre B1–B40, no modifica sus aceptaciones y no autoriza actividades físicas.** B41.0 fue documental y arquitectónico; B41.1–B46.4 implementaron servicios, cálculos, editores, compilación y ejecución determinista sin alterar el núcleo C++20 ni el ciclo de control. La Fase IX está cerrada técnicamente y pendiente de aceptación formal.

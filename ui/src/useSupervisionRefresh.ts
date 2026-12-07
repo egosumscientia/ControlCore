@@ -22,6 +22,10 @@ export function useSupervisionRefresh(
     const active = () => !signal.aborted && api.getToken() === token;
     let socket: WebSocket | null = null;
     let retry = 0;
+    const freshnessMs = 1500;
+    let openedAt = 0;
+    let lastFrameAt = Number.NEGATIVE_INFINITY;
+    let lastFrame: string | undefined;
     let lastState: StateSnapshot | undefined;
     let telemetryVersion = 0;
     let connectionVersion = 0;
@@ -30,21 +34,25 @@ export function useSupervisionRefresh(
     const publish = (next: StateSnapshot) => {
       if (lastState && (next.time_ns < lastState.time_ns ||
         (next.time_ns === lastState.time_ns &&
-          next.command_sequence < lastState.command_sequence))) return;
+          next.command_sequence < lastState.command_sequence))) return false;
       lastState = next;
       applyState(next);
+      return true;
     };
 
-    const update = async () => {
+    const update = async (forceState: boolean) => {
       const version = telemetryVersion;
       const connection = connectionVersion;
       const revision = refreshVersion;
       // Wait for every request to settle, including when one fails early.
       const [state, health, alarms] = await Promise.allSettled([
-        api.state(signal), api.health(signal), api.alarms(signal),
+        forceState || Date.now() - lastFrameAt >= freshnessMs
+          ? api.state(signal) : Promise.resolve(undefined),
+        api.health(signal), api.alarms(signal),
       ]);
       if (!active() || connection !== connectionVersion || revision !== refreshVersion) return;
-      if (state.status === "fulfilled" && version === telemetryVersion) publish(state.value);
+      if (state.status === "fulfilled" && state.value && version === telemetryVersion &&
+          publish(state.value)) lastFrame = undefined;
       if (health.status === "fulfilled") setHealth(health.value);
       if (alarms.status === "fulfilled") setAlarms(alarms.value);
       const failure = [state, health, alarms].find((result) => result.status === "rejected");
@@ -54,13 +62,13 @@ export function useSupervisionRefresh(
     };
 
     let current: Promise<void> | null = null;
-    const run = async () => {
+    const run = async (forceState = false) => {
       if (current) return current;
       // A replaced session may still be settling its aborted requests.
       if (pending.current) await pending.current;
       if (!active()) return;
       if (current) return current;
-      const batch = update();
+      const batch = update(forceState);
       current = batch;
       pending.current = batch;
       try {
@@ -78,14 +86,20 @@ export function useSupervisionRefresh(
       const isCurrent = () => active() && socket === ws;
       ws.onopen = () => {
         if (!isCurrent()) return;
+        openedAt = Date.now();
         setWsOnline(true);
       };
       ws.onmessage = (message) => {
         if (!isCurrent()) return;
         try {
-          const next = JSON.parse(message.data) as StateSnapshot;
+          if (message.data !== lastFrame) {
+            const next = JSON.parse(message.data) as StateSnapshot;
+            if (!Number.isFinite(next.time_ns) || !Number.isFinite(next.command_sequence) ||
+                !publish(next)) return;
+            lastFrame = message.data;
+          }
+          lastFrameAt = Date.now();
           telemetryVersion++;
-          publish(next);
         } catch {
           // Polling remains available if a telemetry frame is malformed.
         }
@@ -96,6 +110,8 @@ export function useSupervisionRefresh(
         // A replacement connection may reach a runtime with a reset clock.
         connectionVersion++;
         lastState = undefined;
+        lastFrame = undefined;
+        lastFrameAt = Number.NEGATIVE_INFINITY;
         setWsOnline(false);
         retry = window.setTimeout(connect, 2000);
       };
@@ -103,7 +119,11 @@ export function useSupervisionRefresh(
     };
     connect();
     void run();
-    const interval = window.setInterval(() => void run(), 1000);
+    const interval = window.setInterval(() => {
+      if (socket?.readyState === WebSocket.OPEN &&
+          Date.now() - Math.max(openedAt, lastFrameAt) >= freshnessMs) socket.close();
+      void run();
+    }, 1000);
     const cleanup = () => {
       controller.abort();
       window.clearInterval(interval);
@@ -118,7 +138,7 @@ export function useSupervisionRefresh(
           refreshVersion++;
           await current;
         }
-        await run();
+        await run(true);
       },
       stop: cleanup,
     };

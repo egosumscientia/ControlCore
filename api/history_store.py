@@ -10,6 +10,11 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import struct
+import threading
+from contextlib import contextmanager
+from tempfile import TemporaryFile, NamedTemporaryFile
+from uuid import uuid4
 from pathlib import Path
 from typing import Any
 
@@ -758,6 +763,14 @@ class InMemoryHistoryStore:
         return [item for item in self.exports if item["manifest"].get("report_id") == report_id]
 
 
+def _sync_directory(path: Path) -> None:
+    descriptor = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
 class PostgresHistoryStore:
     persistent = True
     backend = "postgresql"
@@ -765,6 +778,7 @@ class PostgresHistoryStore:
     def __init__(self, uri: str | None = None) -> None:
         self.uri = uri or os.environ.get("CONTROLCORE_PG_URI", "")
         self.last_error = ""
+        self._writer = threading.local()
 
     def _connect(self):
         if psycopg is None:
@@ -777,6 +791,42 @@ class PostgresHistoryStore:
             connect_timeout=2,
             row_factory=dict_row if dict_row is not None else None,
         )
+
+    @contextmanager
+    def writer(self):
+        """Keep one connection owned by the acquisition thread."""
+        self._writer.active = True
+        self._writer.connection = None
+        try:
+            yield
+        finally:
+            if self._writer.connection is not None:
+                self._writer.connection.close()
+            self._writer.active = False
+            self._writer.connection = None
+
+    @contextmanager
+    def _write_connection(self):
+        if not getattr(self._writer, "active", False):
+            with self._connect() as connection:
+                yield connection
+            return
+        connection = self._writer.connection
+        if connection is None or connection.closed:
+            connection = self._writer.connection = self._connect()
+        yield connection
+
+    @contextmanager
+    def write_transaction(self):
+        try:
+            with self._write_connection() as connection, connection.transaction():
+                yield
+        except (psycopg.OperationalError, psycopg.InterfaceError):
+            connection = getattr(self._writer, "connection", None)
+            if connection is not None:
+                connection.close()
+                self._writer.connection = None
+            raise
 
     def initialize(self) -> bool:
         try:
@@ -854,7 +904,7 @@ class PostgresHistoryStore:
             return 0
         for sample in samples:
             validate_sample(sample)
-        with self._connect() as connection:
+        with self._write_connection() as connection:
             with connection.cursor() as cursor:
                 cursor.executemany(
                     """
@@ -884,7 +934,7 @@ class PostgresHistoryStore:
             return 0
         for interval in intervals:
             validate_state_interval(interval)
-        with self._connect() as connection:
+        with self._write_connection() as connection:
             with connection.cursor() as cursor:
                 cursor.executemany(
                     """
@@ -915,7 +965,7 @@ class PostgresHistoryStore:
     def append_events(self, events: list[dict[str, Any]]) -> int:
         if not events:
             return 0
-        with self._connect() as connection:
+        with self._write_connection() as connection:
             with connection.cursor() as cursor:
                 cursor.executemany(
                     """
@@ -942,7 +992,7 @@ class PostgresHistoryStore:
         return len(events)
 
     def record_gap(self, gap: dict[str, Any]) -> None:
-        with self._connect() as connection:
+        with self._write_connection() as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
                     """
@@ -1373,38 +1423,93 @@ class PostgresHistoryStore:
         archive_dir: str,
         installation_id: str = "lab",
     ) -> dict[str, Any]:
-        with self._connect() as connection:
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    "SELECT * FROM history_sample WHERE installation_id=%s AND time_ns < %s ORDER BY time_ns, id LIMIT 100000",
-                    (installation_id, int(before_ns)),
+        block_size = 1000
+        row_id = struct.Struct("!q")
+        count = 0
+        byte_count = 0
+        checksum = hashlib.sha256()
+        destination = Path(archive_dir)
+        stamp = uuid4().hex
+        path = destination / f"history-{stamp}.jsonl"
+        temporary_path: Path | None = None
+        try:
+            with self._connect() as connection, TemporaryFile() as ids:
+                # Acquire the lock before taking the snapshot so a waiting run sees
+                # its predecessor's commit. Closing the connection releases the lock.
+                connection.execute(
+                    "SELECT pg_advisory_lock(hashtext('controlcore.history.archive'), hashtext(%s))",
+                    (installation_id,),
                 )
-                rows = [_row(item) for item in cursor.fetchall()]
-                if not rows:
-                    return {"archived": 0, "path": "", "sha256": "", "bytes": 0}
-                Path(archive_dir).mkdir(parents=True, exist_ok=True)
-                stamp = hashlib.sha256(f"{before_ns}:{len(rows)}".encode()).hexdigest()[:12]
-                path = Path(archive_dir) / f"history-{stamp}.jsonl"
-                payload = "".join(
-                    json.dumps(item, ensure_ascii=False, sort_keys=True, default=str) + "\n"
-                    for item in rows
-                ).encode("utf-8")
-                path.write_bytes(payload)
-                sha256 = hashlib.sha256(payload).hexdigest()
-                archive_id = f"archive-{stamp}"
-                cursor.execute(
-                    """
-                    INSERT INTO history_archive
-                        (archive_id, installation_id, category, cutoff_ns, path,
-                         sha256, bytes, rows, actor, reason)
-                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
-                    ON CONFLICT (archive_id) DO NOTHING
-                    """,
-                    (archive_id, installation_id, "samples", int(before_ns), str(path), sha256, len(payload), len(rows), actor, reason),
-                )
-                ids = [int(item["id"]) for item in rows]
-                cursor.execute("DELETE FROM history_sample WHERE id = ANY(%s)", (ids,))
-        return {"archived": len(rows), "path": str(path), "sha256": sha256, "bytes": len(payload)}
+                connection.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
+                with connection.transaction(), connection.cursor() as cursor:
+                    with connection.cursor(name="history_archive_samples") as samples:
+                        samples.execute(
+                            """SELECT * FROM history_sample
+                               WHERE installation_id = %s AND time_ns < %s
+                               ORDER BY time_ns, id LIMIT 100000""",
+                            (installation_id, int(before_ns)),
+                        )
+                        rows = samples.fetchmany(block_size)
+                        if not rows:
+                            return {"archived": 0, "path": "", "sha256": "", "bytes": 0}
+
+                        # Sync each newly created directory entry before publishing the file.
+                        missing = []
+                        parent = destination.absolute()
+                        while not parent.is_dir():
+                            missing.append(parent)
+                            if parent == parent.parent:
+                                raise OSError(f"Cannot create archive directory: {destination}")
+                            parent = parent.parent
+                        for directory in reversed(missing):
+                            directory.mkdir(exist_ok=True)
+                            _sync_directory(directory.parent)
+
+                        with NamedTemporaryFile(dir=destination, delete=False) as output:
+                            temporary_path = Path(output.name)
+                            while rows:
+                                for row in rows:
+                                    line = (json.dumps(
+                                        _row(row), ensure_ascii=False, sort_keys=True, default=str,
+                                    ) + "\n").encode("utf-8")
+                                    output.write(line)
+                                    checksum.update(line)
+                                    byte_count += len(line)
+                                    ids.write(row_id.pack(row["id"]))
+                                count += len(rows)
+                                rows = samples.fetchmany(block_size)
+                            output.flush()
+                            os.fsync(output.fileno())
+
+                    sha256 = checksum.hexdigest()
+                    with temporary_path.open("rb") as persisted:
+                        if hashlib.file_digest(persisted, "sha256").hexdigest() != sha256:
+                            raise OSError("History archive verification failed")
+                    os.link(temporary_path, path)
+                    temporary_path.unlink()
+                    temporary_path = None
+                    _sync_directory(destination)
+
+                    cursor.execute(
+                        """INSERT INTO history_archive
+                           (archive_id, installation_id, category, cutoff_ns, path,
+                            sha256, bytes, rows, actor, reason)
+                           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                        (f"archive-{stamp}", installation_id, "samples", int(before_ns),
+                         str(path), sha256, byte_count, count, actor, reason),
+                    )
+                    # A concurrent change to a selected row aborts the whole
+                    # transaction under REPEATABLE READ. New rows stay untouched.
+                    ids.seek(0)
+                    while block := ids.read(block_size * row_id.size):
+                        selected = [item for (item,) in row_id.iter_unpack(block)]
+                        cursor.execute("DELETE FROM history_sample WHERE id = ANY(%s)", (selected,))
+                        if cursor.rowcount != len(selected):
+                            raise RuntimeError("History archive deletion did not match archived rows")
+        finally:
+            if temporary_path is not None:
+                temporary_path.unlink(missing_ok=True)
+        return {"archived": count, "path": str(path), "sha256": sha256, "bytes": byte_count}
 
     def save_report(self, document: dict[str, Any], *, actor: str, reason: str = "") -> dict[str, Any]:
         period = document["period"]

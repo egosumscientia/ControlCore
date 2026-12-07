@@ -15,11 +15,19 @@ const snapshot = (time_ns: number) => ({ time_ns, command_sequence: 1 } as State
 
 class Socket {
   static current: Socket;
+  static OPEN = 1;
+  readyState = 0;
   onmessage?: (event: { data: string }) => void;
   onopen?: () => void;
-  close = vi.fn();
+  onclose?: () => void;
+  close = vi.fn(() => { this.readyState = 3; this.onclose?.(); });
 
   constructor() { Socket.current = this; }
+
+  open() {
+    this.readyState = Socket.OPEN;
+    this.onopen?.();
+  }
 
   frame(state: StateSnapshot) {
     this.onmessage?.({ data: JSON.stringify(state) });
@@ -57,19 +65,19 @@ it("serializes timed refreshes and discards telemetry received out of order", as
   vi.spyOn(api, "health").mockReturnValueOnce(slowHealth.promise).mockResolvedValue({} as Health);
   const hook = mount();
   act(() => {
-    Socket.current.onopen?.();
+    Socket.current.open();
     Socket.current.frame(snapshot(2));
   });
   await act(async () => {
     old.resolve(snapshot(1));
-    await vi.advanceTimersByTimeAsync(2000);
+    await vi.advanceTimersByTimeAsync(1000);
   });
   expect(state).toHaveBeenCalledTimes(1);
   await act(async () => { slowHealth.resolve({} as Health); });
+  act(() => { Socket.current.frame(snapshot(1)); });
   expect(hook.state.mock.calls).toEqual([[snapshot(2)]]);
   await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
   expect(state).toHaveBeenCalledTimes(2);
-  act(() => { Socket.current.frame(snapshot(2)); });
   expect(hook.state.mock.calls).toEqual([[snapshot(2)], [snapshot(3)]]);
 });
 
@@ -110,4 +118,26 @@ it.each(["logout", "unmount"])("waits for all requests after failure and invalid
   for (const publish of [hook.state, hook.health, hook.alarms, hook.error, hook.online]) {
     expect(publish).not.toHaveBeenCalled();
   }
+});
+
+it("skips fresh state polling, deduplicates frames and recovers a stale socket", async () => {
+  const state = vi.spyOn(api, "state").mockResolvedValue(snapshot(5));
+  const health = vi.spyOn(api, "health").mockResolvedValue({} as Health);
+  const hook = mount();
+  await act(async () => {});
+  const first = Socket.current;
+  act(() => {
+    first.open();
+    first.frame(snapshot(6));
+    first.frame(snapshot(6));
+  });
+  await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+  expect(state).toHaveBeenCalledTimes(1);
+  expect(health).toHaveBeenCalledTimes(2);
+  expect(hook.state.mock.calls).toEqual([[snapshot(5)], [snapshot(6)]]);
+  await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+  expect(first.close).toHaveBeenCalledTimes(1);
+  expect(state).toHaveBeenCalledTimes(2);
+  await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+  expect(Socket.current).not.toBe(first);
 });
