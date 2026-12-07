@@ -7,7 +7,7 @@ data mode and source. Missing data is ``null`` with a declared status.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any, Callable
 
@@ -1916,8 +1916,12 @@ def build_spatial_report(
     template = normalize_template("espacial")
     installation_id = str(request_options.get("installation_id") or "spatial")
     scope = normalize_scope({"installation_id": installation_id, "spatial_id": document.get("spatial_id", "")})
-    now = datetime.now(timezone.utc).isoformat()
-    period_input = request_options.get("period") or {"start": now, "end": now, "timezone": "UTC", "granularity": "none"}
+    now_dt = datetime.now(timezone.utc)
+    now = now_dt.isoformat()
+    period_input = request_options.get("period") or {
+        "start": (now_dt - timedelta(hours=1)).isoformat(), "end": now,
+        "timezone": "UTC", "granularity": "none",
+    }
     period = normalize_period(period_input)
     revision = int(document.get("revision", 1))
     digest = str((document.get("integrity") or {}).get("digest", ""))

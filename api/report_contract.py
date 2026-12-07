@@ -72,8 +72,21 @@ class ReportValidationError(ValueError):
         return {"code": self.code, "message": str(self), "path": self.path}
 
 
+def _normalize_zero(value: Any) -> Any:
+    if isinstance(value, float):
+        if value == 0.0:
+            return 0
+        if value.is_integer():
+            return int(value)
+    if isinstance(value, dict):
+        return {key: _normalize_zero(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_normalize_zero(item) for item in value]
+    return value
+
+
 def canonical_json(value: Any) -> str:
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return json.dumps(_normalize_zero(value), ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
 def sha256_hex(text: str) -> str:

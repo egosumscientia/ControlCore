@@ -367,6 +367,19 @@ export class ApiClient {
     return this.request<Record<string, any>>(`/api/v1/portfolio/${encodeURIComponent(code)}/clone`, { method: "POST", token: this.token, body: { code: newCode, name } });
   }
 
+  reportArchive(document: unknown, reason = "") {
+    return this.request<Record<string, any>>("/api/v1/reports/archive", { method: "POST", token: this.token, body: { document, reason } });
+  }
+
+  reportArchivedList(installationId = "lab", limit = 20) {
+    const query = new URLSearchParams({ installation_id: installationId, limit: String(limit) });
+    return this.request<Array<Record<string, any>>>(`/api/v1/reports/archive?${query}`, { token: this.token });
+  }
+
+  reportArchivedGet(reportId: string, revision = 1) {
+    return this.request<Record<string, any>>(`/api/v1/reports/archive/${encodeURIComponent(reportId)}?revision=${revision}`, { token: this.token });
+  }
+
   spatialReport(spatialId: string, options: Record<string, unknown> = {}) {
     return this.request<Record<string, unknown>>(
       `/api/v1/spatial/${encodeURIComponent(spatialId)}/report`, { method: "POST", token: this.token, body: { options } },

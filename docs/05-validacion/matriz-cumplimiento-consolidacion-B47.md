@@ -13,7 +13,7 @@
 | C02 | Biblioteca permanente accesible desde la interfaz | `PortfolioPanel`, API `/api/v1/portfolio`, instalación operativa PostgreSQL y Playwright | Completado técnicamente |
 | C03 | Fidelidad gráfica y dinámica individual | `portfolio-fidelity.test.ts` (8/8) y `test_portfolio_fidelity.py` con referencias analíticas | Completado técnicamente |
 | C04 | R-ESP-01 integrado y PDF fiel | Catálogo 18/8, evidencia persistida, plano vectorial SVG/PDF y sección `spatial-evidence` en ingeniería | Completado técnicamente |
-| C05 | Validación final con navegador y PostgreSQL operativo | Pendiente | En ejecución |
+| C05 | Validación final con navegador y PostgreSQL operativo | 8/8 proyectos en navegador, PostgreSQL aislado 4/4, 8 PDF inspeccionados, archivado UI corregido y presupuestos medidos | Completado técnicamente |
 
 ---
 

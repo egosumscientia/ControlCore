@@ -262,6 +262,13 @@ def _plan_drawing(figure: dict[str, Any], width: float = 470, height: float = 19
     def paint(value: str | None):
         if not value or value == "none":
             return None
+        if not str(value).startswith("#"):
+            role = str(value)
+            value = {
+                "body": "#4d5865", "running": "#4d5865", "muted": "#94a3b8",
+                "contrast": "#ffffff", "stroke": "#243242",
+                "warning": "#b45309", "fault": "#a01818",
+            }.get(role, "#4d5865")
         return colors.HexColor(value)
 
     def point(x: float, y: float) -> tuple[float, float]:

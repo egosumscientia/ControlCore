@@ -131,6 +131,7 @@ export function ReportsPanel({
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState("");
   const [exportMessage, setExportMessage] = useState("");
+  const [archiveMessage, setArchiveMessage] = useState("");
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
 
@@ -343,7 +344,30 @@ export function ReportsPanel({
         <button type="button" disabled={!lastRequest || Boolean(exporting)} onClick={() => void download("samples")}>
           {exporting === "samples" ? "Exportando…" : "Exportar muestras CSV"}
         </button>
+        {role === "admin" ? (
+          <button type="button" disabled={!document} onClick={async () => {
+            if (!document) return;
+            try {
+              const result = await api.reportArchive(document, "Informe desde la interfaz");
+              setArchiveMessage(`Almacenado: ${result.report_id ?? result.record_id ?? "ok"} · revisión ${result.revision ?? 1}`);
+            } catch (failure) {
+              setArchiveMessage(failure instanceof ApiError ? `${failure.code}: ${failure.message}` : "No se pudo almacenar.");
+            }
+          }}>Almacenar informe</button>
+        ) : null}
+        <button type="button" onClick={async () => {
+          try {
+            const list = await api.reportArchivedList(installationId, 1);
+            if (!list.length) { setArchiveMessage("No hay informes almacenados."); return; }
+            const record = await api.reportArchivedGet(String(list[0].report_id ?? list[0].record_id), Number(list[0].revision ?? 1));
+            setDocument(record.document);
+            setArchiveMessage(`Recuperado: ${list[0].report_id ?? list[0].record_id}`);
+          } catch (failure) {
+            setArchiveMessage(failure instanceof ApiError ? `${failure.code}: ${failure.message}` : "No se pudo recuperar.");
+          }
+        }}>Recuperar almacenado</button>
         {exportMessage ? <span className="muted" role="status">{exportMessage}</span> : null}
+        {archiveMessage ? <span className="muted" role="status">{archiveMessage}</span> : null}
       </div>
 
       {error ? <Banner tone="critical" title="No se pudo generar el informe" detail={error} /> : null}

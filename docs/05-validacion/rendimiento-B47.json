@@ -38,5 +38,19 @@
     "control_cycle": "preservado por ausencia de cambios en el núcleo C++20 y el runtime SFC"
   },
   "deviations": [],
-  "note": "Mediciones aisladas; bajo carga paralela del banco de pruebas se observó p95 de 21,77 ms (≈46 fps) y de 30,36 ms en ingesta de 1.000 vínculos, ambos por debajo de los umbrales de 30 fps y 20 Hz."
+  "note": "Mediciones aisladas; bajo carga paralela del banco de pruebas se observó p95 de 21,77 ms (≈46 fps) y de 30,36 ms en ingesta de 1.000 vínculos, ambos por debajo de los umbrales de 30 fps y 20 Hz.",
+  "c05": {
+    "scene_build_p95_ms": 4.32,
+    "animation_frame_p95_ms": 0.4,
+    "render_patch_p95_ms": 6.13,
+    "effective_fps": 163,
+    "telemetry_ingest_p95_ms": 4.28,
+    "pdf_bytes_range": [
+      17956,
+      20034
+    ],
+    "sfc_l2_p99_us": 1.167,
+    "sfc_l2_allocations": 0,
+    "status": "cumple"
+  }
 }

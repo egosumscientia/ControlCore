@@ -107,17 +107,18 @@ export function PortfolioPanel({
     }
   };
 
-  const injectFault = async (entry: PortfolioEntry) => {
-    const protocol = (entry.commissioning_ids || []).find((id) => id.endsWith("-fault"));
-    if (!protocol) { setMessage("El proyecto no tiene protocolo de falla."); return; }
-    setBusy(`fault:${entry.code}`);
+  const runProtocol = async (entry: PortfolioEntry, suffix: "acceptance" | "fault") => {
+    const protocol = (entry.commissioning_ids || []).find((id) => id.endsWith(`-${suffix}`));
+    const label = suffix === "fault" ? "falla" : "puesta en marcha";
+    if (!protocol) { setMessage(`El proyecto no tiene protocolo de ${label}.`); return; }
+    setBusy(`${suffix}:${entry.code}`);
     try {
       const run = await api.engineeringCommissioningRun(protocol, 7);
       const verdict = run.verdict?.status ?? "sin_veredicto";
-      onFault(entry, run);
-      setMessage(`${entry.code}: falla ${verdict} · protocolo ${protocol}`);
+      if (suffix === "fault") onFault(entry, run);
+      setMessage(`${entry.code}: ${label} ${verdict} · protocolo ${protocol}`);
     } catch (failure) {
-      setMessage(failure instanceof ApiError ? `${failure.code}: ${failure.message}` : "No se pudo ejecutar la falla.");
+      setMessage(failure instanceof ApiError ? `${failure.code}: ${failure.message}` : `No se pudo ejecutar ${label}.`);
     } finally {
       setBusy("");
     }
@@ -194,7 +195,8 @@ export function PortfolioPanel({
                 <div className="portfolio-card-actions">
                   <button type="button" onClick={() => void open(entry)} disabled={busy === `open:${entry.code}`}>Abrir y editar</button>
                   <button type="button" onClick={() => void simulate(entry)} disabled={busy === `simulate:${entry.code}`}>Ejecutar simulación</button>
-                  <button type="button" className="ghost" onClick={() => void injectFault(entry)} disabled={busy === `fault:${entry.code}`}>Perturbación / falla</button>
+                  <button type="button" className="ghost" onClick={() => void runProtocol(entry, "acceptance")} disabled={busy === `acceptance:${entry.code}`}>Puesta en marcha</button>
+                  <button type="button" className="ghost" onClick={() => void runProtocol(entry, "fault")} disabled={busy === `fault:${entry.code}`}>Perturbación / falla</button>
                   <button type="button" className="ghost" onClick={() => onOpenReports(entry)}>Informes</button>
                   <button type="button" className="ghost" onClick={() => void restore(entry)} disabled={!canWrite}>Restaurar</button>
                   <button type="button" className="ghost" onClick={() => void clone(entry)} disabled={!canWrite}>Clonar</button>
