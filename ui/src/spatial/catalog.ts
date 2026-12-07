@@ -187,6 +187,7 @@ const TRANSMISSION_PORTS: SymbolPort[] = [
   port("control", "Señal de control", "electrical", ["control_signal", "field"], 0, 250, "up"),
 ];
 const FLUID_PORTS: SymbolPort[] = [
+  port("shaft", "Eje mecánico", "mechanical", ["shaft", "coupling", "belt"], -350, 150, "left"),
   port("suction", "Aspiración", "hydraulic", ["hydraulic_line", "hydraulic_pressure"], -350, 0, "left"),
   port("discharge", "Descarga", "hydraulic", ["hydraulic_line", "hydraulic_pressure"], 350, 0, "right"),
   port("drain", "Drenaje", "hydraulic", ["hydraulic_return"], 0, -250, "down"),
@@ -198,6 +199,7 @@ const CONVEYING_PORTS: SymbolPort[] = [
   port("mount", "Montaje", "mechanical", ["mount"], 0, -250, "down", 1024),
 ];
 const AIR_PORTS: SymbolPort[] = [
+  port("shaft", "Eje mecánico", "mechanical", ["shaft", "coupling", "belt"], -350, 150, "left"),
   port("air_in", "Entrada de aire", "pneumatic", ["air_supply", "vacuum"], -350, 0, "left"),
   port("air_out", "Salida de aire", "pneumatic", ["air_supply", "air_exhaust"], 350, 0, "right"),
   port("mount", "Montaje", "mechanical", ["mount"], 0, -250, "down", 1024),
@@ -208,6 +210,7 @@ const LIFTING_PORTS: SymbolPort[] = [
   port("mount", "Montaje", "mechanical", ["mount"], -350, 0, "left", 1024),
 ];
 const PNEUMATIC_PORTS: SymbolPort[] = [
+  port("shaft", "Eje mecánico", "mechanical", ["shaft", "coupling", "belt"], -350, 150, "left"),
   port("air_in", "Aire de entrada", "pneumatic", ["air_supply"], -350, 0, "left"),
   port("air_out", "Aire de salida", "pneumatic", ["air_supply", "air_exhaust"], 350, 0, "right"),
   port("drain", "Purga", "pneumatic", ["air_exhaust"], 0, -250, "down"),

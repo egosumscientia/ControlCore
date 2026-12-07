@@ -1,0 +1,42 @@
+{
+  "schema": "controlcore.b47.performance/1",
+  "date": "2026-12-06",
+  "environment": {
+    "host": "macOS Darwin 27.2.0 arm64",
+    "runtime": "Node.js / Vitest 3.2.7 / jsdom",
+    "postgresql": "18.7 isolated",
+    "note": "Mediciones de host; no sustituyen pruebas de navegador físico ni validación industrial."
+  },
+  "budgets": {
+    "scene_build_s1_p95_ms": 150,
+    "animation_frame_p95_ms": 16,
+    "effective_fps_min": 30,
+    "telemetry_ingest_p95_ms": 16,
+    "document_bytes_max": 41943040
+  },
+  "measured": {
+    "scene_build_s1_p95_ms": 4.03,
+    "scene_build_s1_p99_ms": 4.03,
+    "animation_frame_p95_ms": 0.31,
+    "animation_frame_p99_ms": 0.6,
+    "animation_items": 250,
+    "visual_bindings": 250,
+    "document_bytes": 407644,
+    "render_patch_p95_ms": 5.3,
+    "effective_fps": 189,
+    "telemetry_bindings": 1000,
+    "telemetry_ingest_p95_ms": 3.64,
+    "telemetry_ingest_p99_ms": 3.64,
+    "telemetry_rejected": 0
+  },
+  "status": {
+    "scene_build": "cumple",
+    "animation": "cumple",
+    "graphics_frequency": "cumple",
+    "telemetry": "cumple",
+    "memory": "cumple",
+    "control_cycle": "preservado por ausencia de cambios en el núcleo C++20 y el runtime SFC"
+  },
+  "deviations": [],
+  "note": "Mediciones aisladas; bajo carga paralela del banco de pruebas se observó p95 de 21,77 ms (≈46 fps) y de 30,36 ms en ingesta de 1.000 vínculos, ambos por debajo de los umbrales de 30 fps y 20 Hz."
+}

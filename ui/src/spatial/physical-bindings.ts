@@ -25,6 +25,7 @@ export const VISUAL_MAGNITUDES: Record<string, VisualMagnitude> = {
   shaft_speed_rpm: { units: ["rpm"], properties: ["rotation", "flow", "state"], integration: "both", description: "Velocidad angular" },
   angular_acceleration_rad_s2: { units: ["rad/s2"], properties: ["rotation", "state"], integration: "direct", description: "Aceleración angular" },
   position_mm: { units: ["mm"], properties: ["translation_x", "translation_y", "scale_x", "scale_y", "state"], integration: "direct", description: "Posición lineal" },
+  position_y_mm: { units: ["mm"], properties: ["translation_y", "scale_y", "state"], integration: "direct", description: "Posición lineal vertical" },
   velocity_mm_s: { units: ["mm/s"], properties: ["translation_x", "translation_y", "flow", "state"], integration: "both", description: "Velocidad lineal" },
   acceleration_mm_s2: { units: ["mm/s2"], properties: ["translation_x", "translation_y", "state"], integration: "direct", description: "Aceleración lineal" },
   torque_nm: { units: ["N·m", "Nm"], properties: ["state", "scale_x", "scale_y"], integration: "direct", description: "Par" },

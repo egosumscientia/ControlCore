@@ -148,7 +148,7 @@ export interface SpatialBindings {
     spatial_id: string;
     functional_id: string;
     role: "motor" | "drive" | "supply" | "sensor" | "controller" | "load" | "protection" | "connectivity"
-      | "transmission" | "fluid" | "pneumatic" | "conveying" | "lifting" | "winding" | "motion";
+      | "transmission" | "fluid" | "air" | "pneumatic" | "conveying" | "lifting" | "winding" | "motion";
     catalog_ref?: string;
   }>;
   telemetry: Array<{

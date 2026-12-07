@@ -34,7 +34,7 @@ DOMAINS = {
 }
 ROLES = {
     "motor", "drive", "supply", "sensor", "controller", "load", "protection", "connectivity",
-    "transmission", "fluid", "pneumatic", "conveying", "lifting", "winding", "motion",
+    "transmission", "fluid", "air", "pneumatic", "conveying", "lifting", "winding", "motion",
 }
 AGGREGATIONS = {"instant", "mean", "max", "min", "sum"}
 VISUAL_PROPERTIES = {"rotation", "translation_x", "translation_y", "scale_x", "scale_y", "flow", "state", "visibility"}
@@ -43,6 +43,7 @@ VISUAL_QUANTITIES = {
     "shaft_speed_rpm": {"rpm"},
     "angular_acceleration_rad_s2": {"rad/s2"},
     "position_mm": {"mm"},
+    "position_y_mm": {"mm"},
     "velocity_mm_s": {"mm/s"},
     "acceleration_mm_s2": {"mm/s2"},
     "torque_nm": {"N·m", "Nm"},

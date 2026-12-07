@@ -66,6 +66,10 @@ function worstStatus(values: ReadingStatus[]): ReadingStatus {
   return "valid";
 }
 
+function hasDirectProperty(bindings: VisualBinding[], spatialId: string, property: string): boolean {
+  return bindings.some((binding) => binding.spatial_id === spatialId && binding.property === property);
+}
+
 function rotationOf(visual: SceneItemVisual): number | null {
   if (typeof visual.rotation_deg === "number") return visual.rotation_deg;
   const parts = visual.parts || {};
@@ -265,16 +269,15 @@ export class AnimationEngine {
       if (relation.kind === "lead_screw" || relation.kind === "rack_pinion" || relation.kind === "hoist") {
         const translation = (relation.sign * rotation * relation.ratio) / 360;
         const axis = relation.kind === "hoist" ? "y" : "x";
+        if (hasDirectProperty(this.bindings, target.spatial_id, axis === "y" ? "translation_y" : "translation_x")) continue;
         if (axis === "y") {
-          if (target.visual.translate_mm?.y !== undefined) continue;
           target.visual.translate_mm = { x: target.visual.translate_mm?.x || 0, y: translation };
         } else {
-          if (target.visual.translate_mm?.x !== undefined) continue;
           target.visual.translate_mm = { x: translation, y: target.visual.translate_mm?.y || 0 };
         }
         target.active = true;
       } else {
-        if (rotationOf(target.visual) !== null) continue;
+        if (hasDirectProperty(this.bindings, target.spatial_id, "rotation")) continue;
         setRotation(target.visual, relation.sign * rotation * relation.ratio);
         target.active = true;
       }

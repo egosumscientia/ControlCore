@@ -26,8 +26,8 @@ export type CompositionSummary = {
   unbound_components: number;
 };
 
-const ROTATIONAL_KINDS = new Set(["motor", "gearmotor", "reducer", "gear", "shaft", "coupling", "flywheel"]);
-const DRIVEN_KINDS = new Set(["pump", "fan", "compressor", "conveyor", "roller", "winder", "unwinder", "hoist", "pulley", "lead_screw", "multi_axis", "gearmotor", "reducer"]);
+const ROTATIONAL_KINDS = new Set(["motor", "gearmotor", "reducer", "gear", "shaft", "coupling", "flywheel", "fan", "pump", "compressor", "winder", "unwinder"]);
+const DRIVEN_KINDS = new Set(["pump", "fan", "compressor", "conveyor", "roller", "winder", "unwinder", "hoist", "pulley", "lead_screw", "multi_axis", "gearmotor", "reducer", "web", "duct", "tank", "air_tank", "positioning_table"]);
 
 const RELATION_ENDPOINTS: Record<string, { from: Set<string>; to: Set<string> }> = {
   gear: { from: ROTATIONAL_KINDS, to: new Set([...ROTATIONAL_KINDS, "reducer", "gearmotor"]) },
@@ -143,7 +143,9 @@ export function validateRelationRules(document: SpatialDocument, catalog?: Symbo
     }
     if (relation.kind === "lead_screw" && relation.unit !== "mm/rev") {
       out.push(diag("SPATIAL_RELATION_UNIT", "error", "Husillo requiere mm/rev.", path, relation.relation_id));
-    } else if (relation.kind !== "lead_screw" && relation.unit !== "ratio") {
+    } else if ((relation.kind === "hoist" || relation.kind === "rack_pinion") && !["ratio", "mm/rev"].includes(relation.unit)) {
+      out.push(diag("SPATIAL_RELATION_UNIT", "error", "La relación requiere ratio o mm/rev.", path, relation.relation_id));
+    } else if (!["lead_screw", "hoist", "rack_pinion"].includes(relation.kind) && relation.unit !== "ratio") {
       out.push(diag("SPATIAL_RELATION_UNIT", "error", "Relación adimensional requiere unit 'ratio'.", path, relation.relation_id));
     }
     if (relation.source !== "explicit_model") {

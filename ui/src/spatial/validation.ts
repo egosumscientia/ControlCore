@@ -16,7 +16,7 @@ const FRAME_KINDS = new Set(["site", "building", "level", "area", "station"]);
 const LAYER_KINDS = new Set(["structure", "equipment", "connection", "annotation", "overlay", "diagnostic"]);
 const ROLES = new Set([
   "motor", "drive", "supply", "sensor", "controller", "load", "protection", "connectivity",
-  "transmission", "fluid", "pneumatic", "conveying", "lifting", "winding", "motion",
+  "transmission", "fluid", "air", "pneumatic", "conveying", "lifting", "winding", "motion",
 ]);
 const AGGREGATIONS = new Set(["instant", "mean", "max", "min", "sum"]);
 const ROOT_FIELDS = new Set([

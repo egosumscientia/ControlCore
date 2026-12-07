@@ -20,6 +20,7 @@ import { ReportsPanel, type ReportContext } from "./reports";
 import { SpatialWorkspace } from "./spatial/SpatialWorkspace";
 import { INDUSTRIAL_CATALOG } from "./spatial/catalog";
 import { createDemoDocument } from "./spatial/demo/scenes";
+import { INDUSTRIAL_PROJECT_OPTIONS } from "./spatial/demo/industrial-projects";
 import type { SpatialMode, SpatialSelection } from "./spatial/types";
 import { SpatialTelemetryAdapter, executeCommandIntent, frameFromState, type CommandIntent } from "./spatial/dynamics";
 import type {
@@ -567,6 +568,7 @@ export default function App() {
                 onCommandIntent={(intent) => void onSpatialCommand(intent)}
                 onSelectionChange={setSpatialSelection}
                 allowedModes={roleLevel >= 2 ? ["view", "edit", "operate", "simulate"] : ["view", "operate"]}
+                projects={INDUSTRIAL_PROJECT_OPTIONS}
               />
               </>
             ) : null}
