@@ -1,102 +1,110 @@
 {
-  "generated_at": "2026-12-07T00:05:06Z",
+  "generated_at": "2026-12-07T00:28:04Z",
   "environment": "local macOS, single run, in-memory where applicable; PostgreSQL budgets measured separately",
   "results": [
     {
       "name": "B41 abrir proyecto 1.000 equipos",
       "budget_ms": 500,
       "iterations": 30,
-      "p50_ms": 30.243,
-      "p95_ms": 48.042,
-      "max_ms": 59.602
+      "p50_ms": 30.523,
+      "p95_ms": 48.282,
+      "max_ms": 55.817
     },
     {
       "name": "B41 guardar revisi\u00f3n 100 equipos",
       "budget_ms": 1000,
       "iterations": 20,
-      "p50_ms": 3.18,
-      "p95_ms": 3.326,
-      "max_ms": 3.409
+      "p50_ms": 3.182,
+      "p95_ms": 3.286,
+      "max_ms": 3.354
     },
     {
       "name": "B41 bundle 50 MB",
       "budget_ms": 10000,
       "iterations": 5,
-      "p50_ms": 157.609,
-      "p95_ms": 164.757,
-      "max_ms": 164.757
+      "p50_ms": 151.242,
+      "p95_ms": 172.803,
+      "max_ms": 172.803
     },
     {
       "name": "B42 10.000 puntos de ciclo",
       "budget_ms": 2000,
       "iterations": 20,
-      "p50_ms": 48.07,
-      "p95_ms": 86.425,
-      "max_ms": 88.748
+      "p50_ms": 45.726,
+      "p95_ms": 78.283,
+      "max_ms": 81.347
     },
     {
       "name": "B43 validaci\u00f3n de aplicaci\u00f3n",
       "budget_ms": 100,
       "iterations": 100,
-      "p50_ms": 0.17,
-      "p95_ms": 0.186,
-      "max_ms": 0.219
+      "p50_ms": 0.169,
+      "p95_ms": 0.191,
+      "max_ms": 0.271
     },
     {
       "name": "B43 10.000 pasos",
       "budget_ms": 1000,
       "iterations": 20,
-      "p50_ms": 47.961,
-      "p95_ms": 52.236,
-      "max_ms": 53.932
+      "p50_ms": 49.199,
+      "p95_ms": 50.708,
+      "max_ms": 51.066
+    },
+    {
+      "name": "B43 multieje 500 ms acoplado",
+      "budget_ms": 60000,
+      "iterations": 10,
+      "p50_ms": 604.257,
+      "p95_ms": 626.676,
+      "max_ms": 626.676
     },
     {
       "name": "B44 identificaci\u00f3n 10.000 muestras",
       "budget_ms": 30000,
       "iterations": 10,
-      "p50_ms": 22.307,
-      "p95_ms": 59.668,
-      "max_ms": 59.668
+      "p50_ms": 18.601,
+      "p95_ms": 52.415,
+      "max_ms": 52.415
     },
     {
       "name": "B44 ajuste 100 iteraciones",
       "budget_ms": 5000,
       "iterations": 20,
-      "p50_ms": 44.121,
-      "p95_ms": 44.974,
-      "max_ms": 47.289
+      "p50_ms": 44.04,
+      "p95_ms": 46.736,
+      "max_ms": 46.849
     },
     {
       "name": "B45 compilaci\u00f3n 500/1.000",
       "budget_ms": 2000,
       "iterations": 10,
-      "p50_ms": 13.104,
-      "p95_ms": 13.532,
-      "max_ms": 13.532
+      "p50_ms": 13.159,
+      "p95_ms": 13.555,
+      "max_ms": 13.555
     },
     {
       "name": "B45 1.000 scans",
       "budget_ms": 1000,
       "iterations": 20,
-      "p50_ms": 111.745,
-      "p95_ms": 114.895,
-      "max_ms": 115.053
+      "p50_ms": 111.532,
+      "p95_ms": 117.235,
+      "max_ms": 118.284
     },
     {
       "name": "B46 100 casos virtuales",
       "budget_ms": 600000,
       "iterations": 5,
-      "p50_ms": 95.033,
-      "p95_ms": 99.401,
-      "max_ms": 99.401
+      "p50_ms": 93.722,
+      "p95_ms": 96.46,
+      "max_ms": 96.46
     },
     {
       "name": "B46 informe B40",
       "budget_ms": 30000,
       "iterations": 10,
-      "p50_ms": 0.062,
-      "p95_ms": 0.287,
-      "max_ms": 0.287
+      "p50_ms": 0.065,
+      "p95_ms": 0.308,
+      "max_ms": 0.308
     }
   ]
 }

@@ -23,6 +23,7 @@ from test_engineering_commissioning import case as commissioning_case, protocol 
 from test_engineering_projects import project_document
 from test_engineering_sizing import inputs as sizing_inputs
 from test_engineering_tuning import algorithm, experiment, plant
+from test_engineering_multiaxis import multi_payload
 from tuning_engine import identify, tune
 
 
@@ -113,6 +114,16 @@ results.append(measure("B43 validación de aplicación", 100, 100, lambda: new_a
     actor="bench",
 )))
 results.append(measure("B43 10.000 pasos", 1_000, 20, lambda: application_simulate(application_doc, steps=10_000, dt_s="0.0001", motor_torque_nm="3")))
+
+from application_engine import simulate_multiaxis_core
+multi = multi_payload()
+multi_document = new_application_document(
+    application=multi["application"], parameters=multi["parameters"],
+    envelope=multi["operating_envelope"], simulation_binding=multi["simulation_binding"],
+    axes=multi["application"].get("axes"), constraints=multi.get("constraints"), actor="bench",
+)
+results.append(measure("B43 multieje 500 ms acoplado", 60_000, 10, lambda: simulate_multiaxis_core(
+    multi_document, master_rpm="100", duration_ms=500, coupling=True, seed=3)))
 
 # B44
 samples = []

@@ -1315,7 +1315,7 @@ class EngineeringService:
         result: list[dict[str, Any]] = []
         for installation in installations:
             for item in self.runtime.history_store.list_reports(installation["installation_id"], limit=limit):
-                document = item.get("document", {})
+                document = item.get("document") or item.get("payload") or {}
                 provenance = document.get("provenance", {})
                 selected_type = document.get("options", {}).get("engineering_report_type")
                 if provenance.get("project_id") != project_id:
@@ -1329,7 +1329,7 @@ class EngineeringService:
                     "title": document.get("summary", {}).get("metrics", [{}])[0].get("label", "Informe"),
                     "generated_at": document.get("generated_at"),
                     "content_hash": item.get("content_hash") or document.get("content_hash"),
-                    "saved_at": item.get("saved_at"),
+                    "saved_at": item.get("saved_at") or item.get("created_at"),
                 })
         result.sort(key=lambda item: str(item.get("saved_at") or ""), reverse=True)
         return result[:limit]
@@ -1344,7 +1344,9 @@ class EngineeringService:
             record = self.runtime.history_store.get_report(report_id, revision)
         if record is None:
             raise EngineeringError("REPORT_NOT_FOUND", "Informe inexistente", status_code=404)
-        document = record.get("document", {})
+        record = dict(record)
+        record["document"] = record.get("document") or record.get("payload") or {}
+        document = record["document"]
         if document.get("provenance", {}).get("project_id") != project_id:
             raise EngineeringError("REPORT_NOT_FOUND", "El informe no pertenece al proyecto", status_code=404)
         return record

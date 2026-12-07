@@ -33,3 +33,15 @@
 ## 4. Cierre
 
 No se declara 72/72 ni aceptación formal. Se preservan las aceptaciones anteriores, no se realizaron actividades físicas y los repositorios fuente permanecen intactos.
+
+## 5. Addendum — Resolución P01–P05 (2026-12-06)
+
+| Etapa | Resultado actualizado | Evidencia |
+|---|---|---|
+| C02 | Completado técnicamente: multieje acoplado, relaciones, perturbaciones, fallas, persistencia y visualización B39 | `api/tests/test_engineering_multiaxis.py`; `tests/test_integration_link.cpp`; E2E |
+| C06 | Completado técnicamente: puente desacoplado B45→B18 sin modificar el ciclo crítico | `decision-B45-002-runtime-sfc-b18.md`; `test_engineering_sequences.py` |
+| C07 | Completado técnicamente: nueve informes individuales R-ING-01, almacenamiento y exportación | `api/tests/test_engineering_reports.py`; E2E |
+| C08 | Completado técnicamente: formularios estructurados, editor SFC y constructor de protocolos; sin JSON operativo | UI; E2E sin `textarea` |
+| C09 | 71/72; solo REQ-B45-006 parcial por runtime L2 no autorizado; C05.2/C05.3 bloqueados | matriz y auditoría actualizadas |
+
+Decisiones que siguen requiriendo al responsable: autorizar C05.2/C05.3 y aprobar formalmente la alternativa B22. La Fase IX permanece pendiente de aceptación formal.

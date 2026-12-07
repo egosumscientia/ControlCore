@@ -8,9 +8,9 @@ test("engineering project runs from creation to commissioning report", async ({ 
   await expect(workspace.getByRole("heading", { name: "Ingeniería de proyectos" })).toBeVisible();
 
   const projectId = `prj-e2e-${Date.now()}`;
-  await workspace.getByLabel("Identificador").first().fill(projectId);
-  await workspace.getByLabel("Código").fill("LINEA-E2E");
-  await workspace.getByLabel("Nombre").fill("Línea de auditoría");
+  await workspace.getByLabel("Identificador", { exact: true }).first().fill(projectId);
+  await workspace.getByLabel("Código", { exact: true }).fill("LINEA-E2E");
+  await workspace.getByLabel("Nombre", { exact: true }).fill("Línea de auditoría");
   await workspace.getByRole("button", { name: "Crear proyecto" }).click();
   await expect(workspace.getByText(new RegExp(`Proyecto ${projectId} creado`))).toBeVisible();
   await expect(workspace.locator("textarea")).toHaveCount(0);
@@ -23,6 +23,13 @@ test("engineering project runs from creation to commissioning report", async ({ 
   const applications = workspace.getByRole("region", { name: "Aplicaciones industriales B43" });
   await applications.getByRole("button", { name: "Crear aplicación" }).click();
   await expect(applications.getByText(/Aplicación .* creada/)).toBeVisible();
+
+  await applications.getByLabel("Tipo de aplicación").selectOption("multi_axis");
+  await applications.getByRole("button", { name: "Crear aplicación" }).click();
+  await expect(applications.getByText(/Aplicación app-multi_axis creada/)).toBeVisible();
+  await applications.getByRole("button", { name: "Simular multieje acoplado" }).click();
+  await expect(applications.getByText(/Simulación multieje completada/)).toBeVisible();
+  await expect(applications.getByText("Error máximo de relación")).toBeVisible();
 
   const tuning = workspace.getByRole("region", { name: "Sintonización automática B44" });
   await tuning.getByRole("button", { name: "Crear y ajustar" }).click();
@@ -41,6 +48,30 @@ test("engineering project runs from creation to commissioning report", async ({ 
   await sequences.getByRole("button", { name: "Scan" }).click();
   await expect(sequences.getByText(/t=1 ms/)).toBeVisible();
 
+  const reports = workspace.getByRole("region", { name: "Informes de ingeniería B40" });
+  const reportTitles = [
+    "Expediente técnico del proyecto",
+    "Memoria de cálculo electromecánico",
+    "Selección y comparación de componentes",
+    "Caracterización de aplicaciones industriales",
+    "Identificación de modelos dinámicos",
+    "Sintonización, estabilidad y respuesta de controladores",
+    "Validación de secuencias SFC/GRAFCET",
+    "Protocolo e informe de puesta en marcha virtual",
+    "Informe consolidado de ingeniería",
+  ];
+  for (const title of reportTitles) {
+    await reports.getByLabel("Tipo de informe").selectOption({ label: title });
+    await reports.getByRole("button", { name: "Vista previa" }).click();
+    await expect(reports.getByRole("article", { name: "Informe generado" })).toBeVisible();
+    await reports.getByRole("button", { name: "Generar y almacenar" }).click();
+    await expect(reports.getByText(/generado y almacenado/)).toBeVisible();
+  }
+  await expect(reports.locator("table").first().locator("tbody tr")).toHaveCount(9);
+  const download = page.waitForEvent("download");
+  await reports.getByRole("button", { name: "Exportar CSV" }).click();
+  await download;
+
   const commissioning = workspace.getByRole("region", { name: "Puesta en marcha virtual B46" });
   await commissioning.getByRole("button", { name: "Añadir caso" }).click();
   await commissioning.getByRole("button", { name: "Crear", exact: true }).click();
@@ -53,6 +84,9 @@ test("engineering project runs from creation to commissioning report", async ({ 
   await expect(commissioning.getByText("pass").first()).toBeVisible();
   await commissioning.getByRole("button", { name: "Informe B40" }).click();
   await expect(commissioning.getByText(/Informe B40/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Estación 2D" }).click();
+  await expect(page.getByText(/Multieje .* tramas publicadas en Estación 2D/)).toBeVisible();
 
   await page.reload();
   await page.getByRole("button", { name: "Ingeniería" }).click();

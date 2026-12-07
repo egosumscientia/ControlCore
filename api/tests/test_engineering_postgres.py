@@ -19,6 +19,8 @@ from test_engineering_applications import payload as application_payload
 from test_engineering_tuning import algorithm, experiment, plant, study as tuning_study
 from test_engineering_sequences import payload as sequence_payload
 from test_engineering_commissioning import case, protocol
+from test_engineering_multiaxis import multi_payload
+from test_engineering_reports import REPORT_TYPES
 
 PG_URI = os.environ.get("CONTROLCORE_PG_URI", "")
 pytestmark = pytest.mark.skipif(not PG_URI, reason="CONTROLCORE_PG_URI is required for PostgreSQL tests")
@@ -81,6 +83,24 @@ def test_engineering_real_postgres_b41_to_b46_and_b17_apply():
         assert sizing.status_code == 201, sizing.text
         application = client.post("/api/v1/engineering/applications", json=application_payload("conveyor"), headers=headers(technician))
         assert application.status_code == 201, application.text
+        multi = multi_payload()
+        multi["application"]["application_id"] = "app-multi-pg"
+        assert client.post("/api/v1/engineering/applications", json=multi, headers=headers(technician)).status_code == 201
+        multi_run = client.post(
+            "/api/v1/engineering/applications/app-multi-pg/simulate-multiaxis",
+            json={"master_rpm": "100", "duration_ms": 500, "coupling": True, "seed": 3},
+            headers=headers(technician),
+        )
+        assert multi_run.status_code == 200, multi_run.text
+        assert multi_run.json()["validity"] == "nominal"
+        multi_record = client.get("/api/v1/engineering/applications/app-multi-pg", headers=headers(technician)).json()
+        multi_document = multi_record["document"]
+        multi_document["multiaxis_result"] = multi_run.json()
+        assert client.put(
+            "/api/v1/engineering/applications/app-multi-pg",
+            json={"document": multi_document, "expected_revision": multi_record["revision"]},
+            headers=headers(technician),
+        ).status_code == 200
         tuning = client.post("/api/v1/engineering/tuning", json={"study": tuning_study(), "plant_model": plant(), "experiment": experiment(), "algorithm": algorithm()}, headers=headers(technician))
         assert tuning.status_code == 201, tuning.text
         sequence = client.post("/api/v1/engineering/sequences", json=sequence_payload(), headers=headers(technician))
@@ -114,9 +134,20 @@ def test_engineering_real_postgres_b41_to_b46_and_b17_apply():
         assert executed.json()["verdict"]["status"] == "pass"
         report = client.post(f"/api/v1/engineering/commissioning/runs/{executed.json()['run_id']}/report", headers=headers(technician))
         assert report.status_code == 200, report.text
+        generated = []
+        for report_type in REPORT_TYPES:
+            response = client.post(
+                "/api/v1/engineering/projects/prj-line-1/reports",
+                json={"report_type": report_type}, headers=headers(technician),
+            )
+            assert response.status_code == 201, (report_type, response.text)
+            generated.append(response.json()["report"])
+        stored_reports = client.get("/api/v1/engineering/projects/prj-line-1/reports", headers=headers(technician))
+        assert stored_reports.status_code == 200
+        assert {item["report_type"] for item in stored_reports.json()} == set(REPORT_TYPES)
         first_trace = client.get("/api/v1/engineering/projects/prj-line-1/traceability", headers=headers(technician)).json()
         second_trace = client.get("/api/v1/engineering/projects/prj-line-2/traceability", headers=headers(technician)).json()
-        assert len(first_trace["artifacts"]) == 5
+        assert len(first_trace["artifacts"]) == 6
         assert len(second_trace["artifacts"]) == 1
         assert {item["id"] for item in first_trace["artifacts"]}.isdisjoint({item["id"] for item in second_trace["artifacts"]})
 
@@ -131,6 +162,8 @@ def test_engineering_real_postgres_b41_to_b46_and_b17_apply():
                 assert cursor.fetchone()[0] >= 1
                 cursor.execute("SELECT count(*) FROM engineering_project")
                 assert cursor.fetchone()[0] == 2
+                cursor.execute("SELECT count(*) FROM report_document")
+                assert cursor.fetchone()[0] >= len(REPORT_TYPES)
 
     restarted = RuntimeService(autostep=False)
     assert restarted.db_available and restarted.engineering.persistent
@@ -145,3 +178,15 @@ def test_engineering_real_postgres_b41_to_b46_and_b17_apply():
         assert base64.b64decode(document.json()["content_base64"]) == content
         projects = client2.get("/api/v1/engineering/projects", headers=headers(token))
         assert len(projects.json()) == 2
+        recovered_multi = client2.get("/api/v1/engineering/applications/app-multi-pg", headers=headers(token))
+        assert recovered_multi.status_code == 200
+        assert recovered_multi.json()["document"]["multiaxis_result"]["trace_sha256"] == multi_run.json()["trace_sha256"]
+        recovered_reports = client2.get("/api/v1/engineering/projects/prj-line-1/reports", headers=headers(token))
+        assert {item["report_type"] for item in recovered_reports.json()} == set(REPORT_TYPES)
+        first = generated[0]
+        recovered_report = client2.get(
+            f"/api/v1/engineering/projects/prj-line-1/reports/{first['report_id']}?revision=1",
+            headers=headers(token),
+        )
+        assert recovered_report.status_code == 200, recovered_report.text
+        assert recovered_report.json()["document"]["content_hash"] == first["content_hash"]

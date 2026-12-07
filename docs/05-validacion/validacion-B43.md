@@ -1,6 +1,6 @@
 # Validación B43 — Aplicaciones industriales
 
-**Fecha:** 2026-12-06 · **Estado:** B43.1 completado técnicamente; B43.2–B43.4 en ejecución
+**Fecha:** 2026-12-06 · **Estado:** B43.1–B43.5 completados técnicamente; pendiente de aceptación formal
 
 ## B43.1 — Catálogo, contratos y leyes de carga
 
@@ -49,3 +49,24 @@
 **Pruebas:** 1 prueba nueva de API (6 acumuladas), prueba de componente/build. Bobinado 1,0 N·m a 20 rad/s y 0,5 N·m a 100 rad/s; multieje 2,0 N·m; simulación reproducible; rechazo de multieje con un solo eje.
 
 **Límites:** el modelo de simulación es una integración mecánica de prueba, no un modelo B7/B9 validado; sin PostgreSQL real; sin actividades físicas. B43 completado técnicamente y pendiente de aceptación formal.
+
+## B43.5 — Consolidación multieje (C02 / REQ-B43-008)
+
+**Implementación:** `api/application_engine.py` — `simulate_multiaxis_core`; `include/controlcore/api/multi_axis_runtime.hpp`; UI `ui/src/engineering/ApplicationPanel.tsx`; publicación B39 en `ui/src/App.tsx`.
+
+- Parametrización gráfica por eje: inercia, velocidad y par máximos, relación y desfase.
+- Relaciones cinemáticas explícitas `rigid_gearing`/`flexible_coupling` con ratio, desfase, rigidez y amortiguamiento.
+- Acoplamiento dinámico aplicado como par externo por eje antes de cada slice de 1 ms; no sustituye B15/B16 de cada eje.
+- Perturbaciones de par, fallas inyectadas, límite de seguimiento, tolerancia de sincronización y watchdog de relación.
+- Configuración, relaciones, escenario y resultados persistidos en el artefacto de aplicación y recuperados tras reinicio PostgreSQL.
+- Visualización de velocidades por eje y publicación de tramas en la Estación 2D (B39).
+- Referencias analíticas: velocidad esperada `n_eje = i·n_maestro`, relación de posición `θ_seguidor = θ_desfase + i·θ_maestro`.
+
+**Pruebas ejecutadas:**
+- `api/tests/test_engineering_multiaxis.py` — 6 pruebas: sincronización y determinismo, propagación de perturbación con/sin acoplamiento, desfase y límite, falla de eje, persistencia.
+- `tests/test_integration_link.cpp` — ratios, desfases y par externo en `MultiAxisRuntime`.
+- `api/tests/test_engineering_postgres.py` — persistencia y recuperación tras reinicio.
+- `ui/e2e/engineering-flow.spec.ts` — creación, simulación acoplada y publicación en B39.
+- p95 multieje 500 ms acoplado: 626,676 ms, presupuesto 60.000 ms.
+
+**Límites:** el acoplamiento flexible es un modelo declarado aplicado como par externo, no una validación mecánica; el modo velocidad del banco no integra referencia de posición, por lo que la sincronización se evalúa contra la tolerancia declarada. Sin validación física ni aptitud industrial.

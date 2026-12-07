@@ -1,6 +1,6 @@
 # Matriz de cumplimiento — Fase IX (B41.1–B46.4)
 
-**Fecha:** 2026-12-06 · **Estado:** Consolidación C01–C09; 69 requisitos cumplidos y 3 parciales; C05.2/C05.3/C06 bloqueados; Fase IX pendiente de aceptación formal
+**Fecha:** 2026-12-06 · **Estado:** Consolidación C01–C09; 71 requisitos cumplidos y 1 parcial (REQ-B45-006); C05.2/C05.3 bloqueados; C06 resuelto por puente B45→B18; Fase IX pendiente de aceptación formal
 
 Los 72 requisitos se contrastaron independientemente. La matriz detallada con archivo, símbolo, prueba, estado y corrección está en `auditoria-fase-IX.md`; esta tabla es el resumen de estado. La evidencia incluye pruebas focalizadas, PostgreSQL real aislado y navegador real.
 
@@ -11,7 +11,7 @@ Los 72 requisitos se contrastaron independientemente. La matriz detallada con ar
 | REQ-B41-003 | Cubierto | B41.1/B41.2; `docs/05-validacion/validacion-B41.md` |
 | REQ-B41-004 | Cubierto | B41.2; `docs/05-validacion/validacion-B41.md` |
 | REQ-B41-005 | Cubierto | B41.2; `docs/05-validacion/validacion-B41.md` |
-| REQ-B41-006 | Cubierto | B41.3; `docs/05-validacion/validacion-B41.md`; Metadatos y hash; el contenido documental no se almacena en B41. |
+| REQ-B41-006 | Cubierto | B41.3; `validacion-B41.md`; contenido y metadatos con SHA-256, recuperación autenticada y UI de carga/descarga. |
 | REQ-B41-007 | Cubierto | B41.3; `docs/05-validacion/validacion-B41.md` |
 | REQ-B41-008 | Cubierto | B41.3; `docs/05-validacion/validacion-B41.md` |
 | REQ-B41-009 | Cubierto | B41.3; `docs/05-validacion/validacion-B41.md` |
@@ -37,7 +37,7 @@ Los 72 requisitos se contrastaron independientemente. La matriz detallada con ar
 | REQ-B43-005 | Cubierto | B43.2; `docs/05-validacion/validacion-B43.md` |
 | REQ-B43-006 | Cubierto | B43.3; `docs/05-validacion/validacion-B43.md` |
 | REQ-B43-007 | Cubierto | B43.3; `docs/05-validacion/validacion-B43.md` |
-| REQ-B43-008 | Parcial | B43.3/B43.4; `docs/05-validacion/validacion-B43.md` |
+| REQ-B43-008 | Cumplido | B43.3/B43.4; `validacion-B43.md`; `api/tests/test_engineering_multiaxis.py`; UI estructurada y publicación en B39; acoplamiento flexible, relaciones, perturbaciones y fallas. |
 | REQ-B43-009 | Cubierto | B43.4; `docs/05-validacion/validacion-B43.md` |
 | REQ-B43-010 | Cubierto | B43.1–B43.4; `docs/05-validacion/validacion-B43.md` |
 | REQ-B43-011 | Cumplido | B43.4; `docs/05-validacion/validacion-B43.md` |
@@ -63,7 +63,7 @@ Los 72 requisitos se contrastaron independientemente. La matriz detallada con ar
 | REQ-B45-007 | Cubierto | B45.3; `docs/05-validacion/validacion-B45.md` |
 | REQ-B45-008 | Cubierto | B45.3; `docs/05-validacion/validacion-B45.md` |
 | REQ-B45-009 | Cubierto | B45.4; `docs/05-validacion/validacion-B45.md` |
-| REQ-B45-010 | Parcial | B45.3/B45.4; `docs/05-validacion/validacion-B45.md`; Estado, transiciones y watchdog; alarmas de seguridad devueltas por el runtime. |
+| REQ-B45-010 | Cumplido | B45.3/B45.4; `validacion-B45.md`; `test_engineering_sequences.py::test_sequence_events_and_alarms_are_transferred_to_b18`; eventos y alarmas transferidos a B18, con reconocimiento y resolución. |
 | REQ-B45-011 | Cubierto | B45.2; `docs/05-validacion/validacion-B45.md` |
 | REQ-B45-012 | Cubierto | B45.4; `docs/05-validacion/validacion-B45.md` |
 | REQ-B46-001 | Cubierto | B46.1; `docs/05-validacion/validacion-B46.md` |

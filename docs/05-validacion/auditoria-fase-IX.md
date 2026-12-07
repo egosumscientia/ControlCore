@@ -1,6 +1,6 @@
 # Auditoría técnica de la Fase IX
 
-**Fecha:** 2026-12-06 · **Línea base:** `3ad4411613b60802064ad6a4714ba5c09a15005e` · **Estado:** auditoría ejecutada; consolidación C01–C09 en curso; 69 requisitos cumplidos y 3 parciales; Fase IX pendiente de aceptación formal
+**Fecha:** 2026-12-06 · **Línea base:** `d41f3f9` · **Estado:** consolidación C01–C09 ejecutada; 71 requisitos cumplidos y 1 parcial (REQ-B45-006); C05.2/C05.3 bloqueados; Fase IX pendiente de aceptación formal
 
 ## 1. Método
 
@@ -18,7 +18,10 @@ Auditoría independiente de B41.1–B46.4 contra los 72 requisitos, los seis con
 | AUD-06 | B41 no almacenaba contenido documental. | Corregido: `engineering_document.content`, verificación SHA-256/tamaño, recuperación autenticada. |
 | AUD-07 | DEC-B46-001 dejaba decisiones abiertas. | Se resolvieron capacidades, perfil SFC, márgenes, evidencia y runtime virtual; permanecen bloqueos que requieren decisión del responsable (runtime L2 real, catálogo alternativo, alcance físico, retención/cifrado). |
 | AUD-08 | Reutilización externa no cuantificada. | Cuantificada: 4 orígenes, 38 entradas de matriz (15 adaptación, 17 patrón, 6 nuevo), 0 módulos importados, 0 dependencias; 4.561 líneas backend y 1.223 UI nuevas. |
-| AUD-09 | B40 solo cubría R-SIM-01 de puesta en marcha. | Corregido: expediente consolidado B41–B46 sobre el motor B40; se preserva el contrato y las exportaciones. |
+| AUD-09 | B40 solo cubría R-SIM-01 de puesta en marcha. | Corregido: familia R-ING-01 con nueve informes individuales generados por el motor B40, almacenados y exportables; se preservan las 16 familias previas. |
+| AUD-10 | C08 dependía de editar JSON en B42–B46. | Corregido: formularios estructurados, tablas, selectores, editor SFC y constructor de protocolos; sin textarea JSON en operaciones de ingeniería. |
+| AUD-11 | Multieje sin relaciones, acoplamiento ni visualización B39. | Corregido: ratios/desfases, relaciones cinemáticas, acoplamiento flexible, perturbaciones, fallas, persistencia y publicación de tramas en B39. |
+| AUD-12 | B45 no tenía transferencia de eventos/alarmas a B18. | Corregido: puente desacoplado B45→B18 con correlación, reconocimiento y resolución; runtime L2 sigue bloqueado. |
 
 ## 3. Matriz de los 72 requisitos
 
@@ -55,7 +58,7 @@ Auditoría independiente de B41.1–B46.4 contra los 72 requisitos, los seis con
 | REQ-B43-005 | Modelar bomba y ventilador con leyes de afinidad. | `api/application_engine.py` — `validate_application/load_torque/evaluate/simulate; api/engineering_service.py create_application` | `api/tests/test_engineering_applications.py` | Cumplido | Sin deficiencia demostrada en el alcance auditado. |
 | REQ-B43-006 | Modelar compresor con parámetros funcionales declarados. | `api/application_engine.py` — `validate_application/load_torque/evaluate/simulate; api/engineering_service.py create_application` | `api/tests/test_engineering_applications.py` | Cumplido | Sin deficiencia demostrada en el alcance auditado. |
 | REQ-B43-007 | Modelar elevación con gravedad, radio, contrapeso y freno. | `api/application_engine.py` — `validate_application/load_torque/evaluate/simulate; api/engineering_service.py create_application` | `api/tests/test_engineering_applications.py` | Cumplido | Sin deficiencia demostrada en el alcance auditado. |
-| REQ-B43-008 | Modelar posicionamiento y multieje con precisión y sincronización. | `api/application_engine.py` — `validate_application/load_torque/evaluate/simulate; api/engineering_service.py create_application` | `api/tests/test_engineering_applications.py` | Parcial | Grupo multiaje C++ real con ratios, seguimiento y fallas; falta visualización B39 y validación analítica ampliada. |
+| REQ-B43-008 | Modelar posicionamiento y multieje con precisión y sincronización. | `api/application_engine.py` — `simulate_multiaxis_core`; UI `ApplicationPanel`; `ui/src/App.tsx` — `onMultiaxisFrame` | `api/tests/test_engineering_multiaxis.py`; `ui/e2e/engineering-flow.spec.ts` | Cumplido | Ratios, desfases, relaciones cinemáticas, acoplamiento flexible, perturbaciones, fallas, persistencia y publicación de tramas en B39; referencias analíticas y límites verificados. |
 | REQ-B43-009 | Modelar bobinado con tensión y radio variable. | `api/application_engine.py` — `validate_application/load_torque/evaluate/simulate; api/engineering_service.py create_application` | `api/tests/test_engineering_applications.py` | Cumplido | Sin deficiencia demostrada en el alcance auditado. |
 | REQ-B43-010 | Declarar envolvente y restricciones sin sustituir B15/B22. | `api/application_engine.py` — `validate_application/load_torque/evaluate/simulate; api/engineering_service.py create_application` | `api/tests/test_engineering_applications.py` | Cumplido | Sin deficiencia demostrada en el alcance auditado. |
 | REQ-B43-011 | Vincular simulación con modelo, escenario, semilla y dominio. | `api/application_engine.py` — `validate_application/load_torque/evaluate/simulate; api/engineering_service.py create_application` | `api/tests/test_engineering_applications.py` | Cumplido | Las ocho aplicaciones ejecutan sobre controlcore_core; prueba dedicada. |
@@ -81,7 +84,7 @@ Auditoría independiente de B41.1–B46.4 contra los 72 requisitos, los seis con
 | REQ-B45-007 | Resolver acciones por B16; no acceder directamente a hardware. | `api/sequence_engine.py` — `validate_sequence/compile_sequence/SequenceRuntime; api/engineering_service.py start_sequence/scan_sequence` | `api/tests/test_engineering_sequences.py` | Cumplido | Sin deficiencia demostrada en el alcance auditado. |
 | REQ-B45-008 | Mantener B15 con prioridad absoluta. | `api/sequence_engine.py` — `validate_sequence/compile_sequence/SequenceRuntime; api/engineering_service.py start_sequence/scan_sequence` | `api/tests/test_engineering_sequences.py` | Cumplido | Sin deficiencia demostrada en el alcance auditado. |
 | REQ-B45-009 | Soportar temporización, paralelismo y sincronización. | `api/sequence_engine.py` — `validate_sequence/compile_sequence/SequenceRuntime; api/engineering_service.py start_sequence/scan_sequence` | `api/tests/test_engineering_sequences.py` | Cumplido | Sin deficiencia demostrada en el alcance auditado. |
-| REQ-B45-010 | Supervisar estado, transiciones, watchdog y alarmas. | `api/sequence_engine.py` — `validate_sequence/compile_sequence/SequenceRuntime; api/engineering_service.py start_sequence/scan_sequence` | `api/tests/test_engineering_sequences.py` | Parcial | Estado, transiciones y watchdog con alarmas de runtime; no se persisten alarmas B18 desde B45. |
+| REQ-B45-010 | Supervisar estado, transiciones, watchdog y alarmas. | `api/engineering_service.py` — `_forward_sequence_diagnostics`; `include/controlcore/api/runtime.hpp` — `record_external_event/alarm` | `api/tests/test_engineering_sequences.py::test_sequence_events_and_alarms_are_transferred_to_b18` | Cumplido | Estado, transiciones y watchdog en B45/L3; eventos y alarmas transferidos a B18, con reconocimiento y resolución. |
 | REQ-B45-011 | Rechazar expresiones y acciones fuera del subconjunto aprobado. | `api/sequence_engine.py` — `validate_sequence/compile_sequence/SequenceRuntime; api/engineering_service.py start_sequence/scan_sequence` | `api/tests/test_engineering_sequences.py` | Cumplido | Sin deficiencia demostrada en el alcance auditado. |
 | REQ-B45-012 | Validar el bloque con pruebas de semántica, seguridad y regresión. | `api/sequence_engine.py` — `validate_sequence/compile_sequence/SequenceRuntime; api/engineering_service.py start_sequence/scan_sequence` | `api/tests/test_engineering_sequences.py` | Cumplido | Sin deficiencia demostrada en el alcance auditado. |
 | REQ-B46-001 | Definir protocolos con alcance, precondiciones, seguridad y roles. | `api/commissioning_engine.py` — `validate_protocol/_run_case/_run_core_case/execute_protocol; api/engineering_service.py run_commissioning/commissioning_report` | `api/tests/test_engineering_commissioning.py; api/tests/test_engineering_integration.py` | Cumplido | Sin deficiencia demostrada en el alcance auditado. |
@@ -99,16 +102,20 @@ Auditoría independiente de B41.1–B46.4 contra los 72 requisitos, los seis con
 
 ## 4. Presupuestos y evidencia
 
-- p95: `docs/05-validacion/presupuestos-fase-IX.md`; todos los presupuestos medidos quedan por debajo del límite en el entorno local documentado.
-- PostgreSQL real aislado: `api/tests/test_engineering_postgres.py` (dos proyectos, aislamiento, reinicio, contenido documental, B17 real).
-- Navegador real: `ui/e2e/engineering-flow.spec.ts`.
+- p95: `docs/05-validacion/presupuestos-fase-IX.md`; todos los presupuestos medidos quedan por debajo del límite en el entorno local documentado, incluido multieje acoplado (p95 626.676 ms frente a 60.000 ms).
+- PostgreSQL real aislado: `api/tests/test_engineering_postgres.py` (dos proyectos, aislamiento, reinicio, contenido documental, multieje persistido, nueve informes, B17 real).
+- Navegador real: `ui/e2e/engineering-flow.spec.ts` (flujo sin textarea JSON, nueve informes, multieje y publicación en B39).
 - Integración: `api/tests/test_engineering_integration.py` (proyecto→dimensionamiento→aplicación→sintonización→secuencia→puesta en marcha→informes→bundle).
+- B45→B18: `api/tests/test_engineering_sequences.py` (evento de transición, alarma de watchdog, reconocimiento y resolución).
+- Multieje: `api/tests/test_engineering_multiaxis.py` y `tests/test_integration_link.cpp`.
 
 ## 5. Bloqueos que requieren decisión del responsable
 
-1. **Runtime L2 real:** el runtime SFC actual es L3/virtual. Un runtime C++ integrado en el scan L2 requiere decisión y esfuerzo de arquitectura del núcleo.
+1. **Runtime L2 real:** el runtime SFC actual es L3/virtual. La decisión `decision-B45-002-runtime-sfc-b18.md` fija la frontera y las alternativas; C05.2/C05.3 requieren autorización expresa del núcleo.
 2. **Catálogo alternativo B22:** no existe un segundo motor completo aprobado; no se inventan datos comerciales.
 3. **Alcance físico y retención/cifrado de evidencias:** fuera del alcance virtual autorizado.
-4. **Cobertura documental ampliada:** el expediente usa la familia R-SIM-01 existente; una familia específica de ingeniería requiere cambio de contrato B40 y autorización.
+4. **Aceptación formal:** la Fase IX no se declara aceptada; los informes R-ING-01 están disponibles, pero la aceptación y cualquier uso industrial requieren decisión del responsable.
+
+El puente B45→B18 quedó resuelto y verificado; la cobertura documental de ingeniería ya no es un bloqueo.
 
 **La Fase IX permanece pendiente de aceptación formal.**

@@ -1,6 +1,6 @@
 # Validación B45 — Secuencias industriales
 
-**Fecha:** 2026-12-06 · **Estado:** B45.1 completado técnicamente; B45.2–B45.4 en ejecución
+**Fecha:** 2026-12-06 · **Estado:** B45.1–B45.5 completados técnicamente; runtime L2 bloqueado; pendiente de aceptación formal
 
 ## B45.1 — Lenguaje, modelo y validación estructural SFC/GRAFCET
 
@@ -52,3 +52,18 @@
 **Pruebas:** 1 prueba nueva (5 acumuladas) — temporizador de 100 ms, paralelo s0→{s1,s2}, sincronización {s1,s2}→s3, ejes declarados; prueba de componente/build.
 
 **Límites:** el editor no sustituye una herramienta certificada; sin conformidad IEC; sin PostgreSQL real; sin actividades físicas. B45 completado técnicamente y pendiente de aceptación formal.
+
+## B45.5 — Transferencia B45→B18 y decisión del runtime L2
+
+**Implementación:** `api/engineering_service.py` — `_forward_sequence_diagnostics`; `include/controlcore/api/runtime.hpp` — `record_external_event`, `record_external_alarm`, `resolve_external_alarm`; `include/controlcore/diagnostics/alarm.hpp` — causa en `activate`.
+
+- Eventos de transición `B45_TRANSITION` y alarmas `B45_<motivo>` se publican a B18 con correlación `b45:<run_id>`.
+- B18 conserva el ciclo de vida, reconocimiento, resolución y persistencia; el puente no altera B15, B16 ni el ciclo de control.
+- Al detener la ejecución se resuelven únicamente las alarmas correlacionadas.
+- La UI muestra correlación, alarmas y resoluciones devueltas por B18.
+
+**Pruebas ejecutadas:** `api/tests/test_engineering_sequences.py::test_sequence_events_and_alarms_are_transferred_to_b18` — evento de transición, alarma de watchdog activa, correlación, reconocimiento y resolución. PostgreSQL real verifica la persistencia del resto de B18 en `test_engineering_postgres.py`.
+
+**Decisión:** `docs/06-decisiones/decision-B45-002-runtime-sfc-b18.md`. El runtime L3 no se declara L2; C05.2/C05.3 permanecen bloqueados hasta autorización expresa. REQ-B45-006 sigue parcial; REQ-B45-010 queda cubierto por la transferencia desacoplada.
+
+**Límites:** la sincronización temporal del scan L3 no satisface el determinismo interno de L2; no se declara cumplimiento de C05.2/C05.3, conformidad IEC ni aptitud industrial.
