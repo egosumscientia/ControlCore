@@ -1198,97 +1198,117 @@ class EngineeringService:
             saved = self.runtime.history_store.save_report(document, actor=actor, reason="B46 commissioning")
         return {"report": document, "saved": saved}
 
-    def engineering_report(self, project_id: str, *, actor: str, role: str) -> dict[str, Any]:
+    def engineering_report_types(self) -> list[dict[str, Any]]:
+        from report_engine import engineering_report_catalog
+        return engineering_report_catalog()
+
+    def _engineering_commissioning_runs(self, artifacts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        protocol_ids = {item["record_id"] for item in artifacts if item.get("record_type") == "commissioning"}
+        return [
+            row["payload"] for row in self.store.list("commissioning_run")
+            if row["payload"].get("protocol_id") in protocol_ids
+        ]
+
+    def _build_engineering_report(
+        self, project_id: str, *, report_type: str, asset_id: str | None, actor: str, role: str
+    ) -> dict[str, Any]:
         self._authorize(role, "project.read")
         head = self._require(project_id)
-        project = head["payload"]
         artifacts = self._project_artifacts(project_id)
-        from report_contract import content_hash as report_hash, normalize_template, report_identity, validate_report
-        from datetime import datetime, timezone
-        end = datetime.now(timezone.utc).isoformat()
-        start = project.get("created_at", end)
-        if start >= end:
-            start = end
-        installation = (project.get("installations") or [{}])[0].get("installation_id", "project")
-        scope = {"installation_id": installation}
-        template = normalize_template("ingenieria")
-        period = {"start": start, "end": end, "timezone": "UTC", "semi_open": True, "granularity": "none", "dst_fold": None}
-        options = {"include_simulated": True}
-        by_type: dict[str, list[dict[str, Any]]] = {key: [] for key in ("sizing", "application", "tuning", "sequence", "commissioning")}
-        for artifact in artifacts:
-            by_type.setdefault(artifact["record_type"], []).append(artifact)
-        def metric(metric_id: str, label: str, value: int) -> dict[str, Any]:
-            return {"metric_id": metric_id, "label": label, "magnitude": "count", "value": str(value), "unit": "1", "aggregation": "count", "coverage": "1", "quality": "valida", "data_mode": "simulado", "sources": [{"kind": "engineering", "ref": "R-ING-01"}]}
-        def section(section_id: str, title: str, metrics: list[dict[str, Any]], status: str = "completo") -> dict[str, Any]:
-            return {"section_id": section_id, "family": "R-ING-01", "title": title, "status": status,
-                    "period": period, "scope": scope, "metrics": metrics, "quality": "valida",
-                    "provenance": {"sources": ["B41–B46"], "data_modes": ["simulado"]}}
-        requirements = project.get("traceability", [])
-        covered = sum(1 for item in requirements if item.get("status") == "cubierto")
-        sections = [
-            section("r-ing-project", "Expediente técnico del proyecto", [
-                metric("project_assets", "Equipos", len(project.get("assets", []))),
-                metric("project_installations", "Instalaciones", len(project.get("installations", []))),
-                metric("project_requirements", "Requisitos", len(requirements)),
-            ]),
-        ]
-        for record_type, title in (
-            ("sizing", "Memoria de cálculo electromecánico"),
-            ("application", "Caracterización de aplicaciones"),
-            ("tuning", "Identificación y sintonización"),
-            ("sequence", "Validación de secuencias SFC/GRAFCET"),
-            ("commissioning", "Puesta en marcha virtual"),
-        ):
-            rows = by_type[record_type]
-            approved = sum(1 for row in rows if row["status"] == "aprobado")
-            sections.append(section(f"r-ing-{record_type}", title, [
-                metric(f"{record_type}_count", f"Artefactos {record_type}", len(rows)),
-                metric(f"{record_type}_approved", f"Aprobados {record_type}", approved),
-            ], "completo" if rows else "vacio"))
-        sizing_rows = by_type["sizing"]
-        proposed = sum(1 for row in sizing_rows if row["payload"].get("selection", {}).get("status") == "propuesta")
-        alternatives = sum(len(row["payload"].get("selection", {}).get("alternatives", [])) for row in sizing_rows)
-        sections.append(section("r-ing-selection", "Selección y comparación de componentes", [
-            metric("selection_proposed", "Selecciones propuestas", proposed),
-            metric("selection_alternatives", "Alternativas comparadas", alternatives),
-        ], "completo" if sizing_rows else "vacio"))
-        sections.append(section("r-ing-traceability", "Trazabilidad requisito-artefacto-evidencia", [
-            metric("requirements_total", "Requisitos registrados", len(requirements)),
-            metric("requirements_covered", "Requisitos cubiertos", covered),
-            metric("artifacts_total", "Artefactos", len(artifacts)),
-        ], "completo" if requirements and covered == len(requirements) else "parcial"))
-        approved_total = sum(1 for row in artifacts if row["status"] == "aprobado")
-        sections.append(section("r-ing-consolidated", "Informe consolidado de ingeniería", [
-            metric("engineering_artifacts", "Artefactos de ingeniería", len(artifacts)),
-            metric("engineering_approved", "Artefactos aprobados", approved_total),
-        ]))
-        metrics = [metric("engineering_artifacts", "Artefactos de ingeniería", len(artifacts)),
-                   metric("engineering_approved", "Artefactos aprobados", approved_total)]
-        document = {
-            "schema_version": "controlcore.report/1", "report_id": "", "revision": 1,
-            "content_hash": "", "generated_at": end,
-            "generator": {"name": "ControlCore", "version": "0.50.0"},
-            "template": template, "families": ["R-ING-01"], "scope": scope, "period": period, "options": options,
-            "summary": {"status": "completo" if sections else "vacio", "metrics": metrics, "findings_count": 0, "coverage": "1", "data_modes": {"fisico": 0, "simulado": 1, "desconocido": 0}},
-            "sections": sections,
-            "data_quality": {"status": "valida"},
-            "provenance": {"project_id": project_id, "revision": head["revision"], "artifacts": len(artifacts)},
-            "limitations": ["Expediente de ingeniería virtual; no acredita aptitud industrial, conformidad ni validación física."],
-        }
-        document["report_id"] = report_identity(
-            families=document["families"], scope=scope,
-            period={key: period[key] for key in ("start", "end", "timezone", "semi_open", "granularity", "dst_fold")},
-            options=options, template_ref=f"{template['template_id']}@{template['version']}",
+        from report_engine import build_engineering_report
+        document = build_engineering_report(
+            project=head["payload"], artifacts=artifacts, report_type=report_type,
+            commissioning_runs=self._engineering_commissioning_runs(artifacts),
+            asset_id=asset_id, actor=actor,
         )
-        document["content_hash"] = report_hash(document)
-        validate_report(document)
+        return {"report": document, "saved": None}
+
+    def engineering_report_preview(
+        self, project_id: str, *, report_type: str = "consolidated", asset_id: str | None = None,
+        actor: str, role: str,
+    ) -> dict[str, Any]:
+        return self._build_engineering_report(
+            project_id, report_type=report_type, asset_id=asset_id, actor=actor, role=role
+        )
+
+    def engineering_report(
+        self, project_id: str, *, actor: str, role: str, report_type: str = "consolidated",
+        asset_id: str | None = None,
+    ) -> dict[str, Any]:
+        result = self._build_engineering_report(
+            project_id, report_type=report_type, asset_id=asset_id, actor=actor, role=role
+        )
+        document = result["report"]
         saved = None
         if self.runtime is not None and getattr(self.runtime, "history_store", None) is not None:
-            saved = self.runtime.history_store.save_report(document, actor=actor, reason="B41–B46 engineering dossier")
-        return {"report": document, "saved": saved}
+            saved = self.runtime.history_store.save_report(
+                document, actor=actor, reason=f"B41–B46 engineering report {report_type}"
+            )
+        return {"report": document, "saved": saved, "report_type": report_type}
 
-    def engineering_report_export(self, project_id: str, fmt: str, *, actor: str, role: str) -> tuple[bytes, str, str, dict[str, Any]]:
-        report = self.engineering_report(project_id, actor=actor, role=role)["report"]
+    def engineering_reports_list(
+        self, project_id: str, *, role: str, report_type: str | None = None, limit: int = 50
+    ) -> list[dict[str, Any]]:
+        self._authorize(role, "project.read")
+        head = self._require(project_id)
+        installations = head["payload"].get("installations") or []
+        if self.runtime is None or getattr(self.runtime, "history_store", None) is None:
+            return []
+        result: list[dict[str, Any]] = []
+        for installation in installations:
+            for item in self.runtime.history_store.list_reports(installation["installation_id"], limit=limit):
+                document = item.get("document", {})
+                provenance = document.get("provenance", {})
+                selected_type = document.get("options", {}).get("engineering_report_type")
+                if provenance.get("project_id") != project_id:
+                    continue
+                if report_type and selected_type != report_type:
+                    continue
+                result.append({
+                    "report_id": item.get("report_id"),
+                    "revision": int(item.get("revision", 1)),
+                    "report_type": selected_type,
+                    "title": document.get("summary", {}).get("metrics", [{}])[0].get("label", "Informe"),
+                    "generated_at": document.get("generated_at"),
+                    "content_hash": item.get("content_hash") or document.get("content_hash"),
+                    "saved_at": item.get("saved_at"),
+                })
+        result.sort(key=lambda item: str(item.get("saved_at") or ""), reverse=True)
+        return result[:limit]
+
+    def engineering_report_get(
+        self, project_id: str, report_id: str, *, revision: int = 1, role: str
+    ) -> dict[str, Any]:
+        self._authorize(role, "project.read")
+        self._require(project_id)
+        record = None
+        if self.runtime is not None and getattr(self.runtime, "history_store", None) is not None:
+            record = self.runtime.history_store.get_report(report_id, revision)
+        if record is None:
+            raise EngineeringError("REPORT_NOT_FOUND", "Informe inexistente", status_code=404)
+        document = record.get("document", {})
+        if document.get("provenance", {}).get("project_id") != project_id:
+            raise EngineeringError("REPORT_NOT_FOUND", "El informe no pertenece al proyecto", status_code=404)
+        return record
+
+    def engineering_report_export(
+        self, project_id: str, fmt: str, *, actor: str, role: str, report_type: str = "consolidated",
+        asset_id: str | None = None,
+    ) -> tuple[bytes, str, str, dict[str, Any]]:
+        report = self.engineering_report(
+            project_id, actor=actor, role=role, report_type=report_type, asset_id=asset_id
+        )["report"]
+        return self._export_report_document(report, fmt, actor=actor)
+
+    def engineering_report_export_stored(
+        self, project_id: str, report_id: str, fmt: str, *, revision: int = 1, actor: str, role: str
+    ) -> tuple[bytes, str, str, dict[str, Any]]:
+        record = self.engineering_report_get(project_id, report_id, revision=revision, role=role)
+        return self._export_report_document(record["document"], fmt, actor=actor)
+
+    def _export_report_document(
+        self, report: dict[str, Any], fmt: str, *, actor: str
+    ) -> tuple[bytes, str, str, dict[str, Any]]:
         from report_export import export_bytes
         data, media, filename, manifest = export_bytes(report, fmt)
         if self.runtime is not None and getattr(self.runtime, "history_store", None) is not None:

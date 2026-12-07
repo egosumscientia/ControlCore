@@ -986,3 +986,548 @@ def build_report(
     spatial_resolver: Callable[[str], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     return ReportBuilder(store, request, actor=actor, spatial_resolver=spatial_resolver).build()
+
+
+# ---------------------------------------------------------------------------
+# B40 engineering report family (R-ING-01)
+#
+# Nine individually selectable report types are built from verified B41-B46
+# artifacts. All documents use the canonical B40 envelope, hashes and
+# validation; no second report engine is introduced.
+# ---------------------------------------------------------------------------
+
+ENGINEERING_REPORT_TYPES: dict[str, str] = {
+    "project_dossier": "Expediente técnico del proyecto",
+    "electromechanical": "Memoria de cálculo electromecánico",
+    "component_selection": "Selección y comparación de componentes",
+    "application_characterization": "Caracterización de aplicaciones industriales",
+    "dynamic_models": "Identificación de modelos dinámicos",
+    "controller_tuning": "Sintonización, estabilidad y respuesta de controladores",
+    "sequence_validation": "Validación de secuencias SFC/GRAFCET",
+    "commissioning": "Protocolo e informe de puesta en marcha virtual",
+    "consolidated": "Informe consolidado de ingeniería",
+}
+
+
+def engineering_report_catalog() -> list[dict[str, Any]]:
+    return [
+        {"report_type": key, "title": title, "family": "R-ING-01", "status": "disponible"}
+        for key, title in ENGINEERING_REPORT_TYPES.items()
+    ]
+
+
+def _eng_metric(
+    metric_id: str,
+    label: str,
+    value: Any,
+    unit: str = "1",
+    *,
+    source: str = "B41-B46",
+    data_mode: str = "simulado",
+    quality: str = "valida",
+    coverage: str = "1",
+) -> dict[str, Any]:
+    if value is None:
+        return {
+            "metric_id": metric_id, "label": label, "magnitude": "count",
+            "value": None, "aggregation": "count", "coverage": "0",
+            "quality": "no_calculable", "data_mode": data_mode,
+            "sources": [{"kind": "engineering", "ref": source}],
+        }
+    if isinstance(value, bool):
+        value = 1 if value else 0
+    return {
+        "metric_id": metric_id, "label": label, "magnitude": "count",
+        "value": str(value), "unit": unit, "aggregation": "count",
+        "coverage": coverage, "quality": quality, "data_mode": data_mode,
+        "sources": [{"kind": "engineering", "ref": source}],
+    }
+
+
+def _eng_table(table_id: str, title: str, columns: list[tuple[str, str, str]], rows: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "table_id": table_id,
+        "title": title,
+        "columns": [{"key": key, "label": label, "type": kind, "unit": None} for key, label, kind in columns],
+        "rows": rows,
+        "truncated": False,
+        "row_count": len(rows),
+    }
+
+
+def _eng_section(
+    section_id: str,
+    title: str,
+    metrics: list[dict[str, Any]],
+    period: dict[str, Any],
+    scope: dict[str, Any],
+    *,
+    tables: list[dict[str, Any]] | None = None,
+    series: list[dict[str, Any]] | None = None,
+    findings: list[dict[str, Any]] | None = None,
+    limitations: list[str] | None = None,
+    status: str | None = None,
+) -> dict[str, Any]:
+    if status is None:
+        if not metrics or all(item.get("value") is None for item in metrics):
+            status = "vacio"
+        elif any(item.get("value") is None for item in metrics):
+            status = "parcial"
+        else:
+            status = "completo"
+    return {
+        "section_id": section_id,
+        "family": "R-ING-01",
+        "title": title,
+        "status": status,
+        "period": period,
+        "scope": scope,
+        "metrics": metrics,
+        "series": series or [],
+        "tables": tables or [],
+        "findings": findings or [],
+        "quality": {
+            "coverage": next((item.get("coverage") for item in metrics if item.get("value") is not None), "0"),
+            "gaps": [],
+            "excluded": 0,
+            "conflicts": 0,
+        },
+        "limitations": limitations or [],
+        "provenance": {
+            "sessions": [],
+            "sources": [{"kind": "engineering", "ref": "B41-B46"}],
+            "data_modes": sorted({item.get("data_mode", "simulado") for item in metrics}),
+        },
+    }
+
+
+def _block(record: dict[str, Any]) -> dict[str, Any]:
+    payload = record.get("payload", {})
+    for key in ("study", "application", "sequence", "protocol"):
+        value = payload.get(key)
+        if isinstance(value, dict):
+            return value
+    return {}
+
+
+def _value_pair(value: Any) -> tuple[Any, str]:
+    if isinstance(value, dict):
+        return value.get("value"), str(value.get("unit", ""))
+    return value, ""
+
+
+def _percent(value: Any) -> str | None:
+    if isinstance(value, dict):
+        raw = value.get("value")
+    else:
+        raw = value
+    if raw is None:
+        return None
+    try:
+        return str(Decimal(str(raw)).quantize(Decimal("0.01")))
+    except (InvalidOperation, ValueError):
+        return None
+
+
+def _artifact_blocks(artifacts: list[dict[str, Any]], record_type: str) -> list[dict[str, Any]]:
+    return [item for item in artifacts if item.get("record_type") == record_type]
+
+
+def _filter_asset(artifacts: list[dict[str, Any]], asset_id: str | None) -> list[dict[str, Any]]:
+    if not asset_id:
+        return artifacts
+    selected: list[dict[str, Any]] = []
+    for record in artifacts:
+        block = _block(record)
+        if record.get("record_type") in {"sizing", "application", "tuning"} and block.get("asset_id") not in {asset_id, None}:
+            continue
+        if record.get("record_type") == "commissioning":
+            scope = block.get("scope", {})
+            if asset_id not in scope.get("asset_ids", []):
+                continue
+        selected.append(record)
+    return selected
+
+
+def build_engineering_report(
+    *,
+    project: dict[str, Any],
+    artifacts: list[dict[str, Any]],
+    report_type: str,
+    commissioning_runs: list[dict[str, Any]] | None = None,
+    asset_id: str | None = None,
+    actor: str = "api",
+) -> dict[str, Any]:
+    if report_type not in ENGINEERING_REPORT_TYPES:
+        raise ReportValidationError("REPORT_OPTION_INVALID", "Tipo de informe de ingeniería desconocido", path="/options/engineering_report_type")
+    project_id = project["record_id"]
+    installations = project.get("installations") or []
+    if not installations:
+        raise ReportValidationError("REPORT_SCOPE_INVALID", "El proyecto no contiene instalaciones", path="/scope/installation_id")
+    installation_id = installations[0]["installation_id"]
+    if asset_id and asset_id not in {item.get("asset_id") for item in project.get("assets", [])}:
+        raise ReportValidationError("REPORT_SCOPE_INVALID", "Equipo del alcance inexistente", path="/scope/asset_ids")
+    scope: dict[str, Any] = {"installation_id": installation_id}
+    if asset_id:
+        scope["asset_ids"] = [asset_id]
+    records = _filter_asset(artifacts, asset_id)
+    now = datetime.now(timezone.utc).isoformat()
+    start = project.get("created_at", now)
+    if start >= now:
+        start = now
+    period = {"start": start, "end": now, "timezone": "UTC", "semi_open": True, "granularity": "none", "dst_fold": None}
+    template = normalize_template("ingenieria")
+    options = {
+        "include_simulated": True,
+        "correction_state": "vigente",
+        "detail": True,
+        "project_id": project_id,
+        "project_revision": int(project.get("revision", 1)),
+        "engineering_report_type": report_type,
+    }
+    if asset_id:
+        options["asset_id"] = asset_id
+
+    sizing = _artifact_blocks(records, "sizing")
+    applications = _artifact_blocks(records, "application")
+    tuning = _artifact_blocks(records, "tuning")
+    sequences = _artifact_blocks(records, "sequence")
+    commissioning = _artifact_blocks(records, "commissioning")
+    runs = commissioning_runs or []
+
+    def sizing_section(index: int, record: dict[str, Any]) -> dict[str, Any]:
+        payload = record.get("payload", {})
+        results = payload.get("results", {})
+        validity = payload.get("validity", {})
+        metrics = [
+            _eng_metric(f"sizing_{index}_torque", "Par requerido", _value_pair(results.get("required_torque_nm"))[0], "N*m"),
+            _eng_metric(f"sizing_{index}_power", "Potencia requerida", _value_pair(results.get("required_power_w"))[0], "W"),
+            _eng_metric(f"sizing_{index}_rms", "Par eficaz", _value_pair(results.get("rms_torque_nm"))[0], "N*m"),
+            _eng_metric(f"sizing_{index}_braking", "Energía de frenado", _value_pair(results.get("braking_energy_j"))[0], "J"),
+            _eng_metric(f"sizing_{index}_thermal", "Elevación térmica", _value_pair(results.get("thermal_rise_k"))[0], "K"),
+        ]
+        calc_rows = []
+        for calc in payload.get("calculations", []):
+            calc_rows.append({
+                "calculation_id": calc.get("calc_id") or calc.get("calculation_id", ""),
+                "formula": calc.get("formula_ref", ""),
+                "value": _value_pair(calc.get("value"))[0],
+                "unit": _value_pair(calc.get("value"))[1],
+                "inputs": ", ".join(sorted((calc.get("inputs") or {}).keys())),
+            })
+        tables = []
+        if calc_rows:
+            tables.append(_eng_table("calculations", "Fórmulas y resultados", [
+                ("calculation_id", "Cálculo", "string"), ("formula", "Fórmula", "string"),
+                ("value", "Resultado", "decimal"), ("unit", "Unidad", "string"), ("inputs", "Entradas", "string"),
+            ], calc_rows))
+        return _eng_section(
+            f"r-ing-electromechanical-{index}", f"Memoria de cálculo {record.get('record_id')}",
+            metrics, period, scope, tables=tables,
+            limitations=list(validity.get("warnings", [])),
+            status="parcial" if validity.get("domain") != "nominal" else None,
+        )
+
+    def selection_sections() -> list[dict[str, Any]]:
+        sections = []
+        for index, record in enumerate(sizing):
+            selection = record.get("payload", {}).get("selection", {})
+            metrics = [
+                _eng_metric(f"selection_{index}_status", "Estado de selección", None if not selection else (1 if selection.get("status") == "propuesta" else 0), "1",
+                            quality="valida" if selection.get("status") == "propuesta" else "parcial"),
+                _eng_metric(f"selection_{index}_alternatives", "Alternativas comparadas", len(selection.get("alternatives", []))),
+            ]
+            rows = []
+            for component in selection.get("components", []):
+                for check in component.get("checks", []):
+                    rows.append({
+                        "component": component.get("catalog_ref", {}).get("id", ""),
+                        "check": check.get("check_id", ""), "required": check.get("required"),
+                        "offered": check.get("offered"), "unit": check.get("unit"),
+                        "margin": check.get("margin"), "verdict": check.get("verdict"),
+                    })
+            tables = []
+            if rows:
+                tables.append(_eng_table("selection-checks", "Comprobaciones de selección", [
+                    ("component", "Componente", "string"), ("check", "Comprobación", "string"),
+                    ("required", "Requerido", "decimal"), ("offered", "Ofrecido", "decimal"),
+                    ("unit", "Unidad", "string"), ("margin", "Margen", "decimal"), ("verdict", "Veredicto", "string"),
+                ], rows))
+            sections.append(_eng_section(
+                f"r-ing-selection-{index}", f"Selección de componentes {record.get('record_id')}",
+                metrics, period, scope, tables=tables,
+                limitations=["Alternativa B22 verificada no aprobada; no constituye compra ni certificación."] if selection.get("alternatives") else [],
+            ))
+        if not sections:
+            sections.append(_eng_section("r-ing-selection", "Selección y comparación de componentes", [
+                _eng_metric("selection_artifacts", "Estudios de dimensionamiento", 0),
+            ], period, scope, status="vacio"))
+        return sections
+
+    def application_sections() -> list[dict[str, Any]]:
+        sections = []
+        for index, record in enumerate(applications):
+            payload = record.get("payload", {})
+            block = _block(record)
+            parameters = payload.get("parameters", {})
+            rows = []
+            for name, item in sorted(parameters.items()):
+                value, unit = _value_pair(item)
+                rows.append({"parameter": name, "value": value, "unit": unit, "data_class": item.get("data_class", "") if isinstance(item, dict) else ""})
+            envelope = payload.get("operating_envelope", {})
+            metrics = [
+                _eng_metric(f"application_{index}_parameters", "Parámetros declarados", len(parameters)),
+                _eng_metric(f"application_{index}_max_speed", "Velocidad máxima", _value_pair(envelope.get("max_speed_rad_s"))[0], "rad/s"),
+                _eng_metric(f"application_{index}_max_torque", "Par máximo", _value_pair(envelope.get("max_torque_nm"))[0], "N*m"),
+            ]
+            sections.append(_eng_section(
+                f"r-ing-application-{index}", f"Caracterización {block.get('kind', 'aplicación')} {record.get('record_id')}",
+                metrics, period, scope,
+                tables=[_eng_table("parameters", "Parámetros", [
+                    ("parameter", "Parámetro", "string"), ("value", "Valor", "decimal"),
+                    ("unit", "Unidad", "string"), ("data_class", "Clase", "string"),
+                ], rows)],
+                limitations=[str(item) for item in payload.get("validity", {}).get("warnings", [])],
+            ))
+        if not sections:
+            sections.append(_eng_section("r-ing-application", "Caracterización de aplicaciones industriales", [
+                _eng_metric("application_artifacts", "Aplicaciones", 0),
+            ], period, scope, status="vacio"))
+        return sections
+
+    def dynamic_model_sections() -> list[dict[str, Any]]:
+        sections = []
+        for index, record in enumerate(tuning):
+            payload = record.get("payload", {})
+            plant = payload.get("plant_model", {})
+            rows = []
+            for name, item in sorted((plant.get("parameters") or {}).items()):
+                value, unit = _value_pair(item)
+                rows.append({"parameter": name, "value": value, "unit": unit})
+            metrics = [
+                _eng_metric(f"model_{index}_order", "Orden", plant.get("order")),
+                _eng_metric(f"model_{index}_parameters", "Parámetros", len(rows)),
+            ]
+            sections.append(_eng_section(
+                f"r-ing-dynamic-model-{index}", f"Modelo dinámico {record.get('record_id')}",
+                metrics, period, scope,
+                tables=[_eng_table("model-parameters", "Parámetros identificados", [
+                    ("parameter", "Parámetro", "string"), ("value", "Valor", "decimal"), ("unit", "Unidad", "string"),
+                ], rows)],
+                limitations=[f"Estructura {plant.get('structure', 'no declarada')}; validez {plant.get('validity', {}).get('domain', 'desconocida')}."],
+            ))
+        if not sections:
+            sections.append(_eng_section("r-ing-dynamic-model", "Identificación de modelos dinámicos", [
+                _eng_metric("model_artifacts", "Modelos identificados", 0),
+            ], period, scope, status="vacio"))
+        return sections
+
+    def tuning_sections() -> list[dict[str, Any]]:
+        sections = []
+        for index, record in enumerate(tuning):
+            results = record.get("payload", {}).get("results", {})
+            gains = results.get("gains", {})
+            margins = results.get("margins", {})
+            transient = results.get("transient", {})
+            convergence = results.get("convergence", {})
+            metrics = [
+                _eng_metric(f"tuning_{index}_kp", "Kp", _value_pair(gains.get("kp"))[0], "1"),
+                _eng_metric(f"tuning_{index}_ki", "Ki", _value_pair(gains.get("ki"))[0], "1/s"),
+                _eng_metric(f"tuning_{index}_pm", "Margen de fase", _value_pair(margins.get("phase_margin_deg"))[0], "deg"),
+                _eng_metric(f"tuning_{index}_overshoot", "Sobreimpulso", _value_pair(transient.get("overshoot_pct"))[0], "%"),
+                _eng_metric(f"tuning_{index}_settling", "Asentamiento", _value_pair(transient.get("settling_s"))[0], "s"),
+                _eng_metric(f"tuning_{index}_iterations", "Iteraciones", convergence.get("iterations")),
+            ]
+            sections.append(_eng_section(
+                f"r-ing-tuning-{index}", f"Sintonización {record.get('record_id')}",
+                metrics, period, scope,
+                limitations=["Resultado simulado; requiere aplicación autorizada por B17 y verificación posterior."],
+                status="parcial" if convergence.get("converged") is not True else None,
+            ))
+        if not sections:
+            sections.append(_eng_section("r-ing-tuning", "Sintonización, estabilidad y respuesta", [
+                _eng_metric("tuning_artifacts", "Estudios de sintonización", 0),
+            ], period, scope, status="vacio"))
+        return sections
+
+    def sequence_sections() -> list[dict[str, Any]]:
+        sections = []
+        for index, record in enumerate(sequences):
+            payload = record.get("payload", {})
+            compiled = payload.get("compiled", {})
+            metrics = [
+                _eng_metric(f"sequence_{index}_steps", "Etapas", len(payload.get("steps", []))),
+                _eng_metric(f"sequence_{index}_transitions", "Transiciones", len(payload.get("transitions", []))),
+                _eng_metric(f"sequence_{index}_scan", "Período de scan", (payload.get("timing") or {}).get("scan_period_ms"), "ms"),
+                _eng_metric(f"sequence_{index}_watchdog", "Watchdog", (payload.get("timing") or {}).get("watchdog_ms"), "ms"),
+            ]
+            rows = [{"step_id": step.get("step_id"), "name": step.get("name", ""), "initial": str(step.get("initial", False)), "actions": len(step.get("actions", []))} for step in payload.get("steps", [])]
+            findings = []
+            if not compiled:
+                findings.append({"finding_id": f"sequence-{index}-uncompiled", "title": "Sin artefacto compilado", "description": "La secuencia no se ha compilado.", "state": "abierto"})
+            sections.append(_eng_section(
+                f"r-ing-sequence-{index}", f"Secuencia {record.get('record_id')}",
+                metrics, period, scope,
+                tables=[_eng_table("steps", "Etapas", [
+                    ("step_id", "Etapa", "string"), ("name", "Nombre", "string"),
+                    ("initial", "Inicial", "string"), ("actions", "Acciones", "integer"),
+                ], rows)],
+                findings=findings,
+                limitations=["Validación estructural y runtime L3; el runtime L2 del núcleo no está integrado."],
+                status="completo" if compiled else "parcial",
+            ))
+        if not sections:
+            sections.append(_eng_section("r-ing-sequence", "Validación de secuencias SFC/GRAFCET", [
+                _eng_metric("sequence_artifacts", "Secuencias", 0),
+            ], period, scope, status="vacio"))
+        return sections
+
+    def commissioning_sections() -> list[dict[str, Any]]:
+        sections = []
+        for index, record in enumerate(commissioning):
+            block = _block(record)
+            cases = record.get("payload", {}).get("cases", [])
+            related = [run for run in runs if run.get("protocol_id") == record.get("record_id")]
+            latest = related[-1] if related else None
+            metrics = [
+                _eng_metric(f"commissioning_{index}_cases", "Casos", len(cases)),
+                _eng_metric(f"commissioning_{index}_runs", "Ejecuciones", len(related)),
+                _eng_metric(f"commissioning_{index}_pass", "Casos conformes", (latest or {}).get("coverage", {}).get("pass")),
+            ]
+            rows = [{"case_id": case.get("case_id"), "expected": str((case.get("expected") or {}).get("value", "")), "tolerance": str((case.get("expected") or {}).get("tolerance", "")), "scenario": str((case.get("scenario_ref") or {}).get("id", ""))} for case in cases]
+            findings = []
+            if latest:
+                for result in latest.get("results", []):
+                    if result.get("status") != "pass":
+                        findings.append({"finding_id": f"{latest.get('run_id')}-{result.get('case_id')}", "title": f"Caso {result.get('case_id')} no conforme", "description": f"Desviación {result.get('deviation')}", "state": "abierto"})
+            sections.append(_eng_section(
+                f"r-ing-commissioning-{index}", f"Puesta en marcha virtual {record.get('record_id')}",
+                metrics, period, scope,
+                tables=[_eng_table("cases", "Casos del protocolo", [
+                    ("case_id", "Caso", "string"), ("scenario", "Escenario", "string"),
+                    ("expected", "Esperado", "decimal"), ("tolerance", "Tolerancia", "decimal"),
+                ], rows)],
+                findings=findings,
+                limitations=["Ejecución virtual; no acredita puesta en marcha física ni aptitud industrial."],
+                status="completo" if latest and latest.get("verdict", {}).get("status") == "pass" else "parcial",
+            ))
+        if not sections:
+            sections.append(_eng_section("r-ing-commissioning", "Protocolo e informe de puesta en marcha virtual", [
+                _eng_metric("commissioning_artifacts", "Protocolos", 0),
+            ], period, scope, status="vacio"))
+        return sections
+
+    if report_type == "project_dossier":
+        requirements = project.get("traceability", [])
+        covered = sum(1 for item in requirements if item.get("status") == "cubierto")
+        assets = project.get("assets", [])
+        sections = [
+            _eng_section("r-ing-project", "Expediente técnico del proyecto", [
+                _eng_metric("project_assets", "Equipos", len(assets)),
+                _eng_metric("project_installations", "Instalaciones", len(installations)),
+                _eng_metric("project_requirements", "Requisitos", len(requirements)),
+                _eng_metric("project_requirements_covered", "Requisitos cubiertos", covered),
+                _eng_metric("project_artifacts", "Artefactos", len(records)),
+            ], period, scope,
+                tables=[_eng_table("assets", "Equipos", [
+                    ("asset_id", "Equipo", "string"), ("name", "Nombre", "string"),
+                    ("asset_kind", "Tipo", "string"), ("family", "Familia", "string"),
+                    ("variant", "Variante", "string"), ("status", "Estado", "string"),
+                ], [{"asset_id": item.get("asset_id"), "name": item.get("name"), "asset_kind": item.get("asset_kind"), "family": item.get("family"), "variant": item.get("variant"), "status": item.get("status")} for item in assets])],
+                limitations=["Expediente virtual; no acredita conformidad ni aptitud industrial."],
+            ),
+            _eng_section("r-ing-traceability", "Trazabilidad requisito-artefacto-evidencia", [
+                _eng_metric("requirements_total", "Requisitos registrados", len(requirements)),
+                _eng_metric("requirements_covered", "Requisitos cubiertos", covered),
+            ], period, scope, status="completo" if requirements and covered == len(requirements) else "parcial"),
+        ]
+    elif report_type == "electromechanical":
+        sections = [sizing_section(index, record) for index, record in enumerate(sizing)]
+        if not sections:
+            sections = [_eng_section("r-ing-electromechanical", "Memoria de cálculo electromecánico", [
+                _eng_metric("sizing_artifacts", "Estudios de dimensionamiento", 0),
+            ], period, scope, status="vacio")]
+    elif report_type == "component_selection":
+        sections = selection_sections()
+    elif report_type == "application_characterization":
+        sections = application_sections()
+    elif report_type == "dynamic_models":
+        sections = dynamic_model_sections()
+    elif report_type == "controller_tuning":
+        sections = tuning_sections()
+    elif report_type == "sequence_validation":
+        sections = sequence_sections()
+    elif report_type == "commissioning":
+        sections = commissioning_sections()
+    else:  # consolidated
+        approved_total = sum(1 for record in records if record.get("status") == "aprobado")
+        requirements = project.get("traceability", [])
+        covered = sum(1 for item in requirements if item.get("status") == "cubierto")
+        sections = [
+            _eng_section("r-ing-consolidated", "Informe consolidado de ingeniería", [
+                _eng_metric("engineering_artifacts", "Artefactos de ingeniería", len(records)),
+                _eng_metric("engineering_approved", "Artefactos aprobados", approved_total),
+                _eng_metric("engineering_sizing", "Dimensionamientos", len(sizing)),
+                _eng_metric("engineering_applications", "Aplicaciones", len(applications)),
+                _eng_metric("engineering_tuning", "Sintonizaciones", len(tuning)),
+                _eng_metric("engineering_sequences", "Secuencias", len(sequences)),
+                _eng_metric("engineering_commissioning", "Protocolos", len(commissioning)),
+                _eng_metric("engineering_traceability", "Requisitos cubiertos", covered),
+            ], period, scope,
+                limitations=["Informe consolidado virtual; no acredita aptitud industrial ni aceptación formal."],
+            ),
+            *selection_sections(),
+            *tuning_sections(),
+            *sequence_sections(),
+            *commissioning_sections(),
+        ]
+
+    counts = {key: len(_artifact_blocks(records, key)) for key in ("sizing", "application", "tuning", "sequence", "commissioning")}
+    all_metrics = [metric for section in sections for metric in section["metrics"]]
+    present = sum(1 for metric in all_metrics if metric.get("value") is not None)
+    summary_status = "completo" if all_metrics and present == len(all_metrics) else ("parcial" if present else "vacio")
+    document: dict[str, Any] = {
+        "schema_version": "controlcore.report/1",
+        "report_id": "",
+        "revision": 1,
+        "content_hash": "",
+        "generated_at": now,
+        "generator": {"name": "ControlCore", "version": "0.51.0"},
+        "template": template,
+        "families": ["R-ING-01"],
+        "scope": scope,
+        "period": period,
+        "options": options,
+        "summary": {
+            "status": summary_status,
+            "metrics": [
+                _eng_metric("engineering_artifacts", "Artefactos de ingeniería", len(records)),
+                _eng_metric("engineering_approved", "Artefactos aprobados", sum(1 for record in records if record.get("status") == "aprobado")),
+            ],
+            "findings_count": sum(len(section["findings"]) for section in sections),
+            "coverage": "1" if records else "0",
+            "data_modes": {"fisico": 0, "simulado": 1, "desconocido": 0},
+        },
+        "sections": sections,
+        "data_quality": {"status": "valida"},
+        "provenance": {
+            "project_id": project_id,
+            "revision": int(project.get("revision", 1)),
+            "artifacts": len(records),
+            "artifact_counts": counts,
+            "report_type": report_type,
+            "actor": actor,
+        },
+        "limitations": [
+            "Informe de ingeniería virtual; no acredita aptitud industrial, conformidad normativa ni validación física.",
+            "Los resultados simulados requieren verificación independiente y aceptación formal.",
+        ],
+    }
+    document["report_id"] = report_identity(
+        families=document["families"], scope=scope,
+        period={key: period[key] for key in ("start", "end", "timezone", "semi_open", "granularity", "dst_fold")},
+        options=options, template_ref=f"{template['template_id']}@{template['version']}",
+    )
+    document["content_hash"] = content_hash(document)
+    validate_report(document)
+    return document

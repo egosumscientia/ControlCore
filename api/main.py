@@ -313,6 +313,11 @@ class EngineeringImportRequest(BaseModel):
     bundle_base64: str
 
 
+class EngineeringReportRequest(BaseModel):
+    report_type: str = "consolidated"
+    asset_id: str | None = None
+
+
 class EngineeringDocumentRequest(BaseModel):
     document: dict[str, Any]
 
@@ -388,6 +393,18 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         response = await call_next(request)
         response.headers["X-Correlation-ID"] = request.state.correlation_id
         return response
+
+    @app.exception_handler(ReportValidationError)
+    async def report_error(request: Request, exc: ReportValidationError):
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            content={"error": {
+                "code": exc.code,
+                "message": str(exc),
+                "correlation_id": getattr(request.state, "correlation_id", ""),
+                "details": {"path": exc.path} if exc.path else {},
+            }},
+        )
 
     @app.exception_handler(EngineeringError)
     async def engineering_error(request: Request, exc: EngineeringError):
@@ -1539,14 +1556,94 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
     ) -> dict[str, Any]:
         return current_service(request).engineering.traceability(project_id, role=session["role"])
 
-    @app.post("/api/v1/engineering/projects/{project_id}/report")
-    def engineering_project_report(
+    @app.get("/api/v1/engineering/report-types")
+    def engineering_report_types(
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> list[dict[str, Any]]:
+        return current_service(request).engineering.engineering_report_types()
+
+    @app.post("/api/v1/engineering/projects/{project_id}/reports/preview")
+    def engineering_reports_preview(
         project_id: str,
+        payload: EngineeringReportRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.engineering_report_preview(
+            project_id, report_type=payload.report_type, asset_id=payload.asset_id,
+            actor=session["username"], role=session["role"],
+        )
+
+    @app.post("/api/v1/engineering/projects/{project_id}/reports", status_code=201)
+    def engineering_reports_generate(
+        project_id: str,
+        payload: EngineeringReportRequest,
         request: Request,
         session: dict[str, Any] = Depends(require_role("operator")),
     ) -> dict[str, Any]:
         return current_service(request).engineering.engineering_report(
-            project_id, actor=session["username"], role=session["role"]
+            project_id, report_type=payload.report_type, asset_id=payload.asset_id,
+            actor=session["username"], role=session["role"],
+        )
+
+    @app.get("/api/v1/engineering/projects/{project_id}/reports")
+    def engineering_reports_list(
+        project_id: str,
+        request: Request,
+        report_type: str | None = None,
+        limit: int = 50,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> list[dict[str, Any]]:
+        return current_service(request).engineering.engineering_reports_list(
+            project_id, role=session["role"], report_type=report_type, limit=max(1, min(limit, 200))
+        )
+
+    @app.get("/api/v1/engineering/projects/{project_id}/reports/{report_id}")
+    def engineering_reports_get(
+        project_id: str,
+        report_id: str,
+        request: Request,
+        revision: int = 1,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.engineering_report_get(
+            project_id, report_id, revision=revision, role=session["role"]
+        )
+
+    @app.get("/api/v1/engineering/projects/{project_id}/reports/{report_id}/export")
+    def engineering_reports_export(
+        project_id: str,
+        report_id: str,
+        request: Request,
+        format: Literal["csv", "pdf"] = "pdf",
+        revision: int = 1,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> Response:
+        data, media, filename, manifest = current_service(request).engineering.engineering_report_export_stored(
+            project_id, report_id, format, revision=revision,
+            actor=session["username"], role=session["role"],
+        )
+        return Response(
+            content=data, media_type=media,
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "X-Report-Id": manifest["report_id"],
+                "X-Content-Hash": manifest["content_hash"],
+            },
+        )
+
+    @app.post("/api/v1/engineering/projects/{project_id}/report")
+    def engineering_project_report(
+        project_id: str,
+        request: Request,
+        payload: EngineeringReportRequest | None = None,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.engineering_report(
+            project_id, actor=session["username"], role=session["role"],
+            report_type=(payload.report_type if payload else "consolidated"),
+            asset_id=(payload.asset_id if payload else None),
         )
 
     @app.get("/api/v1/engineering/projects/{project_id}/report/export")
@@ -1554,10 +1651,13 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         project_id: str,
         request: Request,
         format: Literal["csv", "pdf"] = "pdf",
+        report_type: str = "consolidated",
+        asset_id: str | None = None,
         session: dict[str, Any] = Depends(require_role("operator")),
     ) -> Response:
         data, media, filename, manifest = current_service(request).engineering.engineering_report_export(
-            project_id, format, actor=session["username"], role=session["role"]
+            project_id, format, actor=session["username"], role=session["role"],
+            report_type=report_type, asset_id=asset_id,
         )
         return Response(
             content=data, media_type=media,
