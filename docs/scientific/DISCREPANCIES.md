@@ -40,4 +40,4 @@ Todas quedaron resueltas o documentadas en IV-D.3: compresor isentrópico por de
 
 ## 6. Dictamen
 
-La aceptación científica se limita a las 108 filas `A`. Las 11 `E` impiden el cierre pleno del Fundamento IV; las 32 `F` quedan fuera del alcance científico. Dictamen completo en `docs/05-validacion/ACEPTACION_FUNDAMENTO_IV.md`. No se declara conformidad normativa ni validación experimental.
+makeAutomatic aceptó condicionalmente las 108 filas `A` el 2026-12-07. Las 11 `E` impiden el cierre pleno; las 32 `F` quedan fuera del alcance científico. Dictamen en `docs/05-validacion/ACEPTACION_FUNDAMENTO_IV.md`; la auditoría del Fundamento V está en `docs/05-validacion/auditoria-fundamento-v.md` y permanece abierta. No se declara conformidad normativa ni validación experimental.

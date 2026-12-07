@@ -66,7 +66,7 @@ Catálogo oficial de makeAutomatic. Solo estas fuentes y sus ediciones registrad
 | `ST-PROFINET` | PROFIBUS & PROFINET International, PROFINET and DCP specifications | standard | edición no registrada | edición no registrada | texto no accesible; familia autorizada; copyright normativo; solo metadatos | familia autorizada; edición aplicable no registrada |
 | `ST-MQTT5` | OASIS, MQTT Version 5.0 | standard | OASIS Standard, 2019 | edición registrada | texto oficial OASIS; copyright OASIS; consulta externa | consultado 2026-12-07: cabecera fija, CONNECT/PUBLISH y UTF-8; no incorporado |
 | `ST-OPCUA` | OPC Foundation, OPC UA Specifications | standard | edición en línea vigente | edición registrada | referencia en línea gratuita; copyright OPC Foundation; consulta externa | consultado 2026-12-07: NodeId, codificación binaria y códigos de estado; no incorporado |
-| `TC-POSTGRES18` | PostgreSQL 18, documentación oficial | online | 18 | no verificado | acceso abierto en línea; PostgreSQL License; enlace permitido | consultado 2026-12-07: §9.21 `percentile_cont`; no incorporado |
+| `TC-POSTGRES18` | PostgreSQL 18, documentación oficial | online | 18 | no verificado | acceso abierto en línea; PostgreSQL License; enlace permitido | consultado 2026-12-07: §5.5 constraints, §13.2 isolation, §19.4 resource, §24.1 vacuum, §25.3 PITR, §32.1 connection, §9.21 `percentile_cont`; no incorporado |
 | `TC-FIPS180-4` | NIST FIPS 180-4, Secure Hash Standard (SHS) | online | 2015 | no verificado | página y PDF públicos; copia incorporada; dominio público | incorporado; leído §5.1.1 y §6.2.2; SHA-256 registrado |
 | `TC-RFC8785` | RFC 8785, JSON Canonicalization Scheme | online | 2020 | no verificado | texto accesible; copia incorporada; IETF Trust Legal Provisions; reproducción permitida | incorporado; leído §3.2.2.3; no aplicable al formato propio de integridad; SHA-256 registrado |
 | `TC-IEEE754` | IEEE 754-2019, Standard for Floating-Point Arithmetic | online | 2019 | no verificado | norma comercial; sin texto; copyright IEEE; solo metadatos | familia/edición declarada; texto no accesible |
@@ -112,3 +112,8 @@ Una fila de la matriz puede apuntar a una fuente autorizada y aun así carecer d
 - No se autorizaron fuentes nuevas; se reutilizan las 66 registradas. `ST-MODBUS` V1.1b3 se usó para cerrar X03.
 - Cobertura final IV-E: 108 A, 0 B/C/D, 11 E y 32 F (151 filas).
 - Las 11 filas E son F24, F29, F39, C13, C14, C15, C17, C18, E09, X08 y X10; no se declara conformidad.
+
+## Actualización V (2026-12-07)
+
+- `TC-POSTGRES18` se amplió a §5.5, §13.2, §19.4, §24.1, §25.3, §32.1 y §9.21 para la auditoría estática del Fundamento V.
+- No se autorizaron fuentes nuevas; no se declara conformidad PostgreSQL ni AWS.

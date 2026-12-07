@@ -1,8 +1,14 @@
 # Aceptación del Fundamento IV
 
 **Proyecto:** ControlCore · **Empresa:** makeAutomatic  
-**Fecha:** 2026-12-07 · **Base:** `5e92585` · **Intervención:** IV-E  
-**Autoridad de aceptación:** makeAutomatic. Este documento emite un dictamen técnico; no sustituye la aceptación formal del responsable.
+**Fecha:** 2026-12-07 · **Base:** `640ad76` · **Intervención:** IV-E / aceptación formal
+**Autoridad:** makeAutomatic. Este documento registra su decisión formal y conserva el dictamen técnico de IV-E.
+
+## 0. Decisión de makeAutomatic
+
+**Aceptación formal:** 2026-12-07. makeAutomatic acepta **condicionalmente** el alcance científico del Fundamento IV compuesto por **108 filas A**. La aceptación no es plena: excluye las **32 filas F** por no contener formulación científica y mantiene **11 filas E** bloqueadas por normas inaccesibles.
+
+**Condiciones:** (1) no declarar aptitud industrial, certificación, PL/SIL ni conformidad normativa; (2) identificar parámetros de fabricante antes de usar los modelos que dependen de ellos; (3) ejecutar validación experimental antes de cualquier uso físico; (4) mantener trazabilidad de las obligaciones E/F. El Fundamento IV queda **cerrado en su alcance científico aceptado** y **abierto** para las obligaciones no aceptadas.
 
 ## 1. Alcance efectivamente validado
 
@@ -73,8 +79,8 @@ Las 42 correcciones se conservan. No se detectaron defectos nuevos demostrados d
 
 ## 8. Dictamen técnico
 
-**Aceptación científica condicionada del alcance A (108 filas).** Las formulaciones aceptadas están justificadas por referencia específica o derivación formal, sin discrepancias abiertas ni defectos demostrados sin resolver dentro de ese alcance.
+**Aceptación formal condicionada del alcance A (108 filas), decidida por makeAutomatic el 2026-12-07.** Las formulaciones aceptadas están justificadas por referencia específica o derivación formal, sin discrepancias abiertas ni defectos demostrados sin resolver dentro de ese alcance.
 
-**No se acepta el cierre pleno del Fundamento IV.** Las 11 filas E son impedimentos materiales: sin edición y texto normativo no puede declararse conformidad ni aceptarse la funcionalidad asociada. Las 32 filas F quedan fuera del alcance científico.
+**No se acepta el cierre pleno del Fundamento IV.** Las 11 filas E son impedimentos materiales: sin edición y texto normativo no puede declararse conformidad ni aceptarse la funcionalidad asociada. Las 32 filas F quedan fuera del alcance científico. El Fundamento V se abre en paralelo y no reabre esta aceptación.
 
 **Recomendación:** mantener abierto el Fundamento IV; adquirir o autorizar las normas pendientes; identificar parámetros de fabricante; ejecutar validación experimental antes de cualquier declaración de aptitud industrial. La aceptación formal definitiva corresponde a makeAutomatic.
