@@ -9,11 +9,12 @@
 Se inventariaron 14 componentes de persistencia y se revisaron los esquemas, transacciones, consultas, migraciones, permisos y recuperación. Resultado inicial: **19 hallazgos** (8 altos, 8 medios, 3 bajos). Los altos afectan atomicidad de instalación/importación, permisos revocados, verificación de auditoría, sincronización de configuration/audit/events, concurrencia global y representación numérica de históricos.
 
 **Estado V-A:** resueltos V-F01, V-F02, V-F03, V-F04, V-F05, V-F06, V-F08, V-F09, V-F10 y V-F13.
-**Estado V-B:** resueltos V-F07, V-F11, V-F12, V-F14, V-F15 y V-F16. Permanecen V-F17–V-F19 para V-C. Evidencia en [`validacion-fundamento-v-a.md`](validacion-fundamento-v-a.md) y [`validacion-fundamento-v-b.md`](validacion-fundamento-v-b.md).
+**Estado V-B:** resueltos V-F07, V-F11, V-F12, V-F14, V-F15 y V-F16.
+**Estado V-C:** resueltos V-F17, V-F18 y V-F19; V-F12 completó la restauración de informes. Los 19 hallazgos quedan técnicamente resueltos. Evidencia en [`validacion-fundamento-v-a.md`](validacion-fundamento-v-a.md), [`validacion-fundamento-v-b.md`](validacion-fundamento-v-b.md) y [`validacion-fundamento-v-c.md`](validacion-fundamento-v-c.md).
 
-No se declara aceptación del Fundamento V. Las conclusiones de rendimiento son locales y estructurales; no hay mediciones AWS.
+La aceptación formal del Fundamento V corresponde a makeAutomatic; la propuesta técnica consolidada está en [`ACEPTACION_FUNDAMENTO_V.md`](ACEPTACION_FUNDAMENTO_V.md). Las conclusiones de rendimiento son locales y estructurales; no hay mediciones AWS.
 
-### 1.1 Estado de hallazgos tras V-A/V-B
+### 1.1 Estado de hallazgos tras V-A/V-B/V-C
 
 | Hallazgo | Severidad | Estado V-A |
 | --- | --- | --- |
@@ -33,7 +34,9 @@ No se declara aceptación del Fundamento V. Las conclusiones de rendimiento son 
 | V-F14 | Media | Resuelto V-B: pool acotado. |
 | V-F15 | Media | Resuelto V-B: integridad documental. |
 | V-F16 | Media | Resuelto V-B: listado agrupado. |
-| V-F17–V-F19 | Media/Baja | Abiertos (V-C). |
+| V-F17 | Baja | Resuelto V-C: identificadores autorizados. |
+| V-F18 | Baja | Resuelto V-C: métricas y spool duradero. |
+| V-F19 | Baja | Resuelto V-C: restricciones de dominio. |
 
 ## 2. Inventario y cobertura
 

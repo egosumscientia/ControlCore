@@ -185,6 +185,7 @@ CREATE TABLE IF NOT EXISTS history_event_projection (
 );
 CREATE TABLE IF NOT EXISTS history_gap (
     id BIGSERIAL PRIMARY KEY,
+    gap_id TEXT,
     session_id TEXT NOT NULL,
     installation_id TEXT NOT NULL,
     asset_id TEXT NOT NULL DEFAULT '',
@@ -256,11 +257,38 @@ CREATE INDEX IF NOT EXISTS history_event_scope_time
     ON history_event_projection (installation_id, asset_id, time_ns);
 CREATE INDEX IF NOT EXISTS history_gap_scope_time
     ON history_gap (installation_id, start_ns);
+CREATE UNIQUE INDEX IF NOT EXISTS history_gap_gap_id
+    ON history_gap (gap_id);
 CREATE INDEX IF NOT EXISTS report_document_scope_period
     ON report_document (installation_id, period_start, period_end);
 CREATE INDEX IF NOT EXISTS report_export_report
     ON report_export (report_id, revision, format);
 """
+
+
+HISTORY_TABLES = frozenset({
+    "history_sample", "history_state_interval", "history_event_projection",
+    "history_gap", "report_document", "report_export", "history_session",
+    "history_archive", "history_retention_policy",
+})
+
+SELECT_ORDERS = frozenset({
+    ("history_sample", "time_ns, id"),
+    ("history_state_interval", "start_ns, id"),
+    ("history_event_projection", "time_ns, id"),
+    ("history_gap", "start_ns"),
+    ("report_document", "period_start DESC, report_id, revision DESC"),
+    ("report_export", "created_at DESC"),
+})
+
+ARCHIVE_TIME_SQL = {
+    "history_sample": "time_ns < %s",
+    "history_state_interval": "start_ns < %s",
+    "history_event_projection": "time_ns < %s",
+    "history_gap": "start_ns < %s",
+    "report_export": "created_at < to_timestamp(%s/1e9)",
+    "report_document": "period_end < to_timestamp(%s/1e9)",
+}
 
 
 def _normalize(value: Any) -> Any:
@@ -970,7 +998,7 @@ class PostgresHistoryStore:
                         for item in samples
                     ],
                 )
-        return len(samples)
+                return max(0, cursor.rowcount)
 
     def append_state_intervals(self, intervals: list[dict[str, Any]]) -> int:
         if not intervals:
@@ -1003,7 +1031,7 @@ class PostgresHistoryStore:
                         for item in intervals
                     ],
                 )
-        return len(intervals)
+                return max(0, cursor.rowcount)
 
     def append_events(self, events: list[dict[str, Any]]) -> int:
         if not events:
@@ -1032,7 +1060,7 @@ class PostgresHistoryStore:
                         for item in events
                     ],
                 )
-        return len(events)
+                return max(0, cursor.rowcount)
 
     def record_gap(self, gap: dict[str, Any]) -> None:
         with self._write_connection() as connection:
@@ -1040,16 +1068,19 @@ class PostgresHistoryStore:
                 cursor.execute(
                     """
                     INSERT INTO history_gap
-                        (session_id, installation_id, asset_id, start_ns, end_ns,
+                        (gap_id, session_id, installation_id, asset_id, start_ns, end_ns,
                          cause, quality, dropped)
-                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                    ON CONFLICT (gap_id) DO NOTHING
                     """,
                     (
-                        gap["session_id"], gap["installation_id"], gap.get("asset_id", ""),
-                        int(gap["start_ns"]), int(gap["end_ns"]), gap["cause"],
-                        gap["quality"], int(gap.get("dropped", 0)),
+                        gap.get("gap_id"), gap["session_id"], gap["installation_id"],
+                        gap.get("asset_id", ""), int(gap["start_ns"]),
+                        int(gap["end_ns"]), gap["cause"], gap["quality"],
+                        int(gap.get("dropped", 0)),
                     ),
                 )
+                return cursor.rowcount > 0
 
     def list_sessions(self, limit: int = 50) -> list[dict[str, Any]]:
         with self._connect() as connection:
@@ -1076,6 +1107,10 @@ class PostgresHistoryStore:
         order: str,
         limit: int,
     ) -> list[dict[str, Any]]:
+        if table not in HISTORY_TABLES:
+            raise ValueError("history table not allowed")
+        if (table, order) not in SELECT_ORDERS:
+            raise ValueError("history order not allowed")
         sql = f"SELECT * FROM {table}"
         if where:
             sql += " WHERE " + " AND ".join(where)
@@ -1453,6 +1488,8 @@ class PostgresHistoryStore:
             with connection.cursor() as cursor:
                 counts = {}
                 for table in ("history_sample", "history_state_interval", "history_event_projection", "history_gap", "report_document", "report_export"):
+                    if table not in HISTORY_TABLES:
+                        raise ValueError("history table not allowed")
                     cursor.execute(f"SELECT count(*) AS total FROM {table}")
                     counts[table] = int(cursor.fetchone()["total"])
                 cursor.execute("SELECT category, enabled, days FROM history_retention_policy")
@@ -1597,6 +1634,8 @@ class PostgresHistoryStore:
                        before_ns: int, archive_dir: str, actor: str,
                        reason: str, installation_id: str | None = None) -> dict[str, Any]:
         """Bounded archive/delete for one whitelisted table."""
+        if table not in ARCHIVE_TIME_SQL or time_sql != ARCHIVE_TIME_SQL[table]:
+            raise ValueError("archive table/time not allowed")
         block = 1000
         row_id = struct.Struct("!q")
         destination = Path(archive_dir)
@@ -1769,8 +1808,15 @@ class PostgresHistoryStore:
                "ON CONFLICT DO NOTHING")
         with self._connect() as connection:
             with connection.cursor() as cursor:
-                cursor.executemany(sql, [tuple(item.get(column) for column in columns)
-                                         for item in records])
+                def adapt(value):
+                    if isinstance(value, (dict, list)) and Jsonb is not None:
+                        return Jsonb(value)
+                    return value
+
+                cursor.executemany(sql, [
+                    tuple(adapt(item.get(column)) for column in columns)
+                    for item in records
+                ])
                 cursor.execute(
                     "SELECT setval(pg_get_serial_sequence(%s, 'id'), "
                     "COALESCE((SELECT MAX(id) FROM " + table + "), 1))",

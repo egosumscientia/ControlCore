@@ -8,14 +8,17 @@ never blocked by persistence.
 
 from __future__ import annotations
 
+import json
 import os
 import queue
+import tempfile
 import threading
 import time
 from contextlib import nullcontext
+from pathlib import Path
 from typing import Any
 
-from history_contract import MAGNITUDES, decimal_text, new_id, now_iso
+from history_contract import MAGNITUDES, HistoryValidationError, decimal_text, new_id, now_iso
 
 MEASUREMENT_MAGNITUDES = {
     "speed": "speed_rpm",
@@ -73,6 +76,19 @@ class HistoryAcquisition:
         )
         self.queue: queue.Queue[dict[str, Any]] = queue.Queue(maxsize=max(1, queue_size))
         self.batch_size = max(1, batch_size)
+        self.spool_path = Path(os.environ.get(
+            "CONTROLCORE_HISTORY_GAP_SPOOL",
+            str(Path(tempfile.gettempdir()) / "controlcore-history-gaps.jsonl"),
+        ))
+        self.spool_max = max(1, int(os.environ.get(
+            "CONTROLCORE_HISTORY_GAP_SPOOL_MAX", "10000"
+        )))
+        self._spool: list[dict[str, Any]] = []
+        self.spool_pending = 0
+        self.spool_lost = 0
+        self.duplicates = 0
+        self.rejected = 0
+        self._load_spool()
         self._stop = threading.Event()
         self._sampler: threading.Thread | None = None
         self._writer: threading.Thread | None = None
@@ -93,12 +109,67 @@ class HistoryAcquisition:
         self._last_capture_ns = -1
         self.running = False
 
+    def _load_spool(self) -> None:
+        try:
+            if self.spool_path.exists():
+                self._spool = [json.loads(line) for line in
+                               self.spool_path.read_text(encoding="utf-8").splitlines()
+                               if line.strip()]
+                self.spool_pending = len(self._spool)
+        except Exception:
+            self._spool = []
+            self.spool_pending = 0
+
+    def _write_spool(self) -> None:
+        self.spool_path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = self.spool_path.with_suffix(".tmp")
+        with temporary.open("w", encoding="utf-8") as output:
+            for item in self._spool:
+                output.write(json.dumps(item, ensure_ascii=False, sort_keys=True) + "\n")
+            output.flush()
+            os.fsync(output.fileno())
+        os.replace(temporary, self.spool_path)
+        self.spool_pending = len(self._spool)
+
+    def _spool_gap(self, gap: dict[str, Any]) -> bool:
+        with self._lock:
+            self._spool.append(gap)
+            if len(self._spool) > self.spool_max:
+                self._spool.pop(0)
+                self.spool_lost += 1
+            try:
+                self._write_spool()
+                return True
+            except Exception as error:
+                self.last_error = str(error)
+                return False
+
+    def _flush_spool(self) -> None:
+        with self._lock:
+            if not self._spool:
+                return
+            remaining = []
+            for index, gap in enumerate(self._spool):
+                try:
+                    self.store.record_gap(gap)
+                    continue
+                except Exception as error:
+                    self.last_error = str(error)
+                    remaining.extend(self._spool[index:])
+                    break
+            self._spool = remaining
+            try:
+                self._write_spool()
+            except Exception as error:
+                self.last_error = str(error)
+
     # ---- lifecycle -------------------------------------------------------
     def start(self) -> None:
         with self._lock:
             if self.running or self._writer is not None:
                 return
             self._ensure_session()
+            self._flush_spool()
             self._stop.clear()
             self.running = True
             self._sampler = threading.Thread(target=self._sampler_loop, name="controlcore-history-sampler", daemon=True)
@@ -370,21 +441,25 @@ class HistoryAcquisition:
             return
         start_ns = self.last_time_ns
         end_ns = self.last_time_ns + 1
+        gap = {
+            "gap_id": new_id("gap"),
+            "session_id": self.session["session_id"],
+            "installation_id": self.installation_id,
+            "asset_id": self.asset_id,
+            "start_ns": start_ns,
+            "end_ns": end_ns,
+            "cause": cause,
+            "quality": "no_valida",
+            "dropped": dropped,
+        }
         try:
-            self.store.record_gap(
-                {
-                    "session_id": self.session["session_id"],
-                    "installation_id": self.installation_id,
-                    "asset_id": self.asset_id,
-                    "start_ns": start_ns,
-                    "end_ns": end_ns,
-                    "cause": cause,
-                    "quality": "no_valida",
-                    "dropped": dropped,
-                }
-            )
+            self.store.record_gap(gap)
+            self._flush_spool()
+            return
         except Exception as error:  # pragma: no cover - environment dependent
             self.last_error = str(error)
+        if not self._spool_gap(gap):
+            self.spool_lost += dropped
 
     def _write_batch(self, batch: list[dict[str, Any]]) -> None:
         groups: dict[str, list[dict[str, Any]]] = {"sample": [], "state": [], "event": []}
@@ -395,13 +470,21 @@ class HistoryAcquisition:
             written = 0
             with transaction():
                 if groups["sample"]:
-                    written += self.store.append_samples(groups["sample"])
+                    inserted = self.store.append_samples(groups["sample"])
+                    written += inserted
+                    self.duplicates += len(groups["sample"]) - inserted
                 if groups["state"]:
                     written += self.store.append_state_intervals(groups["state"])
                 if groups["event"]:
-                    written += self.store.append_events(groups["event"])
+                    inserted = self.store.append_events(groups["event"])
+                    written += inserted
+                    self.duplicates += len(groups["event"]) - inserted
             self.written += written
             self.last_error = ""
+            self._flush_spool()
+        except HistoryValidationError as error:
+            self.last_error = str(error)
+            self.rejected += len(batch)
         except Exception as error:  # pragma: no cover - environment dependent
             self.last_error = str(error)
             self.dropped += len(batch)

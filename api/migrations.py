@@ -199,12 +199,55 @@ ALTER TABLE engineering_document
     ADD CONSTRAINT engineering_document_content_size_check
     CHECK (content IS NULL OR octet_length(content) = bytes);"""),
     (8, "v-b-archive-table", r"""ALTER TABLE history_archive ADD COLUMN IF NOT EXISTS table_name text NOT NULL DEFAULT 'history_sample';"""),
+    (9, "v-c-domain-constraints", r"""DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM engineering_project WHERE status NOT IN ('borrador','en_revision','aprobado','obsoleto','archivado')) THEN
+        RAISE EXCEPTION 'engineering_project.status out of domain';
+    END IF;
+    IF EXISTS (SELECT 1 FROM engineering_revision WHERE record_type !~ '^[a-z][a-z0-9_]{0,63}$') THEN
+        RAISE EXCEPTION 'engineering_revision record_type domain violation';
+    END IF;
+    IF EXISTS (SELECT 1 FROM engineering_head WHERE record_type !~ '^[a-z][a-z0-9_]{0,63}$') THEN
+        RAISE EXCEPTION 'engineering_head record_type domain violation';
+    END IF;
+    IF EXISTS (SELECT 1 FROM api_user WHERE role NOT BETWEEN 1 AND 3) THEN
+        RAISE EXCEPTION 'api_user.role out of domain';
+    END IF;
+    IF EXISTS (SELECT 1 FROM api_session WHERE role NOT BETWEEN 1 AND 3) THEN
+        RAISE EXCEPTION 'api_session.role out of domain';
+    END IF;
+    IF EXISTS (SELECT 1 FROM event_log WHERE type NOT BETWEEN 0 AND 9 OR severity NOT BETWEEN 0 AND 3 OR source NOT BETWEEN 0 AND 5 OR state NOT BETWEEN 0 AND 3) THEN
+        RAISE EXCEPTION 'event_log domain violation';
+    END IF;
+    IF EXISTS (SELECT 1 FROM alarm_state WHERE severity NOT BETWEEN 0 AND 3 OR source NOT BETWEEN 0 AND 5 OR state NOT BETWEEN 0 AND 3) THEN
+        RAISE EXCEPTION 'alarm_state domain violation';
+    END IF;
+    IF EXISTS (SELECT 1 FROM history_session WHERE clock_domain NOT IN ('real','simulated','accelerated','paused') OR origin NOT IN ('real','simulado','banco','importado')) THEN
+        RAISE EXCEPTION 'history_session domain violation';
+    END IF;
+    IF EXISTS (SELECT 1 FROM history_sample WHERE sample_status NOT IN ('valid','stale','invalid','absent') OR quality NOT IN ('valida','parcial','no_valida','no_calculable') OR data_mode NOT IN ('fisico','simulado','desconocido')) THEN
+        RAISE EXCEPTION 'history_sample domain violation';
+    END IF;
+END $$;
+
+ALTER TABLE engineering_project ADD CONSTRAINT engineering_project_status_check CHECK (status IN ('borrador','en_revision','aprobado','obsoleto','archivado'));
+ALTER TABLE engineering_revision ADD CONSTRAINT engineering_revision_type_check CHECK (record_type ~ '^[a-z][a-z0-9_]{0,63}$');
+ALTER TABLE engineering_head ADD CONSTRAINT engineering_head_type_check CHECK (record_type ~ '^[a-z][a-z0-9_]{0,63}$');
+ALTER TABLE api_user ADD CONSTRAINT api_user_role_check CHECK (role BETWEEN 1 AND 3);
+ALTER TABLE api_session ADD CONSTRAINT api_session_role_check CHECK (role BETWEEN 1 AND 3);
+ALTER TABLE event_log ADD CONSTRAINT event_log_domain_check CHECK (type BETWEEN 0 AND 9 AND severity BETWEEN 0 AND 3 AND source BETWEEN 0 AND 5 AND state BETWEEN 0 AND 3);
+ALTER TABLE alarm_state ADD CONSTRAINT alarm_state_domain_check CHECK (severity BETWEEN 0 AND 3 AND source BETWEEN 0 AND 5 AND state BETWEEN 0 AND 3);
+ALTER TABLE history_session ADD CONSTRAINT history_session_domain_check CHECK (clock_domain IN ('real','simulated','accelerated','paused') AND origin IN ('real','simulado','banco','importado'));
+ALTER TABLE history_sample ADD CONSTRAINT history_sample_domain_check CHECK (sample_status IN ('valid','stale','invalid','absent') AND quality IN ('valida','parcial','no_valida','no_calculable') AND data_mode IN ('fisico','simulado','desconocido'));"""),
+    (10, "v-c-gap-idempotency", r"""ALTER TABLE history_gap ADD COLUMN IF NOT EXISTS gap_id text;
+CREATE UNIQUE INDEX IF NOT EXISTS history_gap_gap_id ON history_gap (gap_id);"""),
 )
 
 REQUIRED_COLUMNS = {
     "history_sample": {"value_numeric"},
     "spatial_audit": {"previous_entry_hash", "entry_hash", "chain_version"},
     "history_archive": {"table_name"},
+    "history_gap": {"gap_id"},
 }
 REQUIRED_CONSTRAINTS = {
     "engineering_document_project_fk",
@@ -221,6 +264,15 @@ REQUIRED_CONSTRAINTS = {
     "report_export_document_fk",
     "engineering_document_sha256_check",
     "engineering_document_content_size_check",
+    "engineering_project_status_check",
+    "engineering_revision_type_check",
+    "engineering_head_type_check",
+    "api_user_role_check",
+    "api_session_role_check",
+    "event_log_domain_check",
+    "alarm_state_domain_check",
+    "history_session_domain_check",
+    "history_sample_domain_check",
 }
 
 REQUIRED_TRIGGERS = {"spatial_audit_append_only"}

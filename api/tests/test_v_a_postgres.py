@@ -51,7 +51,7 @@ def test_migrations_are_idempotent_and_checksum_verified(fresh_uri):
         rows = connection.execute(
             "SELECT version, checksum FROM schema_migration WHERE version >= 4 ORDER BY version"
         ).fetchall()
-        assert [row[0] for row in rows] == [4, 5, 6, 7, 8]
+        assert [row[0] for row in rows] == [4, 5, 6, 7, 8, 9, 10]
         assert all(row[1] for row in rows)
         assert connection.execute(
             "SELECT column_name FROM information_schema.columns "

@@ -11,6 +11,7 @@ from typing import Any
 
 import controlcore_core
 
+from auth_store import PostgresAuthStore
 from engineering_service import EngineeringService
 from history_acquisition import HistoryAcquisition
 from history_store import InMemoryHistoryStore, PostgresHistoryStore
@@ -225,6 +226,9 @@ class RuntimeService:
         self.history = HistoryAcquisition(self, self.history_store)
         self.engineering = EngineeringService(self)
         if self.db_available:
+            # Auth tables are part of the schema and must exist before the
+            # domain-constraint migration; main() reuses this idempotent init.
+            PostgresAuthStore(self.store.uri).initialize()
             apply_migrations(self.store.uri)
         self.portfolio = PortfolioService(self.engineering, self.spatial_store, self)
         self.history_autostart = os.environ.get("CONTROLCORE_HISTORY_AUTOSTART", "1") != "0"
