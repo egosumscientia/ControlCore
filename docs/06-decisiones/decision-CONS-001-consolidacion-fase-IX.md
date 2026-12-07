@@ -1,0 +1,35 @@
+# DEC-CONS-001 — Consolidación C01–C09
+
+**Fecha:** 2026-12-06 · **Línea base:** `88a103d` · **Estado:** consolidación parcial; C05.2/C05.3 y C06 bloqueados; Fase IX pendiente de aceptación formal
+
+## 1. Resultados
+
+| Etapa | Resultado | Evidencia |
+|---|---|---|
+| C01 | Alternativa maxon EC 45 flat verificada y comparada; no se inventaron parámetros; aprobación B22 pendiente | `api/engineering_contract.py`; `docs/04-modulos/bom-B22/alternativas-ingenieria.csv`; `api/tests/test_engineering_sizing.py` |
+| C02 | Grupo multiaje C++ real expuesto y ejecutado con ratios, seguimiento y fallas; parcial por visualización B39 y validación analítica ampliada | `include/controlcore/api/multi_axis_runtime.hpp`; `api/tests/test_engineering_applications.py` |
+| C03 | Ocho aplicaciones ejecutan sobre `controlcore_core` | `api/application_engine.py`; prueba de ocho tipos |
+| C04 | Experimento B44 limitado por envolvente B43 y referencia B15 | `api/engineering_service.py`; prueba dedicada |
+| C05.1 | Arquitectura L2 formalizada | `docs/02-arquitectura/runtime-sfc-L2-C05.md` |
+| C05.2/C05.3 | Bloqueados: requieren modificar el ciclo L2, parser/bytecode C++ y garantías de memoria/tiempo | DEC-AUD-001 |
+| C06 | Bloqueado: no existe API B18 para inyectar eventos desde el runtime sin modificar el núcleo | — |
+| C07 | Familia `R-ING-01`, nueve secciones, CSV/PDF sobre B40 | `api/report_contract.py`; `api/engineering_service.py`; prueba de exportación |
+| C08 | Formularios y acciones integradas; permanecen editores JSON avanzados | UI y E2E |
+| C09 | 69/72 requisitos; tres parciales y dos bloqueos | `docs/05-validacion/matriz-cumplimiento-fase-IX.md` |
+
+## 2. Requisitos parciales
+
+- **REQ-B43-008:** acoplamiento multiaje ejecutado; falta visualización B39 y validación analítica de seguimiento.
+- **REQ-B45-006:** runtime SFC sigue en L3 virtual; C05.2 bloqueado.
+- **REQ-B45-010:** eventos B18 no integrados; C06 bloqueado.
+
+## 3. Decisiones que requieren al responsable
+
+1. Autorizar la modificación del ciclo L2/B15/B16 para C05.2, con análisis de impacto y presupuesto temporal.
+2. Autorizar una API de eventos B18 o la modificación del núcleo para C06.
+3. Aprobar la alternativa maxon en una revisión formal de B22.
+4. Definir el alcance de visualización B39 para multiaje.
+
+## 4. Cierre
+
+No se declara 72/72 ni aceptación formal. Se preservan las aceptaciones anteriores, no se realizaron actividades físicas y los repositorios fuente permanecen intactos.
