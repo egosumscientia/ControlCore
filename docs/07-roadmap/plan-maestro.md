@@ -4,7 +4,7 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Plan maestro de desarrollo
-**Versión:** 0.49
+**Versión:** 0.51
 **Estado:** Aprobado — B2–B5 cerrados; B6–B21 y B33–B38 virtuales completados; Fase III-B cerrada en alcance virtual; B22 v0.3 aprobado; alcances software B24/B25/B27 completados y verificados en host; **firmware ESP32-S3 compilado y enlazado con ESP-IDF v5.4.5**; SCL bloqueado por herramienta propietaria; alcances físicos de B24/B25/B27 y B23/B26 suspendidos; B28–B32 suspendidos; **B39.0 aceptado formalmente; B39.1–B39.7 completados técnicamente, pendientes de aceptación formal; Fase VII cerrada técnicamente; B40.0–B40.6 completados técnicamente, pendientes de aceptación formal; Fase VIII cerrada técnicamente; B41.0 aceptado formalmente; B41.1–B46.4 completados técnicamente, pendientes de aceptación formal; Fase IX cerrada técnicamente; auditoría técnica ejecutada, 66 requisitos cumplidos y 6 parciales; pendiente de aceptación formal**
 **Fase:** Fase III-B cerrada en alcance virtual (DEC-B21-002); Fase III-C software cerrada (DEC-B24-001); Fase IV física — B22 aprobado, B23/B26 suspendidos, alcances físicos de B24/B25/B27 pendientes; Fase VII — B39.0 aceptado, B39.1–B39.7 completados técnicamente y pendientes de aceptación formal; Fase VIII — B40.0–B40.6 completados técnicamente y pendientes de aceptación formal; cerrada técnicamente; Fase IX — B41.0 aceptado formalmente; B41.1–B46.4 completados técnicamente; auditoría con 66 requisitos cumplidos y 6 parciales; pendiente de aceptación formal
 **Fecha de aprobación:** 2026-12-06
@@ -262,6 +262,23 @@ Un presupuesto no cumplido se registra con su desviación; no se ajusta retroact
 
 
 
+
+### 4.10. Consolidación definitiva de la Fase IX (C01–C09)
+
+| Etapa | Objetivo | Criterio de cierre | Estado |
+|---|---|---|---|
+| C01 | Catálogo B22 con alternativas verificables | Alternativa maxon verificada, comparación determinista y justificación; aprobación B22 pendiente | **Completado técnicamente — aprobación B22 pendiente** |
+| C02 | Simulación multiaje | Grupo C++ real, ratios, seguimiento y fallas; falta visualización B39 y validación analítica ampliada | **Parcial** |
+| C03 | Integración B43–B7/B9 | Ocho aplicaciones ejecutadas sobre `controlcore_core` y evidencia | **Completado técnicamente** |
+| C04 | Integración B44–B43 | Envolvente B43 y límite B15 aplicados antes del ajuste | **Completado técnicamente** |
+| C05.1 | Arquitectura del runtime SFC L2 | Frontera, interfaces, ciclo, memoria y bloqueo documentados | **Completado técnicamente** |
+| C05.2 | Runtime SFC C++20 | Requiere modificar el ciclo L2 y garantías del núcleo | **Bloqueado — autorización requerida** |
+| C05.3 | Validación del runtime SFC | Depende de C05.2 | **Bloqueado** |
+| C06 | Integración B45–B18 | Requiere API de eventos B18 desde el runtime | **Bloqueado — autorización requerida** |
+| C07 | Informes profesionales de ingeniería | `R-ING-01`, nueve secciones y exportación CSV/PDF sobre B40 | **Completado técnicamente** |
+| C08 | Consolidación de interfaz | Formularios y acciones integradas; quedan editores JSON avanzados | **Parcial** |
+| C09 | Validación y cierre técnico | 69/72; tres parciales y dos bloqueos de runtime/eventos | **Parcial — bloqueado** |
+
 ## 5. Ejecución y concurrencia
 
 1. Cada bloque se inicia cuando sus dependencias están cerradas o suficientemente definidas.
@@ -433,3 +450,4 @@ Las pruebas virtuales se registran como evidencia de simulación; las pruebas f�
 - **0.47 — 2026-12-06 — B41.0 arquitectura integral de la Fase IX:** nueva Fase IX con B41–B46; arquitectura de proyectos, dimensionamiento, aplicaciones, sintonización, secuencias y puesta en marcha virtual; separación diseño/simulación/ejecución/supervisión/protección; seis contratos propios; identidades, revisiones, clases de dato, unidades, incertidumbre y validez; persistencia aditiva, permisos y flujo de ingeniería; fundamentos científicos y referencias; matriz de reutilización con cuatro orígenes en solo lectura; 72 requisitos derivados; presupuestos cuantitativos; 25 etapas implementables; riesgos y decisiones abiertas. B41.0 completado técnicamente y pendiente de aceptación formal; B41.1–B46.4 no iniciados; sin código funcional, dependencias nuevas, modificaciones de bases de datos ni actividades físicas.
 - **0.48 — 2026-12-06 — Fase IX cerrada técnicamente:** B41.1–B46.4 implementados; seis contratos versionados; 72 requisitos cubiertos con matriz; proyectos, dimensionamiento, aplicaciones, sintonización, secuencias SFC/GRAFCET y puesta en marcha virtual; UI integrada; PostgreSQL real aislado; 39 pruebas de API/dominio, prueba integrada y prueba UI; presupuestos medidos; B41.0 aceptado y Fase IX pendiente de aceptación formal.
 - **0.49 — 2026-12-06 — Auditoría técnica de la Fase IX:** B46 sobre simulador B7/B9 real; UI y protocolos configurables; prueba Playwright con PostgreSQL aislado; contenido documental B41; identificación B44 con validación separada; gating B15 en B45; expediente B40 consolidado; p95 reproducible; 6 requisitos parciales y bloqueos registrados en DEC-AUD-001. Fase IX pendiente de aceptación formal.
+- **0.51 — 2026-12-06 — Consolidación C01–C09:** alternativa maxon verificada; simulación multiaje y ocho aplicaciones sobre núcleo; sintonización limitada por aplicación/B15; familia B40 `R-ING-01` con nueve secciones y CSV/PDF; 69/72 requisitos; C05.2/C05.3 y C06 bloqueados por autorización del núcleo/B18; C02/C08 parciales. Fase IX pendiente de aceptación formal.

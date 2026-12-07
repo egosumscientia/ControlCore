@@ -195,6 +195,20 @@ export function EngineeringWorkspace() {
     finally { setBusy(false); }
   };
 
+  const exportEngineeringReport = async (format: "csv" | "pdf") => {
+    if (!selected) return;
+    setBusy(true); setError("");
+    try {
+      const result = await api.engineeringReportExport(selected.project_id, format);
+      const url = URL.createObjectURL(result.blob);
+      const anchor = document.createElement("a");
+      anchor.href = url; anchor.download = result.filename; anchor.click();
+      URL.revokeObjectURL(url);
+      setMessage(`Informe ${format.toUpperCase()} descargado.`);
+    } catch (failure) { setError(failure instanceof Error ? failure.message : "Exportación rechazada"); }
+    finally { setBusy(false); }
+  };
+
   const exportBundle = async () => {
     if (!selected) return;
     try {
@@ -305,6 +319,8 @@ export function EngineeringWorkspace() {
                 <button type="button" disabled={busy || !["aprobado", "obsoleto"].includes(selected.status)} onClick={() => void api.engineeringBranch(selected.project_id).then(() => open(selected.project_id))}>Rama de trabajo</button>
                 <button type="button" className="ghost" onClick={() => void exportBundle()}>Exportar bundle</button>
                 <button type="button" className="ghost" disabled={busy} onClick={() => void engineeringReport()}>Informe de ingeniería</button>
+                <button type="button" className="ghost" disabled={busy} onClick={() => void exportEngineeringReport("csv")}>Informe CSV</button>
+                <button type="button" className="ghost" disabled={busy} onClick={() => void exportEngineeringReport("pdf")}>Informe PDF</button>
                 <button type="button" className="ghost" disabled={busy || selected.status === "archivado"} onClick={() => void api.engineeringArchive(selected.project_id).then(() => open(selected.project_id))}>Archivar</button>
               </div>
               <h4>Revisiones</h4>

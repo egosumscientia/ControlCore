@@ -4,17 +4,17 @@
 
 | Operación | Repeticiones | p50 (ms) | p95 (ms) | Máximo (ms) | Presupuesto (ms) |
 |---|---:|---:|---:|---:|---:|
-| B41 abrir proyecto 1.000 equipos | 30 | 30.24 | 53.376 | 54.321 | 500 |
-| B41 guardar revisión 100 equipos | 20 | 3.173 | 3.329 | 3.726 | 1000 |
-| B41 bundle 50 MB | 5 | 148.866 | 159.879 | 159.879 | 10000 |
-| B42 10.000 puntos de ciclo | 20 | 44.717 | 76.164 | 111.951 | 2000 |
-| B43 validación de aplicación | 100 | 0.169 | 0.183 | 0.205 | 100 |
-| B43 10.000 pasos | 20 | 47.59 | 48.355 | 51.527 | 1000 |
-| B44 identificación 10.000 muestras | 10 | 19.469 | 52.81 | 52.81 | 30000 |
-| B44 ajuste 100 iteraciones | 20 | 44.123 | 45.518 | 47.621 | 5000 |
-| B45 compilación 500/1.000 | 10 | 13.191 | 14.199 | 14.199 | 2000 |
-| B45 1.000 scans | 20 | 111.474 | 114.516 | 115.663 | 1000 |
-| B46 100 casos virtuales | 5 | 92.602 | 93.298 | 93.298 | 600000 |
-| B46 informe B40 | 10 | 0.057 | 0.268 | 0.268 | 30000 |
+| B41 abrir proyecto 1.000 equipos | 30 | 30.243 | 48.042 | 59.602 | 500 |
+| B41 guardar revisión 100 equipos | 20 | 3.18 | 3.326 | 3.409 | 1000 |
+| B41 bundle 50 MB | 5 | 157.609 | 164.757 | 164.757 | 10000 |
+| B42 10.000 puntos de ciclo | 20 | 48.07 | 86.425 | 88.748 | 2000 |
+| B43 validación de aplicación | 100 | 0.17 | 0.186 | 0.219 | 100 |
+| B43 10.000 pasos | 20 | 47.961 | 52.236 | 53.932 | 1000 |
+| B44 identificación 10.000 muestras | 10 | 22.307 | 59.668 | 59.668 | 30000 |
+| B44 ajuste 100 iteraciones | 20 | 44.121 | 44.974 | 47.289 | 5000 |
+| B45 compilación 500/1.000 | 10 | 13.104 | 13.532 | 13.532 | 2000 |
+| B45 1.000 scans | 20 | 111.745 | 114.895 | 115.053 | 1000 |
+| B46 100 casos virtuales | 5 | 95.033 | 99.401 | 99.401 | 600000 |
+| B46 informe B40 | 10 | 0.062 | 0.287 | 0.287 | 30000 |
 
 Los resultados completos están en `validation/phase_ix_p95.json`. Las mediciones usan dobles en memoria; la persistencia PostgreSQL se verifica en `api/tests/test_engineering_postgres.py`.

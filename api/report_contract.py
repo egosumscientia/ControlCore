@@ -46,6 +46,7 @@ FAMILIES: dict[str, dict[str, Any]] = {
     "R-ACT-03": {"title": "Informe consolidado de instalación", "audiences": ["supervisor", "engineering"], "periods": ["diario", "semanal", "mensual"]},
     "R-SIM-01": {"title": "Escenario reproducible", "audiences": ["engineering"], "periods": ["personalizado"]},
     "R-SIM-02": {"title": "Comparación de escenarios", "audiences": ["engineering"], "periods": ["personalizado"]},
+    "R-ING-01": {"title": "Ingeniería de proyecto", "audiences": ["engineering"], "periods": ["personalizado"]},
 }
 
 TEMPLATES: dict[str, dict[str, Any]] = {
@@ -55,6 +56,7 @@ TEMPLATES: dict[str, dict[str, Any]] = {
     "equipo": {"title": "Equipo", "families": ["R-ACT-01"], "audience": "all"},
     "instalacion": {"title": "Instalación", "families": ["R-ACT-03"], "audience": "supervisor"},
     "escenario": {"title": "Escenario", "families": ["R-SIM-01", "R-SIM-02"], "audience": "engineering"},
+    "ingenieria": {"title": "Expediente de ingeniería", "families": ["R-ING-01"], "audience": "engineering"},
 }
 
 

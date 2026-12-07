@@ -1,6 +1,6 @@
 # Matriz de cumplimiento — Fase IX (B41.1–B46.4)
 
-**Fecha:** 2026-12-06 · **Estado:** Matriz corregida por auditoría; 66 requisitos cumplidos y 6 parciales; Fase IX pendiente de aceptación formal
+**Fecha:** 2026-12-06 · **Estado:** Consolidación C01–C09; 69 requisitos cumplidos y 3 parciales; C05.2/C05.3/C06 bloqueados; Fase IX pendiente de aceptación formal
 
 Los 72 requisitos se contrastaron independientemente. La matriz detallada con archivo, símbolo, prueba, estado y corrección está en `auditoria-fase-IX.md`; esta tabla es el resumen de estado. La evidencia incluye pruebas focalizadas, PostgreSQL real aislado y navegador real.
 
@@ -23,7 +23,7 @@ Los 72 requisitos se contrastaron independientemente. La matriz detallada con ar
 | REQ-B42-003 | Cubierto | B42.1; `docs/05-validacion/validacion-B42.md` |
 | REQ-B42-004 | Cubierto | B42.2; `docs/05-validacion/validacion-B42.md` |
 | REQ-B42-005 | Cubierto | B42.2; `docs/05-validacion/validacion-B42.md` |
-| REQ-B42-006 | Parcial | B42.3; `docs/05-validacion/validacion-B42.md` |
+| REQ-B42-006 | Cumplido | B42.3; `docs/05-validacion/validacion-B42.md` |
 | REQ-B42-007 | Cubierto | B42.3; `docs/05-validacion/validacion-B42.md` |
 | REQ-B42-008 | Cubierto | B42.1–B42.3; `docs/05-validacion/validacion-B42.md` |
 | REQ-B42-009 | Cubierto | B42.4; `docs/05-validacion/validacion-B42.md` |
@@ -40,11 +40,11 @@ Los 72 requisitos se contrastaron independientemente. La matriz detallada con ar
 | REQ-B43-008 | Parcial | B43.3/B43.4; `docs/05-validacion/validacion-B43.md` |
 | REQ-B43-009 | Cubierto | B43.4; `docs/05-validacion/validacion-B43.md` |
 | REQ-B43-010 | Cubierto | B43.1–B43.4; `docs/05-validacion/validacion-B43.md` |
-| REQ-B43-011 | Parcial | B43.4; `docs/05-validacion/validacion-B43.md` |
+| REQ-B43-011 | Cumplido | B43.4; `docs/05-validacion/validacion-B43.md` |
 | REQ-B43-012 | Cubierto | B43.4; `docs/05-validacion/validacion-B43.md` |
 | REQ-B44-001 | Cubierto | B44.1; `docs/05-validacion/validacion-B44.md` |
 | REQ-B44-002 | Cubierto | B44.1; `docs/05-validacion/validacion-B44.md` |
-| REQ-B44-003 | Parcial | B44.1; `docs/05-validacion/validacion-B44.md`; Límites de seguridad declarados y obligatorios; no sustituyen B15. |
+| REQ-B44-003 | Cumplido | B44.1; `docs/05-validacion/validacion-B44.md`; Límites de seguridad declarados y obligatorios; no sustituyen B15. |
 | REQ-B44-004 | Cubierto | B44.1; `docs/05-validacion/validacion-B44.md` |
 | REQ-B44-005 | Cubierto | B44.1; `docs/05-validacion/validacion-B44.md` |
 | REQ-B44-006 | Cubierto | B44.2; `docs/05-validacion/validacion-B44.md` |

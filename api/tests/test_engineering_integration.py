@@ -75,6 +75,14 @@ def test_phase_ix_end_to_end_project_to_commissioning_report(client, app):
     from report_contract import validate_report
     validate_report(engineering_report.json()["report"])
     assert engineering_report.json()["report"]["provenance"]["artifacts"] == 5
+    assert engineering_report.json()["report"]["families"] == ["R-ING-01"]
+    csv = client.get("/api/v1/engineering/projects/prj-line-1/report/export?format=csv", headers=headers(technician))
+    assert csv.status_code == 200, csv.text
+    assert "text/csv" in csv.headers["content-type"]
+    pdf = client.get("/api/v1/engineering/projects/prj-line-1/report/export?format=pdf", headers=headers(technician))
+    assert pdf.status_code == 200, pdf.text
+    assert pdf.headers["content-type"] == "application/pdf"
+    assert pdf.content.startswith(b"%PDF")
 
     bundle = client.get("/api/v1/engineering/projects/prj-line-1/export", headers=headers(technician))
     assert bundle.status_code == 200

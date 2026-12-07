@@ -870,6 +870,11 @@ class ReportBuilder:
             return self._section_scenario(family)
         if family == "R-SIM-02":
             return self._section_compare()
+        if family == "R-ING-01":
+            return self._section(
+                family, [], status="no_disponible", quality="no_calculable",
+                limitations=["El expediente de ingeniería se genera desde /api/v1/engineering/projects/{id}/report"],
+            )
         raise ReportValidationError("REPORT_FAMILY_UNKNOWN", "Familia desconocida", path="/families")
 
     # ---- build -----------------------------------------------------------

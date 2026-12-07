@@ -411,7 +411,9 @@ def pdf_bytes(document: dict[str, Any]) -> bytes:
 
         for section in document.get("sections", []):
             flow.append(Paragraph(escape(section["title"]), styles["CCH1"]))
-            flow.append(Paragraph(f"Estado: {escape(section['status'])} · Calidad: {escape(str(section.get('quality', {}).get('coverage', '')))}", styles["CCSmall"]))
+            quality_value = section.get("quality", "")
+            quality_text = quality_value.get("coverage", "") if isinstance(quality_value, dict) else str(quality_value or "")
+            flow.append(Paragraph(f"Estado: {escape(section['status'])} · Calidad: {escape(str(quality_text))}", styles["CCSmall"]))
             metrics = section.get("metrics", [])
             if metrics:
                 rows = [["Indicador", "Valor", "Unidad", "Cobertura", "Calidad"]]
