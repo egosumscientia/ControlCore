@@ -601,6 +601,7 @@ def _calculate(inputs: dict[str, Any]) -> dict[str, Any]:
         "internals": {
             "torque_total": torque_total, "power": power, "rms_torque": rms_torque,
             "motor_speed": abs(motor_speed), "inertia_reflected": inertia_reflected,
+            "transmission_loss": transmission_loss,
         },
     }
 
@@ -718,48 +719,200 @@ def calculate(inputs: dict[str, Any], *, include_selection: bool = True) -> dict
     }
 
 
+SENSITIVITY_OUTPUTS = {
+    "required_torque_nm": "torque_total",
+    "required_power_w": "power",
+    "transmission_loss_w": "transmission_loss",
+    "motor_speed_rad_s": "motor_speed",
+}
+
+# Every input that physically enters each declared output. The mapping is
+# explicit so that an input with a zero derivative at the operating point is
+# still counted as a relevant uncertainty source (a zero derivative is a
+# property of the point, not of the dimensional dependence).
+SENSITIVITY_RELEVANT = {
+    "load.static_torque_nm": ("required_torque_nm", "required_power_w", "transmission_loss_w"),
+    "load.friction_torque_nm": ("required_torque_nm", "required_power_w", "transmission_loss_w"),
+    "load.inertia_kg_m2": ("required_torque_nm", "required_power_w"),
+    "load.motor_inertia_kg_m2": ("required_torque_nm", "required_power_w"),
+    "transmission.ratio": ("required_torque_nm", "required_power_w", "motor_speed_rad_s"),
+    "transmission.efficiency": ("required_torque_nm", "required_power_w", "transmission_loss_w"),
+    "motion.initial_speed_rad_s": ("required_torque_nm", "required_power_w"),
+    "motion.final_speed_rad_s": ("required_torque_nm", "required_power_w", "transmission_loss_w", "motor_speed_rad_s"),
+    "motion.acceleration_time_s": ("required_torque_nm", "required_power_w"),
+}
+
+
+def _input_uncertainty(obj: dict[str, Any], path: str) -> dict[str, Any]:
+    """Classify one declared uncertainty per JCGM 100:2008 vocabulary.
+
+    ``cuantificada`` carries a finite standard uncertainty in the input unit;
+    ``nula`` is an explicit zero; ``desconocida`` is the absence of a usable
+    declaration. A malformed declaration is invalid, never silently zero.
+    """
+    uncertainty = obj.get("uncertainty")
+    if uncertainty is None:
+        return {"status": "desconocida", "value": None, "reason": "no_declarada"}
+    if not isinstance(uncertainty, dict):
+        _error("SIZING_UNCERTAINTY_INVALID", "Incertidumbre debe ser objeto", f"/inputs/{path}/uncertainty")
+    status = uncertainty.get("status")
+    if status in {"no_cuantificada", "desconocida"}:
+        return {"status": "desconocida", "value": None, "reason": "no_cuantificada"}
+    if status in {"nula", "cero"}:
+        raw = uncertainty.get("value")
+        if raw not in (None, ""):
+            try:
+                declared_zero = Decimal(str(raw)) == 0
+            except InvalidOperation:
+                declared_zero = False
+            if not declared_zero:
+                _error("SIZING_UNCERTAINTY_INVALID", "Incertidumbre nula con valor distinto de cero", f"/inputs/{path}/uncertainty/value")
+        return {"status": "nula", "value": Decimal(0), "reason": "cero_declarado"}
+    if status != "cuantificada":
+        _error("SIZING_UNCERTAINTY_INVALID", "Estado de incertidumbre no admitido", f"/inputs/{path}/uncertainty/status")
+    raw = uncertainty.get("value")
+    if raw in (None, ""):
+        _error("SIZING_UNCERTAINTY_INVALID", "Incertidumbre cuantificada sin valor", f"/inputs/{path}/uncertainty/value")
+    if uncertainty.get("unit") != obj.get("unit"):
+        _error("SIZING_UNCERTAINTY_INVALID", "Unidad de incertidumbre incompatible con la entrada", f"/inputs/{path}/uncertainty/unit")
+    try:
+        value = Decimal(str(raw))
+    except InvalidOperation as error:
+        raise EngineeringError("SIZING_UNCERTAINTY_INVALID", "Incertidumbre no decimal", path=f"/inputs/{path}/uncertainty/value") from error
+    if not value.is_finite() or value < 0:
+        _error("SIZING_UNCERTAINTY_INVALID", "Incertidumbre finita no negativa requerida", f"/inputs/{path}/uncertainty/value")
+    return {"status": "nula" if value == 0 else "cuantificada", "value": value, "reason": "declarada"}
+
+
+def _declared_correlations(inputs: dict[str, Any]) -> list[dict[str, Any]]:
+    """Optional pairwise correlation coefficients between declared inputs."""
+    raw = inputs.get("correlations")
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        _error("SIZING_UNCERTAINTY_INVALID", "correlations debe ser lista", "/inputs/correlations")
+    entries: list[dict[str, Any]] = []
+    seen: set[tuple[str, str]] = set()
+    for index, item in enumerate(raw):
+        if not isinstance(item, dict):
+            _error("SIZING_UNCERTAINTY_INVALID", "Correlación debe ser objeto", f"/inputs/correlations/{index}")
+        first, second = item.get("first"), item.get("second")
+        if first not in SENSITIVITY_RELEVANT or second not in SENSITIVITY_RELEVANT or first == second:
+            _error("SIZING_UNCERTAINTY_INVALID", "Par de correlación inválido", f"/inputs/correlations/{index}")
+        key = tuple(sorted((first, second)))
+        if key in seen:
+            _error("SIZING_UNCERTAINTY_INVALID", "Correlación duplicada", f"/inputs/correlations/{index}")
+        seen.add(key)
+        try:
+            coefficient = Decimal(str(item.get("coefficient")))
+        except (InvalidOperation, ValueError) as error:
+            raise EngineeringError("SIZING_UNCERTAINTY_INVALID", "Coeficiente no decimal", path=f"/inputs/correlations/{index}/coefficient") from error
+        if not coefficient.is_finite() or not -1 <= coefficient <= 1:
+            _error("SIZING_UNCERTAINTY_INVALID", "Coeficiente fuera de [-1,1]", f"/inputs/correlations/{index}/coefficient")
+        entries.append({"first": first, "second": second, "coefficient": coefficient})
+    return entries
+
+
 def sensitivity(inputs: dict[str, Any], *, relative_step: str = "0.01") -> dict[str, Any]:
-    """First-order local sensitivity and declared-uncertainty propagation."""
+    """First-order local sensitivity and JCGM 100:2008 uncertainty propagation.
+
+    Central differences are evaluated with full-precision perturbed inputs so
+    that the six-decimal presentation rounding never quantizes the derivative.
+    Only explicitly quantified uncertainties enter the combined sum; an
+    unknown declaration is reported as partial or indeterminate, never as zero.
+    """
     step = Decimal(relative_step)
+    if not step.is_finite() or step <= 0:
+        _error("SIZING_UNCERTAINTY_INVALID", "Paso relativo positivo requerido", "/relative_step")
     base = _calculate(inputs)
     base_results = base["internals"]
-    targets = {
-        "load.static_torque_nm": ("required_torque_nm", "torque_total"),
-        "load.inertia_kg_m2": ("required_torque_nm", "torque_total"),
-        "transmission.ratio": ("required_torque_nm", "torque_total"),
-        "transmission.efficiency": ("required_power_w", "power"),
-        "motion.acceleration_time_s": ("required_torque_nm", "torque_total"),
-    }
+    correlations = _declared_correlations(inputs)
+    states: dict[str, dict[str, Any]] = {}
+    derivatives: dict[tuple[str, str], Decimal] = {}
     rows: list[dict[str, Any]] = []
-    uncertainty_squares: dict[str, Decimal] = {key: Decimal(0) for key in ("required_torque_nm", "required_power_w")}
-    for path, (output_key, internal_key) in targets.items():
+    for path, outputs in SENSITIVITY_RELEVANT.items():
         group, field = path.split(".")
         original = _value_object(inputs[group][field], f"/inputs/{group}/{field}")
+        state = _input_uncertainty(inputs[group][field], path)
+        states[path] = state
         delta = abs(original * step)
         if delta == 0:
             delta = step
+        low_value, high_value = original - delta, original + delta
         perturbed = copy.deepcopy(inputs)
-        perturbed[group][field]["value"] = _text(original + delta)
+        perturbed[group][field]["value"] = str(high_value)
         high = _calculate(perturbed)["internals"]
-        perturbed[group][field]["value"] = _text(original - delta)
+        perturbed[group][field]["value"] = str(low_value)
         low = _calculate(perturbed)["internals"]
-        derivative = (high[internal_key] - low[internal_key]) / (Decimal(2) * delta)
-        rows.append({
-            "input": path,
-            "output": output_key,
-            "step": _text(delta),
-            "derivative": _text(derivative),
-            "relative": _text(derivative * original / base_results[internal_key]) if base_results[internal_key] != 0 else None,
-        })
-        uncertainty = (inputs[group][field].get("uncertainty") or {}).get("value")
-        if uncertainty is not None:
-            try:
-                u = Decimal(str(uncertainty))
-            except InvalidOperation:
-                u = Decimal(0)
-            uncertainty_squares[output_key] += (derivative * u) ** 2
-    combined = {key: _text(value.sqrt()) for key, value in uncertainty_squares.items()}
-    return {"base": {key: _text(value) for key, value in base_results.items()}, "sensitivity": rows, "combined_uncertainty": combined}
+        for output_key in outputs:
+            internal_key = SENSITIVITY_OUTPUTS[output_key]
+            derivative = (high[internal_key] - low[internal_key]) / (Decimal(2) * delta)
+            derivatives[(path, output_key)] = derivative
+            uncertainty = state["value"]
+            rows.append({
+                "input": path,
+                "output": output_key,
+                "step": _text(delta),
+                "derivative": _text(derivative),
+                "relative": _text(derivative * original / base_results[internal_key]) if base_results[internal_key] != 0 else None,
+                "uncertainty": _text(uncertainty) if uncertainty is not None else None,
+                "uncertainty_status": state["status"],
+                "contribution": _text(derivative * uncertainty) if uncertainty is not None else None,
+            })
+    combined: dict[str, str | None] = {}
+    coverage: dict[str, dict[str, Any]] = {}
+    for output_key in SENSITIVITY_OUTPUTS:
+        relevant = [path for path, outputs in SENSITIVITY_RELEVANT.items() if output_key in outputs]
+        variance = Decimal(0)
+        quantified = [path for path in relevant if states[path]["value"] is not None]
+        unknown = [path for path in relevant if states[path]["value"] is None]
+        for path in quantified:
+            variance += (derivatives[(path, output_key)] * states[path]["value"]) ** 2
+        applied = []
+        for entry in correlations:
+            first, second = entry["first"], entry["second"]
+            if first not in relevant or second not in relevant:
+                continue
+            if states[first]["value"] is None or states[second]["value"] is None:
+                continue
+            term = (Decimal(2) * entry["coefficient"] * states[first]["value"]
+                    * states[second]["value"] * derivatives[(first, output_key)]
+                    * derivatives[(second, output_key)])
+            variance += term
+            applied.append({"first": first, "second": second, "coefficient": _text(entry["coefficient"])})
+        if variance < 0:
+            variance = Decimal(0)
+        total = variance.sqrt()
+        if unknown and quantified:
+            status = "parcial"
+        elif unknown:
+            status, total = "indeterminada", None
+        elif any(states[path]["status"] == "cuantificada" for path in relevant):
+            status = "completa"
+        else:
+            status = "nula"
+        combined[output_key] = _text(total) if total is not None else None
+        coverage[output_key] = {
+            "status": status,
+            "relevant_inputs": relevant,
+            "quantified_inputs": quantified,
+            "unknown_inputs": unknown,
+            "correlations_applied": applied,
+            "basis": "JCGM 100:2008 §5.1–5.2; Taylor de primer orden; covarianzas declaradas" if applied else "JCGM 100:2008 §5.1–5.2; Taylor de primer orden; entradas independientes no declaradas",
+        }
+    return {
+        "base": {key: _text(value) for key, value in base_results.items()},
+        "sensitivity": rows,
+        "combined_uncertainty": combined,
+        "uncertainty_coverage": coverage,
+        "method": {
+            "standard": "JCGM 100:2008",
+            "model": "first-order Taylor; central difference",
+            "relative_step": str(step),
+            "covariances": "declaradas" if correlations else "no_declaradas",
+            "domain": "local; linearization around the declared operating point",
+        },
+    }
 
 
 def new_sizing_document(

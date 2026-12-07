@@ -514,3 +514,94 @@ def test_stepper_and_srm_retention_losses(client):
     rejected = client.post("/api/v1/engineering/sizing/preview", json={"study": study(), "inputs": too_much}, headers=headers(technician))
     assert rejected.status_code == 422
     assert rejected.json()["error"]["code"] == "SIZING_VALUE_INVALID"
+
+
+def test_sensitivity_complete_jacobian_convergence_and_uncertainty_status():
+    from decimal import Decimal
+    from engineering_contract import EngineeringError
+    from sizing_engine import sensitivity
+
+    data = inputs()
+    for key in ("static_torque_nm", "friction_torque_nm", "inertia_kg_m2", "motor_inertia_kg_m2"):
+        data["load"][key]["uncertainty"] = {
+            "status": "cuantificada", "value": "0.01", "unit": data["load"][key]["unit"], "method_ref": "declared",
+        }
+    for key in ("ratio", "efficiency"):
+        data["transmission"][key]["uncertainty"] = {
+            "status": "cuantificada", "value": "0.001", "unit": data["transmission"][key]["unit"], "method_ref": "declared",
+        }
+    for key in ("initial_speed_rad_s", "final_speed_rad_s", "acceleration_time_s"):
+        data["motion"][key]["uncertainty"] = {
+            "status": "cuantificada", "value": "0.01", "unit": data["motion"][key]["unit"], "method_ref": "declared",
+        }
+    result = sensitivity(data)
+    rows = {(row["input"], row["output"]): Decimal(row["derivative"]) for row in result["sensitivity"]}
+    for path in (
+        "load.static_torque_nm", "load.friction_torque_nm", "load.inertia_kg_m2",
+        "load.motor_inertia_kg_m2", "transmission.ratio", "transmission.efficiency",
+        "motion.initial_speed_rad_s", "motion.final_speed_rad_s", "motion.acceleration_time_s",
+    ):
+        assert (path, "required_torque_nm") in rows
+        assert (path, "required_power_w") in rows
+    # Analytic Jacobian at the fixture point (J_ref=0.00026, alpha=400, T=0.165111...).
+    analytic = {
+        "load.static_torque_nm": Decimal("0.5555555555555556"),
+        "load.friction_torque_nm": Decimal("0.5555555555555556"),
+        "load.inertia_kg_m2": Decimal("100"),
+        "load.motor_inertia_kg_m2": Decimal("400"),
+        "transmission.ratio": Decimal("-0.07855555555555556"),
+        "transmission.efficiency": Decimal("-0.06790123456790123"),
+        "motion.initial_speed_rad_s": Decimal("-0.00104"),
+        "motion.final_speed_rad_s": Decimal("0.00104"),
+        "motion.acceleration_time_s": Decimal("-0.208"),
+    }
+    for path, expected in analytic.items():
+        assert abs(rows[(path, "required_torque_nm")] - expected) <= abs(expected) * Decimal("0.002") + Decimal("1e-12")
+    fine = sensitivity(data, relative_step="0.001")
+    fine_rows = {(row["input"], row["output"]): Decimal(row["derivative"]) for row in fine["sensitivity"]}
+    for key, value in rows.items():
+        assert abs(fine_rows[key] - value) <= abs(value) * Decimal("5e-4") + Decimal("1e-12")
+    # Correlated inputs: covariance term, not independent RSS. All other
+    # uncertainties are explicitly null so the covariance term is isolated.
+    corr_data = inputs()
+    for path in (
+        "load.static_torque_nm", "load.friction_torque_nm", "load.inertia_kg_m2",
+        "load.motor_inertia_kg_m2", "transmission.ratio", "transmission.efficiency",
+        "motion.initial_speed_rad_s", "motion.final_speed_rad_s", "motion.acceleration_time_s",
+    ):
+        group, field = path.split(".")
+        corr_data[group][field]["uncertainty"] = {
+            "status": "cuantificada", "value": "0.01", "unit": corr_data[group][field]["unit"],
+            "method_ref": "declared",
+        }
+    for path in (
+        "load.inertia_kg_m2", "load.motor_inertia_kg_m2", "transmission.ratio",
+        "transmission.efficiency", "motion.initial_speed_rad_s", "motion.final_speed_rad_s",
+        "motion.acceleration_time_s",
+    ):
+        group, field = path.split(".")
+        corr_data[group][field]["uncertainty"] = {"status": "nula", "value": "0", "unit": corr_data[group][field]["unit"]}
+    corr_data["correlations"] = [
+        {"first": "load.static_torque_nm", "second": "load.friction_torque_nm", "coefficient": "1"},
+    ]
+    correlated = sensitivity(corr_data)
+    assert correlated["uncertainty_coverage"]["required_torque_nm"]["status"] == "completa"
+    expected_correlated = Decimal("0.011111111111111112")
+    assert abs(Decimal(correlated["combined_uncertainty"]["required_torque_nm"]) - expected_correlated) < Decimal("1e-4")
+    # A malformed declaration is invalid, never a silent zero.
+    broken = inputs()
+    broken["load"]["static_torque_nm"]["uncertainty"] = {"status": "cuantificada", "value": "x", "unit": "N*m"}
+    with pytest.raises(EngineeringError) as error:
+        sensitivity(broken)
+    assert error.value.code == "SIZING_UNCERTAINTY_INVALID"
+
+
+def test_sensitivity_unknown_is_indeterminate_not_zero():
+    from sizing_engine import sensitivity
+
+    result = sensitivity(inputs())
+    assert result["combined_uncertainty"]["required_torque_nm"] is None
+    coverage = result["uncertainty_coverage"]["required_torque_nm"]
+    assert coverage["status"] == "indeterminada"
+    assert coverage["quantified_inputs"] == []
+    assert len(coverage["unknown_inputs"]) == 9

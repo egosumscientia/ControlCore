@@ -157,3 +157,76 @@ def test_retention_archive_writes_verified_file_and_removes_samples(tmp_path, mo
     assert remaining["records"] == []
     status = service.history_store.retention_status()
     assert status["samples"] == 0
+
+
+def _history_sample(index: int, magnitude: str, unit: str, value: str, **extra) -> dict:
+    base = {
+        "sample_id": f"sample-{index}-{magnitude}-{extra.get('session_id', 's')}-{extra.get('axis_id', 'a')}",
+        "session_id": "ses-1", "installation_id": "lab", "asset_id": "asset-1", "axis_id": "axis-1",
+        "magnitude": magnitude, "unit": unit, "time_ns": index * 1_000_000_000,
+        "wall_time": datetime.now(timezone.utc).isoformat(), "sequence": index,
+        "value": value, "sample_status": "valid", "quality": "valida", "data_mode": "simulado",
+        "source_kind": "test", "source_ref": "iv-c",
+    }
+    base.update(extra)
+    return base
+
+
+def test_percentiles_match_postgresql_percentile_cont_estimator():
+    from history_store import InMemoryHistoryStore
+
+    store = InMemoryHistoryStore()
+    store.append_samples([
+        _history_sample(index, "current_a", "A", str(index)) for index in range(101)
+    ])
+    stats = store.sample_statistics(
+        installation_id="lab", asset_ids=None, magnitudes=["current_a"],
+        start_wall="2000-01-01T00:00:00+00:00", end_wall="2100-01-01T00:00:00+00:00",
+    )["current_a"]
+    assert stats["p95"] == "95"
+    assert stats["p50"] == "50"
+    # Pairs, repeated values and asymmetric samples keep linear interpolation.
+    single = InMemoryHistoryStore()
+    single.append_samples([_history_sample(0, "current_a", "A", "7")])
+    one = single.sample_statistics(
+        installation_id="lab", asset_ids=None, magnitudes=["current_a"],
+        start_wall="2000-01-01T00:00:00+00:00", end_wall="2100-01-01T00:00:00+00:00",
+    )["current_a"]
+    assert one["p95"] == "7" and one["p50"] == "7"
+    pair = InMemoryHistoryStore()
+    pair.append_samples([
+        _history_sample(0, "current_a", "A", "0"), _history_sample(1, "current_a", "A", "100"),
+    ])
+    two = pair.sample_statistics(
+        installation_id="lab", asset_ids=None, magnitudes=["current_a"],
+        start_wall="2000-01-01T00:00:00+00:00", end_wall="2100-01-01T00:00:00+00:00",
+    )["current_a"]
+    assert two["p95"] == "95" and two["p50"] == "50"
+
+
+def test_power_pairing_uses_full_identity_and_preserves_sign():
+    from history_store import InMemoryHistoryStore
+
+    store = InMemoryHistoryStore()
+    samples = []
+    for session, current in (("ses-a", "-2"), ("ses-b", "3")):
+        samples.extend([
+            _history_sample(0, "current_a", "A", current, session_id=session, time_ns=1_000_000_000),
+            _history_sample(0, "bus_voltage_v", "V", "10", session_id=session, time_ns=1_000_000_000),
+        ])
+    samples.extend([
+        _history_sample(0, "current_a", "A", "4", axis_id="axis-2", time_ns=1_000_000_000),
+        _history_sample(0, "bus_voltage_v", "V", "10", axis_id="axis-2", time_ns=1_000_000_000),
+    ])
+    store.append_samples(samples)
+    page = store.paired_power(
+        installation_id="lab", asset_ids=None,
+        start_wall="2000-01-01T00:00:00+00:00", end_wall="2100-01-01T00:00:00+00:00",
+    )
+    records = page["records"]
+    assert page["truncated"] is False
+    assert len(records) == 3
+    assert {(item["session_id"], item["axis_id"]) for item in records} == {
+        ("ses-a", "axis-1"), ("ses-b", "axis-1"), ("ses-1", "axis-2"),
+    }
+    assert {item["power_w"] for item in records} == {"-20", "30", "40"}

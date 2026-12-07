@@ -82,3 +82,6 @@ B40.2 queda **completado técnicamente, pendiente de aceptación formal**. Los 1
 ## 9. Historial
 
 - **1.0 — 2026-12-06 — B40.2:** contratos, motor, 16 informes, estadísticas, comparaciones, API y pruebas.
+- **1.1 — 2026-12-07 — IV-C:** cuantiles por interpolación lineal equivalente a `percentile_cont`; emparejamiento tensión-corriente por sesión+equipo+eje+instante; integración de energía por serie; cobertura de exposición y cobertura cronológica por unión. Evidencia en `docs/05-validacion/matriz-cientifica-fundamento-iv.md#intervencion-iv-c`.
+
+**Actualización IV-C:** para `[0,100]`, P95 en memoria y PostgreSQL es 95. Dos series de 1 s con 20 W y 30 W suman 50/3600 Wh; el emparejamiento anterior podía cruzar sesiones. Dos activos observados simultáneamente media ventana dan cobertura de exposición y cronológica del 50 %, no del 100 %. La energía sin intervalos válidos se publica como indeterminada, no como cero. La equivalencia memoria/PostgreSQL se verificó en base aislada con `test_ivc_quantiles_and_power_identity_match_memory_and_postgres`.

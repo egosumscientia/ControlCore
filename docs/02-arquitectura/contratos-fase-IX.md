@@ -120,6 +120,8 @@ Reglas:
 }
 ```
 
+**Actualización IV-C (2026-12-07):** la sensibilidad de dimensionamiento publica el Jacobiano completo de `required_torque_nm`, `required_power_w`, `transmission_loss_w` y `motor_speed_rad_s` respecto de las nueve entradas físicas. La incertidumbre se clasifica como `cuantificada`, `nula`, `desconocida` o `inválida`; solo lo cuantificado entra en la suma y el resultado declara `completa`, `parcial` o `indeterminada`. Las correlaciones opcionales se declaran en `inputs.correlations` como `{first, second, coefficient}` con `|ρ|≤1`, y se aplica el término `2ρu_i u_j ∂f/∂x_i ∂f/∂x_j` de JCGM 100:2008. Evidencia en `docs/05-validacion/matriz-cientifica-fundamento-iv.md#intervencion-iv-c`.
+
 Clases de dato:
 
 | Clase | Significado |
@@ -890,6 +892,8 @@ El artefacto compilado es inmutable y se verifica antes de ejecutar. Si el hash 
 
 Una expectativa sin tolerancia no permite un veredicto cuantitativo. Una tolerancia no puede ser tan amplia que haga pasar cualquier resultado; se justifica.
 
+**Actualización IV-C (2026-12-07):** en `core_family` la unidad esperada debe coincidir con `speed_rpm→rpm`, `current_a→A`, `position_rad→rad`, `bus_voltage_v→V` o `motor_temperature_c→degC`; una métrica sintética no puede declararse sobre el núcleo. El horizonte se muestrea en `0..duration_ms`, incluido un paso final parcial, sin avanzar después de la última muestra. Un aborto se evalúa tras la muestra y detiene la ejecución antes del siguiente avance; la traza truncada publica causa, instante y estado final. La regla de decisión es `|observado−esperado|≤tolerancia`, sin guarda ni incertidumbre metrológica, y así se declara. Evidencia en `docs/05-validacion/matriz-cientifica-fundamento-iv.md#intervencion-iv-c`.
+
 ### 7.3. Ejecución
 
 ```json
@@ -996,6 +1000,7 @@ La evidencia es inmutable y verificable. No se aceptan rutas absolutas, credenci
 | `SIZING_INPUT_UNSOURCED` | Entrada sin fuente declarada |
 | `SIZING_OUT_OF_DOMAIN` | Resultado fuera del dominio |
 | `SIZING_CATALOG_MISSING` | Selección sin referencia de catálogo |
+| `SIZING_UNCERTAINTY_INVALID` | Incertidumbre o correlación mal declarada |
 | `APPLICATION_KIND_UNSUPPORTED` | Tipo de aplicación no aprobado |
 | `APPLICATION_PARAMETER_INVALID` | Parámetro ausente, fuera de rango o sin unidad |
 | `TUNING_UNSAFE_MODE` | Modo no autorizado o sin límites de seguridad |
@@ -1006,6 +1011,8 @@ La evidencia es inmutable y verificable. No se aceptan rutas absolutas, credenci
 | `SEQUENCE_ARTIFACT_MISMATCH` | Hash del artefacto no coincide |
 | `SEQUENCE_PROTECTION_BYPASS` | Intento de eludir B15/B16 |
 | `COMMISSIONING_CASE_INVALID` | Caso sin expectativa, tolerancia o evidencia |
+| `COMMISSIONING_UNIT_INVALID` | Unidad esperada incompatible con la magnitud |
+| `COMMISSIONING_METRIC_INVALID` | Métrica incompatible con la ruta de simulación |
 | `COMMISSIONING_EVIDENCE_MISSING` | Veredicto sin evidencia |
 | `COMMISSIONING_PHYSICAL_UNAUTHORIZED` | Ejecución física sin autorización |
 

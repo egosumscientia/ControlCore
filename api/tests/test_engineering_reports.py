@@ -59,9 +59,10 @@ def test_nine_individual_reports_are_generated_stored_and_exported(client):
     assert catalog.status_code == 200
     assert tuple(item["report_type"] for item in catalog.json()) == REPORT_TYPES
     assert {item["family"] for item in catalog.json()} == {"R-ING-01"}
-    # The 16 canonical B40 families remain available alongside R-ING-01.
-    assert len(FAMILIES) == 17 and "R-ING-01" in FAMILIES
-    assert len(set(FAMILIES) - {"R-ING-01"}) == 16
+    # 16 canonical B40 families, R-ESP-01 (spatial evidence, B47.7/C04)
+    # and R-ING-01 are available. The previous 17 count predates R-ESP-01.
+    assert len(FAMILIES) == 18 and "R-ING-01" in FAMILIES and "R-ESP-01" in FAMILIES
+    assert len(set(FAMILIES) - {"R-ING-01"}) == 17
 
     stored = []
     for report_type in REPORT_TYPES:

@@ -403,3 +403,72 @@ def test_report_permissions_and_invalid_period():
         )
         assert fetched.status_code == 200
         assert fetched.json()["document"]["content_hash"] == document["content_hash"]
+
+
+def test_historical_energy_integrates_each_identity_series():
+    from history_store import InMemoryHistoryStore
+    from report_engine import build_report
+
+    store = InMemoryHistoryStore()
+    start = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(hours=1)
+    end = start + timedelta(hours=2)
+    samples = []
+    for session, current in (("ses-energy-a", "2"), ("ses-energy-b", "3")):
+        for offset, value in ((0, current), (1, current)):
+            for magnitude, unit, item in (
+                ("current_a", "A", value), ("bus_voltage_v", "V", "10"),
+            ):
+                samples.append({
+                    "sample_id": f"{session}-{offset}-{magnitude}",
+                    "session_id": session, "installation_id": "lab-energy",
+                    "asset_id": "asset-1", "axis_id": "axis-1",
+                    "magnitude": magnitude, "unit": unit,
+                    "time_ns": offset * 1_000_000_000,
+                    "wall_time": (start + timedelta(seconds=offset)).isoformat(),
+                    "sequence": offset, "value": item, "sample_status": "valid",
+                    "quality": "valida", "data_mode": "simulado",
+                    "source_kind": "test", "source_ref": "iv-c",
+                })
+    store.append_samples(samples)
+    body = request_body(start, end, "R-MAG-04")
+    body["scope"] = {"installation_id": "lab-energy", "asset_ids": ["asset-1"]}
+    document = build_report(store, body)
+    section = document["sections"][0]
+    values = {metric["metric_id"]: metric["value"] for metric in section["metrics"]}
+    assert abs(float(values["energy"]) - 50 / 3600) < 1e-9
+    series = next(table for table in section["tables"] if table["table_id"] == "power_series")
+    assert len(series["rows"]) == 2
+    assert {row["session_id"] for row in series["rows"]} == {"ses-energy-a", "ses-energy-b"}
+
+
+def test_coverage_exposure_and_chronological_union_are_distinct():
+    from history_store import InMemoryHistoryStore
+    from report_engine import build_report
+
+    store = InMemoryHistoryStore()
+    start = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(hours=1)
+    end = start + timedelta(hours=1)
+    half = start + timedelta(minutes=30)
+    store.append_state_intervals([
+        {
+            "interval_id": f"state-{asset}", "session_id": "ses-cover",
+            "installation_id": "lab-cover", "asset_id": asset, "axis_id": "axis-1",
+            "state": "RUNNING", "state_code": 1, "start_ns": 0,
+            "end_ns": 1_800_000_000_000, "start_at": start.isoformat(),
+            "end_at": half.isoformat(), "quality": "valida", "data_mode": "simulado",
+            "source_kind": "test", "source_ref": "iv-c",
+        }
+        for asset in ("asset-a", "asset-b")
+    ])
+    body = request_body(start, end, "R-OPE-02")
+    body["scope"] = {"installation_id": "lab-cover", "asset_ids": ["asset-a", "asset-b"]}
+    document = build_report(store, body)
+    values = {metric["metric_id"]: metric["value"] for metric in document["sections"][0]["metrics"]}
+    assert abs(float(values["exposure_coverage"]) - 50.0) < 1e-9
+    assert abs(float(values["chronological_coverage"]) - 50.0) < 1e-9
+    assert float(values["unclassified_time"]) == 3600.0
+    assert abs(float(values["availability"]) - 100.0) < 1e-9
+    operations = build_report(store, request_body(start, end, "R-OPE-01") | {"scope": body["scope"]})
+    operation_values = {metric["metric_id"]: metric["value"] for metric in operations["sections"][0]["metrics"]}
+    assert float(operation_values["observed_time"]) == 3600.0
+    assert abs(float(operation_values["exposure_coverage"]) - 50.0) < 1e-9

@@ -298,3 +298,90 @@ def test_archive_commit_result_uncertain(tmp_path, monkeypatch, persisted, verif
         assert record is None
     if not verify:
         assert any("verification unavailable" in note for note in failure.value.__notes__)
+
+
+def test_ivc_quantiles_and_power_identity_match_memory_and_postgres():
+    from datetime import datetime, timezone
+
+    from history_store import InMemoryHistoryStore
+
+    postgres = PostgresHistoryStore(PG_URI)
+    assert postgres.initialize()
+    memory = InMemoryHistoryStore()
+    installation = "ivc-equivalence"
+    wall = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    samples = []
+    for index in range(101):
+        samples.append({
+            "sample_id": f"ivc-p95-{index}", "session_id": "ivc", "installation_id": installation,
+            "asset_id": "asset-1", "axis_id": "axis-1", "magnitude": "speed_rpm", "unit": "rpm",
+            "time_ns": index * 1_000_000_000, "wall_time": wall, "sequence": index,
+            "value": str(index), "sample_status": "valid", "quality": "valida",
+            "data_mode": "simulado", "source_kind": "test", "source_ref": "ivc",
+        })
+    for session, current in (("ivc-a", "-2"), ("ivc-b", "3")):
+        for magnitude, unit, value in (("current_a", "A", current), ("bus_voltage_v", "V", "10")):
+            samples.append({
+                "sample_id": f"ivc-pair-{session}-{magnitude}", "session_id": session,
+                "installation_id": installation, "asset_id": "asset-1", "axis_id": "axis-1",
+                "magnitude": magnitude, "unit": unit, "time_ns": 0, "wall_time": wall,
+                "sequence": 0, "value": value, "sample_status": "valid", "quality": "valida",
+                "data_mode": "simulado", "source_kind": "test", "source_ref": "ivc",
+            })
+    postgres.append_samples(samples)
+    memory.append_samples(samples)
+    kwargs = {
+        "installation_id": installation, "asset_ids": None,
+        "magnitudes": ["speed_rpm"],
+        "start_wall": "2000-01-01T00:00:00+00:00", "end_wall": "2100-01-01T00:00:00+00:00",
+    }
+    pg_stats = postgres.sample_statistics(**kwargs)["speed_rpm"]
+    mem_stats = memory.sample_statistics(**kwargs)["speed_rpm"]
+    assert pg_stats["p95"] == mem_stats["p95"] == "95"
+    assert pg_stats["p50"] == mem_stats["p50"] == "50"
+    power_kwargs = {
+        "installation_id": installation, "asset_ids": None,
+        "start_wall": "2000-01-01T00:00:00+00:00", "end_wall": "2100-01-01T00:00:00+00:00",
+    }
+    pg_pairs = postgres.paired_power(**power_kwargs)
+    mem_pairs = memory.paired_power(**power_kwargs)
+    assert [(item["session_id"], item["power_w"]) for item in pg_pairs["records"]] == [
+        (item["session_id"], item["power_w"]) for item in mem_pairs["records"]
+    ] == [("ivc-a", "-20"), ("ivc-b", "30")]
+    assert pg_pairs["truncated"] is False and mem_pairs["truncated"] is False
+    # Report coverage uses the same union/exposure logic over both stores.
+    from datetime import timedelta
+
+    from report_engine import build_report
+
+    period_start = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(hours=1)
+    period_end = period_start + timedelta(hours=1)
+    half = period_start + timedelta(minutes=30)
+    intervals = [
+        {
+            "interval_id": f"ivc-state-{asset}", "session_id": "ivc", "installation_id": installation,
+            "asset_id": asset, "axis_id": "axis-1", "state": "RUNNING", "state_code": 1,
+            "start_ns": 0, "end_ns": 1_800_000_000_000,
+            "start_at": period_start.isoformat(), "end_at": half.isoformat(),
+            "quality": "valida", "data_mode": "simulado", "source_kind": "test", "source_ref": "ivc",
+        }
+        for asset in ("asset-a", "asset-b")
+    ]
+    postgres.append_state_intervals(intervals)
+    memory.append_state_intervals(intervals)
+    request = {
+        "families": ["R-OPE-02"],
+        "scope": {"installation_id": installation, "asset_ids": ["asset-a", "asset-b"]},
+        "period": {
+            "start": period_start.isoformat(), "end": period_end.isoformat(),
+            "timezone": "UTC", "granularity": "hour",
+        },
+        "options": {"include_simulated": True},
+        "template": "operativo-turno",
+    }
+    pg_metrics = {metric["metric_id"]: metric["value"] for metric in build_report(postgres, request)["sections"][0]["metrics"]}
+    mem_metrics = {metric["metric_id"]: metric["value"] for metric in build_report(memory, request)["sections"][0]["metrics"]}
+    for key in ("exposure_coverage", "chronological_coverage", "unclassified_time"):
+        assert pg_metrics[key] == mem_metrics[key]
+    assert float(pg_metrics["exposure_coverage"]) == 50.0
+    assert float(pg_metrics["chronological_coverage"]) == 50.0

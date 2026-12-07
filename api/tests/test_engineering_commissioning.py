@@ -263,3 +263,53 @@ def test_commissioning_core_fault_injection_is_effective(client):
     assert run.status_code == 200, run.text
     assert run.json()["results"][0]["simulation_model"] == "core_family"
     assert float(run.json()["results"][0]["observed"]["value"]) <= 5
+
+
+def test_commissioning_abort_is_immediate_and_sealed():
+    from commissioning_engine import _run_case
+
+    synthetic = case()
+    synthetic["simulation"]["duration_ms"] = 1000
+    synthetic["abort_conditions"] = [{"op": "gt", "value": "-1"}]
+    result = _run_case(synthetic, 3)
+    assert result["abort"]
+    assert result["trace_complete"] is False
+    assert result["last_sample_ms"] == 0
+    assert result["abort_detail"]["t_ms"] == 0
+    assert result["trace_samples"] == 1
+
+    core = core_case()
+    core["abort_conditions"] = [{"quantity": "speed_rpm", "op": "gt", "value": "-1"}]
+    core_result = _run_case(core, 1)
+    assert core_result["abort"]
+    assert core_result["trace_complete"] is False
+    assert core_result["last_sample_ms"] == 0
+    assert core_result["abort_detail"]["t_ms"] == 0
+    assert core_result["trace_samples"] == 1
+
+
+def test_commissioning_initial_sample_horizon_and_analytic_response():
+    from commissioning_engine import _run_case
+
+    item = case()
+    item["simulation"]["duration_ms"] = 105
+    item["simulation"]["sample_period_ms"] = 10
+    result = _run_case(item, 1)
+    assert result["trace_complete"] is True
+    assert result["last_sample_ms"] == 105
+    assert result["trace_samples"] == 12  # 0,10,...,100,105
+    # Exact ZOH response of dv/dt=(K u-v)/tau at 105 ms.
+    expected = 1 - pow(2.718281828459045, -0.105 / 0.5)
+    assert abs(float(result["decision"] and result["observed"]["value"]) - expected) < 1e-5
+    assert result["decision"]["rule"] == "|observado - esperado| <= tolerancia"
+    assert result["decision"]["tolerance_unit"] == "1"
+
+
+def test_commissioning_rejects_incompatible_expected_unit(client):
+    technician = seed_project(client)
+    incompatible = core_case()
+    incompatible["expected"]["unit"] = "rad/s"
+    payload = {"protocol": protocol(), "preconditions": [{"kind": "project", "record_id": "prj-line-1"}], "cases": [incompatible]}
+    rejected = client.post("/api/v1/engineering/commissioning/preview", json=payload, headers=headers(technician))
+    assert rejected.status_code == 422
+    assert rejected.json()["error"]["code"] == "COMMISSIONING_UNIT_INVALID"

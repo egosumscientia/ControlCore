@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any, Callable
 
-from history_contract import MAGNITUDES, QUALITIES, bucket_end, decimal_text, parse_instant
+from history_contract import MAGNITUDES, QUALITIES, bucket_end, decimal_text, parse_instant, union_duration
 from report_contract import (
     FAMILIES,
     ReportValidationError,
@@ -86,7 +86,7 @@ class ReportBuilder:
         self.spatial_resolver = spatial_resolver
         self._series_cache: dict[str, list[dict[str, Any]]] = {}
         self._stats_cache: dict[str, Any] | None = None
-        self._power_cache: list[dict[str, Any]] | None = None
+        self._power_cache: dict[str, Any] | None = None
 
     # ---- normalization ---------------------------------------------------
     def _prepare(self) -> None:
@@ -164,7 +164,7 @@ class ReportBuilder:
         return page["records"]
 
     @property
-    def power_pairs(self) -> list[dict[str, Any]]:
+    def power_page(self) -> dict[str, Any]:
         if self._power_cache is None:
             self._power_cache = self.store.paired_power(
                 installation_id=self.installation_id,
@@ -173,6 +173,10 @@ class ReportBuilder:
                 end_wall=self.period["end"],
             )
         return self._power_cache
+
+    @property
+    def power_pairs(self) -> list[dict[str, Any]]:
+        return self.power_page.get("records", [])
 
     def _series(self, magnitude: str, method: str = "mean") -> list[dict[str, Any]]:
         key = f"{magnitude}:{method}"
@@ -227,6 +231,77 @@ class ReportBuilder:
 
     def _state_summary(self) -> dict[str, Any]:
         return self._summary_from(self.states, self.start, self.end)
+
+    @staticmethod
+    def _wall_intervals(intervals: list[dict[str, Any]], start: datetime, end: datetime) -> list[tuple[dict[str, Any], dict[str, int]]]:
+        """Clip intervals by their declared wall timestamps and express them in ns.
+
+        Historical rows carry both ``time_ns`` and wall timestamps. Reports are
+        defined over wall time, so the union must use the clipped wall bounds;
+        trusting an inconsistent ``start_ns`` would silently drop valid data.
+        """
+        epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
+        clipped: list[tuple[dict[str, Any], dict[str, int]]] = []
+        for interval in intervals:
+            try:
+                left = max(parse_instant(str(interval["start_at"])), start)
+                right = min(parse_instant(str(interval["end_at"])), end)
+            except Exception:
+                continue
+            if right <= left:
+                continue
+            clipped.append((interval, {
+                "start_ns": int((left - epoch).total_seconds() * 1_000_000_000),
+                "end_ns": int((right - epoch).total_seconds() * 1_000_000_000),
+            }))
+        return clipped
+
+    def _coverage_basis(self) -> dict[str, Any]:
+        """Exposure and chronological coverage over an explicit population.
+
+        Exposure coverage is ``observed asset-time / (window × population)``;
+        chronological coverage is ``union of intervals / window``. Overlapping
+        intervals for one asset are counted once through ``union_duration``.
+        All state durations use the same union per asset+state so overlapping
+        slices are not added twice.
+        """
+        states = self.states
+        clipped = self._wall_intervals(states, self.start, self.end)
+        observed_assets = sorted({str(item.get("asset_id", "")) for item, _clipped in clipped})
+        population = sorted(self.asset_ids) if self.asset_ids else observed_assets
+        asset_groups: dict[str, list[dict[str, Any]]] = {}
+        state_groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
+        for interval, clipped_interval in clipped:
+            asset = str(interval.get("asset_id", ""))
+            asset_groups.setdefault(asset, []).append(clipped_interval)
+            state_groups.setdefault((asset, str(interval.get("state", "UNKNOWN"))), []).append(clipped_interval)
+        asset_seconds = {
+            asset: Decimal(union_duration(items, 0, 10 ** 20)) / Decimal(1_000_000_000)
+            for asset, items in asset_groups.items()
+        }
+        state_seconds = {
+            key: Decimal(union_duration(items, 0, 10 ** 20)) / Decimal(1_000_000_000)
+            for key, items in state_groups.items()
+        }
+        observed = sum(asset_seconds.values(), Decimal("0"))
+        chronological = Decimal(union_duration([item for _interval, item in clipped], 0, 10 ** 20)) / Decimal(1_000_000_000)
+        denominator = self.duration_s * Decimal(len(population)) if population else Decimal("0")
+        exposure = observed / denominator if denominator > 0 else None
+        chronological_coverage = chronological / self.duration_s if self.duration_s > 0 else None
+        return {
+            "population": population,
+            "population_size": len(population),
+            "observed_s": observed,
+            "chronological_s": chronological,
+            "exposure_coverage": exposure,
+            "chronological_coverage": chronological_coverage,
+            "asset_seconds": asset_seconds,
+            "state_seconds": state_seconds,
+            "unclassified_s": max(Decimal("0"), denominator - observed),
+        }
+
+    def _state_seconds(self, state_seconds: dict[tuple[str, str], Decimal], states: tuple[str, ...]) -> Decimal:
+        return sum((seconds for (_asset, state), seconds in state_seconds.items() if state in states), Decimal("0"))
 
     def _previous_state_summary(self) -> tuple[dict[str, Any], datetime, datetime]:
         duration = self.end - self.start
@@ -468,41 +543,52 @@ class ReportBuilder:
             metrics = [
                 self._metric("observed_time", "Tiempo observado", "time", "s", "sum", None, limitations=["sin_intervalos_de_estado"]),
                 self._metric("running_time", "Tiempo en marcha", "time", "s", "sum", None, limitations=["sin_intervalos_de_estado"]),
+                self._metric("exposure_coverage", "Cobertura de exposición", "ratio", "%", "mean", None, limitations=["sin_poblacion_observada"]),
+                self._metric("chronological_coverage", "Cobertura cronológica", "ratio", "%", "mean", None, limitations=["sin_intervalos_de_estado"]),
                 self._metric("starts", "Arranques", "count", "count", "count", None, limitations=["sin_intervalos_de_estado"]),
                 self._metric("stops", "Paradas", "count", "count", "count", None, limitations=["sin_intervalos_de_estado"]),
             ]
             return self._section(family, metrics, status="vacio", limitations=["sin_intervalos_de_estado"])
         summary = self._state_summary()
-        by_asset = summary["by_asset"]
-        running = sum((bucket.get("RUNNING", Decimal("0")) for bucket in by_asset.values()), Decimal("0"))
-        stopped = sum((bucket.get("STOPPING", Decimal("0")) + bucket.get("FAULT", Decimal("0")) + bucket.get("RECOVERY", Decimal("0")) for bucket in by_asset.values()), Decimal("0"))
-        off = sum((bucket.get("DISABLED", Decimal("0")) + bucket.get("BOOT", Decimal("0")) + bucket.get("SELF_TEST", Decimal("0")) for bucket in by_asset.values()), Decimal("0"))
-        observed = sum((bucket.get("observed", Decimal("0")) for bucket in by_asset.values()), Decimal("0"))
+        basis = self._coverage_basis()
+        state_seconds = basis["state_seconds"]
+        running = self._state_seconds(state_seconds, ("RUNNING",))
+        stopped = self._state_seconds(state_seconds, ("STOPPING", "FAULT", "RECOVERY"))
+        off = self._state_seconds(state_seconds, ("DISABLED", "BOOT", "SELF_TEST"))
+        observed = basis["observed_s"]
+        unknown = max(Decimal("0"), observed - running - stopped - off)
         starts = sum(1 for item in summary["transitions"] if item["to"] == "RUNNING" and item["from"] in ("READY", "ENABLED"))
         stops = sum(1 for item in summary["transitions"] if item["from"] == "RUNNING" and item["to"] in ("STOPPING", "FAULT"))
         alarm_activations = sum(1 for event in self.events if event.get("event_type") == "alarm_activation")
         alarm_resolved = sum(1 for event in self.events if event.get("event_type") == "alarm_resolved")
-        coverage = min(Decimal("1"), observed / self.duration_s) if self.duration_s > 0 else None
+        exposure = basis["exposure_coverage"]
+        chronological = basis["chronological_coverage"]
         source = [{"kind": "history", "ref": "state_intervals"}]
         metrics = [
-            self._metric("observed_time", "Tiempo observado", "time", "s", "sum", observed, coverage=coverage, sources=source),
-            self._metric("running_time", "Tiempo en marcha", "time", "s", "sum", running, coverage=coverage, sources=source),
-            self._metric("stopped_time", "Tiempo detenido", "time", "s", "sum", stopped, coverage=coverage, sources=source),
-            self._metric("off_time", "Fuera de servicio", "time", "s", "sum", off, coverage=coverage, sources=source),
-            self._metric("starts", "Arranques", "count", "count", "count", str(starts), coverage=coverage, sources=source),
-            self._metric("stops", "Paradas", "count", "count", "count", str(stops), coverage=coverage, sources=source),
-            self._metric("alarm_activations", "Alarmas activadas", "count", "count", "count", str(alarm_activations), coverage=coverage, sources=[{"kind": "event_log", "ref": "alarm_activation"}]),
-            self._metric("alarm_resolved", "Alarmas resueltas", "count", "count", "count", str(alarm_resolved), coverage=coverage, sources=[{"kind": "event_log", "ref": "alarm_resolved"}]),
+            self._metric("observed_time", "Tiempo observado de activo", "time", "s", "sum", observed, coverage=exposure, denominator=self.duration_s * Decimal(basis["population_size"]), sources=source),
+            self._metric("running_time", "Tiempo en marcha", "time", "s", "sum", running, coverage=exposure, sources=source),
+            self._metric("stopped_time", "Tiempo detenido", "time", "s", "sum", stopped, coverage=exposure, sources=source),
+            self._metric("off_time", "Fuera de servicio", "time", "s", "sum", off, coverage=exposure, sources=source),
+            self._metric("unknown_state_time", "Tiempo en estado desconocido", "time", "s", "sum", unknown, coverage=exposure, sources=source, limitations=["estado_no_clasificado"]),
+            self._metric("exposure_coverage", "Cobertura de exposición de la población", "ratio", "%", "mean", (exposure * Decimal("100")) if exposure is not None else None, coverage=exposure, denominator=self.duration_s * Decimal(basis["population_size"]), sources=source, limitations=["poblacion_declarada_o_observada"]),
+            self._metric("chronological_coverage", "Cobertura cronológica por unión", "ratio", "%", "mean", (chronological * Decimal("100")) if chronological is not None else None, coverage=chronological, sources=source),
+            self._metric("unclassified_time", "Tiempo de activo no observado", "time", "s", "sum", basis["unclassified_s"], coverage=exposure, sources=source, limitations=["hueco_no_es_parada"]),
+            self._metric("starts", "Arranques", "count", "count", "count", str(starts), coverage=exposure, sources=source),
+            self._metric("stops", "Paradas", "count", "count", "count", str(stops), coverage=exposure, sources=source),
+            self._metric("alarm_activations", "Alarmas activadas", "count", "count", "count", str(alarm_activations), coverage=exposure, sources=[{"kind": "event_log", "ref": "alarm_activation"}]),
+            self._metric("alarm_resolved", "Alarmas resueltas", "count", "count", "count", str(alarm_resolved), coverage=exposure, sources=[{"kind": "event_log", "ref": "alarm_resolved"}]),
         ]
         rows = []
-        for asset, bucket in sorted(by_asset.items()):
+        for asset in basis["population"]:
+            asset_observed = basis["asset_seconds"].get(asset, Decimal("0"))
             rows.append(
                 {
                     "asset_id": asset,
-                    "running_s": decimal_text(bucket.get("RUNNING", Decimal("0"))),
-                    "stopped_s": decimal_text(bucket.get("STOPPING", Decimal("0")) + bucket.get("FAULT", Decimal("0")) + bucket.get("RECOVERY", Decimal("0"))),
-                    "off_s": decimal_text(bucket.get("DISABLED", Decimal("0")) + bucket.get("BOOT", Decimal("0")) + bucket.get("SELF_TEST", Decimal("0"))),
-                    "observed_s": decimal_text(bucket.get("observed", Decimal("0"))),
+                    "running_s": decimal_text(sum((seconds for (owner, state), seconds in state_seconds.items() if owner == asset and state == "RUNNING"), Decimal("0"))),
+                    "stopped_s": decimal_text(sum((seconds for (owner, state), seconds in state_seconds.items() if owner == asset and state in ("STOPPING", "FAULT", "RECOVERY")), Decimal("0"))),
+                    "off_s": decimal_text(sum((seconds for (owner, state), seconds in state_seconds.items() if owner == asset and state in ("DISABLED", "BOOT", "SELF_TEST")), Decimal("0"))),
+                    "observed_s": decimal_text(asset_observed),
+                    "coverage_pct": decimal_text(asset_observed / self.duration_s * Decimal("100")) if self.duration_s > 0 else None,
                 }
             )
         tables = [self._table("assets_operational", "Resumen por equipo", [
@@ -511,8 +597,9 @@ class ReportBuilder:
             {"key": "stopped_s", "label": "Detenido", "type": "decimal", "unit": "s"},
             {"key": "off_s", "label": "Fuera de servicio", "type": "decimal", "unit": "s"},
             {"key": "observed_s", "label": "Observado", "type": "decimal", "unit": "s"},
+            {"key": "coverage_pct", "label": "Cobertura", "type": "decimal", "unit": "%"},
         ], rows)]
-        return self._section(family, metrics, tables=tables, findings=self._alarm_findings(20), limitations=["sin_interpretacion_de_causa"])
+        return self._section(family, metrics, tables=tables, findings=self._alarm_findings(20), limitations=["sin_interpretacion_de_causa", "cobertura_por_poblacion_y_union"])
 
     def _section_availability(self) -> dict[str, Any]:
         if not self.states:
@@ -521,51 +608,76 @@ class ReportBuilder:
                 self._metric("state_coverage", "Cobertura de estado", "ratio", "%", "mean", None, limitations=["sin_intervalos_de_estado"]),
             ]
             return self._section("R-OPE-02", metrics, status="vacio", limitations=["sin_intervalos_de_estado"])
-        summary = self._state_summary()
-        by_asset = summary["by_asset"]
-        running = sum((bucket.get("RUNNING", Decimal("0")) for bucket in by_asset.values()), Decimal("0"))
-        stopped = sum((bucket.get("STOPPING", Decimal("0")) + bucket.get("FAULT", Decimal("0")) + bucket.get("RECOVERY", Decimal("0")) for bucket in by_asset.values()), Decimal("0"))
-        observed = sum((bucket.get("observed", Decimal("0")) for bucket in by_asset.values()), Decimal("0"))
+        basis = self._coverage_basis()
+        state_seconds = basis["state_seconds"]
+        running = self._state_seconds(state_seconds, ("RUNNING",))
+        stopped = self._state_seconds(state_seconds, ("STOPPING", "FAULT", "RECOVERY"))
         denominator = running + stopped
         availability = None if denominator == 0 else running / denominator * Decimal("100")
-        coverage = min(Decimal("1"), observed / self.duration_s) if self.duration_s > 0 else None
-        unclassified = max(Decimal("0"), self.duration_s - observed)
+        exposure = basis["exposure_coverage"]
+        chronological = basis["chronological_coverage"]
+        exposure_denominator = self.duration_s * Decimal(basis["population_size"])
         faults = sum(1 for event in self.events if event.get("event_type") == "fault")
         mtbf = None if faults == 0 or running == 0 else (running / Decimal("3600")) / Decimal(faults)
-        previous_summary, previous_start, previous_end = self._previous_state_summary()
-        previous_by_asset = previous_summary["by_asset"]
-        previous_running = sum((bucket.get("RUNNING", Decimal("0")) for bucket in previous_by_asset.values()), Decimal("0"))
-        previous_stopped = sum((bucket.get("STOPPING", Decimal("0")) + bucket.get("FAULT", Decimal("0")) + bucket.get("RECOVERY", Decimal("0")) for bucket in previous_by_asset.values()), Decimal("0"))
+        mtbf_limitations = ["solo_fallas_registradas", "indicador_descriptivo_no_estimacion_poblacional"]
+        if exposure is None or exposure < 1:
+            mtbf_limitations.append("censura_temporal_cobertura_incompleta")
+        if faults == 0:
+            mtbf_limitations.append("sin_fallas_observadas")
+        _previous_summary, previous_start, previous_end = self._previous_state_summary()
+        previous_items = self.store.query_states(
+            installation_id=self.installation_id,
+            asset_ids=self.asset_ids,
+            start_wall=previous_start.isoformat(),
+            end_wall=previous_end.isoformat(),
+            limit=5000,
+        )["records"]
+        grouped_previous: dict[tuple[str, str], list[dict[str, Any]]] = {}
+        for interval, clipped_interval in self._wall_intervals(previous_items, previous_start, previous_end):
+            grouped_previous.setdefault(
+                (str(interval.get("asset_id", "")), str(interval.get("state", "UNKNOWN"))), []
+            ).append(clipped_interval)
+        previous_state_seconds = {
+            key: Decimal(union_duration(items, 0, 10 ** 20)) / Decimal(1_000_000_000)
+            for key, items in grouped_previous.items()
+        }
+        previous_running = self._state_seconds(previous_state_seconds, ("RUNNING",))
+        previous_stopped = self._state_seconds(previous_state_seconds, ("STOPPING", "FAULT", "RECOVERY"))
         previous_denominator = previous_running + previous_stopped
         previous_availability = None if previous_denominator == 0 else previous_running / previous_denominator * Decimal("100")
         difference = None if availability is None or previous_availability is None else availability - previous_availability
         metrics = [
-            self._metric("availability", "Disponibilidad operativa", "ratio", "%", "mean", availability, coverage=coverage, denominator=denominator, sources=[{"kind": "history", "ref": "state_intervals"}], limitations=["no_es_produccion_ni_oee"]),
+            self._metric("availability", "Disponibilidad operativa", "ratio", "%", "mean", availability, coverage=exposure, denominator=denominator, sources=[{"kind": "history", "ref": "state_intervals"}], limitations=["no_es_produccion_ni_oee", "condicionada_a_estados_clasificados"]),
             self._metric("previous_availability", "Disponibilidad del período anterior", "ratio", "%", "mean", previous_availability, coverage=None, sources=[{"kind": "history", "ref": "state_intervals"}], support={"start": previous_start.isoformat(), "end": previous_end.isoformat()}, limitations=[] if previous_availability is not None else ["sin_periodo_anterior"]),
             self._metric("availability_difference", "Diferencia de disponibilidad", "ratio", "%", "difference", difference, coverage=None, sources=[{"kind": "history", "ref": "state_intervals"}], limitations=["comparacion_descriptiva_sin_causalidad"]),
-            self._metric("state_coverage", "Cobertura de estado", "ratio", "%", "mean", (coverage * Decimal("100")) if coverage is not None else None, coverage=coverage, sources=[{"kind": "history", "ref": "state_intervals"}]),
-            self._metric("unclassified_time", "Tiempo no clasificado", "time", "s", "sum", unclassified, coverage=coverage, sources=[{"kind": "history", "ref": "state_intervals"}], limitations=["hueco_no_es_parada"]),
-            self._metric("mtbf", "Tiempo medio entre fallas", "time", "h", "mean", mtbf, coverage=coverage, sources=[{"kind": "event_log", "ref": "fault"}], limitations=["solo_fallas_registradas"]),
+            self._metric("state_coverage", "Cobertura de exposición de estado", "ratio", "%", "mean", (exposure * Decimal("100")) if exposure is not None else None, coverage=exposure, denominator=exposure_denominator, sources=[{"kind": "history", "ref": "state_intervals"}], limitations=["por_activo_tiempo"]),
+            self._metric("exposure_coverage", "Cobertura de exposición de la población", "ratio", "%", "mean", (exposure * Decimal("100")) if exposure is not None else None, coverage=exposure, denominator=exposure_denominator, sources=[{"kind": "history", "ref": "state_intervals"}]),
+            self._metric("chronological_coverage", "Cobertura cronológica por unión", "ratio", "%", "mean", (chronological * Decimal("100")) if chronological is not None else None, coverage=chronological, sources=[{"kind": "history", "ref": "state_intervals"}]),
+            self._metric("unclassified_time", "Tiempo de activo no observado", "time", "s", "sum", basis["unclassified_s"], coverage=exposure, sources=[{"kind": "history", "ref": "state_intervals"}], limitations=["hueco_no_es_parada"]),
+            self._metric("mtbf", "Tiempo medio entre fallas", "time", "h", "mean", mtbf, coverage=exposure, sources=[{"kind": "event_log", "ref": "fault"}], limitations=mtbf_limitations),
             self._metric("mttr", "Tiempo medio de reparación", "time", "h", "mean", None, limitations=["sin_duracion_de_reparacion_verificable"]),
         ]
         rows = []
-        for asset, bucket in sorted(by_asset.items()):
-            asset_running = bucket.get("RUNNING", Decimal("0"))
-            asset_stopped = bucket.get("STOPPING", Decimal("0")) + bucket.get("FAULT", Decimal("0")) + bucket.get("RECOVERY", Decimal("0"))
+        for asset in basis["population"]:
+            asset_running = sum((seconds for (owner, state), seconds in state_seconds.items() if owner == asset and state == "RUNNING"), Decimal("0"))
+            asset_stopped = sum((seconds for (owner, state), seconds in state_seconds.items() if owner == asset and state in ("STOPPING", "FAULT", "RECOVERY")), Decimal("0"))
             asset_den = asset_running + asset_stopped
+            asset_observed = basis["asset_seconds"].get(asset, Decimal("0"))
             rows.append({
                 "asset_id": asset,
                 "availability_pct": decimal_text(asset_running / asset_den * Decimal("100")) if asset_den else None,
                 "running_s": decimal_text(asset_running),
                 "stopped_s": decimal_text(asset_stopped),
+                "coverage_pct": decimal_text(asset_observed / self.duration_s * Decimal("100")) if self.duration_s > 0 else None,
             })
         tables = [self._table("availability_by_asset", "Disponibilidad por equipo", [
             {"key": "asset_id", "label": "Equipo", "type": "string", "unit": None},
             {"key": "availability_pct", "label": "Disponibilidad", "type": "decimal", "unit": "%"},
             {"key": "running_s", "label": "Marcha", "type": "decimal", "unit": "s"},
             {"key": "stopped_s", "label": "Detenido", "type": "decimal", "unit": "s"},
+            {"key": "coverage_pct", "label": "Cobertura", "type": "decimal", "unit": "%"},
         ], rows)]
-        return self._section("R-OPE-02", metrics, tables=tables, limitations=["no_es_produccion_ni_oee", "sin_causa_de_parada"])
+        return self._section("R-OPE-02", metrics, tables=tables, limitations=["no_es_produccion_ni_oee", "sin_causa_de_parada", "disponibilidad_condicionada_a_estados_clasificados"])
 
     def _section_starts_stops(self) -> dict[str, Any]:
         if not self.states:
@@ -645,41 +757,110 @@ class ReportBuilder:
             {"key": "coverage", "label": "Cobertura", "type": "decimal", "unit": None},
             {"key": "quality", "label": "Calidad", "type": "string", "unit": None},
         ], rows)]
-        return self._section(family, metrics, series=series, tables=tables, limitations=["sin_causa_ni_diagnostico"])
+        return self._section(family, metrics, series=series, tables=tables, limitations=[
+            "sin_causa_ni_diagnostico",
+            "percentil_sobre_muestras_validas",
+            "no_es_percentil_ponderado_temporal",
+        ])
 
     def _section_power(self) -> dict[str, Any]:
-        pairs = self.power_pairs
+        page = self.power_page
+        pairs = page.get("records", [])
+        truncated = bool(page.get("truncated"))
         if not pairs:
             metrics = [
                 self._metric("power_mean", "Potencia media", "power", "W", "mean", None, limitations=["sin_pares_tension_corriente_validos"]),
-                self._metric("energy", "Energía", "energy", "Wh", "sum", None, limitations=["sin_integracion_valida"]),
+                self._metric("energy", "Energía", "energy", "Wh", "sum", None, limitations=["sin_integracion_valida", "energia_indeterminada_por_ausencia_de_intervalos"]),
             ]
             return self._section("R-MAG-04", metrics, status="no_disponible", limitations=["sin_pares_tension_corriente_validos", "sin_factor_de_potencia_inventado"])
         powers = [Decimal(str(item["power_w"])) for item in pairs if item.get("power_w") is not None]
         stats = self._stats_values(powers)
-        energy = Decimal("0")
+        groups: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+        for item in pairs:
+            key = (
+                str(item.get("session_id", "")),
+                str(item.get("asset_id", "")),
+                str(item.get("axis_id", "")),
+            )
+            groups.setdefault(key, []).append(item)
+        series_rows = []
+        energies: list[Decimal] = []
         valid_intervals = 0
-        ordered = sorted(pairs, key=lambda item: int(item["time_ns"]))
-        for previous, current in zip(ordered, ordered[1:]):
-            delta_s = Decimal(str((int(current["time_ns"]) - int(previous["time_ns"])) / 1_000_000_000))
-            if delta_s <= 0 or delta_s > 5:
-                continue
-            energy += Decimal(str(previous["power_w"])) * delta_s / Decimal("3600")
-            valid_intervals += 1
-        coverage = Decimal(valid_intervals) / Decimal(max(1, len(ordered) - 1))
-        source = [{"kind": "history", "ref": "current_a:bus_voltage_v"}]
+        possible_intervals = 0
+        omitted_intervals = 0
+        undetermined_series = 0
+        for (session_id, asset_id, axis_id), items in sorted(groups.items()):
+            ordered = sorted(items, key=lambda item: int(item["time_ns"]))
+            energy = Decimal("0")
+            series_valid = 0
+            for previous, current in zip(ordered, ordered[1:]):
+                possible_intervals += 1
+                delta_s = Decimal(str((int(current["time_ns"]) - int(previous["time_ns"])) / 1_000_000_000))
+                if delta_s <= 0 or delta_s > 5:
+                    omitted_intervals += 1
+                    continue
+                energy += Decimal(str(previous["power_w"])) * delta_s / Decimal("3600")
+                series_valid += 1
+                valid_intervals += 1
+            determined = series_valid > 0
+            if determined:
+                energies.append(energy)
+            else:
+                undetermined_series += 1
+            series_rows.append({
+                "session_id": session_id,
+                "asset_id": asset_id,
+                "axis_id": axis_id,
+                "samples": str(len(ordered)),
+                "intervals": str(series_valid),
+                "energy_wh": decimal_text(energy) if determined else None,
+                "status": "determinada" if determined else "indeterminada",
+            })
+        energy_value = sum(energies, Decimal("0")) if energies else None
+        if not energies:
+            energy_status = "indeterminada"
+        elif undetermined_series:
+            energy_status = "parcial"
+        else:
+            energy_status = "determinada"
+        coverage = Decimal(valid_intervals) / Decimal(possible_intervals) if possible_intervals else None
+        source = [{"kind": "history", "ref": "current_a:bus_voltage_v; identidad sesión+equipo+eje"}]
+        limitations = ["estimacion_v_i", "integracion_por_serie", "sin_extrapolacion"]
+        if energy_status != "determinada":
+            limitations.append("energia_indeterminada_en_series_sin_intervalos")
+        if omitted_intervals:
+            limitations.append("intervalos_mayores_de_5_s_omitidos")
+        if truncated:
+            limitations.append("truncamiento_50000_pares")
         metrics = [
             self._metric("power_mean", "Potencia media", "power", "W", "mean", stats.get("mean"), coverage=coverage, sources=source, limitations=["estimacion_v_i"]),
             self._metric("power_max", "Potencia máxima", "power", "W", "max", stats.get("maximum"), coverage=coverage, sources=source, limitations=["estimacion_v_i"]),
-            self._metric("energy", "Energía", "energy", "Wh", "sum", energy, coverage=coverage, sources=source, limitations=["integracion_sobre_intervalos_validos", "sin_extrapolacion"]),
+            self._metric("energy", "Energía", "energy", "Wh", "sum", energy_value, coverage=coverage, sources=source, limitations=limitations),
         ]
-        rows = [{"metric": "Potencia media", "value": stats.get("mean"), "unit": "W"}, {"metric": "Energía", "value": decimal_text(energy), "unit": "Wh"}]
-        tables = [self._table("power_summary", "Potencia y energía", [
-            {"key": "metric", "label": "Indicador", "type": "string", "unit": None},
-            {"key": "value", "label": "Valor", "type": "decimal", "unit": None},
-            {"key": "unit", "label": "Unidad", "type": "string", "unit": None},
-        ], rows)]
-        return self._section("R-MAG-04", metrics, tables=tables, limitations=["estimacion_v_i", "sin_factor_de_potencia_inventado"])
+        summary_rows = [
+            {"metric": "Potencia media", "value": stats.get("mean"), "unit": "W"},
+            {"metric": "Energía", "value": decimal_text(energy_value) if energy_value is not None else None, "unit": "Wh"},
+            {"metric": "Estado de energía", "value": energy_status, "unit": "1"},
+            {"metric": "Intervalos válidos", "value": str(valid_intervals), "unit": "count"},
+            {"metric": "Intervalos omitidos", "value": str(omitted_intervals), "unit": "count"},
+        ]
+        tables = [
+            self._table("power_summary", "Potencia y energía", [
+                {"key": "metric", "label": "Indicador", "type": "string", "unit": None},
+                {"key": "value", "label": "Valor", "type": "string", "unit": None},
+                {"key": "unit", "label": "Unidad", "type": "string", "unit": None},
+            ], summary_rows),
+            self._table("power_series", "Energía por identidad eléctrica", [
+                {"key": "session_id", "label": "Sesión", "type": "string", "unit": None},
+                {"key": "asset_id", "label": "Equipo", "type": "string", "unit": None},
+                {"key": "axis_id", "label": "Eje", "type": "string", "unit": None},
+                {"key": "samples", "label": "Muestras", "type": "integer", "unit": None},
+                {"key": "intervals", "label": "Intervalos válidos", "type": "integer", "unit": None},
+                {"key": "energy_wh", "label": "Energía", "type": "decimal", "unit": "Wh"},
+                {"key": "status", "label": "Estado", "type": "string", "unit": None},
+            ], series_rows),
+        ]
+        return self._section("R-MAG-04", metrics, tables=tables, limitations=limitations + ["sin_factor_de_potencia_inventado"])
 
     @staticmethod
     def _stats_values(values: list[Decimal]) -> dict[str, str | None]:

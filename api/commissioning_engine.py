@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import random
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -22,6 +23,10 @@ CORE_METRICS = {
     "final_position_rad", "final_bus_voltage_v", "final_motor_temperature_c",
 }
 CORE_QUANTITIES = {"speed_rpm", "current_a", "position_rad", "bus_voltage_v", "motor_temperature_c"}
+CORE_QUANTITY_UNITS = {
+    "speed_rpm": "rpm", "current_a": "A", "position_rad": "rad",
+    "bus_voltage_v": "V", "motor_temperature_c": "degC",
+}
 VERDICTS = {"pass", "fail", "inconclusive", "not_run"}
 
 
@@ -109,6 +114,28 @@ def validate_protocol(document: dict[str, Any], *, validate_integrity: bool = Tr
             _error("COMMISSIONING_CASE_INVALID", "Simulación declarada requerida", f"/cases/{index}/simulation")
         if simulation.get("model", "first_order") not in {"first_order", "core_family"}:
             _error("COMMISSIONING_CASE_INVALID", "Modelo de simulación no admitido", f"/cases/{index}/simulation/model")
+        metric = str(expected["metric"])
+        if simulation.get("model", "first_order") == "core_family":
+            if metric not in CORE_METRICS:
+                _error("COMMISSIONING_METRIC_INVALID", "El núcleo exige una métrica de cantidad B7/B9", f"/cases/{index}/expected/metric")
+            quantity = metric.split("_", 1)[1]
+            if expected["unit"] != CORE_QUANTITY_UNITS[quantity]:
+                _error(
+                    "COMMISSIONING_UNIT_INVALID",
+                    f"Unidad esperada {CORE_QUANTITY_UNITS[quantity]} para {quantity}",
+                    f"/cases/{index}/expected/unit",
+                )
+        else:
+            if metric not in METRICS:
+                _error("COMMISSIONING_METRIC_INVALID", "La ruta sintética exige una métrica de salida", f"/cases/{index}/expected/metric")
+            if not isinstance(expected["unit"], str) or not expected["unit"].strip():
+                _error("COMMISSIONING_UNIT_INVALID", "Unidad declarada requerida", f"/cases/{index}/expected/unit")
+        for abort_index, condition in enumerate(case["abort_conditions"]):
+            if not isinstance(condition, dict) or condition.get("op") != "gt":
+                _error("COMMISSIONING_CASE_INVALID", "Condición de aborto no admitida", f"/cases/{index}/abort_conditions/{abort_index}")
+            _dec(condition.get("value", "0"), f"/cases/{index}/abort_conditions/{abort_index}/value")
+            if simulation.get("model", "first_order") == "core_family" and condition.get("quantity") not in CORE_QUANTITIES:
+                _error("COMMISSIONING_CASE_INVALID", "Cantidad de aborto desconocida", f"/cases/{index}/abort_conditions/{abort_index}/quantity")
         for key in ("duration_ms", "sample_period_ms"):
             if key not in simulation:
                 _error("COMMISSIONING_CASE_INVALID", f"Simulación sin {key}", f"/cases/{index}/simulation/{key}")
@@ -126,6 +153,32 @@ def validate_protocol(document: dict[str, Any], *, validate_integrity: bool = Tr
         for fault_index, fault in enumerate(simulation.get("faults", [])):
             if fault.get("fault") not in {"sensor_loss", "actuator_loss", "output_bias"}:
                 _error("COMMISSIONING_CASE_INVALID", "Falla no admitida", f"/cases/{index}/simulation/faults/{fault_index}/fault")
+
+
+def _sample_times(duration_ms: int, dt_ms: int) -> list[int]:
+    """Sample instants ``0..duration_ms`` including a final partial step.
+
+    The horizon is exactly ``duration_ms``: no advance is performed after the
+    last sample, and a duration that is not a multiple of ``dt_ms`` ends with
+    one partial interval instead of being truncated.
+    """
+    times = list(range(0, duration_ms, dt_ms))
+    if not times or times[-1] != duration_ms:
+        times.append(duration_ms)
+    return times
+
+
+def _decision_rule(unit: str) -> dict[str, Any]:
+    return {
+        "rule": "|observado - esperado| <= tolerancia",
+        "tolerance_unit": unit,
+        "guard_band": "ninguna",
+        "confidence": None,
+        "limitations": [
+            "tolerancia_declarada_sin_incertidumbre",
+            "sin_regla_normativa_de_aceptacion_metrologica",
+        ],
+    }
 
 
 def _run_core_case(case: dict[str, Any], seed: int) -> dict[str, Any]:
@@ -147,17 +200,23 @@ def _run_core_case(case: dict[str, Any], seed: int) -> dict[str, Any]:
     torque_points = sorted(simulation.get("torque_nm", []), key=lambda item: int(item.get("at_ms", 0)))
     duration = int(simulation["duration_ms"])
     dt = int(simulation["sample_period_ms"])
+    times = _sample_times(duration, dt)
     command_index = fault_index = speed_index = torque_index = 0
     trace = []
     values: dict[str, list[Decimal]] = {name: [] for name in CORE_QUANTITIES}
     abort = ""
-    for step in range(0, duration + 1, dt):
+    abort_detail: dict[str, Any] | None = None
+    final_state = ""
+    for position, step in enumerate(times):
         while command_index < len(commands) and int(commands[command_index].get("at_ms", 0)) <= step:
             command = commands[command_index]
             result = runtime.family_command(command.get("type", "enable"), float(command.get("reference_rpm", 0)))
             if result.get("accepted") != "true":
                 abort = f"command rejected: {command.get('type')}"
+                abort_detail = {"reason": "command_rejected", "command": command.get("type"), "t_ms": step, "state": final_state}
             command_index += 1
+        if abort:
+            break
         while speed_index < len(speed_points) and int(speed_points[speed_index].get("at_ms", 0)) <= step:
             runtime.family_set_speed(float(speed_points[speed_index].get("value", 0)))
             speed_index += 1
@@ -169,31 +228,45 @@ def _run_core_case(case: dict[str, Any], seed: int) -> dict[str, Any]:
             runtime.family_inject_fault(fault["fault"], bool(fault.get("active", True)))
             fault_index += 1
         snapshot = runtime.family_snapshot()
-        sample = {"t_ms": step, "state": snapshot.get("state", "")}
+        final_state = snapshot.get("state", "")
+        sample = {"t_ms": step, "state": final_state}
         for name in CORE_QUANTITIES:
             value = _dec(snapshot.get(name, "0"))
             values[name].append(value)
             sample[name] = _fmt(value)
         sample["protection_trip"] = snapshot.get("protection_trip", "false") == "true"
         trace.append(sample)
-        runtime.family_advance_ms(dt)
         for condition in case.get("abort_conditions", []):
             quantity = condition.get("quantity")
             if quantity in values and values[quantity] and condition.get("op") == "gt" and values[quantity][-1] > _dec(condition.get("value", "0")):
                 abort = f"abort: {quantity} > {condition.get('value')}"
+                abort_detail = {
+                    "reason": "abort_condition", "quantity": quantity, "op": "gt",
+                    "limit": str(condition.get("value")), "observed": _fmt(values[quantity][-1]),
+                    "t_ms": step, "state": final_state,
+                }
+                break
+        if abort:
+            break
+        if position + 1 < len(times):
+            advance = times[position + 1] - step
+            if advance > 0:
+                runtime.family_advance_ms(advance)
     expected = case["expected"]
     metric = expected["metric"]
     prefix, quantity = metric.split("_", 1)
     if quantity not in values:
         _error("COMMISSIONING_CASE_INVALID", "Métrica sin cantidad asociada", f"/cases/{case['case_id']}/expected/metric")
     series = values[quantity]
-    if prefix == "peak":
+    if not series:
+        value = None
+    elif prefix == "peak":
         value = max(series)
     else:
         value = series[-1]
     expected_value = _dec(expected["value"])
     tolerance = _dec(expected["tolerance"])
-    if abort:
+    if abort or value is None:
         status = "inconclusive"
     elif abs(value - expected_value) <= tolerance:
         status = "pass"
@@ -209,11 +282,14 @@ def _run_core_case(case: dict[str, Any], seed: int) -> dict[str, Any]:
     }
     return {
         "case_id": case["case_id"], "status": status,
-        "observed": {"value": _fmt(value), "unit": expected["unit"], "data_class": "simulado"},
+        "observed": {"value": None if value is None else _fmt(value), "unit": expected["unit"], "data_class": "simulado"},
         "expected": {"value": _fmt(expected_value), "unit": expected["unit"], "tolerance": _fmt(tolerance)},
-        "deviation": _fmt(value - expected_value), "evidence_refs": [evidence["evidence_id"]],
-        "evidence": evidence, "abort": abort, "data_mode": "simulado",
-        "trace_samples": len(trace), "simulation_model": "core_family",
+        "deviation": None if value is None else _fmt(value - expected_value), "evidence_refs": [evidence["evidence_id"]],
+        "evidence": evidence, "abort": abort, "abort_detail": abort_detail,
+        "data_mode": "simulado", "trace_samples": len(trace),
+        "trace_complete": abort == "", "final_state": final_state,
+        "horizon_ms": duration, "last_sample_ms": trace[-1]["t_ms"] if trace else None,
+        "decision": _decision_rule(expected["unit"]), "simulation_model": "core_family",
     }
 
 
@@ -225,6 +301,7 @@ def _run_case(case: dict[str, Any], seed: int) -> dict[str, Any]:
     tau = _dec(simulation["tau_s"])
     dt_ms = int(simulation["sample_period_ms"])
     duration_ms = int(simulation["duration_ms"])
+    times = _sample_times(duration_ms, dt_ms)
     output = _dec(simulation.get("initial_output", "0"))
     inputs = sorted(simulation.get("inputs", []), key=lambda item: int(item.get("at_ms", 0)))
     faults = sorted(simulation.get("faults", []), key=lambda item: int(item.get("at_ms", 0)))
@@ -237,7 +314,8 @@ def _run_case(case: dict[str, Any], seed: int) -> dict[str, Any]:
     fault_active = {"sensor_loss": False, "actuator_loss": False, "output_bias": Decimal(0)}
     fault_index = 0
     abort = ""
-    for step in range(0, duration_ms + 1, dt_ms):
+    abort_detail: dict[str, Any] | None = None
+    for position, step in enumerate(times):
         while input_index < len(inputs) and int(inputs[input_index].get("at_ms", 0)) <= step:
             input_value = _dec(inputs[input_index].get("value", "0"))
             input_index += 1
@@ -252,7 +330,6 @@ def _run_case(case: dict[str, Any], seed: int) -> dict[str, Any]:
                 fault_active["output_bias"] = _dec(fault.get("bias", "0")) if active else Decimal(0)
             fault_index += 1
         effective_input = Decimal(0) if fault_active["actuator_loss"] else input_value
-        output += Decimal(dt_ms) / Decimal(1000) / tau * (gain * effective_input - output)
         measured = output
         if fault_active["sensor_loss"]:
             measured = Decimal(0)
@@ -264,6 +341,19 @@ def _run_case(case: dict[str, Any], seed: int) -> dict[str, Any]:
         for condition in case.get("abort_conditions", []):
             if condition.get("op") == "gt" and measured > _dec(condition.get("value", "0")):
                 abort = f"abort: output > {condition.get('value')}"
+                abort_detail = {
+                    "reason": "abort_condition", "quantity": "output", "op": "gt",
+                    "limit": str(condition.get("value")), "observed": _fmt(measured),
+                    "t_ms": step, "state": f"output={_fmt(output)}",
+                }
+                break
+        if abort:
+            break
+        if position + 1 < len(times):
+            dt_s = Decimal(times[position + 1] - step) / Decimal(1000)
+            steady = gain * effective_input
+            factor = Decimal(str(math.exp(-float(dt_s / tau))))
+            output = steady + (output - steady) * factor
     expected = case["expected"]
     metric = expected.get("metric", "final_output")
     if metric == "final_output":
@@ -304,8 +394,14 @@ def _run_case(case: dict[str, Any], seed: int) -> dict[str, Any]:
         "evidence_refs": [evidence["evidence_id"]],
         "evidence": evidence,
         "abort": abort,
+        "abort_detail": abort_detail,
         "data_mode": "simulado",
         "trace_samples": len(trace),
+        "trace_complete": abort == "",
+        "final_state": f"output={_fmt(output)}",
+        "horizon_ms": duration_ms,
+        "last_sample_ms": trace[-1]["t_ms"] if trace else None,
+        "decision": _decision_rule(expected["unit"]),
     }
 
 

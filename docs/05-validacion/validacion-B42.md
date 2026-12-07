@@ -54,3 +54,5 @@
 
 
 **Actualización IV-B.1 (2026-12-07):** cobertura de pérdida en retención para inducción, síncrona, paso a paso y SRM con parámetros electromagnéticos declarados; se distingue reposo desenergizado, retención energizada y operación bajo carga. Evidencia en `docs/05-validacion/matriz-cientifica-fundamento-iv.md#intervencion-iv-b1`.
+
+**Actualización IV-C (2026-12-07) — F08:** el Jacobiano cubre las nueve entradas físicas frente a par, potencia, pérdida de transmisión y velocidad. Las perturbaciones se evalúan sin cuantización de presentación; la incertidumbre distingue nula, desconocida, parcial, completa e inválida, y admite correlaciones declaradas. Caso `[0,1]` con `u=0,01` en par estático y fricción, `ρ=1`: incertidumbre combinada de par `0,0111111 N·m` (RSS independiente `0,0078567`). Derivadas contrastadas con el Jacobiano analítico; error <0,2 %. Pruebas `test_sensitivity_complete_jacobian_convergence_and_uncertainty_status` y `test_sensitivity_unknown_is_indeterminate_not_zero`. Evidencia en `docs/05-validacion/matriz-cientifica-fundamento-iv.md#intervencion-iv-c`.

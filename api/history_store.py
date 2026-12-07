@@ -33,24 +33,34 @@ from history_contract import (
 )
 
 
+def _quantile(ordered: list[Decimal], probability: Decimal) -> Decimal:
+    """Linear-interpolation quantile equivalent to PostgreSQL ``percentile_cont``.
+
+    The rank is ``h = (n - 1) p`` on the sorted sample; the result interpolates
+    between ``x[floor(h)]`` and ``x[floor(h) + 1]``. For ``[0, 100]`` this gives
+    ``P95 = 95`` in memory and in PostgreSQL, instead of the rounded order
+    statistic 100.
+    """
+    last = len(ordered) - 1
+    rank = Decimal(last) * probability
+    lower = int(rank)
+    upper = min(lower + 1, last)
+    fraction = rank - Decimal(lower)
+    return ordered[lower] + (ordered[upper] - ordered[lower]) * fraction
+
+
 def _stats(values: list[Decimal]) -> dict[str, str | int | None]:
     if not values:
         return {"count": 0, "minimum": None, "maximum": None, "mean": None, "p50": None, "p95": None}
     ordered = sorted(values)
     total = sum(ordered, Decimal("0"))
-    middle = len(ordered) // 2
-    if len(ordered) % 2:
-        p50 = ordered[middle]
-    else:
-        p50 = (ordered[middle - 1] + ordered[middle]) / Decimal("2")
-    index = min(len(ordered) - 1, max(0, int(round((len(ordered) - 1) * 0.95))))
     return {
         "count": len(ordered),
         "minimum": decimal_text(ordered[0]),
         "maximum": decimal_text(ordered[-1]),
         "mean": decimal_text(total / Decimal(len(ordered))),
-        "p50": decimal_text(p50),
-        "p95": decimal_text(ordered[index]),
+        "p50": decimal_text(_quantile(ordered, Decimal("0.5"))),
+        "p95": decimal_text(_quantile(ordered, Decimal("0.95"))),
     }
 
 
@@ -596,6 +606,21 @@ class InMemoryHistoryStore:
             )
         return output
 
+    @staticmethod
+    def _power_identity(item: dict[str, Any]) -> tuple[str, str, str, int]:
+        """Full electrical identity: session, axis, asset and instant.
+
+        Installation is fixed by the query; magnitude selects the channel side
+        (current or bus voltage). Session and axis prevent pairing measurements
+        from different runs or drives that happen to share ``time_ns``.
+        """
+        return (
+            str(item.get("session_id", "")),
+            str(item.get("axis_id", "")),
+            str(item.get("asset_id", "")),
+            int(item.get("time_ns", 0)),
+        )
+
     def paired_power(
         self,
         *,
@@ -603,9 +628,9 @@ class InMemoryHistoryStore:
         asset_ids: list[str] | None,
         start_wall: str,
         end_wall: str,
-    ) -> list[dict[str, Any]]:
+    ) -> dict[str, Any]:
         current = {
-            (item["asset_id"], int(item["time_ns"])): item
+            self._power_identity(item): item
             for item in self.samples
             if item.get("installation_id") == installation_id
             and item.get("magnitude") == "current_a"
@@ -615,7 +640,7 @@ class InMemoryHistoryStore:
             and (not asset_ids or item.get("asset_id") in asset_ids)
         }
         voltage = {
-            (item["asset_id"], int(item["time_ns"])): item
+            self._power_identity(item): item
             for item in self.samples
             if item.get("installation_id") == installation_id
             and item.get("magnitude") == "bus_voltage_v"
@@ -626,12 +651,15 @@ class InMemoryHistoryStore:
         }
         output = []
         for key in sorted(set(current) & set(voltage)):
+            session_id, axis_id, asset_id, time_ns = key
             amp = Decimal(str(current[key]["value"]))
             volt = Decimal(str(voltage[key]["value"]))
             output.append(
                 {
-                    "asset_id": key[0],
-                    "time_ns": key[1],
+                    "session_id": session_id,
+                    "axis_id": axis_id,
+                    "asset_id": asset_id,
+                    "time_ns": time_ns,
                     "wall_time": current[key]["wall_time"],
                     "power_w": decimal_text(volt * amp),
                     "voltage_v": decimal_text(volt),
@@ -639,7 +667,7 @@ class InMemoryHistoryStore:
                     "data_mode": current[key].get("data_mode", "desconocido"),
                 }
             )
-        return output
+        return {"records": output, "truncated": False}
 
     def query_gaps(
         self,
@@ -1304,39 +1332,52 @@ class PostgresHistoryStore:
         asset_ids: list[str] | None,
         start_wall: str,
         end_wall: str,
-    ) -> list[dict[str, Any]]:
+    ) -> dict[str, Any]:
         where = [
             "a.installation_id=%s",
+            "b.installation_id=%s",
             "a.wall_time >= %s",
             "a.wall_time < %s",
+            "b.wall_time >= %s",
+            "b.wall_time < %s",
             "a.magnitude='current_a'",
             "b.magnitude='bus_voltage_v'",
             "a.sample_status='valid'",
             "b.sample_status='valid'",
+            "a.value IS NOT NULL",
+            "b.value IS NOT NULL",
         ]
-        params: list[Any] = [installation_id, start_wall, end_wall]
+        params: list[Any] = [installation_id, installation_id, start_wall, end_wall, start_wall, end_wall]
         if asset_ids:
             where.append("a.asset_id = ANY(%s)")
-            params.append(asset_ids)
+            where.append("b.asset_id = ANY(%s)")
+            params.extend([asset_ids, asset_ids])
         sql = f"""
-            SELECT a.asset_id, a.time_ns, a.wall_time,
+            SELECT a.session_id, a.axis_id, a.asset_id, a.time_ns, a.wall_time,
                    (b.value::numeric * a.value::numeric) AS power_w,
                    b.value::numeric AS voltage_v,
                    a.value::numeric AS current_a,
                    a.data_mode AS data_mode
             FROM history_sample a
             JOIN history_sample b
-              ON a.asset_id = b.asset_id AND a.time_ns = b.time_ns
+              ON a.session_id = b.session_id
+             AND a.installation_id = b.installation_id
+             AND a.asset_id = b.asset_id
+             AND a.axis_id = b.axis_id
+             AND a.time_ns = b.time_ns
             WHERE {' AND '.join(where)}
-            ORDER BY a.time_ns, a.asset_id
-            LIMIT 50000
+            ORDER BY a.session_id, a.asset_id, a.axis_id, a.time_ns
+            LIMIT 50001
         """
         with self._connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute(sql, params)
                 rows = cursor.fetchall()
-        return [
+        truncated = len(rows) > 50000
+        records = [
             {
+                "session_id": str(row["session_id"]),
+                "axis_id": str(row["axis_id"] or ""),
                 "asset_id": str(row["asset_id"]),
                 "time_ns": int(row["time_ns"]),
                 "wall_time": row["wall_time"].isoformat() if hasattr(row["wall_time"], "isoformat") else str(row["wall_time"]),
@@ -1345,8 +1386,9 @@ class PostgresHistoryStore:
                 "current_a": decimal_text(row["current_a"]),
                 "data_mode": str(row["data_mode"]),
             }
-            for row in rows
+            for row in rows[:50000]
         ]
+        return {"records": records, "truncated": truncated}
 
     def query_gaps(
         self,
