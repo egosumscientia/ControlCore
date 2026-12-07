@@ -133,6 +133,10 @@ def test_l2_and_l3_are_mutually_exclusive(client):
     assert blocked_l3.status_code == 409
     assert blocked_l3.json()["error"]["code"] == "SEQUENCE_L2_ACTIVE"
     client.post(f"/api/v1/engineering/sequences/runtime/l2/{l2_run.json()['run_id']}/stop", headers=h)
+    repeated = client.post("/api/v1/engineering/sequences/seq-l2/runtime/l2/start", headers=h)
+    assert repeated.status_code == 200, repeated.text
+    assert repeated.json()["run_id"] != l2_run.json()["run_id"]
+    client.post(f"/api/v1/engineering/sequences/runtime/l2/{repeated.json()['run_id']}/stop", headers=h)
 
 
 def test_l2_transition_is_registered_in_b18_in_the_same_scan(client):

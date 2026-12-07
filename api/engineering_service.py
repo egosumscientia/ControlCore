@@ -1061,6 +1061,8 @@ class EngineeringService:
             if state.get("protections_clear") is False:
                 raise EngineeringError("SEQUENCE_L2_START_BLOCKED", "B15 no está libre; no se inicia L2", status_code=409)
         with self.runtime.lock:
+            if core.sfc_loaded() and not core.sfc_running():
+                core.sfc_unload()
             if not core.sfc_load(plan):
                 raise EngineeringError("SEQUENCE_L2_LOAD_FAILED", "El núcleo rechazó el plan SFC nativo", status_code=422)
             if not core.sfc_start():
