@@ -10,7 +10,7 @@ Se inventariaron 14 componentes de persistencia y se revisaron los esquemas, tra
 
 **Estado V-A:** resueltos V-F01, V-F02, V-F03, V-F04, V-F05, V-F06, V-F08, V-F09, V-F10 y V-F13.
 **Estado V-B:** resueltos V-F07, V-F11, V-F12, V-F14, V-F15 y V-F16.
-**Estado V-C:** resueltos V-F17, V-F18 y V-F19; V-F12 completó la restauración de informes. Los 19 hallazgos quedan técnicamente resueltos. Evidencia en [`validacion-fundamento-v-a.md`](validacion-fundamento-v-a.md), [`validacion-fundamento-v-b.md`](validacion-fundamento-v-b.md) y [`validacion-fundamento-v-c.md`](validacion-fundamento-v-c.md).
+**Estado V-C:** resueltos V-F17, V-F18 y V-F19; V-F12 completó la restauración de informes. Los 19 hallazgos quedan técnicamente resueltos; V-C.1 completó las validaciones de pool, restauración, spool, portafolio 100 y respaldo local. Evidencia en [`validacion-fundamento-v-a.md`](validacion-fundamento-v-a.md), [`validacion-fundamento-v-b.md`](validacion-fundamento-v-b.md) y [`validacion-fundamento-v-c.md`](validacion-fundamento-v-c.md).
 
 La aceptación formal del Fundamento V corresponde a makeAutomatic; la propuesta técnica consolidada está en [`ACEPTACION_FUNDAMENTO_V.md`](ACEPTACION_FUNDAMENTO_V.md). Las conclusiones de rendimiento son locales y estructurales; no hay mediciones AWS.
 

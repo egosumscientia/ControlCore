@@ -1781,49 +1781,95 @@ class PostgresHistoryStore:
                                     "archives": [exports, documents]}
         return result
 
-    def restore_archive(self, archive_id: str) -> int:
-        with self._connect() as connection:
-            row = connection.execute(
-                "SELECT path, sha256, category, table_name FROM history_archive "
-                "WHERE archive_id=%s", (archive_id,)
-            ).fetchone()
-        if row is None:
-            raise ValueError("archive not found")
-        path = Path(row["path"])
-        data = path.read_bytes()
-        if hashlib.sha256(data).hexdigest() != row["sha256"]:
-            raise ValueError("archive checksum mismatch")
-        table = row["table_name"] or "history_sample"
-        allowed = {"history_sample", "history_state_interval",
-                   "history_event_projection", "history_gap",
-                   "report_export", "report_document"}
-        if table not in allowed:
-            raise ValueError("archive table not allowed")
-        records = [json.loads(line) for line in data.decode("utf-8").splitlines() if line]
-        if not records:
+    RESTORE_TABLES = {
+        "history_sample": "sample_id",
+        "history_state_interval": "interval_id",
+        "history_event_projection": "source_event_id",
+        "history_gap": "id",
+        "report_document": ("report_id", "revision"),
+        "report_export": "export_id",
+    }
+    RESTORE_ORDER = {
+        "report_document": 0, "report_export": 1,
+        "history_sample": 2, "history_state_interval": 2,
+        "history_event_projection": 2, "history_gap": 2,
+    }
+
+    def restore_archives(self, archive_ids: list[str]) -> int:
+        if not archive_ids:
             return 0
-        columns = list(records[0].keys())
-        placeholders = ",".join(["%s"] * len(columns))
-        sql = (f"INSERT INTO {table} ({','.join(columns)}) VALUES ({placeholders}) "
-               "ON CONFLICT DO NOTHING")
         with self._connect() as connection:
-            with connection.cursor() as cursor:
+            rows = connection.execute(
+                "SELECT archive_id, path, sha256, category, table_name "
+                "FROM history_archive WHERE archive_id = ANY(%s)",
+                (archive_ids,),
+            ).fetchall()
+        found = {row["archive_id"]: row for row in rows}
+        if len(found) != len(set(archive_ids)):
+            raise ValueError("archive not found")
+        prepared = []
+        for archive_id in archive_ids:
+            row = found[archive_id]
+            table = row["table_name"] or "history_sample"
+            if table not in self.RESTORE_TABLES:
+                raise ValueError("archive table not allowed")
+            data = Path(row["path"]).read_bytes()
+            if hashlib.sha256(data).hexdigest() != row["sha256"]:
+                raise ValueError("archive checksum mismatch")
+            records = [json.loads(line) for line in data.decode("utf-8").splitlines() if line]
+            prepared.append((table, records))
+        prepared.sort(key=lambda item: self.RESTORE_ORDER[item[0]])
+        with self._connect() as connection:
+            with connection.transaction(), connection.cursor() as cursor:
                 def adapt(value):
                     if isinstance(value, (dict, list)) and Jsonb is not None:
                         return Jsonb(value)
                     return value
 
-                cursor.executemany(sql, [
-                    tuple(adapt(item.get(column)) for column in columns)
-                    for item in records
-                ])
-                cursor.execute(
-                    "SELECT setval(pg_get_serial_sequence(%s, 'id'), "
-                    "COALESCE((SELECT MAX(id) FROM " + table + "), 1))",
-                    (table,),
-                )
-        return len(records)
+                for table, records in prepared:
+                    pk = self.RESTORE_TABLES[table]
+                    for record in records:
+                        columns = list(record.keys())
+                        sql = (f"INSERT INTO {table} ({','.join(columns)}) "
+                               f"VALUES ({','.join(['%s'] * len(columns))})")
+                        values = tuple(adapt(record.get(column)) for column in columns)
+                        try:
+                            with connection.transaction():
+                                cursor.execute(sql, values)
+                        except psycopg.errors.UniqueViolation:
+                            if isinstance(pk, tuple):
+                                existing = cursor.execute(
+                                    f"SELECT * FROM {table} WHERE {pk[0]}=%s AND {pk[1]}=%s",
+                                    (record[pk[0]], record[pk[1]]),
+                                ).fetchone()
+                            else:
+                                existing = cursor.execute(
+                                    f"SELECT * FROM {table} WHERE {pk}=%s",
+                                    (record[pk],),
+                                ).fetchone()
+                            if existing is None:
+                                raise ValueError("restore identity conflict")
+                            normalized = _row(existing)
 
+                            def same(left, right):
+                                if isinstance(left, (dict, list)) or isinstance(right, (dict, list)):
+                                    return (json.dumps(left, sort_keys=True, default=str) ==
+                                            json.dumps(right, sort_keys=True, default=str))
+                                return str(left) == str(right)
+
+                            if any(not same(normalized.get(column), record.get(column))
+                                   for column in columns if column != "recorded_at"):
+                                raise ValueError("restore identity conflict")
+                for table in {item[0] for item in prepared}:
+                    cursor.execute(
+                        "SELECT setval(pg_get_serial_sequence(%s, 'id'), "
+                        "COALESCE((SELECT MAX(id) FROM " + table + "), 1))",
+                        (table,),
+                    )
+        return sum(len(records) for _, records in prepared)
+
+    def restore_archive(self, archive_id: str) -> int:
+        return self.restore_archives([archive_id])
 
     def save_report(self, document: dict[str, Any], *, actor: str, reason: str = "") -> dict[str, Any]:
         period = document["period"]

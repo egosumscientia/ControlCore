@@ -43,28 +43,46 @@ class _Pool:
         )
 
     def _acquire(self):
-        with self._lock:
-            if self._closed:
-                raise RuntimeError("connection pool is closed")
-            try:
-                return self._available.get_nowait()
-            except queue.Empty:
-                if self._created < self.max_size:
-                    self._created += 1
-                    create = True
-                else:
+        while True:
+            with self._lock:
+                if self._closed:
+                    raise RuntimeError("connection pool is closed")
+                try:
+                    connection = self._available.get_nowait()
                     create = False
-        if create:
+                except queue.Empty:
+                    if self._created < self.max_size:
+                        self._created += 1
+                        create = True
+                    else:
+                        create = False
+                        connection = None
+            if create:
+                try:
+                    return self._new()
+                except Exception:
+                    with self._lock:
+                        self._created -= 1
+                    raise
+            if connection is None:
+                try:
+                    connection = self._available.get(timeout=self.timeout)
+                except queue.Empty as error:
+                    raise TimeoutError("PostgreSQL connection pool timeout") from error
             try:
-                return self._new()
+                if connection.closed or connection.broken:
+                    raise RuntimeError("stale connection")
+                connection.execute("SELECT 1")
+                if not self.autocommit:
+                    connection.rollback()
+                return connection
             except Exception:
-                with self._lock:
-                    self._created -= 1
-                raise
-        try:
-            return self._available.get(timeout=self.timeout)
-        except queue.Empty as error:
-            raise TimeoutError("PostgreSQL connection pool timeout") from error
+                try:
+                    connection.close()
+                finally:
+                    with self._lock:
+                        self._created -= 1
+                continue
 
     def _release(self, connection, healthy: bool) -> None:
         if self._closed or not healthy or connection.closed:
