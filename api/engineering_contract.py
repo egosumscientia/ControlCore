@@ -72,6 +72,23 @@ B22_CATALOG: dict[str, Any] = {
 }
 
 
+# Manufacturer-declared alternatives used only for comparison. They do not
+# alter the approved B22 selection until the owner accepts a catalogue revision.
+B22_ALTERNATIVES: dict[str, Any] = {
+    "b22-motor-bldc-ec45-70w": {
+        "kind": "motor", "family": "bldc", "variant": "ec_flat",
+        "manufacturer": "maxon", "model": "EC 45 flat 70 W, Hall sensors, 397172",
+        "rated_voltage_v": "24", "rated_current_a": "3.21",
+        "rated_speed_rpm": "4860", "rated_torque_nm": "0.128",
+        "torque_constant_nm_per_a": "0.0369",
+        "rotor_inertia_kg_m2": "0.0000181",
+        "source_ref": "https://www.maxongroup.com.tw/maxon/view/product/motor/ecmotor/ecflat/ecflat45/397172",
+        "source_revision": "2026-12-06",
+        "catalog_status": "alternativa_verificada_no_aprobada",
+    },
+}
+
+
 def canonical_json(value: Any) -> str:
     try:
         return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)

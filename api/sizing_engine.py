@@ -13,6 +13,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from engineering_contract import (
+    B22_ALTERNATIVES,
     B22_CATALOG,
     EngineeringError,
     SCHEMA_SIZING,
@@ -343,10 +344,12 @@ def _selection(inputs: dict[str, Any], computed: dict[str, Any], *, voltage: Dec
         "limitations": ["Propuesta calculada; no es compra, certificación ni validación física."],
     }
     alternatives = []
+    candidate_pool = dict(B22_ALTERNATIVES)
+    candidate_pool.update(B22_CATALOG["components"])
     for candidate_id in inputs.get("catalog_candidates", []):
         if not isinstance(candidate_id, str) or candidate_id == "b22-motor-dc-gr63x55":
             continue
-        candidate = B22_CATALOG["components"].get(candidate_id)
+        candidate = candidate_pool.get(candidate_id)
         if candidate is None or candidate.get("kind") != "motor":
             continue
         candidate_torque = Decimal(candidate.get("rated_torque_nm", "0"))
@@ -357,10 +360,15 @@ def _selection(inputs: dict[str, Any], computed: dict[str, Any], *, voltage: Dec
         ]
         alternatives.append({
             "role": "motor",
-            "catalog_ref": {"kind": "catalog_component", "id": candidate_id, "revision": "3"},
+            "catalog_ref": {"kind": "catalog_component", "id": candidate_id, "revision": "1"},
+            "manufacturer": candidate.get("manufacturer", ""),
+            "model": candidate.get("model", ""),
+            "source_ref": candidate.get("source_ref", ""),
+            "source_revision": candidate.get("source_revision", ""),
+            "catalog_status": candidate.get("catalog_status", "aprobado"),
             "checks": candidate_checks,
             "selection_class": "seleccionado",
-            "limitations": ["Alternativa declarada en el catálogo; no es una recomendación de compra."],
+            "limitations": ["Alternativa verificada para comparación; no es una recomendación de compra ni sustituye la aprobación B22."],
             "verdict": "cumple" if all(item["verdict"] == "cumple" for item in candidate_checks) else "no_cumple",
         })
     drive_check = {
@@ -370,10 +378,20 @@ def _selection(inputs: dict[str, Any], computed: dict[str, Any], *, voltage: Dec
         "selection_class": "seleccionado",
         "limitations": [],
     }
+    primary_ok = all(item["verdict"] == "cumple" for item in checks)
+    feasible_alternatives = [item for item in alternatives if item["verdict"] == "cumple"]
+    justification = (
+        "El componente primario cumple todos los márgenes declarados."
+        if primary_ok
+        else "El componente primario no cumple todos los márgenes; no se declara selección válida."
+    )
+    if alternatives:
+        justification += f" Alternativas comparadas: {len(alternatives)}; conformes: {len(feasible_alternatives)}."
     return {
         "status": status,
         "components": [component, drive_check],
         "alternatives": alternatives,
+        "justification": justification,
         "approved_by": None,
         "source": B22_CATALOG["source"],
         "note": "La selección es una propuesta calculada sujeta a revisión.",
@@ -384,6 +402,8 @@ def calculate(inputs: dict[str, Any], *, include_selection: bool = True) -> dict
     computed = _calculate(inputs)
     selection: dict[str, Any] = {}
     if include_selection:
+        inputs = dict(inputs)
+        inputs.setdefault("catalog_candidates", list(B22_ALTERNATIVES))
         supply = inputs.get("supply", {})
         voltage = None
         if isinstance(supply.get("voltage_v"), dict):

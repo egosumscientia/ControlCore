@@ -166,8 +166,13 @@ def test_selection_margins_alternatives_and_study_comparison(client):
     check_ids = {item["check_id"] for item in selection["components"][0]["checks"]}
     assert {"torque_margin", "rms_torque_margin", "speed_margin", "power_margin", "current_margin"}.issubset(check_ids)
     assert all(item["margin"] for item in selection["components"][0]["checks"])
-    assert selection["alternatives"] == []
+    assert len(selection["alternatives"]) == 1
+    alternative = selection["alternatives"][0]
+    assert alternative["manufacturer"] == "maxon"
+    assert alternative["source_ref"].startswith("https://www.maxongroup.com")
+    assert alternative["verdict"] in {"cumple", "no_cumple"}
     assert "B22" in selection["source"]
+    assert "Alternativas comparadas" in selection["justification"]
 
     larger = study()
     larger["study_id"] = "siz-002"
