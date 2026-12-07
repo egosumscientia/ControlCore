@@ -618,13 +618,26 @@ class EngineeringService:
         self._authorize(role, "project.read")
         return application_evaluate(record["payload"], speed_rad_s)
 
-    def simulate_application_multiaxis(self, application_id: str, *, master_rpm: str, duration_ms: int, fault_axis: int | None, fault: str, role: str) -> dict[str, Any]:
+    def simulate_application_multiaxis(
+        self, application_id: str, *, master_rpm: str, duration_ms: int,
+        fault_axis: int | None, fault: str, role: str,
+        master_position_rad: str | None = None, disturbance_axis: int | None = None,
+        disturbance_torque_nm: str | None = None, coupling: bool = True, seed: int = 0,
+    ) -> dict[str, Any]:
         record = self.store.get("application", application_id)
         if record is None:
             raise EngineeringError("APPLICATION_REFERENCE_MISSING", "Aplicación inexistente", status_code=404)
         self._authorize(role, "project.read")
         from application_engine import simulate_multiaxis_core
-        return simulate_multiaxis_core(record["payload"], master_rpm=master_rpm, duration_ms=duration_ms, fault_axis=fault_axis, fault=fault)
+        result = simulate_multiaxis_core(
+            record["payload"], master_rpm=master_rpm, duration_ms=duration_ms,
+            fault_axis=fault_axis, fault=fault, master_position_rad=master_position_rad,
+            disturbance_axis=disturbance_axis, disturbance_torque_nm=disturbance_torque_nm,
+            coupling=coupling, seed=seed,
+        )
+        result["application_id"] = application_id
+        result["application_revision"] = record["revision"]
+        return result
 
     def simulate_application_core(self, application_id: str, *, steps: int, dt_s: str, role: str) -> dict[str, Any]:
         record = self.store.get("application", application_id)

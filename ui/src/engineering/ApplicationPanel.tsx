@@ -64,15 +64,15 @@ const DEFAULTS: Record<string, Record<string, string>> = {
   hoist: { mass_kg: "50", gravity_m_s2: "9.80665", radius_m: "0.1", counterweight_kg: "10", brake_torque_nm: "20", speed_m_s: "0.5" },
   positioning: { mass_kg: "10", inertia_kg_m2: "0.01", stroke_m: "0.5", acceleration_m_s2: "2", deceleration_m_s2: "2", dwell_s: "0.2", precision_m: "0.0001", friction_nm: "0.2" },
   winding: { tension_n: "10", radius_min_m: "0.05", radius_max_m: "0.2", width_m: "0.3", line_speed_m_s: "2", inertia_kg_m2: "0.005", taper: "0.1" },
-  multi_axis: { sync_tolerance_rad: "0.05", coupling_stiffness_nm_rad: "10", coupling_damping_nms_rad: "0.2", max_speed_rad_s: "10" },
+  multi_axis: { sync_tolerance_rad: "0.5", coupling_stiffness_nm_rad: "0.02", coupling_damping_nms_rad: "0.02", max_speed_rad_s: "10" },
 };
 
 type AxisRow = { axis_id: string; inertia_kg_m2: string; max_speed_rad_s: string; max_torque_nm: string; ratio: string; offset_rad: string; following_error_limit_rad: string };
 type RelationRow = { relation_id: string; kind: string; master_axis: string; follower_axis: string; ratio: string; offset_rad: string; stiffness_nm_rad: string; damping_nms_rad: string };
 
 const DEFAULT_AXES: AxisRow[] = [
-  { axis_id: "axis-x", inertia_kg_m2: "0.01", max_speed_rad_s: "10", max_torque_nm: "1", ratio: "1", offset_rad: "0", following_error_limit_rad: "0.05" },
-  { axis_id: "axis-y", inertia_kg_m2: "0.01", max_speed_rad_s: "10", max_torque_nm: "1", ratio: "1", offset_rad: "0", following_error_limit_rad: "0.05" },
+  { axis_id: "axis-x", inertia_kg_m2: "0.01", max_speed_rad_s: "10", max_torque_nm: "1", ratio: "1", offset_rad: "0", following_error_limit_rad: "10" },
+  { axis_id: "axis-y", inertia_kg_m2: "0.01", max_speed_rad_s: "10", max_torque_nm: "1", ratio: "1", offset_rad: "0", following_error_limit_rad: "10" },
 ];
 
 const DEFAULT_ENVELOPE = {

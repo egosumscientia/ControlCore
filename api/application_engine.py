@@ -162,11 +162,43 @@ def validate_application(document: dict[str, Any], *, project: dict[str, Any] | 
         axes = application.get("axes")
         if not isinstance(axes, list) or len(axes) < 2:
             _error("APPLICATION_PARAMETER_INVALID", "Multieje requiere al menos dos ejes", "/application/axes")
+        axis_ids = set()
         for index, axis in enumerate(axes):
-            _text(axis.get("axis_id"), f"/application/axes/{index}/axis_id")
+            axis_id = _text(axis.get("axis_id"), f"/application/axes/{index}/axis_id")
+            if axis_id in axis_ids:
+                _error("APPLICATION_PARAMETER_INVALID", "Eje duplicado", f"/application/axes/{index}/axis_id")
+            axis_ids.add(axis_id)
             _number(axis.get("inertia_kg_m2"), f"/application/axes/{index}/inertia_kg_m2", "kg*m2")
             _number(axis.get("max_speed_rad_s"), f"/application/axes/{index}/max_speed_rad_s", "rad/s")
             _number(axis.get("max_torque_nm"), f"/application/axes/{index}/max_torque_nm", "N*m")
+            for name, unit in (("ratio", "1"), ("offset_rad", "rad"), ("following_error_limit_rad", "rad")):
+                if name in axis:
+                    value = _number(axis[name], f"/application/axes/{index}/{name}", unit)
+                    if name == "ratio" and value <= 0:
+                        _error("APPLICATION_PARAMETER_INVALID", "Relación positiva requerida", f"/application/axes/{index}/ratio")
+                    if name == "following_error_limit_rad" and value <= 0:
+                        _error("APPLICATION_PARAMETER_INVALID", "Límite de seguimiento positivo requerido", f"/application/axes/{index}/following_error_limit_rad")
+        relations = application.get("kinematic_relations", [])
+        if not isinstance(relations, list):
+            _error("APPLICATION_SCHEMA_INVALID", "kinematic_relations debe ser lista", "/application/kinematic_relations")
+        relation_ids = set()
+        for index, relation in enumerate(relations):
+            if not isinstance(relation, dict):
+                _error("APPLICATION_SCHEMA_INVALID", "Relación inválida", f"/application/kinematic_relations/{index}")
+            relation_id = _text(relation.get("relation_id"), f"/application/kinematic_relations/{index}/relation_id")
+            if relation_id in relation_ids:
+                _error("APPLICATION_PARAMETER_INVALID", "Relación duplicada", f"/application/kinematic_relations/{index}/relation_id")
+            relation_ids.add(relation_id)
+            if relation.get("kind") not in {"rigid_gearing", "flexible_coupling"}:
+                _error("APPLICATION_PARAMETER_INVALID", "Tipo de relación inválido", f"/application/kinematic_relations/{index}/kind")
+            for axis_key in ("master_axis", "follower_axis"):
+                if relation.get(axis_key) not in axis_ids:
+                    _error("APPLICATION_REFERENCE_MISSING", "Eje de relación inexistente", f"/application/kinematic_relations/{index}/{axis_key}")
+            for name, unit in (("ratio", "1"), ("offset_rad", "rad"), ("stiffness_nm_rad", "N*m/rad"), ("damping_nms_rad", "N*m*s/rad")):
+                if name in relation:
+                    value = _number(relation[name], f"/application/kinematic_relations/{index}/{name}", unit)
+                    if value < 0 and name != "offset_rad":
+                        _error("APPLICATION_PARAMETER_INVALID", "Valor negativo no admitido", f"/application/kinematic_relations/{index}/{name}")
     envelope = document.get("operating_envelope")
     if not isinstance(envelope, dict):
         _error("APPLICATION_SCHEMA_INVALID", "operating_envelope requerido", "/operating_envelope")
@@ -415,11 +447,28 @@ def simulate_core(document: dict[str, Any], *, steps: int = 10000, dt_s: str = "
     }
 
 
-def simulate_multiaxis_core(document: dict[str, Any], *, master_rpm: str = "100",
-                            duration_ms: int = 1000, fault_axis: int | None = None,
-                            fault: str = "") -> dict[str, Any]:
+def _axis_value(axis: dict[str, Any], name: str, default: Decimal) -> Decimal:
+    value = axis.get(name)
+    return _number(value, f"/axes/{name}") if isinstance(value, dict) else default
+
+
+def simulate_multiaxis_core(
+    document: dict[str, Any], *, master_rpm: str = "100", duration_ms: int = 1000,
+    fault_axis: int | None = None, fault: str = "", master_position_rad: str | None = None,
+    disturbance_axis: int | None = None, disturbance_torque_nm: str | None = None,
+    coupling: bool = True, seed: int = 0,
+) -> dict[str, Any]:
+    """Coordinated simulation over the real C++ MultiAxisRuntime.
+
+    Electronic gearing is enforced by the core (ratio and offset). Flexible
+    coupling is applied through each axis external load-torque input before
+    every one-millisecond slice, so the coupling torque is part of the same
+    deterministic integration and never bypasses B15/B16 per axis.
+    """
     if document["application"]["kind"] != "multi_axis":
         raise EngineeringError("APPLICATION_KIND_UNSUPPORTED", "La simulación multiaje requiere kind=multi_axis", path="/application/kind")
+    if duration_ms < 1 or duration_ms > 60_000:
+        _error("APPLICATION_PARAMETER_INVALID", "Duración fuera de rango", "/duration_ms")
     try:
         import controlcore_core
     except ImportError as error:  # pragma: no cover
@@ -429,33 +478,170 @@ def simulate_multiaxis_core(document: dict[str, Any], *, master_rpm: str = "100"
     if not family or not variant:
         raise EngineeringError("APPLICATION_MODEL_MISSING", "Vínculo B7/B9 sin familia o variante", path="/simulation_binding")
     axes = document["application"].get("axes", [])
-    ratios = []
-    for axis in axes:
-        ratio = axis.get("ratio")
-        ratios.append(float(_number(ratio, "/axes/ratio", "1")) if isinstance(ratio, dict) else 1.0)
-    group = controlcore_core.MultiAxisRuntime(family, variant, len(axes), ratios, float(_param(document, "sync_tolerance_rad")))
+    axis_ids = [axis["axis_id"] for axis in axes]
+    index_of = {axis_id: index for index, axis_id in enumerate(axis_ids)}
+    ratios = [float(_axis_value(axis, "ratio", Decimal(1))) for axis in axes]
+    offsets = [float(_axis_value(axis, "offset_rad", Decimal(0))) for axis in axes]
+    max_torque = [float(_number(axis["max_torque_nm"], "/axes/max_torque_nm", "N*m")) for axis in axes]
+    tolerance = float(_param(document, "sync_tolerance_rad"))
+    following_limits = [
+        float(_axis_value(axis, "following_error_limit_rad", Decimal(str(tolerance))))
+        for axis in axes
+    ]
+    # The FamilyBench speed mode keeps a zero position reference, so its core
+    # following-error watchdog is not used here. Synchronization and tracking
+    # limits are monitored explicitly against the declared values below; axis
+    # faults and group interlocks remain enforced by the C++ group.
+    group = controlcore_core.MultiAxisRuntime(
+        family, variant, len(axes), ratios, 1.0e9, offsets
+    )
     group.enable_and_start(float(master_rpm))
-    trace = []
+    if master_position_rad is not None:
+        group.set_master_position(float(Decimal(master_position_rad)))
+
+    stiffness = float(_param(document, "coupling_stiffness_nm_rad"))
+    damping_value = document["parameters"].get("coupling_damping_nms_rad")
+    damping = float(_number(damping_value, "/parameters/coupling_damping_nms_rad", "N*m*s/rad")) if isinstance(damping_value, dict) else float(
+        Decimal(document.get("constraints", {}).get("coupling_damping_nms_rad", "0.05"))
+    )
+    relations = []
+    for relation in document["application"].get("kinematic_relations", []):
+        master = index_of[relation["master_axis"]]
+        follower = index_of[relation["follower_axis"]]
+        relation_k = float(_number(relation["stiffness_nm_rad"], "/kinematic_relations/stiffness_nm_rad", "N*m/rad")) if isinstance(relation.get("stiffness_nm_rad"), dict) else stiffness
+        relation_c = float(_number(relation["damping_nms_rad"], "/kinematic_relations/damping_nms_rad", "N*m*s/rad")) if isinstance(relation.get("damping_nms_rad"), dict) else damping
+        relation_ratio = float(_number(relation["ratio"], "/kinematic_relations/ratio", "1")) if isinstance(relation.get("ratio"), dict) else ratios[follower] / ratios[master] if ratios[master] else 1.0
+        relation_offset = float(_number(relation["offset_rad"], "/kinematic_relations/offset_rad", "rad")) if isinstance(relation.get("offset_rad"), dict) else offsets[follower]
+        relations.append({
+            "relation_id": relation["relation_id"], "kind": relation["kind"],
+            "master": master, "follower": follower, "ratio": relation_ratio,
+            "offset": relation_offset, "stiffness": relation_k, "damping": relation_c,
+        })
+    if not relations:
+        for index in range(1, len(axes)):
+            relations.append({
+                "relation_id": f"adjacent-{index - 1}-{index}", "kind": "flexible_coupling",
+                "master": index - 1, "follower": index, "ratio": 1.0, "offset": 0.0,
+                "stiffness": stiffness, "damping": damping,
+            })
+    coupling_enabled = bool(coupling and relations)
+    disturbance = float(Decimal(disturbance_torque_nm)) if disturbance_torque_nm is not None else 0.0
+    if disturbance_axis is not None and (disturbance_axis < 0 or disturbance_axis >= len(axes)):
+        _error("APPLICATION_PARAMETER_INVALID", "Eje de perturbación fuera de rango", "/disturbance_axis")
+
+    state = group.snapshot()
+    positions = [float(item["position_rad"]) for item in state[1:]]
+    speeds = [float(item["speed_rpm"]) for item in state[1:]]
+    trace: list[dict[str, Any]] = []
+    applied_coupling = [0.0] * len(axes)
+    saturated = False
     faulted = False
-    for index in range(max(1, duration_ms)):
+    sync_violation = ""
+    maximum_relation_error = 0.0
+    maximum_tracking_error = 0.0
+    sample = max(1, duration_ms // 200)
+    for index in range(duration_ms):
         if fault_axis is not None and index == duration_ms // 2:
             group.inject_fault(fault_axis, fault, True)
+        applied_coupling = [0.0] * len(axes)
+        if coupling_enabled and not faulted:
+            for relation in relations:
+                master = relation["master"]
+                follower = relation["follower"]
+                expected = relation["offset"] + relation["ratio"] * positions[master]
+                error = positions[follower] - expected
+                rpm_to_rad_s = 2.0 * math.pi / 60.0
+                relative_speed = (speeds[follower] - relation["ratio"] * speeds[master]) * rpm_to_rad_s
+                torque = relation["stiffness"] * error + relation["damping"] * relative_speed
+                applied_coupling[follower] += torque
+                applied_coupling[master] -= torque
+                maximum_relation_error = max(maximum_relation_error, abs(error))
+        for axis_index in range(len(axes)):
+            load = applied_coupling[axis_index]
+            if disturbance_axis == axis_index:
+                load += disturbance
+            limit = max(max_torque[axis_index] * 2.0, 1.0)
+            if abs(load) > limit:
+                saturated = True
+                load = limit if load > 0 else -limit
+            group.set_axis_load_torque(axis_index, load)
         group.advance_ms(1)
         state = group.snapshot()
+        positions = [float(item["position_rad"]) for item in state[1:]]
+        speeds = [float(item["speed_rpm"]) for item in state[1:]]
+        tracking = [abs(float(item["tracking_error_rad"])) for item in state[1:]]
+        if tracking:
+            maximum_tracking_error = max(maximum_tracking_error, max(tracking))
         if state[0].get("faulted") == "true":
             faulted = True
-        if index % max(1, duration_ms // 100) == 0:
-            trace.append({"t_ms": index, "maximum_error_rad": state[0]["maximum_position_error_rad"],
-                          "axis_speeds": [item["speed_rpm"] for item in state[1:]]})
+        if not faulted and not sync_violation:
+            for axis_index, error in enumerate(tracking):
+                if error > following_limits[axis_index]:
+                    sync_violation = f"tracking:{axis_ids[axis_index]}"
+                    break
+            if not sync_violation and maximum_relation_error > tolerance:
+                sync_violation = "synchronization"
+            if sync_violation:
+                group.disable_all()
+        if index % sample == 0:
+            trace.append({
+                "t_ms": index,
+                "maximum_error_rad": state[0]["maximum_position_error_rad"],
+                "axis_positions": positions,
+                "axis_speeds": speeds,
+                "axis_tracking_errors": [item["tracking_error_rad"] for item in state[1:]],
+                "coupling_torques_nm": applied_coupling,
+            })
     state = group.snapshot()
-    digest = hashlib.sha256(canonical_json(trace).encode()).hexdigest()
+    digest = hashlib.sha256(canonical_json({"seed": seed, "trace": trace}).encode()).hexdigest()
+    final_relation_errors = []
+    for relation in relations:
+        master_position = float(state[1 + relation["master"]]["position_rad"])
+        follower_position = float(state[1 + relation["follower"]]["position_rad"])
+        expected = relation["offset"] + relation["ratio"] * master_position
+        final_relation_errors.append({"relation_id": relation["relation_id"], "error_rad": _fmt(Decimal(str(follower_position - expected)))})
+    analytical = [
+        {
+            "axis_id": axis["axis_id"], "ratio": _fmt(Decimal(str(ratios[index]))),
+            "offset_rad": _fmt(Decimal(str(offsets[index]))),
+            "expected_speed_rpm": _fmt(Decimal(master_rpm) * Decimal(str(ratios[index]))),
+            "observed_speed_rpm": state[1 + index]["speed_rpm"],
+        }
+        for index, axis in enumerate(axes)
+    ]
     return {
         "data_class": "simulado", "model": "core_family", "family": family, "variant": variant,
         "axis_count": len(axes), "master_rpm": master_rpm,
+        "master_position_rad": master_position_rad,
         "maximum_position_error_rad": state[0]["maximum_position_error_rad"],
+        "maximum_relation_error_rad": _fmt(Decimal(str(maximum_relation_error))),
+        "maximum_tracking_error_rad": _fmt(Decimal(str(maximum_tracking_error))),
+        "sync_tolerance_rad": _fmt(Decimal(str(tolerance))),
+        "sync_violation": sync_violation,
         "faulted": faulted, "fault_axis": state[0].get("fault_axis", ""),
-        "axes": state[1:], "trace": trace, "trace_sha256": digest,
-        "validity": "fuera_de_dominio" if faulted else "nominal",
+        "axes": state[1:], "trace": trace, "trace_sha256": digest, "seed": seed,
+        "coupling": {
+            "enabled": coupling_enabled,
+            "stiffness_nm_rad": _fmt(Decimal(str(stiffness))),
+            "damping_nms_rad": _fmt(Decimal(str(damping))),
+            "relations": [
+                {key: value for key, value in relation.items() if key not in {"master", "follower"}}
+                | {"master_axis": axis_ids[relation["master"]], "follower_axis": axis_ids[relation["follower"]]}
+                for relation in relations
+            ],
+            "torque_saturated": saturated,
+            "final_relation_errors": final_relation_errors,
+        },
+        "disturbance": {
+            "axis_index": disturbance_axis,
+            "torque_nm": _fmt(Decimal(str(disturbance))),
+        },
+        "analytical": analytical,
+        "validity": "fuera_de_dominio" if (faulted or sync_violation) else "nominal",
+        "limitations": [
+            "Simulación multieje sobre B7/B9; el acoplamiento flexible se aplica como par externo.",
+            "La sincronización se evalúa contra la tolerancia declarada; no acredita validación física ni aptitud industrial.",
+        ],
     }
 
 

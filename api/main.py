@@ -232,6 +232,11 @@ class EngineeringApplicationMultiaxisRequest(BaseModel):
     duration_ms: int = Field(default=1000, ge=1, le=60_000)
     fault_axis: int | None = Field(default=None, ge=0, le=7)
     fault: str = ""
+    master_position_rad: str | None = None
+    disturbance_axis: int | None = Field(default=None, ge=0, le=7)
+    disturbance_torque_nm: str | None = None
+    coupling: bool = True
+    seed: int = Field(default=0, ge=0)
 
 
 class EngineeringIdentifyRequest(BaseModel):
@@ -1069,7 +1074,11 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
     ) -> dict[str, Any]:
         return current_service(request).engineering.simulate_application_multiaxis(
             application_id, master_rpm=payload.master_rpm, duration_ms=payload.duration_ms,
-            fault_axis=payload.fault_axis, fault=payload.fault, role=session["role"],
+            fault_axis=payload.fault_axis, fault=payload.fault,
+            master_position_rad=payload.master_position_rad,
+            disturbance_axis=payload.disturbance_axis,
+            disturbance_torque_nm=payload.disturbance_torque_nm,
+            coupling=payload.coupling, seed=payload.seed, role=session["role"],
         )
 
     @app.post("/api/v1/engineering/applications/{application_id}/simulate-core")

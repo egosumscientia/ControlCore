@@ -69,17 +69,24 @@ PYBIND11_MODULE(controlcore_core, module) {
              py::arg("frame"));
 
     py::class_<controlcore::api::MultiAxisRuntime>(module, "MultiAxisRuntime")
-        .def(py::init<const std::string&, const std::string&, int, std::vector<double>, double>(),
+        .def(py::init<const std::string&, const std::string&, int, std::vector<double>, double, std::vector<double>>(),
              py::arg("family"), py::arg("variant"), py::arg("axis_count"),
-             py::arg("ratios") = std::vector<double>{}, py::arg("following_error_limit_rad") = 0.25)
+             py::arg("ratios") = std::vector<double>{}, py::arg("following_error_limit_rad") = 0.25,
+             py::arg("offsets") = std::vector<double>{})
         .def("enable_and_start", &controlcore::api::MultiAxisRuntime::enable_and_start,
              py::arg("master_rpm"), py::arg("settle_ms") = 20)
         .def("set_master_speed", &controlcore::api::MultiAxisRuntime::set_master_speed,
              py::arg("master_rpm"))
+        .def("set_master_position", &controlcore::api::MultiAxisRuntime::set_master_position,
+             py::arg("master_position_rad"))
+        .def("move_master_to", &controlcore::api::MultiAxisRuntime::move_master_to,
+             py::arg("master_position_rad"), py::arg("duration_ms"))
         .def("advance_ms", &controlcore::api::MultiAxisRuntime::advance_ms,
              py::arg("milliseconds"))
         .def("stop_all", &controlcore::api::MultiAxisRuntime::stop_all)
         .def("disable_all", &controlcore::api::MultiAxisRuntime::disable_all)
+        .def("set_axis_load_torque", &controlcore::api::MultiAxisRuntime::set_axis_load_torque,
+             py::arg("axis"), py::arg("torque_nm"))
         .def("inject_fault", &controlcore::api::MultiAxisRuntime::inject_fault,
              py::arg("axis"), py::arg("fault"), py::arg("active"))
         .def("snapshot", &controlcore::api::MultiAxisRuntime::snapshot)

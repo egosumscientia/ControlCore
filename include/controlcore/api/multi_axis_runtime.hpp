@@ -3,6 +3,7 @@
 #include "controlcore/api/family_runtime.hpp"
 #include "controlcore/integration/multi_axis.hpp"
 
+#include <cmath>
 #include <map>
 #include <memory>
 #include <stdexcept>
@@ -17,7 +18,8 @@ class MultiAxisRuntime {
 public:
     MultiAxisRuntime(const std::string& family, const std::string& variant,
                      int axis_count, std::vector<double> ratios,
-                     double following_error_limit_rad = 0.25)
+                     double following_error_limit_rad = 0.25,
+                     std::vector<double> offsets = {})
         : group_(following_error_limit_rad) {
         if (axis_count < 2 || axis_count > 8) {
             throw std::invalid_argument("multi-axis count out of range");
@@ -26,9 +28,16 @@ public:
         if (ratios.size() != static_cast<std::size_t>(axis_count)) {
             throw std::invalid_argument("multi-axis ratio count mismatch");
         }
+        if (offsets.empty()) offsets.assign(static_cast<std::size_t>(axis_count), 0.0);
+        if (offsets.size() != static_cast<std::size_t>(axis_count)) {
+            throw std::invalid_argument("multi-axis offset count mismatch");
+        }
+        ratios_ = ratios;
+        offsets_ = offsets;
         for (int index = 0; index < axis_count; ++index) {
             benches_.push_back(FamilyRuntime::make_bench(family, variant));
-            group_.add_axis(*benches_.back(), ratios[static_cast<std::size_t>(index)]);
+            group_.add_axis(*benches_.back(), ratios[static_cast<std::size_t>(index)],
+                            offsets[static_cast<std::size_t>(index)]);
         }
     }
 
@@ -36,9 +45,25 @@ public:
         group_.enable_and_start(master_rpm, settle_ms);
     }
     void set_master_speed(double master_rpm) { group_.set_master_speed(master_rpm); }
+    void set_master_position(double master_position_rad) {
+        group_.set_master_position(master_position_rad);
+    }
+    void move_master_to(double master_position_rad, int duration_ms) {
+        group_.move_master_to(master_position_rad, duration_ms);
+    }
     void advance_ms(int milliseconds) { group_.advance_ms(milliseconds); }
     void stop_all() { group_.stop_all(); }
     void disable_all() { group_.disable_all(); }
+
+    // Coupling and disturbance torque is applied through the family bench's
+    // external load input. It never overrides B15 protection or B16 commands.
+    void set_axis_load_torque(std::size_t axis, double torque_nm) {
+        if (axis >= benches_.size()) throw std::out_of_range("axis index");
+        if (!std::isfinite(torque_nm)) {
+            throw std::invalid_argument("invalid axis load torque");
+        }
+        benches_[axis]->set_load_torque(torque_nm);
+    }
 
     void inject_fault(std::size_t axis, const std::string& fault, bool active) {
         if (axis >= benches_.size()) throw std::out_of_range("axis index");
@@ -78,6 +103,8 @@ public:
                 {"speed_rpm", std::to_string(axis.speed_rpm)},
                 {"position_reference_rad", std::to_string(axis.position_reference_rad)},
                 {"tracking_error_rad", std::to_string(axis.tracking_error_rad)},
+                {"ratio", std::to_string(ratios_[index])},
+                {"offset_rad", std::to_string(offsets_[index])},
             });
         }
         return result;
@@ -88,6 +115,8 @@ public:
 private:
     std::vector<std::unique_ptr<integration::FamilyBench>> benches_;
     integration::MultiAxisGroup group_;
+    std::vector<double> ratios_;
+    std::vector<double> offsets_;
 };
 
 }  // namespace controlcore::api

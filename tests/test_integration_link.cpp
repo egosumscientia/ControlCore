@@ -1,4 +1,5 @@
 #include "controlcore/api/family_runtime.hpp"
+#include "controlcore/api/multi_axis_runtime.hpp"
 #include "controlcore/integration/device_backend.hpp"
 #include "controlcore/integration/platform_device_link.hpp"
 #include "controlcore/platform/virtual_controller.hpp"
@@ -288,6 +289,34 @@ TEST(link_stays_safe_when_hil_backend_is_unavailable) {
     CHECK(device.commands == 0);   // never commanded an absent device
     CHECK(device.advances == 0);   // HIL time is external
     CHECK(!device.inject_fault("bus_overvoltage", true));
+}
+
+TEST(link_multiaxis_gearing_offsets_and_external_load) {
+    api::MultiAxisRuntime group("dc", "pmdc", 2, {1.0, 2.0}, 1.0e9,
+                                {0.0, 0.5});
+    group.enable_and_start(100.0);
+    group.move_master_to(0.1, 5);
+    const std::vector<std::map<std::string, std::string>> state =
+        group.snapshot();
+    CHECK(state.size() == 3);
+    CHECK(state.at(0).at("faulted") == "false");
+    CHECK(std::abs(std::stod(state.at(1).at("offset_rad")) - 0.0) < 1e-9);
+    CHECK(std::abs(std::stod(state.at(2).at("offset_rad")) - 0.5) < 1e-9);
+    CHECK(std::abs(std::stod(state.at(1).at("ratio")) - 1.0) < 1e-9);
+    CHECK(std::abs(std::stod(state.at(2).at("ratio")) - 2.0) < 1e-9);
+    CHECK(std::stod(state.at(2).at("position_reference_rad")) >= 0.0);
+    CHECK(std::stod(state.at(2).at("position_reference_rad")) <= 0.7);
+    group.set_axis_load_torque(0, 0.05);
+    group.set_axis_load_torque(1, -0.05);
+    group.advance_ms(20);
+    CHECK(group.snapshot().at(0).at("faulted") == "false");
+    bool rejected = false;
+    try {
+        group.set_axis_load_torque(2, 0.1);
+    } catch (const std::out_of_range&) {
+        rejected = true;
+    }
+    CHECK(rejected);
 }
 
 }  // namespace

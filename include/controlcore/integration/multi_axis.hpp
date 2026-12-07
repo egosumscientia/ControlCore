@@ -100,11 +100,11 @@ public:
         master_speed_rpm_ = master_rpm;
     }
 
-    // Coordinated move: every axis receives its geared master target. Axes
-    // advance in lockstep so that their simulated clocks remain aligned.
-    void move_master_to(double master_position_rad, int duration_ms) {
-        if (!std::isfinite(master_position_rad) || duration_ms < 0) {
-            throw std::invalid_argument("invalid coordinated move");
+    // Sets the geared master position target on every axis without advancing
+    // time, so callers can apply coupling or disturbances before each slice.
+    void set_master_position(double master_position_rad) {
+        if (!std::isfinite(master_position_rad)) {
+            throw std::invalid_argument("invalid master position");
         }
         if (faulted_) {
             throw std::logic_error("multi-axis group is faulted");
@@ -113,6 +113,15 @@ public:
             axis.bench->set_position_target(axis.offset_rad +
                                             axis.ratio * master_position_rad);
         }
+    }
+
+    // Coordinated move: every axis receives its geared master target. Axes
+    // advance in lockstep so that their simulated clocks remain aligned.
+    void move_master_to(double master_position_rad, int duration_ms) {
+        if (duration_ms < 0) {
+            throw std::invalid_argument("invalid coordinated move");
+        }
+        set_master_position(master_position_rad);
         advance_ms(duration_ms);
         require_no_fault();
     }
