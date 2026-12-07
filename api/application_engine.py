@@ -155,6 +155,17 @@ def validate_application(document: dict[str, Any], *, project: dict[str, Any] | 
         efficiency = _number(parameters["efficiency"], "/parameters/efficiency", "1")
         if not Decimal(0) < efficiency <= Decimal(1):
             _error("APPLICATION_PARAMETER_INVALID", "Eficiencia fuera de (0,1]", "/parameters/efficiency")
+    if kind == "positioning":
+        # F01: linear acceleration and rotational inertia need an explicit
+        # kinematic link. Either a drive radius or an angular acceleration is
+        # accepted; legacy documents lacking both remain storable but cannot
+        # be evaluated without silently reinterpreting units.
+        if "drive_radius_m" in parameters:
+            radius = _number(parameters["drive_radius_m"], "/parameters/drive_radius_m", "m")
+            if radius <= 0:
+                _error("APPLICATION_PARAMETER_INVALID", "Radio de accionamiento positivo requerido", "/parameters/drive_radius_m")
+        if "angular_acceleration_rad_s2" in parameters:
+            _number(parameters["angular_acceleration_rad_s2"], "/parameters/angular_acceleration_rad_s2", "rad/s2")
     if kind == "winding":
         if _number(parameters["radius_min_m"], "/parameters/radius_min_m", "m") >= _number(parameters["radius_max_m"], "/parameters/radius_max_m", "m"):
             _error("APPLICATION_PARAMETER_INVALID", "Rango de radio inválido", "/parameters/radius_max_m")
@@ -296,8 +307,21 @@ def load_torque(document: dict[str, Any], speed_rad_s: Decimal) -> tuple[Decimal
         return torque, torque * speed_rad_s * ratio, warnings
     if kind == "positioning":
         inertia = _param(document, "inertia_kg_m2")
-        acceleration = _param(document, "acceleration_m_s2")
-        torque = inertia * acceleration + _param(document, "friction_nm")
+        if "angular_acceleration_rad_s2" in document["parameters"]:
+            angular_acceleration = _param(document, "angular_acceleration_rad_s2")
+        elif "drive_radius_m" in document["parameters"]:
+            radius = _param(document, "drive_radius_m")
+            if radius <= 0:
+                _error("APPLICATION_PARAMETER_INVALID", "Radio de accionamiento positivo requerido", "/parameters/drive_radius_m")
+            # Explicit kinematic relation: alpha = a_linear / r_drive.
+            angular_acceleration = _param(document, "acceleration_m_s2") / radius
+        else:
+            _error(
+                "APPLICATION_PARAMETER_INVALID",
+                "Posicionamiento requiere drive_radius_m o angular_acceleration_rad_s2",
+                "/parameters/drive_radius_m",
+            )
+        torque = inertia * angular_acceleration + _param(document, "friction_nm")
         return torque, torque * speed_rad_s, warnings
     if kind == "winding":
         radius = max(_param(document, "radius_min_m"), min(_param(document, "radius_max_m"), _param(document, "radius_min_m")))
@@ -548,14 +572,25 @@ def simulate_multiaxis_core(
             for relation in relations:
                 master = relation["master"]
                 follower = relation["follower"]
-                expected = relation["offset"] + relation["ratio"] * positions[master]
+                ratio_relation = relation["ratio"]
+                expected = relation["offset"] + ratio_relation * positions[master]
                 error = positions[follower] - expected
                 rpm_to_rad_s = 2.0 * math.pi / 60.0
-                relative_speed = (speeds[follower] - relation["ratio"] * speeds[master]) * rpm_to_rad_s
+                relative_speed = (speeds[follower] - ratio_relation * speeds[master]) * rpm_to_rad_s
                 torque = relation["stiffness"] * error + relation["damping"] * relative_speed
+                # F02: e = theta_f - r*theta_m - o and T = k e + c e_dot.
+                # The generalized effort T must respect both axes: the
+                # follower sees T, the master sees -r*T (load convention).
+                follower_limit = max(max_torque[follower] * 2.0, 1.0)
+                master_limit = max(max_torque[master] * 2.0, 1.0)
+                limit = min(follower_limit, master_limit / ratio_relation) if ratio_relation > 0 else follower_limit
+                if abs(torque) > limit:
+                    saturated = True
+                    torque = limit if torque > 0 else -limit
                 applied_coupling[follower] += torque
-                applied_coupling[master] -= torque
+                applied_coupling[master] -= ratio_relation * torque
                 maximum_relation_error = max(maximum_relation_error, abs(error))
+        applied_loads = [0.0] * len(axes)
         for axis_index in range(len(axes)):
             load = applied_coupling[axis_index]
             if disturbance_axis == axis_index:
@@ -564,7 +599,20 @@ def simulate_multiaxis_core(
             if abs(load) > limit:
                 saturated = True
                 load = limit if load > 0 else -limit
+            applied_loads[axis_index] = load
             group.set_axis_load_torque(axis_index, load)
+        # F16: label each sample with the state clock it belongs to. The
+        # snapshot below is taken before advancing the 1 ms slice, so the
+        # state and the applied loads correspond to t = index ms.
+        if index % sample == 0:
+            trace.append({
+                "t_ms": index,
+                "maximum_error_rad": state[0]["maximum_position_error_rad"],
+                "axis_positions": positions,
+                "axis_speeds": speeds,
+                "axis_tracking_errors": [item["tracking_error_rad"] for item in state[1:]],
+                "coupling_torques_nm": applied_loads,
+            })
         group.advance_ms(1)
         state = group.snapshot()
         positions = [float(item["position_rad"]) for item in state[1:]]
@@ -583,15 +631,6 @@ def simulate_multiaxis_core(
                 sync_violation = "synchronization"
             if sync_violation:
                 group.disable_all()
-        if index % sample == 0:
-            trace.append({
-                "t_ms": index,
-                "maximum_error_rad": state[0]["maximum_position_error_rad"],
-                "axis_positions": positions,
-                "axis_speeds": speeds,
-                "axis_tracking_errors": [item["tracking_error_rad"] for item in state[1:]],
-                "coupling_torques_nm": applied_coupling,
-            })
     state = group.snapshot()
     digest = hashlib.sha256(canonical_json({"seed": seed, "trace": trace}).encode()).hexdigest()
     final_relation_errors = []

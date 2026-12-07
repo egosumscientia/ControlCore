@@ -32,10 +32,12 @@
 
 - Compresor: modelo funcional declarado `P = Q·Δp/η`; no se implementa termodinámica no aprobada. Tipos funcionales declarados.
 - Elevación: par gravitatorio con masa, contrapeso, gravedad y radio; freno declarado y validado como parámetro.
-- Posicionamiento: perfil declarado con inercia, aceleración, fricción, carrera, precisión y dwell.
+- Posicionamiento: perfil declarado con inercia, aceleración, fricción, carrera, precisión y dwell. La aceleración lineal se convierte a angular con `drive_radius_m` o se declara directamente con `angular_acceleration_rad_s2`.
 - Rechazo de presión de descarga inferior a aspiración.
 
-**Pruebas:** 1 prueba nueva (5 acumuladas) — compresor 2.857,14 W / 28,5714 N·m, elevación 39,2266 N·m / 196,133 W, posicionamiento 0,22 N·m / 1,1 W y rechazo de presión inválida.
+**Pruebas:** 1 prueba nueva (5 acumuladas) — compresor 2.857,14 W / 28,5714 N·m, elevación 39,2266 N·m / 196,133 W, posicionamiento 0,6 N·m / 3,0 W y rechazo de presión inválida.
+
+**Actualización IV-A (2026-12-07):** F01 se corrigió con `T = J_m·a/r + T_f`; el valor previo 0,22 N·m usaba `J·a` con unidades incompatibles. F02 y F16 corregidos en multieje. Detalle y evidencia en `docs/05-validacion/matriz-cientifica-fundamento-iv.md#intervencion-iv-a`.
 
 **Límites:** modelos funcionales declarados, no modelos termodinámicos ni mecánicos validados.
 

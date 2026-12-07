@@ -38,7 +38,8 @@ const SCHEMAS: Record<string, SchemaField[]> = {
   ],
   positioning: [
     { key: "mass_kg", label: "Masa", unit: "kg" }, { key: "inertia_kg_m2", label: "Inercia", unit: "kg*m²" },
-    { key: "stroke_m", label: "Carrera", unit: "m" }, { key: "acceleration_m_s2", label: "Aceleración", unit: "m/s²" },
+    { key: "stroke_m", label: "Carrera", unit: "m" }, { key: "acceleration_m_s2", label: "Aceleración lineal", unit: "m/s²" },
+    { key: "drive_radius_m", label: "Radio de accionamiento", unit: "m", optional: true },
     { key: "deceleration_m_s2", label: "Deceleración", unit: "m/s²" }, { key: "dwell_s", label: "Permanencia", unit: "s" },
     { key: "precision_m", label: "Precisión", unit: "m" }, { key: "friction_nm", label: "Fricción", unit: "N*m" },
   ],

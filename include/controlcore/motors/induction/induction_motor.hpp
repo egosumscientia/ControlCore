@@ -180,8 +180,12 @@ public:
         derivative[5] = dtheta;
         derivative[6] = omega_s;
 
-        const double stator_copper = rs * (ids * ids + iqs * iqs);
-        const double rotor_copper = rr * (idr * idr + iqr * iqr);
+        // F03: amplitude-invariant Park. Balanced three-phase copper loss is
+        // (3/2) R (id^2 + iq^2) for both the stator and the stator-referred
+        // rotor; the 3/2 equals the abc-to-dq power invariant. Rotor currents
+        // and resistance use the same referral as the flux-current matrix.
+        const double stator_copper = 1.5 * rs * (ids * ids + iqs * iqs);
+        const double rotor_copper = 1.5 * rr * (idr * idr + iqr * iqr);
         const double frame_losses =
             iron_loss(parameters_.iron_loss_hysteresis,
                       parameters_.iron_loss_eddy, omega_s) +
@@ -228,7 +232,7 @@ public:
                          : 0.0;
         const double rotor_power =
             parameters_.rotor == InductionRotor::WoundRotor
-                ? inputs[3] * idr + inputs[4] * iqr
+                ? 1.5 * (inputs[3] * idr + inputs[4] * iqr)
                 : 0.0;
         outputs[8] = 1.5 * (voltage.d * ids + voltage.q * iqs) + rotor_power;
         outputs[9] = torque * omega;

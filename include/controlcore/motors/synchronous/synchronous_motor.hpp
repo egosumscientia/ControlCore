@@ -59,9 +59,11 @@ struct SynchronousParameters {
     }
 };
 
-// M05: wound-field synchronous machine in the stator synchronous frame.
+// M05: wound-field synchronous machine in the rotor reference frame.
 // The field circuit is a dynamic state; rotor saliency is retained through
-// independent Ld and Lq. This is not a PMSM model.
+// independent Ld and Lq. Because the field flux is a scalar state fixed to
+// the rotor, the dq frame must rotate at omega_e = pole_pairs * omega; the
+// cross-coupling terms below use that speed. This is not a PMSM model.
 class SynchronousMotorModel final : public controlcore::sim::PhysicalModel {
 public:
     explicit SynchronousMotorModel(SynchronousParameters parameters)
@@ -134,6 +136,9 @@ public:
         // field appear stationary and destroys synchronous operation.
         const double theta_r =
             static_cast<double>(parameters_.pole_pairs) * theta;
+        // F04: theta_r is the angle used by the transform, so its derivative
+        // omega_e = pole_pairs * omega is the frame speed in the cross terms.
+        const double omega_e = static_cast<double>(parameters_.pole_pairs) * omega;
 
         const Dq voltage = abc_to_dq(inputs[0], inputs[1], inputs[2], theta_r);
         const double determinant =
@@ -154,8 +159,8 @@ public:
             temperature_factor(state[7], parameters_.reference_temperature,
                                parameters_.resistance_temperature_coefficient);
 
-        derivative[0] = voltage.d - rs * id + omega_s * psiq;
-        derivative[1] = voltage.q - rs * iq - omega_s * psid;
+        derivative[0] = voltage.d - rs * id + omega_e * psiq;
+        derivative[1] = voltage.q - rs * iq - omega_e * psid;
         derivative[2] = inputs[3] - rf * ifield;
         derivative[5] = omega_s;
 
@@ -168,7 +173,10 @@ public:
         derivative[3] = domega;
         derivative[4] = dtheta;
 
-        const double stator_copper = rs * (id * id + iq * iq);
+        // F03: amplitude-invariant Park in the stator; balanced three-phase
+        // copper loss is (3/2) R (id^2 + iq^2). The field branch stays a
+        // single DC winding: Rf * if^2.
+        const double stator_copper = 1.5 * rs * (id * id + iq * iq);
         const double rotor_copper = rf * ifield * ifield;
         const double frame_losses =
             iron_loss(parameters_.iron_loss_hysteresis,

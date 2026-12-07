@@ -231,3 +231,41 @@ def test_analytical_reference_within_zero_point_one_percent(client):
         observed = Decimal(results[key]["value"])
         relative = abs(observed - expected) / abs(expected)
         assert relative <= Decimal("0.001"), (key, observed, expected, relative)
+
+
+def _thermal_calculation(document: dict, calc_id: str) -> dict:
+    return next(item for item in document["calculations"] if item["calc_id"] == calc_id)
+
+
+def test_thermal_losses_are_segment_based_and_nonnegative(client):
+    technician = seed_project(client)
+    reversing = inputs()
+    reversing["cycle"]["segments"] = [
+        {"duration_s": val("1", "s"), "speed_rad_s": val("50", "rad/s"), "torque_nm": val("0.1", "N*m")},
+        {"duration_s": val("1", "s"), "speed_rad_s": val("-50", "rad/s"), "torque_nm": val("-0.1", "N*m")},
+    ]
+    response = client.post("/api/v1/engineering/sizing/preview", json={"study": study(), "inputs": reversing}, headers=headers(technician))
+    assert response.status_code == 200, response.text
+    document = response.json()["document"]
+    loss = float(_thermal_calculation(document, "loss_power")["value"])
+    # Independent oracle: motor torque = 0.1/(2*0.9), motor speed = 100,
+    # P_mech = 5.555... W; P_loss = P_mech (1/0.8 - 1) per segment.
+    expected = (0.1 / (2 * 0.9) * 100.0) * (1.0 / 0.8 - 1.0)
+    assert abs(loss - expected) < 1e-6
+    assert abs(float(_thermal_calculation(document, "cycle_loss_energy")["value"]) - 2 * expected) < 1e-6
+    assert float(_thermal_calculation(document, "thermal_rise")["value"]) > 0
+    assert document["results"]["thermal_rise_k"]["validity"] == "nominal"
+
+
+def test_standstill_copper_loss_is_flagged_not_invented(client):
+    technician = seed_project(client)
+    stall = inputs()
+    stall["cycle"]["segments"] = [
+        {"duration_s": val("1", "s"), "speed_rad_s": val("0", "rad/s"), "torque_nm": val("0.1", "N*m")},
+    ]
+    response = client.post("/api/v1/engineering/sizing/preview", json={"study": study(), "inputs": stall}, headers=headers(technician))
+    assert response.status_code == 200, response.text
+    document = response.json()["document"]
+    assert float(_thermal_calculation(document, "loss_power")["value"]) == 0.0
+    assert document["results"]["thermal_rise_k"]["validity"] == "condicional"
+    assert any("retención" in warning for warning in document["validity"]["warnings"])

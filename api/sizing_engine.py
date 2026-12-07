@@ -91,10 +91,10 @@ def result(value: Decimal, unit: str, *, validity: str = "nominal") -> dict[str,
     return {"value": _text(value), "unit": unit, "data_class": "calculado", "validity": validity}
 
 
-def _calc(calc_id: str, value: Decimal, unit: str, inputs: dict[str, str], *, validity: str = "nominal") -> dict[str, Any]:
+def _calc(calc_id: str, value: Decimal, unit: str, inputs: dict[str, str], *, validity: str = "nominal", version: int = 1) -> dict[str, Any]:
     return {
         "calc_id": calc_id,
-        "formula_ref": f"{FORMULA_PREFIX}/{calc_id}@1",
+        "formula_ref": f"{FORMULA_PREFIX}/{calc_id}@{version}",
         "inputs": inputs,
         "value": _text(value),
         "unit": unit,
@@ -216,14 +216,17 @@ def _calculate(inputs: dict[str, Any]) -> dict[str, Any]:
     weighted = Decimal(0)
     total_time = Decimal(0)
     weighted_speed = Decimal(0)
+    motor_segments: list[tuple[Decimal, Decimal, Decimal]] = []
     for segment in segments:
         duration = _value_object(segment["duration_s"], "/inputs/cycle/segments/duration_s")
         speed = _value_object(segment["speed_rad_s"], "/inputs/cycle/segments/speed_rad_s")
         torque = _value_object(segment["torque_nm"], "/inputs/cycle/segments/torque_nm")
         motor_segment_torque = _motor_torque(torque, ratio, efficiency)
+        motor_segment_speed = speed * ratio
         weighted += motor_segment_torque * motor_segment_torque * duration
-        weighted_speed += speed * ratio * duration
+        weighted_speed += motor_segment_speed * duration
         total_time += duration
+        motor_segments.append((motor_segment_torque, motor_segment_speed, duration))
     rms_torque = (weighted / total_time).sqrt()
     average_speed = weighted_speed / total_time
     cycle_time = total_time
@@ -246,6 +249,8 @@ def _calculate(inputs: dict[str, Any]) -> dict[str, Any]:
     thermal = inputs.get("thermal")
     thermal_rise = Decimal(0)
     loss_power = Decimal(0)
+    thermal_validity = "nominal"
+    thermal_uncovered = False
     if isinstance(thermal, dict):
         resistance = _value_object(thermal.get("resistance_k_per_w"), "/inputs/thermal/resistance_k_per_w")
         time_constant = _value_object(thermal.get("time_constant_s"), "/inputs/thermal/time_constant_s")
@@ -254,15 +259,46 @@ def _calculate(inputs: dict[str, Any]) -> dict[str, Any]:
             _error("SIZING_VALUE_INVALID", "Eficiencia del motor fuera de (0,1]", "/inputs/thermal/motor_efficiency")
         if time_constant <= 0:
             _error("SIZING_VALUE_INVALID", "Constante térmica positiva requerida", "/inputs/thermal/time_constant_s")
-        loss_power = rms_torque * average_speed * (Decimal(1) - motor_efficiency)
+        # F05: efficiency-based loss per segment. Motoring: P_loss =
+        # P_mech(1/eta - 1). Regenerating: P_loss = |P_mech|(1 - eta).
+        # Both branches are non-negative, so signed speed reversals cannot
+        # produce fictitious cooling. P_mech = 0 with torque != 0 is a
+        # standstill/copper case that cannot be quantified from declared
+        # data; it is flagged instead of being reported as zero loss.
+        loss_energy = Decimal(0)
+        for motor_torque, motor_speed, duration in motor_segments:
+            mechanical = motor_torque * motor_speed
+            if mechanical > 0:
+                segment_loss = mechanical * (Decimal(1) / motor_efficiency - Decimal(1))
+            elif mechanical < 0:
+                segment_loss = (-mechanical) * (Decimal(1) - motor_efficiency)
+            else:
+                segment_loss = Decimal(0)
+                if motor_torque != 0:
+                    thermal_uncovered = True
+            loss_energy += segment_loss * duration
+        loss_power = loss_energy / total_time
         steady = loss_power * resistance
         exponent = -float(cycle_time / time_constant)
         thermal_rise = steady * Decimal(str(1.0 - math.exp(exponent)))
-        calculations.append(_calc("loss_power", loss_power, "W", {"rms_torque": _text(rms_torque), "average_speed": _text(average_speed), "efficiency": _text(motor_efficiency)}))
-        calculations.append(_calc("thermal_rise", thermal_rise, "K", {"loss_power": _text(loss_power), "resistance": _text(resistance), "time_constant": _text(time_constant), "cycle_time": _text(cycle_time)}))
+        if thermal_uncovered:
+            thermal_validity = "condicional"
+        calculations.append(_calc(
+            "cycle_loss_energy", loss_energy, "J",
+            {"segments": str(len(motor_segments)), "cycle_time": _text(cycle_time)},
+            version=2,
+        ))
+        calculations.append(_calc(
+            "loss_power", loss_power, "W",
+            {"segments": str(len(motor_segments)), "cycle_time": _text(cycle_time), "efficiency": _text(motor_efficiency)},
+            validity=thermal_validity, version=2,
+        ))
+        calculations.append(_calc("thermal_rise", thermal_rise, "K", {"loss_power": _text(loss_power), "resistance": _text(resistance), "time_constant": _text(time_constant), "cycle_time": _text(cycle_time)}, validity=thermal_validity))
 
     validity = "nominal"
     warnings: list[str] = []
+    if thermal_uncovered:
+        warnings.append("pérdida de cobre en retención no cuantificable con los datos declarados")
     limits = inputs.get("limits", {})
     if isinstance(limits, dict) and limits:
         checks = [
@@ -291,7 +327,7 @@ def _calculate(inputs: dict[str, Any]) -> dict[str, Any]:
         "reflected_inertia_kg_m2": result(inertia_reflected, "kg*m2"),
         "braking_energy_j": result(braking_energy, "J", validity=validity),
         "braking_time_s": result(braking_time, "s", validity=validity),
-        "thermal_rise_k": result(thermal_rise, "K", validity=validity),
+        "thermal_rise_k": result(thermal_rise, "K", validity=thermal_validity),
         "max_speed_rad_s": result(abs(motor_speed), "rad/s", validity=validity),
     }
     return {

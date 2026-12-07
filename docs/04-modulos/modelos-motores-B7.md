@@ -23,7 +23,7 @@ Comunes: `mechanical/mechanical.hpp`, `thermal/thermal.hpp`, `common/transforms.
 
 - SI estricto: A, V, Wb, H, Ω, N·m, rad/s, rad, K, W, J/K.
 - Par motor positivo en el sentido de velocidad positiva. Carga resistente positiva opuesta al movimiento; el par externo de entrada se resta del par electromagnético.
-- Ángulos eléctricos = pares de polos × ángulo mecánico, salvo inducción/síncrona, que usan marco síncrono y velocidad de estator como entrada.
+- Ángulos eléctricos = pares de polos × ángulo mecánico. La inducción integra `θ_s` con `ω_s` (marco síncrono); la síncrona excitada usa el marco del rotor `θ_r = pθ_m`, por lo que sus términos cruzados emplean `ω_e = pω_m`.
 - Transformada de Park/Clarke invariante en amplitud; potencia trifásica = 1.5(vd id + vq iq).
 - Fricción seca regularizada con `tanh(ω/ε)`; ε es numérico, no una afirmación física.
 - Temperaturas en K; resistencia y flujo de imán corregidos por coeficiente térmico cuando el modelo lo declara.
@@ -36,9 +36,9 @@ Comunes: `mechanical/mechanical.hpp`, `thermal/thermal.hpp`, `common/transforms.
 
 **PMSM.** `v_d = R i_d + L_d di_d/dt − ω_e L_q i_q`; `v_q = R i_q + L_q di_q/dt + ω_e(L_d i_d + λ)`; `T = 1.5p[λ i_q + (L_d−L_q)i_d i_q]`. SPM: `L_d=L_q`; IPM: `L_q>L_d`, par de reluctancia conservado. Entradas abc transformadas con el ángulo del rotor.
 
-**Inducción.** Estados de flujo `ψ_ds, ψ_qs, ψ_dr, ψ_qr`; rotor referido al estator. Tensiones abc transformadas a dq con el ángulo de estator `θ_s` (estado integrado con `ω_s`). `dψ_ds/dt = v_ds − R_s i_ds + ω_s ψ_qs`, `dψ_qs/dt = v_qs − R_s i_qs − ω_s ψ_ds`, `dψ_dr/dt = v_dr − R_r i_dr + (ω_s−ω_e)ψ_qr`, `dψ_qr/dt = v_qr − R_r i_qr − (ω_s−ω_e)ψ_dr`; `T = 1.5p(ψ_dr i_qr − ψ_qr i_dr)`. Corrientes desde la matriz flujo-corriente; deslizamiento = `(ω_s−ω_e)/ω_s`.
+**Inducción.** Estados de flujo `ψ_ds, ψ_qs, ψ_dr, ψ_qr`; rotor referido al estator. Tensiones abc transformadas a dq con el ángulo de estator `θ_s` (estado integrado con `ω_s`). `dψ_ds/dt = v_ds − R_s i_ds + ω_s ψ_qs`, `dψ_qs/dt = v_qs − R_s i_qs − ω_s ψ_ds`, `dψ_dr/dt = v_dr − R_r i_dr + (ω_s−ω_e)ψ_qr`, `dψ_qr/dt = v_qr − R_r i_qr − (ω_s−ω_e)ψ_dr`; `T = 1.5p(ψ_dr i_qr − ψ_qr i_dr)`. Corrientes desde la matriz flujo-corriente; deslizamiento = `(ω_s−ω_e)/ω_s`. Pérdidas de cobre: `1.5R_s(i_ds²+i_qs²)` en estator y `1.5R_r(i_dr²+i_qr²)` en rotor referido al estator (Park de amplitud invariante; la normalización del rotor es la misma del par y de la matriz flujo-corriente).
 
-**Síncrona.** `ψ_d = L_d i_d + L_md i_f`, `ψ_q = L_q i_q`, `ψ_f = 1.5L_md i_d + L_f i_f`; `dψ_d/dt = v_d − R_s i_d + ω_s ψ_q`, `dψ_q/dt = v_q − R_s i_q − ω_s ψ_d`, `dψ_f/dt = v_f − R_f i_f`; `T = 1.5p(ψ_d i_q − ψ_q i_d)`. Sin devanados amortiguadores.
+**Síncrona.** Marco del rotor: `θ_r = pθ_m`; `ψ_d = L_d i_d + L_md i_f`, `ψ_q = L_q i_q`, `ψ_f = 1.5L_md i_d + L_f i_f`; `dψ_d/dt = v_d − R_s i_d + ω_e ψ_q`, `dψ_q/dt = v_q − R_s i_q − ω_e ψ_d`, `dψ_f/dt = v_f − R_f i_f`, con `ω_e = pω_m`; `T = 1.5p(ψ_d i_q − ψ_q i_d)`. Pérdidas de cobre: `1.5R_s(i_d²+i_q²)` en estator y rama monofásica `R_f i_f²` en campo. Sin devanados amortiguadores, por lo que no hay arranque asíncrono autónomo.
 
 **Paso a paso.** `L_k = L_0 + L_1 cos(θ_e−offset)`; `ψ_k = L_k i_k + ψ_m cos(θ_e−offset)`; `di_k/dt = (v_k − R i_k − i_k dL_k/dθ ω − dψ_m/dθ ω)/L_k`; `T = Σ[0.5i_k² dL_k/dθ + i_k dψ_m/dθ] − T_det sin(N_r θ)`. El modelo es gobernado por tensión: no impone la secuencia de pasos.
 

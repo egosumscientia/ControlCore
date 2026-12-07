@@ -362,15 +362,29 @@ TEST(synchronous_field_and_stator_dynamics) {
     auto model = std::make_shared<SynchronousMotorModel>(p);
     sim::SimulationEngine engine({0, sim::kDefaultStepNs, 16}, model);
     engine.inputs()[3] = 10.0;
+    engine.inputs()[4] = kTwoPi * 50.0;
+    // A real three-phase supply is a rotating field: the phase voltages must
+    // vary sinusoidally in time. The corrected rotor-frame model transforms
+    // them with theta_r = p*theta, so synchronous operation corresponds to
+    // omega_m = omega_s / p. The stator is energized only once the rotor has
+    // been placed at synchronous speed.
+    engine.add_periodic_task("stator_voltage", sim::kDefaultStepNs, 0, 0,
+        [](sim::SimulationEngine& e) {
+            if (std::abs(e.state()[3]) < 1.0) {
+                e.inputs()[0] = e.inputs()[1] = e.inputs()[2] = 0.0;
+                return;
+            }
+            const double theta = 2.0 * e.state()[4];
+            e.inputs()[0] = 10.0 * std::cos(theta);
+            e.inputs()[1] = 10.0 * std::cos(theta - kTwoPi / 3.0);
+            e.inputs()[2] = 10.0 * std::cos(theta + kTwoPi / 3.0);
+        });
     engine.start();
     engine.advance(100'000'000);
     auto out = outputs_of(*model, engine.state(), engine.inputs());
     CHECK(out[2] > 1.0);
-    engine.inputs()[0] = 10.0;
-    engine.inputs()[1] = -5.0;
-    engine.inputs()[2] = -5.0;
-    engine.inputs()[4] = kTwoPi * 50.0;
-    engine.advance(10'000'000);
+    engine.state()[3] = engine.inputs()[4] / 2.0;
+    engine.advance(20'000'000);
     out = outputs_of(*model, engine.state(), engine.inputs());
     CHECK(std::isfinite(out[5]));
     CHECK(std::abs(out[5]) > 1e-9);
@@ -588,4 +602,110 @@ int main() {
     }
     std::cout << g_checks << " checks, " << g_failures << " failures\n";
     return g_failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+
+TEST(induction_copper_loss_matches_abc_reference) {
+    InductionParameters p;
+    p.rotor = InductionRotor::SquirrelCage;
+    p.stator_resistance = 0.5;
+    p.rotor_resistance = 0.4;
+    p.stator_inductance = 0.08;
+    p.rotor_inductance = 0.09;
+    p.magnetizing_inductance = 0.05;
+    p.pole_pairs = 2;
+    p.mechanical = mechanical(0.001, 1.0e-4, 0.0, 0.0);
+    ThermalParameters isolated;
+    isolated.capacity = {1.0, 1.0, 1.0};
+    isolated.initial_temperature = {293.15, 293.15, 293.15};
+    isolated.ambient_temperature = 293.15;
+    isolated.ambient_conductance = {0.0, 0.0, 0.0};
+    isolated.conductance = {{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}};
+    p.thermal = isolated;
+    InductionMotorModel model(p);
+
+    const double determinant = p.stator_inductance * p.rotor_inductance -
+                               p.magnetizing_inductance * p.magnetizing_inductance;
+    sim::State state(10, 0.0);
+    state[7] = state[8] = state[9] = 293.15;
+    sim::Inputs inputs(7, 0.0);
+    sim::State derivative(10, 0.0);
+
+    const double ids = 1.2;
+    const double iqs = -0.4;
+    state[0] = determinant / p.rotor_inductance * ids;
+    state[1] = determinant / p.rotor_inductance * iqs;
+    model.derivative(0.0, state, inputs, derivative);
+    // Independent abc oracle: balanced peak currents yield
+    // Rs(ia^2 + ib^2 + ic^2) = (3/2) Rs (ids^2 + iqs^2).
+    CHECK_NEAR(derivative[7], 1.5 * p.stator_resistance * (ids * ids + iqs * iqs), 1e-12);
+
+    const double idr = 0.8;
+    const double iqr = -0.3;
+    state[0] = state[1] = 0.0;
+    state[2] = determinant / p.stator_inductance * idr;
+    state[3] = determinant / p.stator_inductance * iqr;
+    model.derivative(0.0, state, inputs, derivative);
+    // Rotor quantities use the same stator-referred normalization; the
+    // power balance of the dq model requires the same 3/2 factor.
+    CHECK_NEAR(derivative[8], 1.5 * p.rotor_resistance * (idr * idr + iqr * iqr), 1e-12);
+}
+
+TEST(synchronous_rotor_frame_and_copper_power_balance) {
+    SynchronousParameters p;
+    p.stator_resistance = 0.5;
+    p.d_inductance = 0.08;
+    p.q_inductance = 0.06;
+    p.field_inductance = 0.09;
+    p.magnetizing_inductance = 0.05;
+    p.field_resistance = 0.4;
+    p.pole_pairs = 2;
+    p.mechanical = mechanical(0.001, 1.0e-4, 0.0, 0.0);
+    ThermalParameters isolated;
+    isolated.capacity = {1.0, 1.0, 1.0};
+    isolated.initial_temperature = {293.15, 293.15, 293.15};
+    isolated.ambient_temperature = 293.15;
+    isolated.ambient_conductance = {0.0, 0.0, 0.0};
+    isolated.conductance = {{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}};
+    p.thermal = isolated;
+    SynchronousMotorModel model(p);
+
+    sim::State state(9, 0.0);
+    state[0] = 0.05;
+    state[1] = 0.03;
+    state[2] = 0.6;
+    state[3] = 37.0;
+    state[4] = 1.2;
+    state[6] = state[7] = state[8] = 293.15;
+    sim::Inputs inputs = {10.0, -5.0, -5.0, 5.0, 100.0, 0.0};
+    sim::State derivative(9, 0.0);
+    model.derivative(0.0, state, inputs, derivative);
+
+    const double determinant = p.d_inductance * p.field_inductance -
+                               1.5 * p.magnetizing_inductance * p.magnetizing_inductance;
+    const double id = (p.field_inductance * state[0] -
+                       p.magnetizing_inductance * state[2]) / determinant;
+    const double ifield = (p.d_inductance * state[2] -
+                           1.5 * p.magnetizing_inductance * state[0]) / determinant;
+    const double iq = state[1] / p.q_inductance;
+    const double theta_r = p.pole_pairs * state[4];
+    const Dq voltage = abc_to_dq(inputs[0], inputs[1], inputs[2], theta_r);
+
+    // Independent power balance with W = 0.75(psid id + psiq iq) + 0.5 psif if:
+    // P_elec - P_copper - P_mech = dW/dt = 1.5(psid_dot id + psiq_dot iq) + psif_dot if.
+    const double electrical = 1.5 * (voltage.d * id + voltage.q * iq) + inputs[3] * ifield;
+    const double copper = 1.5 * p.stator_resistance * (id * id + iq * iq) +
+                          p.field_resistance * ifield * ifield;
+    const double torque = 1.5 * p.pole_pairs * (state[0] * iq - state[1] * id);
+    const double mechanical_power = torque * state[3];
+    const double magnetic_rate = 1.5 * (derivative[0] * id + derivative[1] * iq) +
+                                 derivative[2] * ifield;
+    CHECK_NEAR(electrical - copper - mechanical_power, magnetic_rate, 1e-9);
+
+    // The balance only closes with omega_e = p*omega, not with the supply
+    // frequency input; that difference is the F04 defect.
+    const double residual_if_supply_frequency_used =
+        1.5 * (inputs[4] - p.pole_pairs * state[3]) * (state[0] * iq - state[1] * id);
+    CHECK(std::abs(residual_if_supply_frequency_used) > 1e-3);
+    CHECK_NEAR(derivative[6], 1.5 * p.stator_resistance * (id * id + iq * iq), 1e-12);
+    CHECK_NEAR(derivative[7], p.field_resistance * ifield * ifield, 1e-12);
 }

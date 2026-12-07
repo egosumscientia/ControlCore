@@ -239,7 +239,8 @@ def _application_parameters(kind: str) -> dict[str, Any]:
         },
         "positioning": {
             "mass_kg": val("5", "kg"), "inertia_kg_m2": val("0.005", "kg*m2"), "stroke_m": val("0.3", "m"),
-            "acceleration_m_s2": val("2", "m/s2"), "deceleration_m_s2": val("2", "m/s2"), "dwell_s": val("0.1", "s"),
+            "acceleration_m_s2": val("2", "m/s2"), "drive_radius_m": val("0.05", "m"),
+            "deceleration_m_s2": val("2", "m/s2"), "dwell_s": val("0.1", "s"),
             "precision_m": val("0.0001", "m"), "friction_nm": val("0.1", "N*m"),
         },
         "winding": {

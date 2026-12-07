@@ -475,7 +475,7 @@ Reglas:
 | `fan` | caudal, presión, densidad, eficiencia, rango de afinidad | `Q ∝ n`, `H ∝ n²`, `P ∝ n³` dentro del dominio |
 | `compressor` | tipo funcional, caudal, presiones de aspiración/descarga, eficiencia, régimen | Par de carga declarado; sin modelo termodinámico no aprobado |
 | `hoist` | masa, gravedad, radio, contrapeso, freno, velocidad | Par gravitatorio `T = m·g·r` + inercia |
-| `positioning` | masa, inercia, carrera, aceleración, desaceleración, dwell, precisión | Perfil de movimiento y par de aceleración |
+| `positioning` | masa, inercia, carrera, aceleración, desaceleración, dwell, precisión, `drive_radius_m` o `angular_acceleration_rad_s2` | Perfil de movimiento y par de aceleración `T = J_m·α + T_f` |
 | `winding` | tensión, rango de radio, ancho, velocidad de línea, inercia, conicidad | `T = F·r(t)` con radio variable |
 | `multi_axis` | ejes, relación cinemática, tolerancia de sincronización, acoplamientos | Coordinación y error de seguimiento |
 

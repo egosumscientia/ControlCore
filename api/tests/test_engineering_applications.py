@@ -45,6 +45,7 @@ def payload(kind: str = "conveyor") -> dict:
         "positioning": {
             "mass_kg": val("10", "kg"), "inertia_kg_m2": val("0.01", "kg*m2"),
             "stroke_m": val("0.5", "m"), "acceleration_m_s2": val("2", "m/s2"),
+            "drive_radius_m": val("0.05", "m"),
             "deceleration_m_s2": val("2", "m/s2"), "dwell_s": val("0.2", "s"),
             "precision_m": val("0.0001", "m"), "friction_nm": val("0.2", "N*m"),
         },
@@ -217,8 +218,9 @@ def test_compressor_hoist_and_positioning_models(client):
     assert positioning.status_code == 201, positioning.text
     evaluated = client.post("/api/v1/engineering/applications/app-positioning/evaluate", json={"speed_rad_s": "5"}, headers=headers(technician))
     assert evaluated.status_code == 200
-    assert abs(float(evaluated.json()["load_torque_nm"]["value"]) - 0.22) < 1e-9
-    assert abs(float(evaluated.json()["load_power_w"]["value"]) - 1.1) < 1e-9
+    # F01: alpha = a / r = 2 / 0.05 = 40 rad/s^2; T = J*alpha + friction.
+    assert abs(float(evaluated.json()["load_torque_nm"]["value"]) - 0.6) < 1e-9
+    assert abs(float(evaluated.json()["load_power_w"]["value"]) - 3.0) < 1e-9
 
     invalid = payload("compressor")
     invalid["parameters"]["discharge_pressure_pa"]["value"] = "50000"
@@ -339,3 +341,69 @@ def test_all_eight_applications_execute_on_core_model(client):
         assert result.status_code == 200, (kind, result.text)
         assert result.json()["model"] == "core_family"
         assert result.json()["data_class"] == "simulado"
+
+
+def test_positioning_requires_explicit_kinematic_link(client):
+    technician = seed_project(client)
+    radius = payload("positioning")
+    radius["application"]["application_id"] = "app-pos-radius"
+    created = client.post("/api/v1/engineering/applications", json=radius, headers=headers(technician))
+    assert created.status_code == 201, created.text
+    torque_radius = created.json()["document"]["load_model"]["operating_point"]["load_torque_nm"]["value"]
+
+    angular = payload("positioning")
+    angular["application"]["application_id"] = "app-pos-angular"
+    angular["parameters"].pop("drive_radius_m")
+    angular["parameters"]["angular_acceleration_rad_s2"] = val("40", "rad/s2")
+    direct = client.post("/api/v1/engineering/applications", json=angular, headers=headers(technician))
+    assert direct.status_code == 201, direct.text
+    torque_angular = direct.json()["document"]["load_model"]["operating_point"]["load_torque_nm"]["value"]
+    assert torque_radius == torque_angular == "0.6"
+
+    legacy = payload("positioning")
+    legacy["application"]["application_id"] = "app-pos-legacy"
+    legacy["parameters"].pop("drive_radius_m")
+    rejected = client.post("/api/v1/engineering/applications/preview", json=legacy, headers=headers(technician))
+    assert rejected.status_code == 422
+    assert rejected.json()["error"]["code"] == "APPLICATION_PARAMETER_INVALID"
+
+
+def test_multiaxis_coupling_effort_and_trace_clock(client):
+    technician = seed_project(client)
+    item = payload("multi_axis")
+    item["application"]["application_id"] = "app-multi-check"
+    item["parameters"]["sync_tolerance_rad"]["value"] = "3"
+    item["parameters"]["coupling_stiffness_nm_rad"]["value"] = "0.02"
+    item["application"]["axes"][1]["ratio"] = val("2", "1")
+    item["application"]["kinematic_relations"] = [{
+        "relation_id": "rel-x-y", "kind": "flexible_coupling",
+        "master_axis": "axis-x", "follower_axis": "axis-y",
+        "ratio": val("2", "1"), "offset_rad": val("0", "rad"),
+        "stiffness_nm_rad": val("0.02", "N*m/rad"),
+        "damping_nms_rad": val("0.02", "N*m*s/rad"),
+    }]
+    created = client.post("/api/v1/engineering/applications", json=item, headers=headers(technician))
+    assert created.status_code == 201, created.text
+    run = client.post(
+        "/api/v1/engineering/applications/app-multi-check/simulate-multiaxis",
+        json={"master_rpm": "100", "duration_ms": 300, "coupling": True},
+        headers=headers(technician),
+    )
+    assert run.status_code == 200, run.text
+    trace = run.json()["trace"]
+    assert [row["t_ms"] for row in trace] == list(range(300))
+    stiffness, damping, ratio = 0.02, 0.02, 2.0
+    rpm_to_rad_s = 2.0 * 3.141592653589793 / 60.0
+    for row in trace:
+        positions = row["axis_positions"]
+        speeds = [value * rpm_to_rad_s for value in row["axis_speeds"]]
+        loads = row["coupling_torques_nm"]
+        error = positions[1] - ratio * positions[0]
+        rate = speeds[1] - ratio * speeds[0]
+        effort = stiffness * error + damping * rate
+        # Load convention: master -rT, follower +T. Mechanical power from the
+        # external loads must equal T * e_dot with the physical pair.
+        assert abs(loads[1] - effort) < 1e-4
+        assert abs(loads[0] + ratio * effort) < 1e-4
+        power = loads[0] * speeds[0] + loads[1] * speeds[1]
+        assert abs(power - effort * rate) < 1e-3
