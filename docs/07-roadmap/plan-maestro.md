@@ -212,7 +212,7 @@ B40.0 fue exclusivamente documental y arquitectónico. B40.1–B40.6 se completa
 
 Un presupuesto no cumplido se registra con su desviación; no se ajusta retroactivamente sin aprobación.
 
-El [comparativo de eficiencia en macOS](../05-validacion/eficiencia-computacional.md) registra la intervención autorizada sobre retención, adquisición y supervisión y el aislamiento del costo de conversión multieje. La evaluación de capacidad en Debian/AWS queda pendiente.
+El [comparativo de eficiencia en macOS](../05-validacion/eficiencia-computacional.md) registra la intervención autorizada sobre retención, adquisición y supervisión y el aislamiento del costo de conversión multieje. Incluye la corrección posterior de conciliación y limpieza de archivos tras una reversión. La evaluación de capacidad en Debian/AWS queda pendiente.
 
 ### 4.9. Fase IX — Ingeniería integral de máquinas y accionamientos industriales
 

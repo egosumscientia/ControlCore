@@ -177,8 +177,7 @@ def test_archive_streaming_concurrency_and_failed_sync(tmp_path, monkeypatch):
         assert connection.execute(
             "SELECT rows FROM history_archive WHERE installation_id = %s", (installation,),
         ).fetchall() == []
-    # The verified file remains available after an aborted database commit.
-    assert len(list(tmp_path.glob("*.jsonl"))) == 1
+    assert list(tmp_path.iterdir()) == []
 
     with ThreadPoolExecutor(max_workers=2) as executor:
         a, b = executor.submit(archive), executor.submit(archive)
@@ -229,3 +228,73 @@ def test_writer_connection_reuse_and_recovery():
         assert connection.execute(
             "SELECT count(*) AS total FROM history_gap WHERE installation_id = 'eff-writer'",
         ).fetchone()["total"] == 2
+
+
+@pytest.mark.parametrize("persisted, verify", [(True, True), (False, True), (False, False)])
+def test_archive_commit_result_uncertain(tmp_path, monkeypatch, persisted, verify):
+    import hashlib
+    from contextlib import contextmanager
+
+    store = PostgresHistoryStore(PG_URI)
+    assert store.initialize()
+    installation = f"archive-uncertain-{persisted}-{verify}"
+    connect = store._connect
+    with connect() as connection:
+        connection.execute(
+            """INSERT INTO history_sample
+               (sample_id, session_id, installation_id, asset_id, magnitude, unit,
+                time_ns, wall_time, sequence, value, sample_status, quality, data_mode,
+                source_kind, source_ref)
+               VALUES (%s, 'eff', %s, 'asset', 'current_a', 'A', 1, now(), 1,
+                       '1', 'valid', 'valida', 'simulado', 'test', 'eff')""",
+            (installation, installation),
+        )
+
+    connections = 0
+
+    def open_connection():
+        nonlocal connections
+        connections += 1
+        if connections > 1:
+            if not verify:
+                raise psycopg.OperationalError("verification unavailable")
+            return connect()
+
+        connection = connect()
+        transaction = connection.transaction
+
+        @contextmanager
+        def lose_commit_response():
+            with transaction():
+                yield
+                if not persisted:
+                    raise psycopg.OperationalError("commit response lost")
+            raise psycopg.OperationalError("commit response lost")
+
+        connection.transaction = lose_commit_response
+        return connection
+
+    with monkeypatch.context() as patch:
+        patch.setattr(store, "_connect", open_connection)
+        with pytest.raises(psycopg.OperationalError, match="commit response lost") as failure:
+            store.archive_and_purge(
+                before_ns=2, actor="admin", reason="test", archive_dir=str(tmp_path),
+                installation_id=installation,
+            )
+    assert connections == 2
+    with connect() as connection:
+        assert connection.execute(
+            "SELECT count(*) AS total FROM history_sample WHERE installation_id = %s",
+            (installation,),
+        ).fetchone()["total"] == int(not persisted)
+        record = connection.execute(
+            "SELECT sha256 FROM history_archive WHERE installation_id = %s", (installation,),
+        ).fetchone()
+    files = list(tmp_path.glob("*.jsonl"))
+    assert len(files) == int(persisted or not verify)
+    if persisted:
+        assert record["sha256"] == hashlib.sha256(files[0].read_bytes()).hexdigest()
+    else:
+        assert record is None
+    if not verify:
+        assert any("verification unavailable" in note for note in failure.value.__notes__)

@@ -1430,16 +1430,18 @@ class PostgresHistoryStore:
         checksum = hashlib.sha256()
         destination = Path(archive_dir)
         stamp = uuid4().hex
+        archive_id = f"archive-{stamp}"
+        lock_sql = "SELECT pg_advisory_lock(hashtext('controlcore.history.archive'), hashtext(%s))"
         path = destination / f"history-{stamp}.jsonl"
         temporary_path: Path | None = None
+        published = False
+        commit_started = False
+        committed = False
         try:
             with self._connect() as connection, TemporaryFile() as ids:
                 # Acquire the lock before taking the snapshot so a waiting run sees
                 # its predecessor's commit. Closing the connection releases the lock.
-                connection.execute(
-                    "SELECT pg_advisory_lock(hashtext('controlcore.history.archive'), hashtext(%s))",
-                    (installation_id,),
-                )
+                connection.execute(lock_sql, (installation_id,))
                 connection.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
                 with connection.transaction(), connection.cursor() as cursor:
                     with connection.cursor(name="history_archive_samples") as samples:
@@ -1486,6 +1488,7 @@ class PostgresHistoryStore:
                         if hashlib.file_digest(persisted, "sha256").hexdigest() != sha256:
                             raise OSError("History archive verification failed")
                     os.link(temporary_path, path)
+                    published = True
                     temporary_path.unlink()
                     temporary_path = None
                     _sync_directory(destination)
@@ -1495,7 +1498,7 @@ class PostgresHistoryStore:
                            (archive_id, installation_id, category, cutoff_ns, path,
                             sha256, bytes, rows, actor, reason)
                            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
-                        (f"archive-{stamp}", installation_id, "samples", int(before_ns),
+                        (archive_id, installation_id, "samples", int(before_ns),
                          str(path), sha256, byte_count, count, actor, reason),
                     )
                     # A concurrent change to a selected row aborts the whole
@@ -1506,6 +1509,28 @@ class PostgresHistoryStore:
                         cursor.execute("DELETE FROM history_sample WHERE id = ANY(%s)", (selected,))
                         if cursor.rowcount != len(selected):
                             raise RuntimeError("History archive deletion did not match archived rows")
+                    commit_started = True
+                committed = True
+        except BaseException as error:
+            if published and not committed:
+                try:
+                    keep_file = False
+                    if commit_started:
+                        with self._connect() as verification:
+                            # Wait for the original session before checking committed data.
+                            verification.execute(lock_sql, (installation_id,))
+                            keep_file = verification.execute(
+                                "SELECT 1 FROM history_archive WHERE archive_id = %s",
+                                (archive_id,),
+                            ).fetchone() is not None
+                    if keep_file:
+                        error.add_note(f"PostgreSQL committed history archive {archive_id}; file retained.")
+                    else:
+                        path.unlink()
+                        _sync_directory(destination)
+                except Exception as cleanup_error:
+                    error.add_note(f"Could not reconcile history archive {archive_id}: {cleanup_error}")
+            raise
         finally:
             if temporary_path is not None:
                 temporary_path.unlink(missing_ok=True)
