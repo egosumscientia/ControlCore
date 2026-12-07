@@ -98,7 +98,7 @@ Una fila de la matriz puede apuntar a una fuente autorizada y aun así carecer d
 - No se autorizaron fuentes nuevas; se mantienen 60 registros.
 - Se consultó el texto de 18 fuentes abiertas y se verificaron secciones/ecuaciones específicas; el detalle está en `CONTRAST.md`.
 - Se incorporaron cuatro PDF de dominio público del DOE; el total incorporado es 7.
-- Cobertura por fila: 68 A, 0 B, 50 C, 3 D, 12 E, 18 F (151 filas).
+- Cobertura por fila en IV-D.3: 68 A, 0 B, 50 C, 3 D, 12 E, 18 F (151 filas).
 - Persisten 12 filas bloqueadas por normas sin edición/texto y 4 sin fuente específica; no se declara conformidad.
 
 ## Actualización IV-D.3 (2026-12-07)
@@ -106,3 +106,9 @@ Una fila de la matriz puede apuntar a una fuente autorizada y aun así carecer d
 - Se autorizaron seis fuentes gratuitas adicionales: `EM-BLDC-ACC`, `EM-SRM-AUTOMATIKA`, `CT-BONGIORNO`, `SP-GUBNER`, `MT-MT-KTU` y `PE-RATA`. Todas son de acceso abierto, con autoría y contenido verificados; el catálogo pasa a 66 registros.
 - Se registró la edición de `ST-MODBUS` (V1.1b3, 2012), `ST-MQTT5` (OASIS Standard 2019) y la referencia en línea de `ST-OPCUA`.
 - No se incorporaron copias por licencia; los SHA-256 de consulta están en `sources/CONSULTED.md`.
+
+## Actualización IV-E (2026-12-07)
+
+- No se autorizaron fuentes nuevas; se reutilizan las 66 registradas. `ST-MODBUS` V1.1b3 se usó para cerrar X03.
+- Cobertura final IV-E: 108 A, 0 B/C/D, 11 E y 32 F (151 filas).
+- Las 11 filas E son F24, F29, F39, C13, C14, C15, C17, C18, E09, X08 y X10; no se declara conformidad.

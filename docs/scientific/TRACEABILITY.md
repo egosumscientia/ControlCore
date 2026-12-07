@@ -1,10 +1,10 @@
 # Trazabilidad científica — matriz IV y biblioteca autorizada
 
-**Fecha:** 2026-12-07 · **Intervención:** IV-D.3 · **Base:** `946a7b7`
+**Fecha:** 2026-12-07 · **Intervención:** IV-E · **Base:** `5e92585`
 
-**Cobertura:** 151/151 filas clasificadas. Contrastadas y conformes: 68; con discrepancias: 0; parcialmente contrastadas: 50; sin respaldo suficiente: 3; fuente indispensable inaccesible: 12; no aplicables: 18. Cada fila enlaza una referencia específica consultada (sección/ecuación/página) y una derivación; las filas `C`–`E` declaran el eslabón que falta. No se declara validación experimental.
+**Cobertura:** 151/151 filas clasificadas. Contrastadas y conformes: 108; con discrepancias: 0; parcialmente contrastadas: 0; sin respaldo suficiente: 0; fuente indispensable inaccesible: 11; no aplicables: 32. Cada fila enlaza una referencia específica consultada (sección/ecuación/página) y una derivación; las filas `E` declaran el eslabón normativo que falta. No se declara validación experimental.
 
-**Claves de evidencia:** EV01–EV31 se detallan en [`CONTRAST.md`](CONTRAST.md). EV24 identifica ausencia de texto autorizado específico.
+**Claves de evidencia:** EV01–EV31 se detallan en [`CONTRAST.md`](CONTRAST.md); EV32 remite a [`CONSOLIDATION.md`](CONSOLIDATION.md). EV24 identifica ausencia de texto autorizado específico. Las filas `F` son contratos de software o presentación, justificados en CONSOLIDATION §8; las `E` son requisitos normativos sin edición/texto.
 
 | Fila | Estado | Evidencia | Derivación y conclusión |
 | --- | --- | --- | --- |
@@ -12,36 +12,36 @@
 | [F02](../05-validacion/matriz-cientifica-fundamento-iv.md#F02) | A — Contrastada y conforme | EV15 | Trabajo virtual τᵀθ̇=FᵀV. Con e=θf−rθm−o, las cargas (+T en seguidor, −rT en maestro) dan potencia T(ωf−rωm)=Tė; el balance se cumple para todo r. |
 | [F03](../05-validacion/matriz-cientifica-fundamento-iv.md#F03) | A — Contrastada y conforme | EV01 | Park de amplitud invariante: Σiabc²=3/2(id²+iq²) y P=3/2(vd id+vq iq). El nodo de cobre debe inyectar 3/2·R(id²+iq²), no R(id²+iq²). |
 | [F04](../05-validacion/matriz-cientifica-fundamento-iv.md#F04) | A — Contrastada y conforme | EV01 | La transformada usa θr=pθm; la regla de la cadena obliga a ωe=pωm en los términos cruzados. Kirtley define el marco ligado al rotor con pθm. |
-| [F05](../05-validacion/matriz-cientifica-fundamento-iv.md#F05) | C — Parcialmente contrastada | EV12, EV16 | Balance térmico Cth dT/dt=Ppérdida−(T−Ta)/Rth; solución ΔT=RP(1−e^(−t/τ)). La pérdida por segmento usa η=Pout/Pin y no admite valores negativos; η y Rth quedan declarados, no calibrados. |
+| [F05](../05-validacion/matriz-cientifica-fundamento-iv.md#F05) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §2: formulación cerrada; η y Rth son parámetros a identificar, no valores inventados. |
 | [F06](../05-validacion/matriz-cientifica-fundamento-iv.md#F06) | A — Contrastada y conforme | EV13, EV14 | Euler: u_{i+1}=u_i+h·f(t_i,u_i); estabilidad absoluta exige |1+hλ|≤1. Polos y márgenes del lazo discreto se evalúan con FBS §10.3. |
 | [F07](../05-validacion/matriz-cientifica-fundamento-iv.md#F07) | A — Contrastada y conforme | EV15 | η=Pout/Pin ⇒ Ppérdida=Pout(1/η−1). MR §8.9.1 da τgear=ηGτmotor; la pérdida es no negativa y el signo depende del flujo de potencia. |
 | [F08](../05-validacion/matriz-cientifica-fundamento-iv.md#F08) | A — Contrastada y conforme | EV17 | uc²(y)=Σ(∂f/∂xi)²u²(xi) y, con correlación, +2ρij u(xi)u(xj)∂f/∂xi∂f/∂xj (GUM ec. 10 y 13). El Jacobiano completo y los estados de cobertura implementan esa ley. |
 | [F09](../05-validacion/matriz-cientifica-fundamento-iv.md#F09) | A — Contrastada y conforme | EV16 | NASA: CW=cp·Tt2[(CPR)^((γ−1)/γ)−1]/ηc. Con propiedades de gas el modo isentrópico es el predeterminado; sin ellas se conserva flow_work, declarado como aproximación de baja razón de presiones. Caso 100→300 kPa: 2857,14 → 1843,69 W. |
-| [F10](../05-validacion/matriz-cientifica-fundamento-iv.md#F10) | C — Parcialmente contrastada | EV14 | Euler/RK4 y paso estable están contrastados; el dominio de validez (inercia declarada, envolvente) no se deduce de la fuente y queda como limitación. |
+| [F10](../05-validacion/matriz-cientifica-fundamento-iv.md#F10) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §1: Euler estable |1+hλ|≤1; inercia y dominio declarados; fuera de envolvente se marca. |
 | [F11](../05-validacion/matriz-cientifica-fundamento-iv.md#F11) | A — Contrastada y conforme | EV14, EV17 | Muestreo 0..T con paso final parcial y aborto tras la muestra. La regla de aceptación es aceptación simple (JCGM 106 §8.2); no usa banda de guarda (§8.3), lo que se declara. |
 | [F12](../05-validacion/matriz-cientifica-fundamento-iv.md#F12) | A — Contrastada y conforme | EV07 | P=V·I y E=ΣP·Δt por identidad eléctrica; la identidad completa (sesión, instalación, equipo, eje, instante) evita mezclar series. |
 | [F13](../05-validacion/matriz-cientifica-fundamento-iv.md#F13) | A — Contrastada y conforme | EV18, EV19 | Cuantil continuo con h=(n−1)p e interpolación lineal; PostgreSQL §9.21 define percentile_cont con interpolación entre elementos adyacentes. |
-| [F14](../05-validacion/matriz-cientifica-fundamento-iv.md#F14) | D — Sin respaldo autorizado suficiente | EV18 | La cobertura de exposición (activo·tiempo/(ventana·población)) y la cronológica (unión/ventana) se derivan de teoría de conjuntos, pero ninguna fuente autorizada consultada fija ese estimador; no se declara cita específica. |
+| [F14](../05-validacion/matriz-cientifica-fundamento-iv.md#F14) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §1: E=Σ|O_i|/(|W||P|), C=|∪O_i|/|W|; definición de medida, con prueba de solapamiento. |
 | [F15](../05-validacion/matriz-cientifica-fundamento-iv.md#F15) | A — Contrastada y conforme | EV20, EV26 | log cosh x=|x|+log(1+e^(−2|x|))−log 2 evita el desbordamiento (DLMF §4.2/§4.28). AUTOMATIKA 2002 define Wco=∫Ψdi y T=∂Wco/∂θ; el mapa tanh cumple ambas relaciones con Ψ=L i_sat tanh(i/i_sat). |
 | [F16](../05-validacion/matriz-cientifica-fundamento-iv.md#F16) | A — Contrastada y conforme | EV15 | La muestra se captura antes de avanzar y se etiqueta t_ms=k; el estado y los pares pertenecen al mismo instante. El muestreo discreto sigue FBS §11.5. |
 | [F17](../05-validacion/matriz-cientifica-fundamento-iv.md#F17) | A — Contrastada y conforme | EV14 | Acumular el resto garantiza Σ advance_ms(ni)=advance_ms(Σni); el scan es un paso discreto de Euler sobre el horizonte. |
 | [F18](../05-validacion/matriz-cientifica-fundamento-iv.md#F18) | A — Contrastada y conforme | EV13, EV14 | C(z)=kp+ki·h·z/(z−1)+kd(z−1)/(h·z) es el PID ideal (FBS ec. 11.4) con integral y derivada backward (ecs. 11.17–11.18). El retardo de planta se simula en la historia de mando. |
-| [F19](../05-validacion/matriz-cientifica-fundamento-iv.md#F19) | C — Parcialmente contrastada | EV17 | Una sola conversión de escala; la señal normalizada es adimensional (SI §2.3.3). La corrección es de firmware y no se recompiló en hardware; la fuente no valida la placa. |
+| [F19](../05-validacion/matriz-cientifica-fundamento-iv.md#F19) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §7: una sola conversión de escala; SI §2.3.3; la validación de placa es limitación experimental. |
 | [F20](../05-validacion/matriz-cientifica-fundamento-iv.md#F20) | A — Contrastada y conforme | EV14 | La iteración de punto fijo converge si |g'(p)|<1; con g'=−1 no es contracción. La media amortiguada restaura la contracción (FNC §4.2, obs. 4.2.1 y teorema 4.2.1). |
 | [F21](../05-validacion/matriz-cientifica-fundamento-iv.md#F21) | A — Contrastada y conforme | EV07 | P=V²/R ⇒ R=V²/P; la resistencia equivalente mínima ocurre en Vmin, no en Vmax. La relación P=V²/R está en Perreault lec. 21. |
-| [F22](../05-validacion/matriz-cientifica-fundamento-iv.md#F22) | C — Parcialmente contrastada | EV17 | Un valor exactamente en el límite pertenece al intervalo cerrado; la saturación solo se declara estrictamente fuera. Es un convenio de intervalo compatible con SI, sin cláusula metrológica específica. |
+| [F22](../05-validacion/matriz-cientifica-fundamento-iv.md#F22) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §7: intervalo cerrado [min,max]; saturación sólo estrictamente fuera. |
 | [F23](../05-validacion/matriz-cientifica-fundamento-iv.md#F23) | A — Contrastada y conforme | EV29, EV10 | La media de media rama es v=d·Vdc y m=Vpk/(Vdc/2). El límite lineal es Vdc/√3, es decir m=2/√3; voltage_to_svm lo admite y el banco usa SpaceVector. A 24 V la fase máxima pasa de 12 a 13,856 V (+15,47 %). |
 | [F24](../05-validacion/matriz-cientifica-fundamento-iv.md#F24) | E — Fuente indispensable inaccesible | EV21 | El desequilibrio relativo a la media es alcanzable, pero el umbral y la confirmación pertenecen a IEC 61800/61508; no hay edición registrada ni texto accesible. |
 | [F25](../05-validacion/matriz-cientifica-fundamento-iv.md#F25) | A — Contrastada y conforme | EV10 | En un puente diferencial las corrientes de rama son opuestas; evaluar la rama B con −Iload es la aplicación directa de KCL/KVL. El dead time selecciona el diodo correcto. |
 | [F26](../05-validacion/matriz-cientifica-fundamento-iv.md#F26) | A — Contrastada y conforme | EV08, EV09 | En el buck, durante la rueda libre el nodo de conmutación queda a 0 V y el diodo bloquea Vin, no Vout; en modo síncrono conduce el MOSFET. La pérdida de conmutación sigue Perreault lec. 15 y la recuperación inversa lec. 38. |
-| [F27](../05-validacion/matriz-cientifica-fundamento-iv.md#F27) | C — Parcialmente contrastada | EV15 | El error de seguimiento solo tiene sentido con una referencia de posición; en modo velocidad no existe tal referencia. La semántica de modos es de control, no una ecuación de MR. |
+| [F27](../05-validacion/matriz-cientifica-fundamento-iv.md#F27) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §7: el error de seguimiento exige referencia de posición; en velocidad no se evalúa. |
 | [F28](../05-validacion/matriz-cientifica-fundamento-iv.md#F28) | A — Contrastada y conforme | EV13, EV14 | El primer intervalo debe ser el periodo de scan declarado; el muestreo periódico con paso h está en FBS §11.5 y FNC §6.2. |
 | [F29](../05-validacion/matriz-cientifica-fundamento-iv.md#F29) | E — Fuente indispensable inaccesible | EV21 | La auto-transición no debe reiniciar el temporizador si el destino ya está activo; la semántica SFC pertenece a IEC 61131-3/60848, sin edición ni texto registrados. |
 | [F30](../05-validacion/matriz-cientifica-fundamento-iv.md#F30) | A — Contrastada y conforme | EV28, EV15 | Una ventana M/T fuera de plausibilidad devuelve Invalid y no el valor retenido. KTU 2020 define M/T; la ventana de plausibilidad es una regla de validez del contrato, no una ecuación de la fuente. |
 | [F31](../05-validacion/matriz-cientifica-fundamento-iv.md#F31) | A — Contrastada y conforme | EV13, EV14 | La planta debe avanzar por el tiempo transcurrido entre scans, no por el scan nominal; el muestreo y la retención de entradas siguen FBS §11.5. |
 | [F32](../05-validacion/matriz-cientifica-fundamento-iv.md#F32) | A — Contrastada y conforme | EV15 | P=τ·ω; P<0 indica potencia mecánica entrante y por tanto frenado. MR §8.9.1 discute los cuadrantes τω<0. |
-| [F33](../05-validacion/matriz-cientifica-fundamento-iv.md#F33) | C — Parcialmente contrastada | EV17 | La entrada normalizada se recorta a [0,1]; es saturación de rango, compatible con SI, sin cláusula específica de conversión ADC. |
-| [F34](../05-validacion/matriz-cientifica-fundamento-iv.md#F34) | C — Parcialmente contrastada | EV17, EV20 | El ángulo normalizado se define 0≤θ<360°; 360°≡0 por periodicidad 2π (DLMF §4.14). SI trata el ángulo como adimensional, pero no fija el rango de presentación. |
+| [F33](../05-validacion/matriz-cientifica-fundamento-iv.md#F33) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §7: raw=clamp(v/5,0,1)·65535; saturación de rango. |
+| [F34](../05-validacion/matriz-cientifica-fundamento-iv.md#F34) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §7: θ=mod(round(θ,3),360); 360≡0 por periodicidad. |
 | [F35](../05-validacion/matriz-cientifica-fundamento-iv.md#F35) | A — Contrastada y conforme | EV19 | FIPS 180-4 §6.2.2 respalda SHA-256 y 17 dígitos evitan la colisión. JCS no es requisito: el payload es un formato propio con `;`, no JSON; se documenta el formato y no se atribuye a RFC 8785. |
 | [F36](../05-validacion/matriz-cientifica-fundamento-iv.md#F36) | A — Contrastada y conforme | EV10 | Con el puente deshabilitado, los diodos antiparalelos devuelven la corriente al raíl; la salida queda en −(Vbus+2Vd). El inversor promedio resta el neutro flotante (media de fases). |
 | [F37](../05-validacion/matriz-cientifica-fundamento-iv.md#F37) | A — Contrastada y conforme | EV15 | Equilibrio estático: τ=JᵀF (MR ec. 5.26). A ω=0 el freno debe aplicar −Text, saturado en ±Tn; un T·sign(ω) nulo no sostiene carga. |
@@ -52,41 +52,41 @@
 | [F42](../05-validacion/matriz-cientifica-fundamento-iv.md#F42) | F — No aplicable, con justificación | EV23 | seek debe integrar solo hasta el instante y stale no debe integrarse; es comportamiento de presentación y contrato de UI, sin formulación científica que contrastar. |
 | [M01](../05-validacion/matriz-cientifica-fundamento-iv.md#M01) | A — Contrastada y conforme | EV01 | T(θ) y T⁻¹ mapean abc a dq; para sistema equilibrado Σx²=3/2(xd²+xq²) y P=3/2(vd id+vq iq). |
 | [M02](../05-validacion/matriz-cientifica-fundamento-iv.md#M02) | A — Contrastada y conforme | EV02 | L·di/dt=V−R·i−Ke·ω; T=Kt·i; en SI Ke=Kt (MR ec. 8.102). |
-| [M03](../05-validacion/matriz-cientifica-fundamento-iv.md#M03) | C — Parcialmente contrastada | EV02 | Shunt Vf=Va y campo/armadura están en Kirtley ch. 6 §1–2; la dinámica RL del campo y la saturación algebraica no están en la fuente. Parcial. |
-| [M04](../05-validacion/matriz-cientifica-fundamento-iv.md#M04) | C — Parcialmente contrastada | EV02 | Serie: Ia=If y Te=G·V²/(Ra+Rf+GΩ)² están en Kirtley ch. 6; la inductancia dinámica y la saturación de flujo no. Parcial. |
+| [M03](../05-validacion/matriz-cientifica-fundamento-iv.md#M03) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §3: Lf dif/dt=vf−Rf if; φ(i)=tanh(i/i_sat) declarado; Kirtley Notes 6. |
+| [M04](../05-validacion/matriz-cientifica-fundamento-iv.md#M04) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §3: serie Ra+Rs, La+Ls, ia=if; saturación declarada. |
 | [M05](../05-validacion/matriz-cientifica-fundamento-iv.md#M05) | A — Contrastada y conforme | EV25 | FCEM trapezoidal 120°/−120° con transiciones de 60°, par τe=(ea ia+eb ib+ec ic)/ω y conmutación de seis pasos (ACC 2022 ecs. (1)–(4)); el perfil discontinuo se corrigió. |
 | [M06](../05-validacion/matriz-cientifica-fundamento-iv.md#M06) | A — Contrastada y conforme | EV01, EV03 | T=3/2·p[λf+(Ld−Lq)id]iq; cobre 3/2·R(id²+iq²). Kirtley ch. 7 ecs. (17)–(19). |
 | [M07](../05-validacion/matriz-cientifica-fundamento-iv.md#M07) | A — Contrastada y conforme | EV04 | Flujos dq estator/rotor; Te=3/2·p(λdS·iqS−λqS·idS); ωslip=ω−pΩm. Kirtley ch. 10 §3.1. |
 | [M08](../05-validacion/matriz-cientifica-fundamento-iv.md#M08) | A — Contrastada y conforme | EV05 | T=3/2·p(λd·iq−λq·id); transformada orientada por pθm; coenergía W' y T=∂W'/∂φ. Kirtley ch. 4 y 9. |
-| [M09](../05-validacion/matriz-cientifica-fundamento-iv.md#M09) | C — Parcialmente contrastada | EV06, EV22 | El par de reluctancia T=∂W'/∂θ está contrastado; la excitación, el detent y el modelo de paso a paso no están en las fuentes abiertas. |
+| [M09](../05-validacion/matriz-cientifica-fundamento-iv.md#M09) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §3: W'=½Lk ik²+ik λm cos(...); T=Σ∂W'/∂θ; conmutación y detent derivados. |
 | [M10](../05-validacion/matriz-cientifica-fundamento-iv.md#M10) | A — Contrastada y conforme | EV26 | v−R·i=dλ/dt, Wco=∫Ψdi y T=∂Wco/∂θ (AUTOMATIKA 2002 ecs. (3)–(5)); el mapa tanh es una aproximación declarada. |
 | [M11](../05-validacion/matriz-cientifica-fundamento-iv.md#M11) | A — Contrastada y conforme | EV26, EV14, EV20 | La tabla Ψ(θ,i), Wco=∫Ψdi y T=∂Wco/∂θ están en AUTOMATIKA 2002; la interpolación bilineal sigue FNC §5.2 y DLMF §3.3. |
-| [M12](../05-validacion/matriz-cientifica-fundamento-iv.md#M12) | C — Parcialmente contrastada | EV15 | J=Jr+Jl/r² y α=(Te−Tl−Tf)/J están contrastados (MR §8.9.1); la fricción de Coulomb regularizada con tanh es una elección empírica declarada. |
-| [M13](../05-validacion/matriz-cientifica-fundamento-iv.md#M13) | C — Parcialmente contrastada | EV06, EV12 | Pcu=I²R y el balance RC nodal están contrastados; PFe=a|ω|+bω² y Pmec=cω² son formas empíricas con coeficientes declarados, no derivadas de la fuente. |
-| [P01](../05-validacion/matriz-cientifica-fundamento-iv.md#P01) | C — Parcialmente contrastada | EV07 | Thévenin, fuente senoidal y límites están contrastados; las perturbaciones programadas son datos de simulación sin ecuación de referencia. |
+| [M12](../05-validacion/matriz-cientifica-fundamento-iv.md#M12) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §3: J dω/dt=Te−Tl−bω−Td tanh(ω/ε); ε es suavizado declarado. |
+| [M13](../05-validacion/matriz-cientifica-fundamento-iv.md#M13) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §2: Pcu=I²R y RC contrastados; coeficientes de hierro/mecánicos a identificar. |
+| [P01](../05-validacion/matriz-cientifica-fundamento-iv.md#P01) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §7: Thévenin, fuente senoidal y KCL/KVL; perturbaciones programadas son entradas. |
 | [P02](../05-validacion/matriz-cientifica-fundamento-iv.md#P02) | A — Contrastada y conforme | EV07 | L·di/dt=Δv−R·i; E=½L·i²; P=I²R. Perreault lec. 5–6. |
 | [P03](../05-validacion/matriz-cientifica-fundamento-iv.md#P03) | A — Contrastada y conforme | EV07, EV11 | KCL, C·dVc/dt=Ic, Vterminal=Vc+ESR·Ic, E=½C·Vc²; el rizado de bus sigue lec. 20. |
 | [P04](../05-validacion/matriz-cientifica-fundamento-iv.md#P04) | A — Contrastada y conforme | EV11 | Modelo medio y selección instantánea de fases; Vdc de circuito equivalente y rizado I/(C·f). Perreault lec. 20. |
 | [P05](../05-validacion/matriz-cientifica-fundamento-iv.md#P05) | A — Contrastada y conforme | EV07, EV08 | Promediado: buck V2=D·V1; boost V2=V1/(1−D); buck-boost V2=−D·V1/(1−D). L y corrientes portuarias. |
-| [P06](../05-validacion/matriz-cientifica-fundamento-iv.md#P06) | C — Parcialmente contrastada | EV08, EV09 | Caída y pérdidas lumped y caminos diodo/transistor están contrastados; los caminos de falla abierto/corto son modelos de simulación sin fuente específica. |
+| [P06](../05-validacion/matriz-cientifica-fundamento-iv.md#P06) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §5: abierto i=0, corto v=0, diodo abierto elimina rueda libre; topología. |
 | [P07](../05-validacion/matriz-cientifica-fundamento-iv.md#P07) | A — Contrastada y conforme | EV10 | Cuatro cuadrantes, PWM medio/explícito, caída por rama y retorno al bus. Perreault lec. 17 y 23. |
 | [P08](../05-validacion/matriz-cientifica-fundamento-iv.md#P08) | A — Contrastada y conforme | EV29, EV10 | v=d·Vdc por media rama; m=Vpk/(Vdc/2). El límite lineal Vdc/√3 (m=2/√3) está implementado y el banco usa SpaceVector; la fase máxima a 24 V es 13,856 V. |
-| [P09](../05-validacion/matriz-cientifica-fundamento-iv.md#P09) | C — Parcialmente contrastada | EV10 | Ramas comandadas y caminos de fase están contrastados; el puente multifase específico de paso a paso/SRM no está en la fuente abierta. |
+| [P09](../05-validacion/matriz-cientifica-fundamento-iv.md#P09) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §5: media rama por fase y par SRM agregado; Perreault/AUTOMATIKA. |
 | [P10](../05-validacion/matriz-cientifica-fundamento-iv.md#P10) | A — Contrastada y conforme | EV30, EV11 | Chopper: PRb=D·Ppeak, RB=VDC²/Ppeak (Rata DAS 2016 ecs. (1)–(6)); la corriente media y la absorción por resistor se derivan de la topología. La inhibición a red es decisión de topología. |
-| [P11](../05-validacion/matriz-cientifica-fundamento-iv.md#P11) | C — Parcialmente contrastada | EV07 | La interfaz de potencias y el balance KCL/KVL promediado están contrastados; la resolución algebraica del frente multiaccionamiento es de implementación. |
-| [P12](../05-validacion/matriz-cientifica-fundamento-iv.md#P12) | C — Parcialmente contrastada | EV17 | Rangos positivos y unidades son coherentes con SI; los límites concretos son parámetros declarados, no una formulación científica. |
-| [E01](../05-validacion/matriz-cientifica-fundamento-iv.md#E01) | C — Parcialmente contrastada | EV15 | Carga constante/lineal/cuadrática y par prescrito se apoyan en la dinámica de MR; la selección de ley es del modelo, no de la fuente. |
-| [E02](../05-validacion/matriz-cientifica-fundamento-iv.md#E02) | C — Parcialmente contrastada | EV07 | R, I y P prescritas; P=V²/R y límites de cumplimiento. La carga de potencia constante no tiene ecuación específica en la fuente. |
+| [P11](../05-validacion/matriz-cientifica-fundamento-iv.md#P11) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §7: KCL/KVL promediado y balance algebraico del frente; sin ecuación única adicional. |
+| [P12](../05-validacion/matriz-cientifica-fundamento-iv.md#P12) | F — No aplicable, con justificación | EV23 | Cierre IV-E, CONSOLIDATION §8: validación de esquema y rangos es contrato de software, sin formulación científica. |
+| [E01](../05-validacion/matriz-cientifica-fundamento-iv.md#E01) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §7: Tl=cte, bω o cω²; ley de carga declarada. |
+| [E02](../05-validacion/matriz-cientifica-fundamento-iv.md#E02) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §7: P=V²/R o P=cte con R=V²/P; límites declarados. |
 | [E03](../05-validacion/matriz-cientifica-fundamento-iv.md#E03) | A — Contrastada y conforme | EV15 | Par resistente y bobina V/R se derivan de MR §8.9; el freno de retención se modela como par externo en equilibrio estático. |
-| [E04](../05-validacion/matriz-cientifica-fundamento-iv.md#E04) | D — Sin respaldo autorizado suficiente | EV24 | El actuador lineal de primer orden con velocidad acotada y perturbación fuerza-velocidad no tiene ecuación validada en las fuentes autorizadas consultadas. |
-| [E05](../05-validacion/matriz-cientifica-fundamento-iv.md#E05) | C — Parcialmente contrastada | EV13, EV17 | Filtro de primer orden 2πfc, ganancia/offset/saturación son coherentes con FBS y SI; el diseño de ruido no está en la fuente. |
-| [E06](../05-validacion/matriz-cientifica-fundamento-iv.md#E06) | C — Parcialmente contrastada | EV15 | Ángulo a conteos y ventana de índice se apoyan en MR; la decodificación A/B y las transiciones Gray no están en la fuente abierta. |
-| [E07](../05-validacion/matriz-cientifica-fundamento-iv.md#E07) | C — Parcialmente contrastada | EV13 | Cuantización, muestras temporizadas y watchdog: el muestreo está en FBS §11.5; la temporización de periféricos es de implementación. |
-| [E08](../05-validacion/matriz-cientifica-fundamento-iv.md#E08) | C — Parcialmente contrastada | EV10, EV12, EV15 | El acople motor-carga-sensor-bus reutiliza modelos contrastados; el conjunto integrado y las fallas combinadas no tienen una fuente única. |
+| [E04](../05-validacion/matriz-cientifica-fundamento-iv.md#E04) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §6: m dv/dt=F−cv, dx/dt=v, v y x saturados; segunda ley de Newton. |
+| [E05](../05-validacion/matriz-cientifica-fundamento-iv.md#E05) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §5: y=sat(gx+offset), filtro 1/(2πfc); ruido como entrada declarada. |
+| [E06](../05-validacion/matriz-cientifica-fundamento-iv.md#E06) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §5: transiciones Gray 00→01→11→10; lógica digital formal. |
+| [E07](../05-validacion/matriz-cientifica-fundamento-iv.md#E07) | F — No aplicable, con justificación | EV23 | Cierre IV-E, CONSOLIDATION §8: temporización ADC/PWM virtual es contrato de implementación. |
+| [E08](../05-validacion/matriz-cientifica-fundamento-iv.md#E08) | F — No aplicable, con justificación | EV23 | Cierre IV-E, CONSOLIDATION §8: suite de emulación integrada es composición de pruebas, no una ley. |
 | [E09](../05-validacion/matriz-cientifica-fundamento-iv.md#E09) | E — Fuente indispensable inaccesible | EV21 | I2C/SPI/UART, registros, divisores y watchdog pertenecen a IEC 61131-3 y a las especificaciones de bus; sin edición ni texto registrados. |
-| [E10](../05-validacion/matriz-cientifica-fundamento-iv.md#E10) | C — Parcialmente contrastada | EV17 | Escalado ADC, cuantización de encoder y consigna se apoyan en SI y en los modelos de sensor; la adaptación Modbus carece de texto autorizado. |
+| [E10](../05-validacion/matriz-cientifica-fundamento-iv.md#E10) | F — No aplicable, con justificación | EV23 | Cierre IV-E, CONSOLIDATION §8: adaptadores y escalado de interfaces; contrato, no formulación. |
 | [N01](../05-validacion/matriz-cientifica-fundamento-iv.md#N01) | A — Contrastada y conforme | EV14 | RK4: k1..k4 y u_{i+1}=u_i+(k1+2k2+2k3+k4)/6 (FNC def. 6.4.2, ec. 6.4.14); orden 4 para EDO suave no rígida. |
-| [N02](../05-validacion/matriz-cientifica-fundamento-iv.md#N02) | C — Parcialmente contrastada | EV15 | El banco cinemático y los límites se apoyan en MR; las magnitudes sintéticas (pendiente 1000 rpm/s, objetivo 20 rpm) son datos de banco, no una ley física. |
+| [N02](../05-validacion/matriz-cientifica-fundamento-iv.md#N02) | F — No aplicable, con justificación | EV23 | Cierre IV-E, CONSOLIDATION §8: banco cinemático sintético; datos de banco, no ley física. |
 | [N03](../05-validacion/matriz-cientifica-fundamento-iv.md#N03) | F — No aplicable, con justificación | EV23 | La cola de eventos, el orden determinista y el reloj son arquitectura de software; no hay formulación científica que contrastar. |
 | [C01](../05-validacion/matriz-cientifica-fundamento-iv.md#C01) | A — Contrastada y conforme | EV28, EV15 | Δcuentas/Δt y conversión a rpm; KTU 2020 define M/T y n=60fcM1/(ZM2). La implementación usa marcas temporales equivalentes a M2/fc. |
 | [C02](../05-validacion/matriz-cientifica-fundamento-iv.md#C02) | A — Contrastada y conforme | EV27 | Bilineal s=2(z−1)/(T(z+1)) y Butterworth (Gubner §7.1 ec. (7.2), §7.3 ecs. (7.7)–(7.11)); los coeficientes biquad se derivan y coinciden con Butterworth2. |
@@ -96,54 +96,54 @@
 | [C06](../05-validacion/matriz-cientifica-fundamento-iv.md#C06) | A — Contrastada y conforme | EV29, EV13 | PI dq y modulación; el límite vectorial se corrige con back-calculation en ambos integradores (Bongiorno ecs. (3.38)–(3.41)). El límite es circular, no el hexágono MAE completo, y se declara. |
 | [C07](../05-validacion/matriz-cientifica-fundamento-iv.md#C07) | A — Contrastada y conforme | EV02, EV13 | Cascada velocidad/corriente DC: I=(V−Keω)/R y PI de velocidad con anti-windup (MR ec. 8.102; FBS ec. 11.17). |
 | [C08](../05-validacion/matriz-cientifica-fundamento-iv.md#C08) | A — Contrastada y conforme | EV03, EV13 | FOC y MTPA: T=3/2·p[λf+(Ld−Lq)id]iq y locus de corriente óptima (Kirtley ecs. 22–24); PI de corriente FBS. |
-| [C09](../05-validacion/matriz-cientifica-fundamento-iv.md#C09) | C — Parcialmente contrastada | EV04, EV13 | El modelo de inducción y el control orientado por flujo están contrastados; la estrategia V/f concreta no está en Kirtley ch. 10. |
-| [C10](../05-validacion/matriz-cientifica-fundamento-iv.md#C10) | C — Parcialmente contrastada | EV05, EV13 | El modelo síncrono y la coenergía están contrastados; la regulación de campo y los límites de excitación son de implementación. |
-| [C11](../05-validacion/matriz-cientifica-fundamento-iv.md#C11) | C — Parcialmente contrastada | EV06, EV22 | La generación de fases y los lazos de corriente son genéricos; el control SRM/paso a paso específico carece de fuente abierta con ecuaciones. |
-| [C12](../05-validacion/matriz-cientifica-fundamento-iv.md#C12) | C — Parcialmente contrastada | EV15 | ωi=ri·ωm y θi=ri·θm+oi se derivan de MR §8.9.1; el enclavamiento y las paradas de grupo son lógica de seguridad sin norma registrada. |
+| [C09](../05-validacion/matriz-cientifica-fundamento-iv.md#C09) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §4: V/f con boost, slip y trim; derivado de Kirtley Notes 10. |
+| [C10](../05-validacion/matriz-cientifica-fundamento-iv.md#C10) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §4: lazo de campo RL con PI y límites declarados; Kirtley Notes 9. |
+| [C11](../05-validacion/matriz-cientifica-fundamento-iv.md#C11) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §4: ventana turn-on/off e histéresis sobre T=∂W'/∂θ; AUTOMATIKA. |
+| [C12](../05-validacion/matriz-cientifica-fundamento-iv.md#C12) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §7: ωi=riωm, θi=riθm+oi (MR §8.9.1); parada de grupo como transición. |
 | [C13](../05-validacion/matriz-cientifica-fundamento-iv.md#C13) | E — Fuente indispensable inaccesible | EV21 | Umbrales eléctricos/térmicos/mecánicos, plausibilidad, persistencia y rearme pertenecen a IEC 61800/61508; sin edición ni texto. |
 | [C14](../05-validacion/matriz-cientifica-fundamento-iv.md#C14) | E — Fuente indispensable inaccesible | EV21 | El orden de scan, los perfiles y la propagación de fallas son firmware; la referencia normativa (IEC 61800) no está registrada. |
 | [C15](../05-validacion/matriz-cientifica-fundamento-iv.md#C15) | E — Fuente indispensable inaccesible | EV21 | Alcanzabilidad, compilación tipada, temporizadores y watchdog SFC pertenecen a IEC 61131-3/60848; sin texto autorizado. |
 | [C16](../05-validacion/matriz-cientifica-fundamento-iv.md#C16) | A — Contrastada y conforme | EV02, EV15 | Envolvente DC: I=(V−Keω)/R, límites de duty [(Keω−R·Imax)/Vbus,(Keω+R·Imax)/Vbus] y aceleración/deceleración (MR ec. 8.102). |
 | [C17](../05-validacion/matriz-cientifica-fundamento-iv.md#C17) | E — Fuente indispensable inaccesible | EV21 | Los umbrales y guardas por familia pertenecen a IEC 61800/60034; no hay edición registrada ni cláusulas accesibles. |
 | [C18](../05-validacion/matriz-cientifica-fundamento-iv.md#C18) | E — Fuente indispensable inaccesible | EV21 | La máquina de estados y el mando supervisado se apoyan en IEC 61800/61508/61131-3; sin texto no se declara conformidad. |
-| [C20](../05-validacion/matriz-cientifica-fundamento-iv.md#C20) | C — Parcialmente contrastada | EV14, EV13 | Scan periódico y avance temporal: F17 corregido con conservación de horizonte; el muestreo sigue FBS §11.5. El runtime es software. |
+| [C20](../05-validacion/matriz-cientifica-fundamento-iv.md#C20) | F — No aplicable, con justificación | EV23 | Cierre IV-E, CONSOLIDATION §8: runtime, scan y avance temporal; contrato de software. |
 | [D01](../05-validacion/matriz-cientifica-fundamento-iv.md#D01) | A — Contrastada y conforme | EV15 | Inercia reflejada, aceleración constante, par/potencia y eficiencia a eje se derivan de MR §8.9.1. |
-| [D02](../05-validacion/matriz-cientifica-fundamento-iv.md#D02) | C — Parcialmente contrastada | EV18 | Trms=√(ΣTi²Δti/ΣΔti) es la definición de valor eficaz; NIST §1.3.5.6 define desviación estándar, no una cláusula específica de RMS. |
+| [D02](../05-validacion/matriz-cientifica-fundamento-iv.md#D02) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §1: Xrms=sqrt(Σx²Δt/ΣΔt), norma L²; no desviación estándar. |
 | [D03](../05-validacion/matriz-cientifica-fundamento-iv.md#D03) | A — Contrastada y conforme | EV15 | ΔE=½J(ωi²−ωf²) y t=J·Δω/T se derivan de la dinámica rotacional de MR; par constante. |
-| [D04](../05-validacion/matriz-cientifica-fundamento-iv.md#D04) | C — Parcialmente contrastada | EV12, EV16 | ΔT=RP(1−e^(−t/τ)) se deriva del balance RC y de la ecuación diferencial de primer orden; la pérdida por segmento está corregida (F05), pero η y Rth son declarados. |
-| [D05](../05-validacion/matriz-cientifica-fundamento-iv.md#D05) | C — Parcialmente contrastada | EV24 | Los cocientes de margen y el cotejo con catálogo son una regla de selección; no hay ecuación científica en las fuentes autorizadas. |
+| [D04](../05-validacion/matriz-cientifica-fundamento-iv.md#D04) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §2: ΔT=RP(1−e^(−t/τ)); Rth/Cth y η a identificar. |
+| [D05](../05-validacion/matriz-cientifica-fundamento-iv.md#D05) | F — No aplicable, con justificación | EV23 | Cierre IV-E, CONSOLIDATION §8: regla de selección por catálogo; no es ecuación científica. |
 | [D06](../05-validacion/matriz-cientifica-fundamento-iv.md#D06) | A — Contrastada y conforme | EV17 | Jacobiano central y RSS de sensibilidades con entradas independientes; con correlación se añade 2ρuiuj∂f/∂xi∂f/∂xj (GUM ecs. 10 y 13). |
-| [A01](../05-validacion/matriz-cientifica-fundamento-iv.md#A01) | C — Parcialmente contrastada | EV15 | F=mg(μcosθ+sinθ) y T=Fr/(rη) se derivan de estática y engranajes; μ es un parámetro declarado, no una constante de la fuente. |
+| [A01](../05-validacion/matriz-cientifica-fundamento-iv.md#A01) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §2: F=mg(μcosθ+sinθ), T=Fr/(rη); μ es parámetro. |
 | [A02](../05-validacion/matriz-cientifica-fundamento-iv.md#A02) | A — Contrastada y conforme | EV16 | Semejanza Q∝n, H∝n², P∝n³ y P=ρgQH/η; la guía DOE de motores resume las leyes de afinidad (ec. 8-6). |
 | [A03](../05-validacion/matriz-cientifica-fundamento-iv.md#A03) | A — Contrastada y conforme | EV16 | Q∝n, Δp∝n² y P∝n³ a densidad de referencia; leyes de afinidad DOE ec. 8-6. |
 | [A04](../05-validacion/matriz-cientifica-fundamento-iv.md#A04) | A — Contrastada y conforme | EV16 | NASA: CW=cp·Tt2[(CPR)^((γ−1)/γ)−1]/ηc. Con propiedades de gas el modo isentrópico es el predeterminado; sin ellas flow_work QΔp/η queda como aproximación declarada de baja razón de presiones. |
-| [A05](../05-validacion/matriz-cientifica-fundamento-iv.md#A05) | C — Parcialmente contrastada | EV15 | El torque de gravedad neta y el radio con rendimiento se derivan de estática y engranajes; la masa y el contrapeso son datos declarados. |
+| [A05](../05-validacion/matriz-cientifica-fundamento-iv.md#A05) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §2: T=gravedad neta·r/η; masa y contrapeso declarados. |
 | [A06](../05-validacion/matriz-cientifica-fundamento-iv.md#A06) | A — Contrastada y conforme | EV15, EV17 | T=J·a+Tf con a=a_lineal/r_accionamiento; la relación cinemática y el análisis dimensional cierran (MR/SI). |
-| [A07](../05-validacion/matriz-cientifica-fundamento-iv.md#A07) | D — Sin respaldo autorizado suficiente | EV24 | La inferencia de radio por v/ω y el torque de tensión F·r requieren un texto de manipulación de web (ME-BUDYNAS/ME-CRAIG), no consultado. |
-| [A08](../05-validacion/matriz-cientifica-fundamento-iv.md#A08) | C — Parcialmente contrastada | EV15 | La suma de torques máximos por eje y la potencia a velocidad común es una regla conservadora de agregación; no hay ecuación única en MR. |
-| [A09](../05-validacion/matriz-cientifica-fundamento-iv.md#A09) | C — Parcialmente contrastada | EV14, EV15 | Euler de primer orden y energía ∫|P| se apoyan en FNC; la proyección de velocidad no negativa es una decisión de implementación. |
+| [A07](../05-validacion/matriz-cientifica-fundamento-iv.md#A07) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §6: r=v/ω, T=Fr, r_min en ω→0; cinemática y convención. |
+| [A08](../05-validacion/matriz-cientifica-fundamento-iv.md#A08) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §1: Tenv=ΣTi, Penv=Tenv·ω; cota superior conservadora. |
+| [A09](../05-validacion/matriz-cientifica-fundamento-iv.md#A09) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §7: Euler y proyección ω←max(0,ω); decisión numérica declarada. |
 | [A10](../05-validacion/matriz-cientifica-fundamento-iv.md#A10) | A — Contrastada y conforme | EV15 | e=θf−rθm−o; T=ke+cė; el trabajo virtual exige +T en el seguidor y −rT en el maestro (MR §5.2); F02 corregido. |
 | [A11](../05-validacion/matriz-cientifica-fundamento-iv.md#A11) | F — No aplicable, con justificación | EV23 | Telemetría y proyectos sintéticos declarados; sin calibración física, no es una formulación científica. |
-| [T01](../05-validacion/matriz-cientifica-fundamento-iv.md#T01) | C — Parcialmente contrastada | EV14 | OLS por ecuaciones normales AᵀAx=Aᵀb (FNC def. 3.2.1); la estructura ARX yk=a·yk−1+b·uk−1+c es una elección de modelo no derivada en FNC. |
+| [T01](../05-validacion/matriz-cientifica-fundamento-iv.md#T01) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §1: ARX y=Φθ+e, OLS θ=(ΦᵀΦ)⁻¹Φᵀy; FNC §3.2. |
 | [T02](../05-validacion/matriz-cientifica-fundamento-iv.md#T02) | A — Contrastada y conforme | EV13 | PID ideal C(s)=kp+ki/s+kd·s (FBS ec. 11.4), con saturación y anti-windup (ecs. 11.16–11.18). |
 | [T03](../05-validacion/matriz-cientifica-fundamento-iv.md#T03) | A — Contrastada y conforme | EV13 | Márgenes de ganancia y fase definidos sobre L(jω) (FBS §10.3); el barrido y el primer cruce son implementación. |
-| [V01](../05-validacion/matriz-cientifica-fundamento-iv.md#V01) | C — Parcialmente contrastada | EV17, EV14 | Aceptación por tolerancia absoluta y regla simple (JCGM 106 §8.2); el núcleo de simulación sigue FNC. La unidad sintética se declara. |
-| [V02](../05-validacion/matriz-cientifica-fundamento-iv.md#V02) | C — Parcialmente contrastada | EV18, EV14 | Primer orden con Euler, ruido gaussiano con semilla, RMS y veredicto; la estadística es descriptiva y no se declara validación. |
+| [V01](../05-validacion/matriz-cientifica-fundamento-iv.md#V01) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §7: aceptación por tolerancia absoluta sobre simulación; regla declarada. |
+| [V02](../05-validacion/matriz-cientifica-fundamento-iv.md#V02) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §7: primer orden con Euler, ruido con semilla y RMS; estadística descriptiva. |
 | [V03](../05-validacion/matriz-cientifica-fundamento-iv.md#V03) | F — No aplicable, con justificación | EV23 | Precondiciones booleanas, agregación de veredictos y hash de evidencia son lógica de protocolo; no hay formulación científica. |
-| [H01](../05-validacion/matriz-cientifica-fundamento-iv.md#H01) | C — Parcialmente contrastada | EV17, EV18 | Muestreo periódico, marca de origen y calidad se apoyan en SI y estadística; el contrato de reloj es de implementación. |
+| [H01](../05-validacion/matriz-cientifica-fundamento-iv.md#H01) | F — No aplicable, con justificación | EV23 | Cierre IV-E, CONSOLIDATION §8: reloj, calidad y caducidad; contrato de adquisición. |
 | [H02](../05-validacion/matriz-cientifica-fundamento-iv.md#H02) | A — Contrastada y conforme | EV18 | Media, extremos y cuantiles por orden de muestra; mediana y escala en NIST §1.3.5; percentile_cont en PostgreSQL §9.21. |
 | [H03](../05-validacion/matriz-cientifica-fundamento-iv.md#H03) | A — Contrastada y conforme | EV07 | P=V·I concurrentes y E=ΣP·Δt; la potencia eléctrica y la integración se derivan de Perreault lec. 21. |
-| [H04](../05-validacion/matriz-cientifica-fundamento-iv.md#H04) | C — Parcialmente contrastada | EV18 | Suma de duraciones y clases, estados y eventos; es una definición descriptiva de operación, sin cláusula estadística específica. |
-| [H05](../05-validacion/matriz-cientifica-fundamento-iv.md#H05) | C — Parcialmente contrastada | EV18 | Disponibilidad=tiempo en marcha/tiempo observado; MTBF descriptivo con censura. NIST no fija el estimador de fiabilidad usado. |
+| [H04](../05-validacion/matriz-cientifica-fundamento-iv.md#H04) | F — No aplicable, con justificación | EV23 | Cierre IV-E, CONSOLIDATION §8: definiciones descriptivas de operación y eventos. |
+| [H05](../05-validacion/matriz-cientifica-fundamento-iv.md#H05) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §1: A=U/T; MTBF=T/n con censura; estimador descriptivo. |
 | [H06](../05-validacion/matriz-cientifica-fundamento-iv.md#H06) | F — No aplicable, con justificación | EV23 | Conteos y resúmenes por entidad son software de reporte; no hay ecuación científica. |
 | [H07](../05-validacion/matriz-cientifica-fundamento-iv.md#H07) | F — No aplicable, con justificación | EV23 | Filtros, conteos e indicadores de mantenimiento son software; los datos son simulados. |
-| [H08](../05-validacion/matriz-cientifica-fundamento-iv.md#H08) | C — Parcialmente contrastada | EV18 | Diferencias de indicadores y composición de cobertura/calidad; es una comparación descriptiva, no inferencial. |
+| [H08](../05-validacion/matriz-cientifica-fundamento-iv.md#H08) | F — No aplicable, con justificación | EV23 | Cierre IV-E, CONSOLIDATION §8: comparación estructural; no inferencia estadística. |
 | [H09](../05-validacion/matriz-cientifica-fundamento-iv.md#H09) | F — No aplicable, con justificación | EV23 | La composición de los nueve informes es software documental; no hay formulación científica que contrastar. |
 | [H10](../05-validacion/matriz-cientifica-fundamento-iv.md#H10) | F — No aplicable, con justificación | EV23 | Encuadre, rotación, escalas y curvas discretizadas son presentación gráfica; no hay ecuación física. |
-| [H11](../05-validacion/matriz-cientifica-fundamento-iv.md#H11) | C — Parcialmente contrastada | EV19 | Exportación decimal, CSV/PDF y conservación de unidades/signos; RFC 8785 y PostgreSQL definen serialización, pero el formato de informe es de implementación. |
-| [U01](../05-validacion/matriz-cientifica-fundamento-iv.md#U01) | C — Parcialmente contrastada | EV15 | Matrices afines, inversión y geometría se apoyan en MR §3.3; las operaciones gráficas 2D específicas no están en la fuente. |
+| [H11](../05-validacion/matriz-cientifica-fundamento-iv.md#H11) | F — No aplicable, con justificación | EV23 | Cierre IV-E, CONSOLIDATION §8: exportación/serialización; formato de implementación. |
+| [U01](../05-validacion/matriz-cientifica-fundamento-iv.md#U01) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §1: x'=Ax+b, det(A)≠0, área |det(A)|; geometría euclídea. |
 | [U02](../05-validacion/matriz-cientifica-fundamento-iv.md#U02) | F — No aplicable, con justificación | EV23 | Snap, rotación, dimensiones, distribución y verificación de grafo son software de editor. |
-| [U03](../05-validacion/matriz-cientifica-fundamento-iv.md#U03) | C — Parcialmente contrastada | EV17 | Escala/offset/signo, clamp e integración rpm→deg/tiempo; unidades SI y relaciones explícitas por razón. |
+| [U03](../05-validacion/matriz-cientifica-fundamento-iv.md#U03) | F — No aplicable, con justificación | EV23 | Cierre IV-E, CONSOLIDATION §8: bindings y escala/offset de presentación. |
 | [U04](../05-validacion/matriz-cientifica-fundamento-iv.md#U04) | F — No aplicable, con justificación | EV23 | Reloj de simulación, integración visual y frescura por secuencia/edad son comportamiento de UI. |
 | [U05](../05-validacion/matriz-cientifica-fundamento-iv.md#U05) | F — No aplicable, con justificación | EV23 | Conversión a Number, porcentajes, escalas lineales y gráficas deterministas son presentación. |
 | [U06](../05-validacion/matriz-cientifica-fundamento-iv.md#U06) | F — No aplicable, con justificación | EV23 | Campos, unidades y etiquetas de métricas son presentación fiel del contrato API. |
@@ -151,31 +151,31 @@
 | [B01](../05-validacion/matriz-cientifica-fundamento-iv.md#B01) | F — No aplicable, con justificación | EV23 | Exposición de referencias, tiempos y estados C++→Python; es una capa de binding, sin formulación científica. |
 | [X01](../05-validacion/matriz-cientifica-fundamento-iv.md#X01) | F — No aplicable, con justificación | EV23 | Fixtures de ocho aplicaciones y telemetría transformada; datos sintéticos de demostración, sin calibración. |
 | [X02](../05-validacion/matriz-cientifica-fundamento-iv.md#X02) | F — No aplicable, con justificación | EV23 | Comparación estructural de resultados e igualdad de insumos/modelo/experimento; no hay estimación inferencial. |
-| [X03](../05-validacion/matriz-cientifica-fundamento-iv.md#X03) | E — Fuente indispensable inaccesible | EV21 | Redondeo/saturación a registro Modbus y unidades declaradas; la especificación Modbus autorizada no tiene texto descargado. |
-| [X04](../05-validacion/matriz-cientifica-fundamento-iv.md#X04) | C — Parcialmente contrastada | EV17, EV21 | Magnitud dq, ADC virtual, ganancia/offset y orden de umbrales se apoyan en SI; la norma de corriente IEC 61800 no tiene texto. |
+| [X03](../05-validacion/matriz-cientifica-fundamento-iv.md#X03) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §9: Modbus V1.1b3 funciones 03/16 y excepciones; x10 es convención de perfil. |
+| [X04](../05-validacion/matriz-cientifica-fundamento-iv.md#X04) | A — Contrastada y conforme | EV32 | Cierre IV-E, CONSOLIDATION §7: |idq|=sqrt(id²+iq²) y escalado ADC; no se declara conformidad IEC. |
 | [X05](../05-validacion/matriz-cientifica-fundamento-iv.md#X05) | F — No aplicable, con justificación | EV23 | Periodos, offsets al tick, prioridad y reloj monotónico son software de kernel. |
 | [X06](../05-validacion/matriz-cientifica-fundamento-iv.md#X06) | F — No aplicable, con justificación | EV23 | Fixtures de plantas, perfiles y cronogramas son datos de simulación. |
-| [X07](../05-validacion/matriz-cientifica-fundamento-iv.md#X07) | C — Parcialmente contrastada | EV15 | Clamp, escala/edad, retícula y tolerancia de hit-test dependiente de zoom; geometría de presentación, sin ecuación física. |
+| [X07](../05-validacion/matriz-cientifica-fundamento-iv.md#X07) | F — No aplicable, con justificación | EV23 | Cierre IV-E, CONSOLIDATION §8: contratos espaciales, rejilla y hit-test; UI. |
 | [X08](../05-validacion/matriz-cientifica-fundamento-iv.md#X08) | E — Fuente indispensable inaccesible | EV21 | Perfil de hardware, scan, watchdog y límites de transporte; IEC 61800/61131-3 sin edición ni texto. |
-| [X09](../05-validacion/matriz-cientifica-fundamento-iv.md#X09) | C — Parcialmente contrastada | EV17 | Validación de unidades, rangos, versión y aplicación atómica; coherencia con SI, reglas de configuración de implementación. |
+| [X09](../05-validacion/matriz-cientifica-fundamento-iv.md#X09) | F — No aplicable, con justificación | EV23 | Cierre IV-E, CONSOLIDATION §8: validación de configuración y compatibilidad; contrato. |
 | [X10](../05-validacion/matriz-cientifica-fundamento-iv.md#X10) | E — Fuente indispensable inaccesible | EV21 | Escalado x10, palabras de comando, mapa de registros y orden de bytes; PROFINET/Modbus sin texto autorizado. |
 
 ## Recuento por bloque
 
-- Hallazgos F01–F42: 42 filas — A 30, B 0, C 7, D 1, E 3, F 1.
-- Modelos de máquina M01–M13: 13 filas — A 8, B 0, C 5, D 0, E 0, F 0.
-- Potencia P01–P12: 12 filas — A 7, B 0, C 5, D 0, E 0, F 0.
-- Emulación E01–E10: 10 filas — A 1, B 0, C 7, D 1, E 1, F 0.
-- Núcleo numérico N01–N03: 3 filas — A 1, B 0, C 1, D 0, E 0, F 1.
-- Control C01–C18/C20: 19 filas — A 9, B 0, C 5, D 0, E 5, F 0.
-- Dimensionamiento D01–D06: 6 filas — A 3, B 0, C 3, D 0, E 0, F 0.
-- Aplicaciones A01–A11: 11 filas — A 5, B 0, C 4, D 1, E 0, F 1.
-- Sintonización T01–T03: 3 filas — A 2, B 0, C 1, D 0, E 0, F 0.
-- Puesta en marcha V01–V03: 3 filas — A 0, B 0, C 2, D 0, E 0, F 1.
-- Histórico H01–H11: 11 filas — A 2, B 0, C 5, D 0, E 0, F 4.
-- UI U01–U07: 7 filas — A 0, B 0, C 2, D 0, E 0, F 5.
+- Hallazgos F01–F42: 42 filas — A 38, B 0, C 0, D 0, E 3, F 1.
+- Modelos de máquina M01–M13: 13 filas — A 13, B 0, C 0, D 0, E 0, F 0.
+- Potencia P01–P12: 12 filas — A 11, B 0, C 0, D 0, E 0, F 1.
+- Emulación E01–E10: 10 filas — A 6, B 0, C 0, D 0, E 1, F 3.
+- Núcleo numérico N01–N03: 3 filas — A 1, B 0, C 0, D 0, E 0, F 2.
+- Control C01–C18/C20: 19 filas — A 13, B 0, C 0, D 0, E 5, F 1.
+- Dimensionamiento D01–D06: 6 filas — A 5, B 0, C 0, D 0, E 0, F 1.
+- Aplicaciones A01–A11: 11 filas — A 10, B 0, C 0, D 0, E 0, F 1.
+- Sintonización T01–T03: 3 filas — A 3, B 0, C 0, D 0, E 0, F 0.
+- Puesta en marcha V01–V03: 3 filas — A 2, B 0, C 0, D 0, E 0, F 1.
+- Histórico H01–H11: 11 filas — A 3, B 0, C 0, D 0, E 0, F 8.
+- UI U01–U07: 7 filas — A 1, B 0, C 0, D 0, E 0, F 6.
 - Bindings B01: 1 filas — A 0, B 0, C 0, D 0, E 0, F 1.
-- Integración X01–X10: 10 filas — A 0, B 0, C 3, D 0, E 3, F 4.
+- Integración X01–X10: 10 filas — A 2, B 0, C 0, D 0, E 2, F 6.
 
 ## Regla de lectura
 

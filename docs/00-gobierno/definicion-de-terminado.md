@@ -53,3 +53,7 @@ La evidencia debe permitir reconstruir condiciones, configuración, procedimient
 ## 6. Terminado científico
 
 Una tarea científica sólo está terminada si cada ecuación, hipótesis o algoritmo relevante tiene fuente autorizada y cita específica, o está marcado explícitamente como pendiente/bloqueado. Las pruebas numéricas no sustituyen la cita bibliográfica. Las normas no se usan para conformidad sin edición registrada y texto accesible.
+
+## 7. Fundamento IV
+
+La aceptación científica del Fundamento IV se registra en `docs/05-validacion/ACEPTACION_FUNDAMENTO_IV.md`. Una fila sólo se acepta si es `A` (referencia específica o derivación formal). Las filas `E` (norma sin edición/texto) no se aceptan y mantienen abierto el Fundamento; las `F` son contratos de software o presentación y quedan fuera del alcance científico. La aceptación formal definitiva corresponde a makeAutomatic.

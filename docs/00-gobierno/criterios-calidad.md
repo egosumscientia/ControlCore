@@ -42,4 +42,4 @@ La calidad es condición de aceptación, no un atributo opcional. Un resultado q
 
 ## 4. Calidad científica
 
-Una entrega científica no es aceptable si usa fuentes no autorizadas, carece de cita específica, inventa referencias o declara contraste sin texto accesible. Se exige fuente autorizada, edición, sección/ecuación, hipótesis, prueba y resultado. La autorización bibliográfica no equivale a disponibilidad ni a contenido consultado. Véase `docs/scientific/POLICY.md`.
+Una entrega científica no es aceptable si usa fuentes no autorizadas, carece de cita específica, inventa referencias o declara contraste sin texto accesible. Se exige fuente autorizada, edición, sección/ecuación, hipótesis, prueba y resultado. La autorización bibliográfica no equivale a disponibilidad ni a contenido consultado. Véase `docs/scientific/POLICY.md` y `docs/05-validacion/ACEPTACION_FUNDAMENTO_IV.md` para el alcance aceptado y las exclusiones.

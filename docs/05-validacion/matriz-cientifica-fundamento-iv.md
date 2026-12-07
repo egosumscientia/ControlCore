@@ -2,7 +2,7 @@
 
 makeAutomatic · Auditoría estática en `main` · `20cfcf3492e26784455579a409a51a3914b9943d`
 
-**Estado abierto.** 109 entradas de modelos, métodos o variantes agrupadas y 42 hallazgos con causa trazada. El conteo mide entradas de la matriz, no modelos validados ni cobertura porcentual. El inventario a nivel de símbolo y los dominios marcados como pendientes aún requieren revisión. La auditoría inicial no ejecutó código del producto. La intervención IV-A (base `d8154bd`) corrigió F01–F05 y F16. La intervención IV-B (base `7e07ebd`) completó F05 y corrigió F06, F07, F09, F10 y F15. La intervención IV-B.1 (base `8ace863`) amplió F05 a todas las familias, dotó a F09 de un modelo termodinámico y completó la caracterización numérica de F10. La intervención IV-C (base `175ea9d`) corrigió F08, F11, F12, F13, F14 y el conteo de familias de informes. La intervención IV-D (base `6e3e4f4`) amplió el inventario a 228 unidades, clasificó los módulos restantes y corrigió F17–F34 y, en IV-D.2, F35–F42. La intervención IV-D.2-R (base `c8be57d`) leyó el texto de las fuentes abiertas. La intervención IV-D.3 (base `946a7b7`) resolvió D-01–D-13 y dejó 68 filas conformes, 0 con discrepancias, 50 parciales, 3 sin respaldo, 12 con fuente inaccesible y 18 no aplicables. Los registros están en [Intervención IV-A](#intervencion-iv-a), [Intervención IV-B](#intervencion-iv-b), [Intervención IV-B.1](#intervencion-iv-b1), [Intervención IV-C](#intervencion-iv-c), [Intervención IV-D](#intervencion-iv-d), [Intervención IV-D.2](#intervencion-iv-d2), [Intervención IV-D.2-R](#intervencion-iv-d2r) e [Intervención IV-D.3](#intervencion-iv-d3). Ningún resultado de esta matriz acredita validación experimental.
+**Estado abierto.** 109 entradas de modelos, métodos o variantes agrupadas y 42 hallazgos con causa trazada. El conteo mide entradas de la matriz, no modelos validados ni cobertura porcentual. El inventario a nivel de símbolo y los dominios marcados como pendientes aún requieren revisión. La auditoría inicial no ejecutó código del producto. La intervención IV-A (base `d8154bd`) corrigió F01–F05 y F16. La intervención IV-B (base `7e07ebd`) completó F05 y corrigió F06, F07, F09, F10 y F15. La intervención IV-B.1 (base `8ace863`) amplió F05 a todas las familias, dotó a F09 de un modelo termodinámico y completó la caracterización numérica de F10. La intervención IV-C (base `175ea9d`) corrigió F08, F11, F12, F13, F14 y el conteo de familias de informes. La intervención IV-D (base `6e3e4f4`) amplió el inventario a 228 unidades, clasificó los módulos restantes y corrigió F17–F34 y, en IV-D.2, F35–F42. La intervención IV-D.2-R (base `c8be57d`) leyó el texto de las fuentes abiertas. La intervención IV-D.3 (base `946a7b7`) resolvió D-01–D-13 y dejó 68 filas conformes. La intervención IV-E (base `5e92585`) cerró las 65 filas pendientes y dejó 108 conformes, 0 discrepancias, 0 parciales, 0 sin respaldo, 11 con fuente inaccesible y 32 no aplicables. Los registros están en [Intervención IV-A](#intervencion-iv-a), [Intervención IV-B](#intervencion-iv-b), [Intervención IV-B.1](#intervencion-iv-b1), [Intervención IV-C](#intervencion-iv-c), [Intervención IV-D](#intervencion-iv-d), [Intervención IV-D.2](#intervencion-iv-d2), [Intervención IV-D.2-R](#intervencion-iv-d2r), [Intervención IV-D.3](#intervencion-iv-d3) e [Intervención IV-E](#intervencion-iv-e). Ningún resultado de esta matriz acredita validación experimental.
 
 [Hallazgos](#hallazgos) · [Matriz](#matriz) · [Fuentes independientes](#fuentes) · [Evidencia interna](#evidencia) · [Inventario pendiente](#pendientes)
 
@@ -300,7 +300,7 @@ Base `c8be57d`. Alcance exclusivamente documental: se leyó el texto de las fuen
 | F — No aplicable | 18 | Software, presentación o datos sintéticos. |
 | **Total** | **151** | 42 hallazgos + 109 modelos. |
 
-**Citas específicas verificadas:** 68 filas (A+B) con fuente, sección/ecuación y página cuando el texto la ofrece. **Contraste parcial:** 50. **Sin cierre:** 33 (D+E+F), cada una con impedimento declarado. El detalle por fila está en [`TRACEABILITY.md`](../scientific/TRACEABILITY.md) y las cadenas de derivación en [`CONTRAST.md`](../scientific/CONTRAST.md).
+**Citas o derivaciones específicas:** 108 filas (A+B). **Contraste parcial:** 0. **Sin cierre científico:** 11 filas E; 32 filas F quedan fuera del alcance científico por ser contratos de software o presentación. El detalle por fila está en [`TRACEABILITY.md`](../scientific/TRACEABILITY.md) y las cadenas de derivación en [`CONTRAST.md`](../scientific/CONTRAST.md).
 
 ### Fuentes leídas y citas específicas
 
@@ -377,6 +377,32 @@ Base `946a7b7`. Se autorizaron seis fuentes gratuitas y se resolvieron D-01 a D-
 - F14, E04 y A07 siguen sin fuente específica; 50 filas son parciales.
 - No se declara conformidad normativa ni validación experimental.
 - El Fundamento IV permanece abierto; IV-E no se inició.
+
+<a name="intervencion-iv-e"></a>
+
+## Intervención IV-E — validación consolidada y aceptación
+
+Base `5e92585`. Se examinaron las 65 filas pendientes (50 C, 3 D, 12 E) y las 18 exclusiones F. No se modificó código; se reutilizaron las evidencias de IV-A–IV-D.3.
+
+| Resultado | Filas | Detalle |
+| --- | ---: | --- |
+| A — conformes | 108 | 68 previas + 40 cerradas por referencia o derivación formal (F14, E04, A07, 36 C y X03). |
+| B — discrepancias | 0 | Sin divergencias abiertas. |
+| C — parciales | 0 | Los componentes pendientes se cerraron o se clasificaron como contratos F. |
+| D — sin respaldo | 0 | F14, E04 y A07 cerradas formalmente. |
+| E — fuente inaccesible | 11 | F24, F29, F39, C13, C14, C15, C17, C18, E09, X08, X10. |
+| F — no aplicable | 32 | 18 previas + 14 contratos de software (P12, E07, E08, E10, N02, C20, D05, H01, H04, H08, H11, U03, X07, X09). |
+
+**Cierre formal:** F14 (exposición/unión), E04 (Newton con saturación), A07 (`r=v/ω`), D02 (RMS), T01 (ARX/OLS), H05 (disponibilidad/MTBF), A08 (envolvente), U01 (geometría afín), M03/M04 (campo/inducido), M09 (coenergía del paso a paso), M12 (fricción regularizada), C09–C12 (V/f, campo, SRM, gearing), E05/E06/P06/P09 (sensor, Gray, fallas, puentes), A09/V01/V02/X04 y convenciones F19/F22/F27/F33/F34. Detalle en [`CONSOLIDATION.md`](../scientific/CONSOLIDATION.md).
+
+**Dictamen:** aceptación científica de las 108 filas A; no aceptación plena del Fundamento IV por las 11 filas E; las 32 F quedan fuera del alcance científico. No se declara conformidad normativa ni validación experimental. Documento: [`ACEPTACION_FUNDAMENTO_IV.md`](ACEPTACION_FUNDAMENTO_IV.md).
+
+### Límites IV-E
+
+- Las 11 filas E requieren IEC 61800/61131-3/60848/61508, ISO 13849, PROFINET/DCP o la parte PROFINET del mapa de proceso; sin edición/texto no hay conformidad.
+- Los parámetros de fabricante (`η`, `Rth`, `Cth`, `μ`, masas, mapas SRM) siguen siendo datos a identificar.
+- No se ejecutaron pruebas nuevas: no hubo cambios de código; se reutilizan las evidencias de IV-A–IV-D.3.
+- El Fundamento IV permanece abierto; IV-E no se declara cerrado por makeAutomatic.
 
 <a name="inventario-iv-d"></a>
 

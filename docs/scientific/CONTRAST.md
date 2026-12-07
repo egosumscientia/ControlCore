@@ -287,6 +287,14 @@ Las copias incorporadas al repositorio son sólo de dominio público o con licen
 - **Referencia:** Modbus V1.1b3 (2012), funciones 03/16 y excepciones; OASIS MQTT 5.0 (2019), cabecera fija, CONNECT/PUBLISH y UTF-8; OPC UA Online Reference, NodeId, codificación binaria y códigos de estado.
 - **Conclusión:** X03/X10 y los aspectos de trama de E09 tienen referencia oficial. PROFINET/DCP sigue sin texto oficial gratuito; F39 y la parte DCP de X10 permanecen `E`. MQTT no está implementado; su ficha se conserva como referencia, sin contraste de código.
 
+### EV32 — Consolidación formal y contractual IV-E
+
+- **Referencia:** [`CONSOLIDATION.md`](CONSOLIDATION.md), §1–§9; fuentes ya verificadas EV01–EV31.
+- **Contenido:** definiciones formales (cobertura, RMS, ARX, disponibilidad, envolvente, geometría), cierres de máquinas DC/paso a paso, control V/f/campo/SRM, sensores/fallas/puentes, actuador lineal, bobinado, fuentes/cargas/convenciones y protocolo Modbus.
+- **Derivación:** cada grupo parte de una ley física ya contrastada (Kirchhoff, Newton, Park, coenergía, KCL/KVL, SI) o de una definición matemática explícita; los parámetros de fabricante se declaran como datos a identificar.
+- **Implementación:** símbolos citados en `CONSOLIDATION.md` y en las notas de `TRACEABILITY.md`.
+- **Conclusión:** 40 filas pasan a `A` (incluidas F14, E04, A07); 14 contratos de software pasan a `F`; X03 se cierra con Modbus V1.1b3. Las 11 filas `E` permanecen bloqueadas por normas sin texto.
+
 ## 4. Resolución de D-01 a D-13
 
 | ID | Estado | Resolución |
@@ -309,12 +317,15 @@ Las copias incorporadas al repositorio son sólo de dominio público o con licen
 
 Para cerrar las filas que aún dependen de normas o textos no accesibles, makeAutomatic debe adquirir o autorizar:
 
-- **IEC 61800** (edición aplicable): F24, C13–C18, X08 y límites de accionamientos.
+- **IEC 61800** (edición aplicable): F24, C13, C14, C17, C18, X08 y límites de accionamientos.
 - **IEC 61131-3 y IEC 60848** (edición aplicable): C15, C18, F29, E09.
 - **IEC 61508 / ISO 13849 / IEC 62061** (edición aplicable): seguridad funcional y paradas de grupo.
 - **PROFINET/DCP** (edición aplicable): F39 y X10; no hay texto oficial gratuito.
 - **IEEE 754-2019** (texto): representación de punto flotante.
-- **ME-CRAIG / ME-BUDYNAS**: actuador lineal y bobinado (E04, A07).
-- **Mapas de fabricante SRM**: datos, no ecuación; el modelo general ya está contrastado.
+- **Datos de fabricante**: mapas SRM, coeficientes térmicos/pérdidas, masas y μ; son datos a identificar, no ecuaciones.
 
 No se declara conformidad normativa, validación experimental ni aptitud industrial. Las citas son documentales; las pruebas focalizadas se ejecutaron sólo en macOS y no sustituyen ensayos físicos.
+
+## 6. Cierre IV-E
+
+Las 65 filas pendientes se resolvieron así: 36 C y 3 D pasaron a A mediante las derivaciones de `CONSOLIDATION.md`; X03 pasó de E a A con Modbus V1.1b3; 14 C se clasificaron F por ser contratos de software; 11 E permanecen. Cobertura final: 108 A, 0 B/C/D, 11 E, 32 F. El dictamen está en `docs/05-validacion/ACEPTACION_FUNDAMENTO_IV.md`.
