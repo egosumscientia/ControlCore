@@ -4,9 +4,9 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Plan maestro de desarrollo
-**Versión:** 0.51
-**Estado:** Aprobado — B2–B5 cerrados; B6–B21 y B33–B38 virtuales completados; Fase III-B cerrada en alcance virtual; B22 v0.3 aprobado; alcances software B24/B25/B27 completados y verificados en host; **firmware ESP32-S3 compilado y enlazado con ESP-IDF v5.4.5**; SCL bloqueado por herramienta propietaria; alcances físicos de B24/B25/B27 y B23/B26 suspendidos; B28–B32 suspendidos; **B39.0 aceptado formalmente; B39.1–B39.7 completados técnicamente, pendientes de aceptación formal; Fase VII cerrada técnicamente; B40.0–B40.6 completados técnicamente, pendientes de aceptación formal; Fase VIII cerrada técnicamente; B41.0 aceptado formalmente; B41.1–B46.4 completados técnicamente, pendientes de aceptación formal; Fase IX cerrada técnicamente; auditoría técnica ejecutada, 66 requisitos cumplidos y 6 parciales; pendiente de aceptación formal**
-**Fase:** Fase III-B cerrada en alcance virtual (DEC-B21-002); Fase III-C software cerrada (DEC-B24-001); Fase IV física — B22 aprobado, B23/B26 suspendidos, alcances físicos de B24/B25/B27 pendientes; Fase VII — B39.0 aceptado, B39.1–B39.7 completados técnicamente y pendientes de aceptación formal; Fase VIII — B40.0–B40.6 completados técnicamente y pendientes de aceptación formal; cerrada técnicamente; Fase IX — B41.0 aceptado formalmente; B41.1–B46.4 completados técnicamente; auditoría con 66 requisitos cumplidos y 6 parciales; pendiente de aceptación formal
+**Versión:** 0.54
+**Estado:** Aprobado — B2–B5 cerrados; B6–B21 y B33–B38 virtuales completados; Fase III-B cerrada en alcance virtual; B22 v0.3 aprobado; alcances software B24/B25/B27 completados y verificados en host; **firmware ESP32-S3 compilado y enlazado con ESP-IDF v5.4.5**; SCL bloqueado por herramienta propietaria; alcances físicos de B24/B25/B27 y B23/B26 suspendidos; B28–B32 suspendidos; **B39.0 aceptado formalmente; B39.1–B39.7 completados técnicamente, pendientes de aceptación formal; Fase VII cerrada técnicamente; B40.0–B40.6 completados técnicamente, pendientes de aceptación formal; Fase VIII cerrada técnicamente; B41.0 aceptado formalmente; B41.1–B46.4 completados técnicamente, pendientes de aceptación formal; Fase IX cerrada técnicamente; auditoría técnica ejecutada, 66 requisitos cumplidos y 6 parciales; B47.0–B47.7 completados técnicamente, pendientes de aceptación formal; Fase X abierta y cerrada técnicamente; pendiente de aceptación formal**
+**Fase:** Fase III-B cerrada en alcance virtual (DEC-B21-002); Fase III-C software cerrada (DEC-B24-001); Fase IV física — B22 aprobado, B23/B26 suspendidos, alcances físicos de B24/B25/B27 pendientes; Fase VII — B39.0 aceptado, B39.1–B39.7 completados técnicamente y pendientes de aceptación formal; Fase VIII — B40.0–B40.6 completados técnicamente y pendientes de aceptación formal; cerrada técnicamente; Fase IX — B41.0 aceptado formalmente; B41.1–B46.4 completados técnicamente; auditoría con 66 requisitos cumplidos y 6 parciales; pendiente de aceptación formal; Fase X — B47.0–B47.7 completados técnicamente, pendientes de aceptación formal
 **Fecha de aprobación:** 2026-12-06
 **Fecha de actualización:** 2026-12-06
 **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic
@@ -279,6 +279,43 @@ Un presupuesto no cumplido se registra con su desviación; no se ajusta retroact
 | C08 | Consolidación de interfaz | Formularios, tablas, selectores, editor SFC y constructor de protocolos; sin edición JSON en operaciones de ingeniería | **Completado técnicamente** |
 | C09 | Validación y cierre técnico | 72/72 requisitos cumplidos técnicamente; runtime L2 validado; Fase IX pendiente de aceptación formal | **Completado técnicamente — aceptación pendiente** |
 
+### 4.11. Fase X — Biblioteca de componentes industriales dinámicos (B47)
+
+La Fase X convierte la estación 2D en un entorno de representación dinámica de
+máquinas industriales. Reutiliza B39, B40 y B41–B46; no reabre aceptaciones
+anteriores y no autoriza actividades físicas, compras, energización ni
+declaraciones PL/SIL o de aptitud industrial. B47.0 es documental y
+arquitectónico; B47.1–B47.7 se ejecutan en alcance virtual.
+
+| Etapa | Objetivo | Dependencias | Entregable | Estado |
+|---|---|---|---|---|
+| B47.0 | Arquitectura, contratos y auditoría. | B39; B40; B41–B46 | Arquitectura, contratos, requisitos, presupuestos y decisión B47 | **Completado técnicamente — pendiente de aceptación formal** |
+| B47.1 | Catálogo industrial de ocho grupos. | B47.0; B39.2 | Símbolos, dimensiones, puertos y partes móviles | **Completado técnicamente — pendiente de aceptación formal** |
+| B47.2 | Vinculación física de propiedades visuales. | B47.1; B39.5 | Registro de magnitudes, validación y frescura | **Completado técnicamente — pendiente de aceptación formal** |
+| B47.3 | Animación determinista. | B47.2; B43; B45 | Motor de animación y reproducción | **Completado técnicamente — pendiente de aceptación formal** |
+| B47.4 | Composición y relaciones cinemáticas. | B47.1–B47.3; B39.4 | Composición validada y relaciones explícitas | **Completado técnicamente — pendiente de aceptación formal** |
+| B47.5 | Interfaz gráfica de la biblioteca. | B47.1–B47.4; B20 | Biblioteca, inspector, modos y controles | **Completado técnicamente — pendiente de aceptación formal** |
+| B47.6 | Persistencia, ocho proyectos y validación. | B47.5; B17; B39.6 | Proyectos, referencias analíticas, PostgreSQL y presupuestos | **Completado técnicamente — pendiente de aceptación formal** |
+| B47.7 | Ampliación documental B40. | B47.6; B40 | Informe espacial con evidencia gráfica | **Completado técnicamente — pendiente de aceptación formal** |
+
+**Presupuestos por etapa (objetivos):**
+
+| Etapa | Presupuesto verificable |
+|---|---|
+| B47.1 | 66 símbolos intactos + ≥ 28 componentes; validación de catálogo ≤ 100 ms |
+| B47.2 | 1.000 vínculos validados ≤ 100 ms; sin valores ficticios |
+| B47.3 | p95 de cálculo ≤ 4 ms; ≥ 30 fps en S1; determinismo bit a bit |
+| B47.4 | Composición de 250 componentes ≤ 200 ms; ciclos detectados |
+| B47.5 | Biblioteca de 100 símbolos ≤ 300 ms; operaciones sin JSON |
+| B47.6 | Ocho proyectos reproducibles; guardado 1 MB p95 ≤ 2 s; PostgreSQL aislado |
+| B47.7 | Vista previa ≤ 2 s; PDF ≤ 30 s; CSV y PDF coherentes |
+
+**Cierre técnico de la Fase X (2026-12-06):** B47.0–B47.7 implementados y
+verificados con pruebas focalizadas, PostgreSQL aislado y build de producción.
+La matriz está en `docs/05-validacion/matriz-cumplimiento-B47.md`. B47 queda
+pendiente de aceptación formal. Sin actividades físicas ni declaraciones de
+seguridad.
+
 ## 5. Ejecución y concurrencia
 
 1. Cada bloque se inicia cuando sus dependencias están cerradas o suficientemente definidas.
@@ -453,3 +490,4 @@ Las pruebas virtuales se registran como evidencia de simulación; las pruebas f�
 - **0.51 — 2026-12-06 — Consolidación C01–C09:** alternativa maxon verificada; simulación multiaje y ocho aplicaciones sobre núcleo; sintonización limitada por aplicación/B15; familia B40 `R-ING-01` con nueve secciones y CSV/PDF; 69/72 requisitos; C05.2/C05.3 y C06 bloqueados por autorización del núcleo/B18; C02/C08 parciales. Fase IX pendiente de aceptación formal.
 - **0.52 — 2026-12-06 — Resolución P01–P05:** C08 completado con formularios estructurados, editor SFC y constructor de protocolos sin edición JSON; C07 con nueve informes individuales R-ING-01 almacenados y exportables; C02 completado con multieje acoplado, relaciones, perturbaciones, persistencia y visualización B39; C05.2/C05.3 siguen bloqueados; C06 resuelto mediante puente B45→B18 desacoplado; validación con PostgreSQL aislado, navegador real y p95 (multieje 626,676 ms / 60.000 ms); 71/72 requisitos, REQ-B45-006 parcial; Fase IX pendiente de aceptación formal.
 - **0.53 — 2026-12-06 — Cierre técnico R01–R06 y runtime SFC L2:** análisis de impacto y línea base del ciclo; intérprete SFC C++20 de memoria fija integrado en `Runtime::step_once`; plan nativo derivado del artefacto; B15 con prioridad absoluta, comandos solo por B16 y eventos/alarmas B18 en el mismo scan; equivalencia L2/L3 15/15 scans; 1.000.000 scans, 0 asignaciones, p99 1,2 µs aislado y 41,5 µs en ciclo completo; watchdog y saturación seguros; PostgreSQL aislado y navegador real verifican ejecución y recuperación histórica; desviación de límite de cuerpo corregida; alternativa maxon verificada NRND; nueve informes medidos individualmente; 72/72 requisitos técnicos; Fase IX pendiente de aceptación formal.
+- **0.54 — 2026-12-06 — B47.0–B47.7 Fase X:** arquitectura y contratos aditivos de la biblioteca de componentes industriales dinámicos; catálogo ampliado conservando 66 símbolos; vinculación física de propiedades visuales; animación determinista con tiempo de simulación; composición con relaciones explícitas; interfaz de biblioteca e inspector; ocho proyectos demostrativos con referencias analíticas; persistencia PostgreSQL aislada; familia de informes `R-ESP-01` con plano, inventario y evidencia gráfica; 25 tipos B40 preservados; B47 pendiente de aceptación formal; sin actividades físicas ni declaraciones de seguridad/PL/SIL.
