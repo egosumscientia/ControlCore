@@ -517,6 +517,32 @@ export class ApiClient {
     return this.request<Record<string, any>>(`/api/v1/engineering/sequences/runtime/${encodeURIComponent(runId)}/stop`, { method: "POST", token: this.token, body: {} });
   }
 
+  engineeringSequenceL2Start(sequenceId: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/sequences/${encodeURIComponent(sequenceId)}/runtime/l2/start`, { method: "POST", token: this.token, body: {} });
+  }
+
+  engineeringSequenceL2Advance(runId: string, milliseconds: number, inputs: Record<string, unknown>) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/sequences/runtime/l2/${encodeURIComponent(runId)}/advance`, {
+      method: "POST", token: this.token, body: { milliseconds, inputs },
+    });
+  }
+
+  engineeringSequenceL2Status(runId: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/sequences/runtime/l2/status?run_id=${encodeURIComponent(runId)}`, { token: this.token });
+  }
+
+  engineeringSequenceL2History(runId: string, limit = 256) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/sequences/runtime/l2/${encodeURIComponent(runId)}/history?limit=${limit}`, { token: this.token });
+  }
+
+  engineeringSequenceL2Stop(runId: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/sequences/runtime/l2/${encodeURIComponent(runId)}/stop`, { method: "POST", token: this.token, body: {} });
+  }
+
+  engineeringSequenceL2Abort(runId: string) {
+    return this.request<Record<string, any>>(`/api/v1/engineering/sequences/runtime/l2/${encodeURIComponent(runId)}/abort`, { method: "POST", token: this.token, body: {} });
+  }
+
   engineeringTuningIdentify(samples: unknown[], samplePeriodS: string, seed: number) {
     return this.request<Record<string, any>>("/api/v1/engineering/tuning/identify", { method: "POST", token: this.token, body: { samples, sample_period_s: samplePeriodS, seed } });
   }

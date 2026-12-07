@@ -42,6 +42,7 @@ from commissioning_engine import (
 )
 from sequence_engine import (
     SequenceRuntime,
+    build_native_plan,
     compile_sequence,
     new_sequence_document,
     validate_sequence,
@@ -88,6 +89,7 @@ class EngineeringService:
         self.persistent = False
         self.last_error = ""
         self._sequence_alarms: dict[str, list[str]] = {}
+        self._l2_run: dict[str, Any] | None = None
         if runtime_service is not None:
             postgres = PostgresEngineeringStore(runtime_service.store.uri)
             if postgres.initialize():
@@ -954,6 +956,9 @@ class EngineeringService:
         self._authorize(role, "sequence.execute")
         if record["status"] != "aprobado":
             raise EngineeringError("SEQUENCE_NOT_APPROVED", "La secuencia debe estar aprobada", status_code=409)
+        core = self._core_runtime()
+        if core is not None and getattr(core, "sfc_running", lambda: False)():
+            raise EngineeringError("SEQUENCE_L2_ACTIVE", "El runtime L2 está ejecutando; deténgalo antes de usar L3", status_code=409)
         if self.runtime is not None:
             state = self.runtime.state()
             if state.get("protections_clear") is False:
@@ -1024,6 +1029,174 @@ class EngineeringService:
             "alarms": list(alarm_ids),
             "events": event_ids,
         }
+
+    # ---- B45 L2: native SFC runtime -------------------------------------
+    def start_sequence_l2(self, sequence_id: str, *, actor: str, role: str) -> dict[str, Any]:
+        record = self.store.get("sequence", sequence_id)
+        if record is None:
+            raise EngineeringError("SEQUENCE_REFERENCE_MISSING", "Secuencia inexistente", status_code=404)
+        self._authorize(role, "sequence.execute")
+        if record["status"] != "aprobado":
+            raise EngineeringError("SEQUENCE_NOT_APPROVED", "La secuencia debe estar aprobada", status_code=409)
+        if any(runtime.status not in {"detenido", "seguro"} for runtime in self._runtimes().values()):
+            raise EngineeringError("SEQUENCE_L3_ACTIVE", "El runtime L3 está ejecutando; deténgalo antes de usar L2", status_code=409)
+        core = self._core_runtime()
+        if core is None or not hasattr(core, "sfc_load"):
+            raise EngineeringError("SEQUENCE_L2_UNAVAILABLE", "Runtime L2 no disponible", status_code=503)
+        if getattr(core, "sfc_running", lambda: False)():
+            raise EngineeringError("SEQUENCE_L2_ACTIVE", "Ya existe una secuencia L2 en ejecución", status_code=409)
+        if self._l2_run is not None:
+            raise EngineeringError("SEQUENCE_L2_ACTIVE", "Ya existe una secuencia L2 en ejecución", status_code=409)
+        payload = self._compiled_for(sequence_id, record["revision"])
+        artifact = payload.get("artifact", {})
+        run_id = f"l2-{sequence_id}-{len(self.store.list('sequence_execution')) + 1}"
+        try:
+            plan = build_native_plan(artifact, run_id=run_id, sequence_id=sequence_id)
+        except EngineeringError:
+            raise
+        if self.runtime is not None:
+            state = self.runtime.state()
+            if state.get("protections_clear") is False:
+                raise EngineeringError("SEQUENCE_L2_START_BLOCKED", "B15 no está libre; no se inicia L2", status_code=409)
+        with self.runtime.lock:
+            if not core.sfc_load(plan):
+                raise EngineeringError("SEQUENCE_L2_LOAD_FAILED", "El núcleo rechazó el plan SFC nativo", status_code=422)
+            if not core.sfc_start():
+                core.sfc_unload()
+                raise EngineeringError("SEQUENCE_L2_START_BLOCKED", "El núcleo no habilitó la ejecución L2", status_code=409)
+            snapshot = core.sfc_snapshot()
+        self._l2_run = {
+            "run_id": run_id, "sequence_id": sequence_id,
+            "artifact_sha256": artifact.get("sha256", ""),
+            "sequence_revision": record["revision"],
+            "actor": actor, "started_at": now_iso(), "engine": "l2",
+        }
+        return {
+            "run_id": run_id, "sequence_id": sequence_id, "engine": "l2",
+            "artifact_sha256": artifact.get("sha256", ""),
+            "snapshot": snapshot,
+            "plan": {
+                "steps": len(plan["steps"]), "transitions": len(plan["transitions"]),
+                "actions": len(plan["actions"]), "nodes": len(plan["nodes"]),
+            },
+        }
+
+    def _require_l2_run(self, run_id: str) -> dict[str, Any]:
+        if self._l2_run is None or self._l2_run.get("run_id") != run_id:
+            raise EngineeringError("SEQUENCE_L2_RUN_MISSING", "Ejecución L2 inexistente", status_code=404)
+        return self._l2_run
+
+    def _apply_l2_inputs(self, core: Any, inputs: dict[str, Any]) -> None:
+        for name, item in inputs.items():
+            if isinstance(item, dict):
+                value = item.get("value")
+                valid = bool(item.get("valid", True))
+            else:
+                value = item
+                valid = True
+            if not valid:
+                core.sfc_set_input_invalid(name)
+            elif isinstance(value, bool):
+                core.sfc_set_input_bool(name, value)
+            elif isinstance(value, (int, float)):
+                core.sfc_set_input_number(name, float(value))
+            elif isinstance(value, str):
+                core.sfc_set_input_text(name, value)
+            else:
+                core.sfc_set_input_invalid(name)
+
+    def advance_sequence_l2(self, run_id: str, payload: dict[str, Any], *, role: str) -> dict[str, Any]:
+        self._authorize(role, "sequence.execute")
+        self._require_l2_run(run_id)
+        core = self._core_runtime()
+        if core is None:
+            raise EngineeringError("SEQUENCE_L2_UNAVAILABLE", "Runtime L2 no disponible", status_code=503)
+        milliseconds = int(payload.get("milliseconds", 1))
+        if milliseconds < 1 or milliseconds > 10_000:
+            raise EngineeringError("SEQUENCE_L2_ADVANCE_INVALID", "Avance L2 fuera de rango", status_code=422)
+        with self.runtime.lock:
+            self._apply_l2_inputs(core, payload.get("inputs", {}))
+            self.runtime.advance(milliseconds)
+            snapshot = core.sfc_snapshot()
+        return {"run_id": run_id, "engine": "l2", "snapshot": snapshot}
+
+    def sequence_l2_status(self, run_id: str, *, role: str) -> dict[str, Any]:
+        self._authorize(role, "sequence.execute")
+        self._require_l2_run(run_id)
+        core = self._core_runtime()
+        if core is None:
+            raise EngineeringError("SEQUENCE_L2_UNAVAILABLE", "Runtime L2 no disponible", status_code=503)
+        with self.runtime.lock:
+            snapshot = core.sfc_snapshot()
+            history = core.sfc_history(256)
+        return {"run_id": run_id, "engine": "l2", "snapshot": snapshot, "history": history}
+
+    def sequence_l2_history(self, run_id: str, *, role: str, limit: int = 256) -> dict[str, Any]:
+        self._authorize(role, "sequence.execute")
+        if self._l2_run is None or self._l2_run.get("run_id") != run_id:
+            stored = self.store.get("sequence_execution", run_id)
+            if stored is None or stored["payload"].get("engine") != "l2":
+                raise EngineeringError("SEQUENCE_L2_RUN_MISSING", "Ejecución L2 inexistente", status_code=404)
+            return {"run_id": run_id, "engine": "l2", "history": stored["payload"].get("history", [])[-limit:]}
+        core = self._core_runtime()
+        with self.runtime.lock:
+            history = core.sfc_history(limit)
+        return {"run_id": run_id, "engine": "l2", "history": history}
+
+    def _persist_l2_execution(self, run_id: str, *, status: str, actor: str) -> dict[str, Any]:
+        core = self._core_runtime()
+        with self.runtime.lock:
+            snapshot = core.sfc_snapshot()
+            history = core.sfc_history(256)
+        metadata = dict(self._l2_run or {})
+        metadata.update({
+            "run_id": run_id, "engine": "l2", "status": status,
+            "scans": snapshot.get("scan_count", 0),
+            "transitions": snapshot.get("transitions_total", 0),
+            "safe_reason": snapshot.get("safe_reason", ""),
+            "outputs": snapshot.get("outputs", []),
+            "artifact_sha256": snapshot.get("artifact_sha256", ""),
+            "history": history,
+            "closed_at": now_iso(), "closed_by": actor,
+        })
+        record = {
+            "record_id": run_id, "revision": 1, "status": status,
+            "created_at": metadata.get("started_at", now_iso()), "created_by": actor,
+            "provenance": {"engine": "l2", "origin": "l2-core"},
+            "engine": "l2", "sequence_id": metadata.get("sequence_id", ""),
+            "artifact_sha256": metadata.get("artifact_sha256", ""),
+            "scans": metadata["scans"], "transitions": metadata["transitions"],
+            "history": history, "snapshot": snapshot,
+        }
+        existing = self.store.get("sequence_execution", run_id)
+        if existing is None:
+            self.store.create("sequence_execution", record, actor)
+        else:
+            record["revision"] = existing["revision"] + 1
+            self.store.save("sequence_execution", record, existing["revision"], actor)
+        self._l2_run = None
+        return {"run_id": run_id, "engine": "l2", "status": status,
+                "snapshot": snapshot, "history_count": len(history)}
+
+    def stop_sequence_l2(self, run_id: str, *, actor: str, role: str) -> dict[str, Any]:
+        self._authorize(role, "sequence.execute")
+        self._require_l2_run(run_id)
+        core = self._core_runtime()
+        with self.runtime.lock:
+            stopped = bool(core.sfc_stop()) if core is not None else False
+        result = self._persist_l2_execution(run_id, status="detenido", actor=actor)
+        result["stopped"] = stopped
+        return result
+
+    def abort_sequence_l2(self, run_id: str, *, actor: str, role: str) -> dict[str, Any]:
+        self._authorize(role, "sequence.execute")
+        self._require_l2_run(run_id)
+        core = self._core_runtime()
+        with self.runtime.lock:
+            aborted = bool(core.sfc_abort()) if core is not None else False
+        result = self._persist_l2_execution(run_id, status="abortado", actor=actor)
+        result["aborted"] = aborted
+        return result
 
     def stop_sequence(self, run_id: str, *, actor: str, role: str) -> dict[str, Any]:
         runtime = self._runtimes().get(run_id)

@@ -293,6 +293,11 @@ class EngineeringSequenceScanRequest(BaseModel):
     command_channel_enabled: bool = True
 
 
+class EngineeringSequenceL2AdvanceRequest(BaseModel):
+    milliseconds: int = Field(default=1, ge=1, le=10_000)
+    inputs: dict[str, Any] = Field(default_factory=dict)
+
+
 class EngineeringCommissioningRequest(BaseModel):
     protocol: dict[str, Any]
     preconditions: list[dict[str, Any]]
@@ -1243,6 +1248,66 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         session: dict[str, Any] = Depends(require_role("operator")),
     ) -> dict[str, Any]:
         return current_service(request).engineering.stop_sequence(run_id, actor=session["username"], role=session["role"])
+
+    @app.post("/api/v1/engineering/sequences/{sequence_id}/runtime/l2/start")
+    def engineering_sequence_l2_start(
+        sequence_id: str,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.start_sequence_l2(
+            sequence_id, actor=session["username"], role=session["role"]
+        )
+
+    @app.post("/api/v1/engineering/sequences/runtime/l2/{run_id}/advance")
+    def engineering_sequence_l2_advance(
+        run_id: str,
+        payload: EngineeringSequenceL2AdvanceRequest,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.advance_sequence_l2(
+            run_id, payload.model_dump(), role=session["role"]
+        )
+
+    @app.post("/api/v1/engineering/sequences/runtime/l2/{run_id}/stop")
+    def engineering_sequence_l2_stop(
+        run_id: str,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.stop_sequence_l2(
+            run_id, actor=session["username"], role=session["role"]
+        )
+
+    @app.post("/api/v1/engineering/sequences/runtime/l2/{run_id}/abort")
+    def engineering_sequence_l2_abort(
+        run_id: str,
+        request: Request,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.abort_sequence_l2(
+            run_id, actor=session["username"], role=session["role"]
+        )
+
+    @app.get("/api/v1/engineering/sequences/runtime/l2/status")
+    def engineering_sequence_l2_status(
+        request: Request,
+        run_id: str = Query(...),
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.sequence_l2_status(run_id, role=session["role"])
+
+    @app.get("/api/v1/engineering/sequences/runtime/l2/{run_id}/history")
+    def engineering_sequence_l2_history(
+        run_id: str,
+        request: Request,
+        limit: int = 256,
+        session: dict[str, Any] = Depends(require_role("operator")),
+    ) -> dict[str, Any]:
+        return current_service(request).engineering.sequence_l2_history(
+            run_id, role=session["role"], limit=max(1, min(limit, 512))
+        )
 
     @app.get("/api/v1/engineering/sequences/executions")
     def engineering_sequence_executions(

@@ -9,6 +9,7 @@
 #include "controlcore/diagnostics/task.hpp"
 #include "controlcore/integration/configuration_task.hpp"
 #include "controlcore/integration/control_task.hpp"
+#include "controlcore/sequence/sfc_runtime.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -275,6 +276,83 @@ public:
         return diagnostics_.alarms().resolve(id, now_ns_, cause);
     }
 
+    // ---- B45 native L2 SFC runtime ---------------------------------------
+    bool sfc_load(const sequence::SfcPlan& plan) {
+        if (sfc_.running()) return false;
+        return sfc_.load(plan);
+    }
+    void sfc_unload() {
+        if (!sfc_.running()) {
+            sfc_.unload();
+        }
+    }
+    bool sfc_start() {
+        if (!sfc_.loaded() || sfc_.running()) return false;
+        if (!sfc_protections_clear()) {
+            sfc_.force_safe(sequence::SfcSafeReason::Protection);
+            sfc_raise_safe_alarm(sequence::SfcSafeReason::Protection);
+            return false;
+        }
+        if (!sfc_.start(now_ns_)) return false;
+        if (!sfc_alarm_id_.empty()) {
+            (void)resolve_external_alarm(sfc_alarm_id_, "SFC L2 restarted");
+            sfc_alarm_id_.clear();
+        }
+        record_external_event("B45_L2_START", "start", sfc_correlation(),
+                              "sequence=" + sfc_.sequence_id());
+        return true;
+    }
+    bool sfc_stop() {
+        if (!sfc_.running()) return false;
+        sfc_.stop();
+        if (!sfc_alarm_id_.empty()) {
+            (void)resolve_external_alarm(sfc_alarm_id_, "SFC L2 stopped");
+            sfc_alarm_id_.clear();
+        }
+        record_external_event("B45_L2_STOP", "stop", sfc_correlation(),
+                              "sequence=" + sfc_.sequence_id());
+        return true;
+    }
+    bool sfc_abort() {
+        if (!sfc_.running()) return false;
+        sfc_.force_safe(sequence::SfcSafeReason::Abort);
+        sfc_raise_safe_alarm(sequence::SfcSafeReason::Abort);
+        return true;
+    }
+    [[nodiscard]] bool sfc_loaded() const noexcept { return sfc_.loaded(); }
+    [[nodiscard]] bool sfc_running() const noexcept { return sfc_.running(); }
+    [[nodiscard]] sequence::SfcSnapshot sfc_snapshot() const {
+        return sfc_.snapshot();
+    }
+    [[nodiscard]] std::vector<sequence::SfcHistoryRecord> sfc_history(
+        std::size_t limit = sequence::kMaxHistory) const {
+        return sfc_.history(limit);
+    }
+    bool sfc_set_input_number(const std::string& name, double value) {
+        sequence::SfcValue item;
+        item.kind = sequence::SfcValueKind::Number;
+        item.number = value;
+        item.valid = std::isfinite(value);
+        return sfc_.set_input(name, item);
+    }
+    bool sfc_set_input_bool(const std::string& name, bool value) {
+        sequence::SfcValue item;
+        item.kind = sequence::SfcValueKind::Boolean;
+        item.flag = value;
+        item.valid = true;
+        return sfc_.set_input(name, item);
+    }
+    bool sfc_set_input_text(const std::string& name, const std::string& value) {
+        return sfc_.set_input_text(name, value);
+    }
+    bool sfc_set_input_invalid(const std::string& name) {
+        sequence::SfcValue item;
+        item.kind = sequence::SfcValueKind::Number;
+        item.number = 0.0;
+        item.valid = false;
+        return sfc_.set_input(name, item);
+    }
+
     std::map<std::string, std::string> change_configuration(
         const std::map<std::string, double>& updates, const std::string& identity,
         int role, const std::string& reason,
@@ -530,6 +608,90 @@ public:
     }
 
 private:
+    [[nodiscard]] bool sfc_protections_clear() const {
+        const protection::ProtectionOutput& status = control_.status();
+        const state::State current = control_.state_machine().state();
+        return !status.trip && !status.latched && !control_.chain_fault() &&
+               current != state::State::Fault &&
+               current != state::State::Recovery;
+    }
+
+    [[nodiscard]] std::string sfc_correlation() const {
+        return "b45-l2:" + sfc_.run_id();
+    }
+
+    static const char* sfc_reason_code(sequence::SfcSafeReason reason) {
+        switch (reason) {
+            case sequence::SfcSafeReason::Protection: return "B45_L2_PROTECTION";
+            case sequence::SfcSafeReason::Watchdog: return "B45_L2_WATCHDOG";
+            case sequence::SfcSafeReason::TimeRegression: return "B45_L2_TIME_REGRESSION";
+            case sequence::SfcSafeReason::CommandSaturation: return "B45_L2_COMMAND_SATURATION";
+            case sequence::SfcSafeReason::ExpressionError: return "B45_L2_EXPRESSION";
+            case sequence::SfcSafeReason::Abort: return "B45_L2_ABORT";
+            case sequence::SfcSafeReason::LoadInvalid: return "B45_L2_LOAD_INVALID";
+            case sequence::SfcSafeReason::None: return "B45_L2_SAFE";
+        }
+        return "B45_L2_SAFE";
+    }
+
+    void sfc_raise_safe_alarm(sequence::SfcSafeReason reason) {
+        const std::string code = sfc_reason_code(reason);
+        const std::string id = record_external_alarm(
+            code, "SFC L2 safe state", sfc_correlation(), "trip");
+        if (!id.empty()) sfc_alarm_id_ = id;
+        record_external_event(code, "safe", sfc_correlation(),
+                              "sequence=" + sfc_.sequence_id());
+    }
+
+    bool submit_sfc_command(sequence::SfcCommand command) {
+        state::Command request;
+        switch (command) {
+            case sequence::SfcCommand::Enable: request.type = state::CommandType::Enable; break;
+            case sequence::SfcCommand::Start: request.type = state::CommandType::Start; break;
+            case sequence::SfcCommand::Stop: request.type = state::CommandType::Stop; break;
+            case sequence::SfcCommand::Disable: request.type = state::CommandType::Disable; break;
+            case sequence::SfcCommand::Reset: request.type = state::CommandType::Reset; break;
+            case sequence::SfcCommand::None: return true;
+        }
+        request.source = state::CommandSource::Remote;
+        request.authorized = true;
+        request.sequence = ++sfc_command_sequence_;
+        request.timestamp_ns = now_ns_;
+        request.reference_rpm = 0.0;
+        request.reference_valid = true;
+        const state::CommandOutcome outcome = control_.submit_command(request, now_ns_);
+        sfc_.record_command_result(outcome.validated);
+        if (!outcome.validated) {
+            sfc_.force_safe(sequence::SfcSafeReason::CommandSaturation);
+            sfc_raise_safe_alarm(sequence::SfcSafeReason::CommandSaturation);
+            return false;
+        }
+        return true;
+    }
+
+    void scan_sfc() {
+        if (!sfc_.running()) return;
+        const sequence::SfcScanResult result = sfc_.scan(
+            now_ns_, sfc_protections_clear(),
+            control_.state_machine().state() == state::State::Fault);
+        const std::string correlation = sfc_correlation();
+        for (std::uint8_t index = 0; index < result.fired_count; ++index) {
+            const std::string transition =
+                sfc_.transition_id(result.fired_transition[index]);
+            record_external_event("B45_L2_TRANSITION", transition, correlation,
+                                  "sequence=" + sfc_.sequence_id());
+        }
+        if (result.safe_entered) {
+            sfc_raise_safe_alarm(result.safe_reason);
+        }
+        if (result.stop_requested) {
+            (void)submit_sfc_command(sequence::SfcCommand::Stop);
+        }
+        for (std::uint8_t index = 0; index < result.command_count; ++index) {
+            if (!submit_sfc_command(result.commands[index].command)) break;
+        }
+    }
+
     class VirtualPwm final : public drivers::PwmOutput {
     public:
         drivers::DriverError set_duty_permille(std::uint16_t duty) override {
@@ -775,6 +937,7 @@ private:
         now_ns_ += 1'000'000;
         advance_plant();
         (void)control_.update(now_ns_);
+        scan_sfc();
         service_communication();
         communication_.tick(now_ns_);
         (void)communication_.drain_outbound();
@@ -888,6 +1051,9 @@ private:
     diagnostics::DiagnosticsTask diagnostics_{control_, &manager_};
     communication::CommunicationTask communication_{control_, &diagnostics_,
                                                      &manager_};
+    sequence::SfcRuntime sfc_;
+    std::string sfc_alarm_id_;
+    std::uint32_t sfc_command_sequence_ = 0;
     std::int64_t now_ns_ = 0;
     std::uint32_t command_sequence_ = 0;
     std::uint32_t communication_frame_ = 0;

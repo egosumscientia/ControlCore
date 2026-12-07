@@ -57,6 +57,10 @@ export function SequencePanel({ project, role = "technician" }: { project: Proje
   const [active, setActive] = useState<string[]>([]);
   const [outputsState, setOutputsState] = useState<Record<string, boolean>>({});
   const [b18, setB18] = useState<Record<string, any> | null>(null);
+  const [l2RunId, setL2RunId] = useState("");
+  const [l2Snapshot, setL2Snapshot] = useState<Record<string, any> | null>(null);
+  const [l2History, setL2History] = useState<Array<Record<string, any>>>([]);
+  const [l2Inputs, setL2Inputs] = useState<Record<string, boolean | string>>({});
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -69,6 +73,13 @@ export function SequencePanel({ project, role = "technician" }: { project: Proje
     ...internalVars.map((item) => ({ value: item.name, label: `${item.name} (${item.type})` })),
   ], [inputs, internalVars]);
 
+  useEffect(() => {
+    setL2Inputs((current) => Object.fromEntries(inputs.map((item) => [
+      item.name,
+      current[item.name] ?? (item.type === "bool" ? false : "0"),
+    ])));
+  }, [inputs]);
+
   const load = async () => {
     try { setSequences(await api.engineeringSequences(project.project_id) as Array<Record<string, any>>); }
     catch (failure) { setError(failure instanceof Error ? failure.message : "No fue posible listar secuencias"); }
@@ -78,6 +89,7 @@ export function SequencePanel({ project, role = "technician" }: { project: Proje
     void load();
     setSequenceId(`seq-${project.project_id}`);
     setSelected(null); setMessage(""); setError("");
+    setL2RunId(""); setL2Snapshot(null); setL2History([]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.project_id]);
 
@@ -194,6 +206,64 @@ export function SequencePanel({ project, role = "technician" }: { project: Proje
     }
     setActive([]); setOutputsState({}); setRunId("");
   }, "Runtime detenido.");
+
+  const l2Payload = () => Object.fromEntries(
+    Object.entries(l2Inputs).map(([name, value]) => {
+      const input = inputs.find((item) => item.name === name);
+      if (input?.type === "bool") return [name, { value: Boolean(value), valid: true }];
+      const numeric = Number(value);
+      return [name, Number.isFinite(numeric) ? { value: numeric, valid: true } : { value: null, valid: false }];
+    }),
+  );
+
+  const startL2 = () => {
+    if (!selected) { setError("Seleccione una secuencia aprobada y compilada."); return; }
+    if (runId) { setError("Detenga el runtime L3 antes de iniciar L2."); return; }
+    setBusy(true); setError(""); setMessage("");
+    try {
+      void api.engineeringSequenceL2Start(selected.record_id).then((result) => {
+        setL2RunId(result.run_id);
+        setL2Snapshot(result.snapshot);
+        setL2History([]);
+        setMessage(`Runtime L2 iniciado: ${result.run_id}.`);
+      }).catch((failure) => setError(failure instanceof Error ? failure.message : "Inicio L2 rechazado"))
+        .finally(() => setBusy(false));
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Inicio L2 rechazado");
+      setBusy(false);
+    }
+  };
+
+  const advanceL2 = async (milliseconds: number) => {
+    if (!l2RunId) { setError("Inicie el runtime L2."); return; }
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const result = await api.engineeringSequenceL2Advance(l2RunId, milliseconds, l2Payload()) as Record<string, any>;
+      setL2Snapshot(result.snapshot);
+      const history = await api.engineeringSequenceL2History(l2RunId) as Record<string, any>;
+      setL2History(history.history ?? []);
+      if (result.snapshot?.status_text === "seguro") {
+        setMessage(`Runtime L2 en estado seguro: ${result.snapshot.safe_reason}.`);
+      }
+    } catch (failure) { setError(failure instanceof Error ? failure.message : "Avance L2 rechazado"); }
+    finally { setBusy(false); }
+  };
+
+  const stopL2 = async (abort: boolean) => {
+    if (!l2RunId) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const result = abort
+        ? await api.engineeringSequenceL2Abort(l2RunId) as Record<string, any>
+        : await api.engineeringSequenceL2Stop(l2RunId) as Record<string, any>;
+      setL2Snapshot(result.snapshot ?? null);
+      setL2History(result.snapshot ? [] : l2History);
+      setMessage(abort ? "Runtime L2 abortado." : "Runtime L2 detenido.");
+      setL2RunId("");
+      await load();
+    } catch (failure) { setError(failure instanceof Error ? failure.message : "Detención L2 rechazada"); }
+    finally { setBusy(false); }
+  };
 
   const addStep = () => {
     const index = steps.length;
@@ -423,13 +493,62 @@ export function SequencePanel({ project, role = "technician" }: { project: Proje
             </table>
           </fieldset>
           <ActionRow>
-            <button type="button" disabled={busy || !selected} onClick={start}>Iniciar runtime</button>
+            <button type="button" disabled={busy || !selected || Boolean(l2RunId)} onClick={start}>Iniciar runtime</button>
             <button type="button" disabled={busy || !runId} onClick={() => void scan()}>Scan</button>
             <button type="button" className="ghost" disabled={busy || !runId} onClick={stop}>Detener</button>
             <label className="field"><span>Entrada start</span><input type="checkbox" checked={inputStart} onChange={(event) => setInputStart(event.target.checked)} /></label>
             <span className="muted">t={now} ms · activas: {active.join(", ") || "—"} · salidas: {Object.entries(outputsState).filter(([, value]) => value).map(([key]) => key).join(", ") || "—"}</span>
           </ActionRow>
           {b18 ? <Banner tone="info" title="B18" detail={`correlación ${b18.correlation ?? "—"} · alarmas ${(b18.alarms ?? []).join(", ") || "ninguna"} · resueltas ${(b18.resolved ?? []).join(", ") || "ninguna"}`} /> : null}
+          <fieldset className="form-section" aria-label="Runtime SFC L2 nativo">
+            <legend>Runtime SFC L2 nativo (C++20)</legend>
+            <p className="muted">Mismo artefacto compilado; intérprete fijo en el ciclo L2. L2 y L3 no pueden ejecutarse simultáneamente.</p>
+            <table className="entity-table">
+              <thead><tr><th>Entrada</th><th>Tipo</th><th>Valor</th></tr></thead>
+              <tbody>
+                {inputs.map((item) => (
+                  <tr key={item.name}>
+                    <td>{item.name}</td>
+                    <td>{item.type}</td>
+                    <td>{item.type === "bool" ? (
+                      <input type="checkbox" checked={Boolean(l2Inputs[item.name])} onChange={(event) => setL2Inputs({ ...l2Inputs, [item.name]: event.target.checked })} />
+                    ) : (
+                      <input type="number" value={String(l2Inputs[item.name] ?? "0")} onChange={(event) => setL2Inputs({ ...l2Inputs, [item.name]: event.target.value })} />
+                    )}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <ActionRow>
+              <button type="button" disabled={busy || !selected || Boolean(runId) || Boolean(l2RunId)} onClick={startL2}>Ejecutar L2</button>
+              <button type="button" disabled={busy || !l2RunId} onClick={() => void advanceL2(10)}>Avanzar L2 10 ms</button>
+              <button type="button" className="ghost" disabled={busy || !l2RunId} onClick={() => void advanceL2(100)}>Avanzar L2 100 ms</button>
+              <button type="button" className="ghost" disabled={busy || !l2RunId} onClick={() => void stopL2(false)}>Detener L2</button>
+              <button type="button" className="ghost" disabled={busy || !l2RunId} onClick={() => void stopL2(true)}>Abortar L2</button>
+            </ActionRow>
+            {l2Snapshot ? (
+              <>
+                <FieldGrid columns={4}>
+                  <div className="field"><span>Estado L2</span><strong>{l2Snapshot.status_text}</strong></div>
+                  <div className="field"><span>Scans</span><strong>{l2Snapshot.scan_count}</strong></div>
+                  <div className="field"><span>Transiciones</span><strong>{l2Snapshot.transitions_total}</strong></div>
+                  <div className="field"><span>Seguro</span><strong>{l2Snapshot.safe_reason || "—"}</strong></div>
+                </FieldGrid>
+                <p className="muted">
+                  Activas: {(l2Snapshot.active_step_ids ?? []).join(", ") || "—"} · últimas transiciones: {(l2Snapshot.last_transition_ids ?? []).join(", ") || "—"} · salidas: {(l2Snapshot.output_refs ?? []).map((ref: string, index: number) => `${ref}=${l2Snapshot.outputs?.[index] ? "1" : "0"}`).join(", ") || "—"}
+                </p>
+                <p className="muted">Run {l2RunId} · artefacto {String(l2Snapshot.artifact_sha256 ?? "").slice(0, 20)}… · historial {l2History.length} entradas · B18: {l2Snapshot.safe_count} eventos seguros</p>
+                {l2History.length ? (
+                  <table className="entity-table">
+                    <thead><tr><th>t (ns)</th><th>Transición</th><th>Causa</th></tr></thead>
+                    <tbody>{l2History.slice(-8).map((record, index) => (
+                      <tr key={index}><td>{record.time_ns}</td><td>{record.transition_id || "—"}</td><td>{record.cause}</td></tr>
+                    ))}</tbody>
+                  </table>
+                ) : null}
+              </>
+            ) : <p className="muted">Cargue una secuencia aprobada y compile antes de ejecutar L2.</p>}
+          </fieldset>
           {selected ? (
             <div>
               <h4>Secuencias</h4>
