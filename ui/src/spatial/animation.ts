@@ -152,7 +152,7 @@ export class AnimationEngine {
       const factor = integrationFactor(binding.quantity, binding.property);
       if (!factor) continue;
       const reading = this.currentReading(binding);
-      if (!reading || reading.status === "invalid" || reading.status === "unknown") continue;
+      if (!reading || reading.status !== "valid") continue;
       if (typeof reading.value !== "number" || !Number.isFinite(reading.value)) continue;
       const key = binding.binding_id;
       const previous = this.accumulators.get(key) || 0;
@@ -185,8 +185,21 @@ export class AnimationEngine {
   seek(simTimeMs: number, history?: Array<{ dt_ms: number; readings: AnimationReading[] }>): void {
     if (!Number.isFinite(simTimeMs)) return;
     if (history) {
-      this.replay(history);
-      this.simTimeMs = Math.max(0, Math.min(MAX_SIM_MS, simTimeMs));
+      // Replay only up to the requested instant. Replaying the full history
+      // and then relabeling the time reports accumulators from the end.
+      this.reset();
+      const target = Math.max(0, Math.min(MAX_SIM_MS, simTimeMs));
+      for (const step of history) {
+        if (this.simTimeMs + step.dt_ms <= target) {
+          this.setReadings(step.readings);
+          this.advance(step.dt_ms);
+        } else {
+          this.setReadings(step.readings);
+          this.advance(target - this.simTimeMs);
+          break;
+        }
+      }
+      this.simTimeMs = target;
       return;
     }
     this.simTimeMs = Math.max(0, Math.min(MAX_SIM_MS, simTimeMs));
@@ -263,7 +276,6 @@ export class AnimationEngine {
     for (const relation of relations) {
       const source = ensureFrame(relation.from.placement_id);
       const target = ensureFrame(relation.to.placement_id);
-      if (direct.has(target.spatial_id)) continue;
       const rotation = rotationOf(source.visual);
       if (rotation === null) continue;
       if (relation.kind === "lead_screw" || relation.kind === "rack_pinion" || relation.kind === "hoist") {

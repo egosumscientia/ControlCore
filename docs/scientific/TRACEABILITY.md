@@ -1,8 +1,8 @@
 # Trazabilidad científica — matriz IV y biblioteca autorizada
 
-**Fecha:** 2026-12-07 · **Base:** `0450eea`
+**Fecha:** 2026-12-07 · **Base:** `a4175f0`
 
-**Cobertura de mapeo:** 143/143 filas (100 %) vinculadas a al menos una fuente autorizada o marcadas como insuficientes. **Cobertura de cita específica:** 0 filas con capítulo/sección/ecuación verificada en esta sesión; todas quedan `cita pendiente`. La autorización bibliográfica no equivale a contenido consultado.
+**Cobertura de mapeo:** 151/151 filas (100 %) vinculadas a al menos una fuente autorizada o marcadas como insuficientes. **Cobertura de cita específica:** 0 filas con capítulo/sección/ecuación verificada en IV-D.2; todas quedan `cita pendiente`. La autorización bibliográfica no equivale a contenido consultado.
 
 | Fila | Título / hallazgo | Fuentes autorizadas | Estado de contraste |
 | --- | --- | --- | --- |
@@ -40,6 +40,14 @@
 | [F32](../05-validacion/matriz-cientifica-fundamento-iv.md#F32) | Frenado decidido por signo de duty, no por potencia | `ME-LYNCH-PARK`, `EM-KIRTLEY` | Mapeada; cita de sección/ecuación pendiente; fuente no consultada |
 | [F33](../05-validacion/matriz-cientifica-fundamento-iv.md#F33) | Entrada analógica host sin saturación superior | `MT-BIPM-SI` | Mapeada; cita de sección/ecuación pendiente; fuente no consultada |
 | [F34](../05-validacion/matriz-cientifica-fundamento-iv.md#F34) | Ángulo normalizado puede devolver 360° | `MT-BIPM-SI`, `ME-LYNCH-PARK` | Mapeada; cita de sección/ecuación pendiente; fuente no consultada |
+| [F35](../05-validacion/matriz-cientifica-fundamento-iv.md#F35) | Colisión de integridad por 6 cifras significativas | `TC-RFC8785`, `TC-FIPS180-4` | Mapeada; cita de sección/ecuación pendiente; fuente no consultada |
+| [F36](../05-validacion/matriz-cientifica-fundamento-iv.md#F36) | Rueda libre deshabilitada sin raíl ni neutro | `PE-PERREAULT`, `PE-ERICKSON` | Mapeada; cita de sección/ecuación pendiente; fuente no consultada |
+| [F37](../05-validacion/matriz-cientifica-fundamento-iv.md#F37) | Freno de retención nulo a velocidad cero | `ME-LYNCH-PARK`, `ME-BUDYNAS` | Mapeada; cita de sección/ecuación pendiente; fuente no consultada |
+| [F38](../05-validacion/matriz-cientifica-fundamento-iv.md#F38) | Velocidad de encoder dividida por dt nominal | `SP-OPPENHEIM`, `M-FNC` | Mapeada; cita de sección/ecuación pendiente; fuente no consultada |
+| [F39](../05-validacion/matriz-cientifica-fundamento-iv.md#F39) | Bloque DCP con longitud de 1 byte y sin BlockInfo | `ST-PROFINET` | Mapeada; cita de sección/ecuación pendiente; fuente no consultada |
+| [F40](../05-validacion/matriz-cientifica-fundamento-iv.md#F40) | Modo velocidad DC ignoraba el límite de corriente | `PE-PERREAULT`, `CT-ASTROM-MURRAY` | Mapeada; cita de sección/ecuación pendiente; fuente no consultada |
+| [F41](../05-validacion/matriz-cientifica-fundamento-iv.md#F41) | Relación de engranaje recortada en silencio | `ME-LYNCH-PARK`, `ST-IEC61800` | Mapeada; cita de sección/ecuación pendiente; fuente no consultada |
+| [F42](../05-validacion/matriz-cientifica-fundamento-iv.md#F42) | Animación reproduce historia completa y usa stale | `ME-LYNCH-PARK` | Mapeada; cita de sección/ecuación pendiente; fuente no consultada |
 | [M01](../05-validacion/matriz-cientifica-fundamento-iv.md#M01) | Transformadas abc/dq y vuelta | `EM-KIRTLEY`, `EM-KRAUSE` | Mapeada; cita de sección/ecuación pendiente; fuente no consultada |
 | [M02](../05-validacion/matriz-cientifica-fundamento-iv.md#M02) | DC de imanes permanentes | `EM-KIRTLEY`, `EM-KRAUSE` | Mapeada; cita de sección/ecuación pendiente; fuente no consultada |
 | [M03](../05-validacion/matriz-cientifica-fundamento-iv.md#M03) | DC excitación separada y shunt | `EM-KIRTLEY`, `EM-KRAUSE` | Mapeada; cita de sección/ecuación pendiente; fuente no consultada |
@@ -152,7 +160,7 @@
 
 ## Vacíos de trazabilidad
 
-- Las 34 filas F y las 109 filas de modelo tienen mapa de fuente, pero ninguna cita página, sección o ecuación concreta en esta intervención.
+- Las 42 filas F y las 109 filas de modelo tienen mapa de fuente, pero ninguna cita página, sección o ecuación concreta en esta intervención.
 - Las obras comerciales no fueron consultadas; los estándares no tienen edición aplicable registrada. Por tanto, el contraste bibliográfico está pendiente y no se declara completado.
 - Las correcciones F17–F34 usan las fuentes indicadas en la tabla de hallazgos; la cita normativa solo será válida al fijar edición y cláusula.
 - `DISCREPANCIES.md` registra alias heredados, ausencias y aproximaciones sin respaldo específico.

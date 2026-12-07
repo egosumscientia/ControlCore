@@ -80,3 +80,9 @@ Sólo tres documentos abiertos se incorporaron: RFC 8785, NIST FIPS 180-4 y la p
 ## Regla de uso
 
 Una fila de la matriz puede apuntar a una fuente autorizada y aun así carecer de cita de sección/ecuación. Esa fila se marca `cita pendiente`; no se declara contraste bibliográfico completo. Las fuentes no listadas aquí están prohibidas hasta autorización expresa de makeAutomatic.
+
+## Actualización IV-D.2 (2026-12-07)
+
+- No se autorizaron fuentes nuevas; se mantienen 60 registros.
+- Se verificó disponibilidad HTTP 200 de los enlaces oficiales de `M-FNC`, `M-DLMF`, `EM-KIRTLEY`, `PE-PERREAULT`, `CT-ASTROM-MURRAY`, `ME-LYNCH-PARK`, `MT-BIPM-SI`, `MT-JCGM100`, `MT-NIST-HANDBOOK`, `TC-POSTGRES18`, `TC-RFC8785`, `TC-FIPS180-4` y `TH-NASA`.
+- No se descargaron obras comerciales ni normas. Las citas de sección/ecuación siguen pendientes; la autorización no se declara como consulta.

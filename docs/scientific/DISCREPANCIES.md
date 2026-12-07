@@ -44,7 +44,7 @@ No se incorporaron PDF de obras comerciales, normas IEC/ISO/IEEE, BIPM/JCGM, Mod
 
 ## 4. Filas con respaldo insuficiente o sólo aproximado
 
-Todas las 143 filas tienen un mapa de fuente, pero **ninguna** tiene cita de sección/ecuación verificada en IV-D.1. Requieren atención prioritaria:
+Todas las 151 filas tienen un mapa de fuente, pero **ninguna** tiene cita de sección/ecuación verificada en IV-D.2. Requieren atención prioritaria:
 
 - `E04` (actuador lineal): cinemática heurística; no hay ecuación de fuerza/energía validada.
 - `P06`/`P11`: modelos de rama y acople de accionamientos; la fuente autorizada no se cotejó por ecuación.
@@ -59,3 +59,15 @@ Todas las 143 filas tienen un mapa de fuente, pero **ninguna** tiene cita de sec
 - Prohibición de citas inventadas y de conocimiento interno como fuente.
 - Registro obligatorio de edición normativa antes de uso.
 - Revalidación científica tras cambios.
+
+## 6. Actualización IV-D.2
+
+- **Citas específicas verificadas:** siguen siendo 0. Se descargaron/consultaron documentos abiertos (RFC 8785, FIPS 180-4, NASA), pero las obras comerciales y normas no son accesibles; no se declara contraste página/ecuación.
+- **DOI/ISBN:** el DOI IET sigue verificado; los ISBN comerciales siguen sin cotejo editorial.
+- **PROFINET DCP:** F39 corrigió la longitud de bloque y BlockInfo contra el formato declarado, pero la especificación PROFINET autorizada no tiene edición/texto registrado. La corrección es verificable por golden interno, no por cláusula normativa.
+- **Escala de perfil/umbrales:** el perfil B22 sigue sin cubrir los umbrales de protección. Se requiere decisión de acondicionamiento de señal de la placa; no se inventó una ganancia.
+- **ADC:** la disponibilidad de una muestra en el instante de conversión requiere un contrato de historial de entradas; no se implementó un modelo temporal ficticio.
+- **Control DC:** F40 alinea la demanda de corriente, pero el anti-windup vectorial dq y la resintonización requieren rediseño y revalidación.
+- **Fixtures de bobinado/multieje:** la escala de velocidad de web y la conversión rad→mm exigen radio o transmisión declarada; siguen como datos demostrativos.
+- **Multieje:** F41 elimina el recorte silencioso de relación; `move_master_to` sigue siendo una ventana de observación, no una garantía de alcanzabilidad.
+- **Nuevos hallazgos F35–F42:** documentados y corregidos con pruebas; su cita bibliográfica sigue siendo de familia, no de sección/ecuación.

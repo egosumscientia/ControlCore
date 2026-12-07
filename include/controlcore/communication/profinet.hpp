@@ -109,15 +109,21 @@ struct ProfinetDcpMessage {
         payload.push_back(static_cast<std::uint8_t>(response_delay & 0xFF));
         payload.push_back(0x02);  // Option: device properties
         payload.push_back(0x02);  // Suboption: station name
-        payload.push_back(static_cast<std::uint8_t>(station_name.size()));
+        const std::uint16_t name_block_length = static_cast<std::uint16_t>(
+            2u + station_name.size() + (station_name.size() % 2u));
+        payload.push_back(static_cast<std::uint8_t>(name_block_length >> 8));
+        payload.push_back(static_cast<std::uint8_t>(name_block_length & 0xFF));
+        payload.push_back(0);  // BlockInfo
+        payload.push_back(0);
         payload.insert(payload.end(), station_name.begin(),
                        station_name.end());
         // Pad to an even block length.
         if (station_name.size() % 2 != 0) payload.push_back(0);
         payload.push_back(0x01);  // Option: IP
         payload.push_back(0x02);  // Suboption: IP parameter
-        payload.push_back(14);
-        payload.push_back(0);  // block info
+        payload.push_back(0x00);  // BlockLength 14 = BlockInfo + 12 bytes
+        payload.push_back(0x0E);
+        payload.push_back(0);  // BlockInfo
         payload.push_back(0);
         payload.insert(payload.end(), ip.octets.begin(), ip.octets.end());
         payload.insert(payload.end(), netmask.octets.begin(),
@@ -154,13 +160,17 @@ struct ProfinetDcpMessage {
         while (index + 2 <= payload.size()) {
             const std::uint8_t option = payload[index++];
             const std::uint8_t suboption = payload[index++];
-            if (index >= payload.size()) break;
-            const std::uint8_t length = payload[index++];
+            if (index + 2 > payload.size()) break;
+            const std::uint16_t length = static_cast<std::uint16_t>(
+                (payload[index] << 8) | payload[index + 1]);
+            index += 2;
             const std::size_t block_end =
                 std::min(payload.size(), index + length);
             if (option == 0x02 && suboption == 0x02) {
+                // Skip BlockInfo; the station name follows it.
+                const std::size_t value_start = std::min(block_end, index + 2);
                 result.station_name.assign(
-                    payload.begin() + static_cast<std::ptrdiff_t>(index),
+                    payload.begin() + static_cast<std::ptrdiff_t>(value_start),
                     payload.begin() +
                         static_cast<std::ptrdiff_t>(block_end));
                 while (!result.station_name.empty() &&

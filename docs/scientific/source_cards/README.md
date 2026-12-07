@@ -11,6 +11,9 @@ Cada ficha registra identidad, ubicación oficial, licencia, estado de acceso y 
 | `PE-PERREAULT` | [PE-PERREAULT.md](PE-PERREAULT.md) |
 | `TH-NASA` | [TH-NASA.md](TH-NASA.md) |
 | `TH-DOE-HDBK` | [TH-DOE-HDBK.md](TH-DOE-HDBK.md) |
+| `ST-PROFINET` | [ST-PROFINET.md](ST-PROFINET.md) |
+| `PE-ERICKSON` | [PE-ERICKSON.md](PE-ERICKSON.md) |
+| `ME-LYNCH-PARK` | [ME-LYNCH-PARK.md](ME-LYNCH-PARK.md) |
 | `MT-JCGM100` | [MT-JCGM100.md](MT-JCGM100.md) |
 | `TC-POSTGRES18` | [TC-POSTGRES18.md](TC-POSTGRES18.md) |
 | `TC-RFC8785` | [TC-RFC8785.md](TC-RFC8785.md) |

@@ -515,8 +515,10 @@ TEST(h_bridge_averaged_four_quadrants_and_dead_time) {
 
     result = bridge.evaluate(0.0, 24.0, 1.0, 0.75, false);
     CHECK(result.freewheeling);
-    CHECK_NEAR(result.output_voltage, 0.0, 1e-12);
-    CHECK_NEAR(result.bus_current, 0.0, 1e-12);
+    // All gates off: the ideal diode path returns the load current to the
+    // bus, so the terminal voltage is -Vbus and the bus current is -I.
+    CHECK_NEAR(result.output_voltage, -24.0, 1e-12);
+    CHECK_NEAR(result.bus_current, -1.0, 1e-12);
 
     parameters.switching.dead_time_s = 1.0e-6;
     HBridgeModel dead_time_bridge(parameters);
@@ -1391,4 +1393,20 @@ TEST(h_bridge_bipolar_dead_time_uses_differential_leg_current) {
     // Leg B carries -I_load; with ideal switches and 0.7 V diodes the
     // blanking intervals return -Vbus-2Vd instead of zero.
     CHECK_NEAR(average, -2.0352, 1e-3);
+}
+
+TEST(inverter_disabled_freewheel_balances_neutral_and_bus) {
+    InverterParameters parameters =
+        ideal_inverter(BridgeMode::Averaged, PwmModulation::Sinusoidal);
+    parameters.diode_device = reference_diode();
+    ThreePhaseInverterModel inverter(parameters);
+    const double currents[3] = {1.0, -0.5, -0.5};
+    const InverterResult result =
+        inverter.evaluate(0.0, 24.0, currents, 0.0, 0.0, false);
+    CHECK_NEAR(result.phase_voltage[0] + result.phase_voltage[1] +
+                   result.phase_voltage[2],
+               0.0, 1e-12);
+    CHECK_NEAR(result.bus_current, -1.0, 1e-12);
+    CHECK_NEAR(result.input_power - result.output_power,
+               result.conduction_loss, 1e-12);
 }

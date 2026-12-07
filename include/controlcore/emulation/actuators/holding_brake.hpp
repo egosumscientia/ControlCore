@@ -94,15 +94,24 @@ public:
                                               double torque_magnitude,
                                               double command,
                                               double supply_voltage,
-                                              double shaft_speed) const {
+                                              double shaft_speed,
+                                              double external_torque = 0.0) const {
         HoldingBrakeResult result;
         const Target target =
             compute_target(time_s, command, supply_voltage);
         result.fault = target.fault;
         result.stuck = target.stuck;
         result.torque_magnitude = std::max(0.0, torque_magnitude);
-        result.applied_torque =
-            result.torque_magnitude * sign_of(shaft_speed);
+        if (std::abs(shaft_speed) > 1.0e-9) {
+            result.applied_torque =
+                result.torque_magnitude * sign_of(shaft_speed);
+        } else {
+            // Static hold: with no motion the brake supplies the torque
+            // needed to oppose the external load, bounded by its rating.
+            result.applied_torque = std::clamp(
+                -external_torque, -result.torque_magnitude,
+                result.torque_magnitude);
+        }
         result.engaged = result.torque_magnitude >
                          0.5 * parameters_.nominal_torque;
         result.released = result.torque_magnitude <

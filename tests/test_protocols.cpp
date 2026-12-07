@@ -203,6 +203,15 @@ TEST(profinet_dcp_identify_roundtrip) {
     message.netmask = Ipv4Address::parse("255.255.255.0");
     message.gateway = Ipv4Address::parse("192.168.1.1");
     const auto encoded = message.encode();
+    // DCP blocks: Option, Suboption, 16-bit BlockLength, BlockInfo.
+    CHECK(encoded.at(10) == 0x02 && encoded.at(11) == 0x02);
+    CHECK(encoded.at(12) == 0x00 && encoded.at(13) == 0x12);
+    CHECK(encoded.at(14) == 0x00 && encoded.at(15) == 0x00);
+    CHECK(encoded.at(16) == 'p');
+    CHECK(encoded.at(32) == 0x01 && encoded.at(33) == 0x02);
+    CHECK(encoded.at(34) == 0x00 && encoded.at(35) == 0x0E);
+    CHECK(encoded.at(36) == 0x00 && encoded.at(37) == 0x00);
+    CHECK(encoded.at(38) == 192);
     const ProfinetDcpMessage decoded = ProfinetDcpMessage::decode(encoded);
     CHECK(decoded.frame_id == 0xFEFE);
     CHECK(decoded.station_name == "plc-controlcore");

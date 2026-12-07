@@ -158,6 +158,10 @@ public:
         controller_.set_mode(control::ControlMode::Speed);
         controller_.set_speed_reference_rpm(rpm);
     }
+
+    [[nodiscard]] double maximum_speed_rpm() const noexcept {
+        return controller_.config().maximum_speed_rpm;
+    }
     void set_position_target(double position_rad) {
         controller_.set_position_reference_rad(position_rad);
     }

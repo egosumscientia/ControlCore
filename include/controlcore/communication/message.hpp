@@ -7,6 +7,7 @@
 #include "controlcore/state/command.hpp"
 
 #include <cstdint>
+#include <iomanip>
 #include <locale>
 #include <sstream>
 #include <string>
@@ -156,9 +157,13 @@ inline void append_field(std::ostringstream& out, const std::string& value) {
 
 // Canonical SHA-256 integrity. The digest covers every semantic field but the
 // integrity string itself; a transport may add its own CRC on top.
-[[nodiscard]] inline std::string message_integrity(const Message& message) {
+namespace detail {
+
+[[nodiscard]] inline std::string message_integrity_payload(
+    const Message& message, int precision) {
     std::ostringstream out;
     out.imbue(std::locale::classic());
+    out << std::setprecision(precision);
     out << "CONTROLCORE-COMM;" << static_cast<int>(message.kind) << ';'
         << message.frame_sequence << ';' << message.timestamp_ns << ';';
     detail::append_field(out, message.correlation);
@@ -192,7 +197,23 @@ inline void append_field(std::ostringstream& out, const std::string& value) {
     detail::append_field(out, message.reason);
     detail::append_field(out, message.authorization_id);
     out << message.operational_authorization;
-    return crypto::sha256_hex(out.str());
+    return out.str();
+}
+
+}  // namespace detail
+
+// Current canonical form: 17 significant digits (max_digits10 for double)
+// guarantees distinct finite doubles serialize distinctly.
+[[nodiscard]] inline std::string message_integrity(const Message& message) {
+    return crypto::sha256_hex(
+        detail::message_integrity_payload(message, 17));
+}
+
+// Historical v1 form (6 significant digits). Retained only so evidence sealed
+// before the precision change remains verifiable; new messages never use it.
+[[nodiscard]] inline std::string message_integrity_v1(const Message& message) {
+    return crypto::sha256_hex(
+        detail::message_integrity_payload(message, 6));
 }
 
 inline void seal_message(Message& message) {
@@ -200,8 +221,9 @@ inline void seal_message(Message& message) {
 }
 
 [[nodiscard]] inline bool verify_message(const Message& message) {
-    return !message.integrity.empty() &&
-           message.integrity == message_integrity(message);
+    if (message.integrity.empty()) return false;
+    return message.integrity == message_integrity(message) ||
+           message.integrity == message_integrity_v1(message);
 }
 
 }  // namespace controlcore::communication

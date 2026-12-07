@@ -13,7 +13,7 @@
 | Señales y procesamiento | Muestreo, filtros, cuantiles, interpolación, M/T, decodificación | `SP-OPPENHEIM`, `SP-PROAKIS`, `SP-LYONS` | C01, C02, E05–E07, F13 | Fuente asignada; página/ecuación pendiente |
 | Metrología, unidades y estadística | SI, GUM, Monte Carlo, conformidad, vocabulario, estadísticos, cuantiles | `MT-BIPM-SI`, `MT-NIST-SP811`, `MT-JCGM100`, `MT-JCGM101`, `MT-JCGM106`, `MT-JCGM200`, `MT-NIST-HANDBOOK`, `MT-MONTGOMERY` | D06, H01–H11, F08, F13–F14, F18 | Fuente asignada; cláusula/sección pendiente |
 | Automatización, comunicaciones y seguridad | SFC/GRAFCET, estados, watchdog, Modbus, PROFINET, OPC UA, MQTT, Ethernet, seguridad funcional | `ST-IEC61131-3`, `ST-IEC60848`, `ST-IEC61508`, `ST-IEC62061`, `ST-ISO13849`, `ST-IEC60204-1`, `ST-IEC61158`, `ST-IEC61784`, `ST-IEEE8023`, `ST-MODBUS`, `ST-PROFINET`, `ST-MQTT5`, `ST-OPCUA` | C13–C18, E09–E10, X03, X10, F24, F27, F29 | Familia autorizada; edición no registrada; sin cita normativa |
-| Estándares técnicos y software | SHA-256, JSON canónico, punto flotante, PostgreSQL | `TC-POSTGRES18`, `TC-FIPS180-4`, `TC-RFC8785`, `TC-IEEE754` | H02–H11, F12–F14, F30 | Fuente asignada; sección/página pendiente |
+| Estándares técnicos y software | SHA-256, JSON canónico, punto flotante, PostgreSQL, integridad de mensajes | `TC-POSTGRES18`, `TC-FIPS180-4`, `TC-RFC8785`, `TC-IEEE754` | H02–H11, F12–F14, F30, F35 | Fuente asignada; sección/página pendiente |
 
 ## Reglas de lectura
 

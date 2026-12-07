@@ -488,15 +488,16 @@ private:
         output.mode = config_.mode;
         const double demand = speed_demand(feedback, dt_s);
         double duty = 0.0;
-        if (config_.mode == ControlMode::Torque) {
-            const double current = current_from_demand(demand);
-            duty = (current * config_.armature_resistance_ohm +
-                    config_.back_emf_constant_v_per_rad_s *
-                        rpm_to_rad_s(feedback.speed_rpm)) /
-                   bus_voltage_v_;
-        } else {
-            duty = demand;
-        }
+        // In both speed and torque modes the PI output is a normalized
+        // current/torque demand. Convert it to the voltage that realizes that
+        // current at the measured back-emf; using duty=demand would allow
+        // Vbus/R current (2x the limit in the reference bench) and contradict
+        // the reported current_reference_a.
+        const double current = current_from_demand(demand);
+        duty = (current * config_.armature_resistance_ohm +
+                config_.back_emf_constant_v_per_rad_s *
+                    rpm_to_rad_s(feedback.speed_rpm)) /
+               bus_voltage_v_;
         output.duty = std::clamp(duty, -1.0, 1.0);
         output.saturated = snapshot_.saturated || std::abs(duty) > 1.0;
         output.torque_reference_nm =

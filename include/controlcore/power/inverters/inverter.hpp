@@ -112,19 +112,41 @@ public:
 
         if (parameters_.mode == BridgeMode::Averaged) {
             if (!enabled) {
+                // All gates off: each phase freewheels through its diode to
+                // the corresponding rail. The floating star subtracts the
+                // neutral of the three pole voltages; without it the phase
+                // voltages do not sum to zero.
+                double pole_voltage[3] = {0.0, 0.0, 0.0};
                 double loss = 0.0;
-                double output = 0.0;
                 for (int k = 0; k < 3; ++k) {
                     const double drop = std::abs(
                         parameters_.diode_device.conduction_voltage(currents[k]));
-                    result.phase_voltage[k] = -sign_of(currents[k]) * drop;
+                    if (currents[k] > 0.0) {
+                        pole_voltage[k] = -drop;
+                    } else if (currents[k] < 0.0) {
+                        pole_voltage[k] = bus_voltage + drop;
+                    }
                     loss += std::abs(currents[k]) * drop;
+                }
+                const double neutral =
+                    (pole_voltage[0] + pole_voltage[1] + pole_voltage[2]) / 3.0;
+                double output = 0.0;
+                for (int k = 0; k < 3; ++k) {
+                    result.phase_voltage[k] = pole_voltage[k] - neutral;
                     output += result.phase_voltage[k] * currents[k];
                 }
                 result.conduction_loss = loss;
                 result.output_power = output;
-                result.input_power = 0.0;
-                result.bus_current = 0.0;
+                result.bus_current = std::abs(bus_voltage) > 1.0e-12
+                                         ? (output + loss) / bus_voltage
+                                         : 0.0;
+                result.input_power = bus_voltage * result.bus_current;
+                result.line_voltage_ab =
+                    result.phase_voltage[0] - result.phase_voltage[1];
+                result.line_voltage_bc =
+                    result.phase_voltage[1] - result.phase_voltage[2];
+                result.line_voltage_ca =
+                    result.phase_voltage[2] - result.phase_voltage[0];
                 return result;
             }
 

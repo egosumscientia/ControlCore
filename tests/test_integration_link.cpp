@@ -339,3 +339,14 @@ TEST(multiaxis_speed_mode_does_not_trip_on_position_reference) {
     CHECK(state.at(1).at("faulted") == "false");
     CHECK(std::abs(std::stod(state.at(1).at("position_rad"))) > 0.20);
 }
+
+TEST(multiaxis_rejects_geared_speed_above_axis_limit) {
+    api::MultiAxisRuntime group("dc", "pmdc", 2, {1.0, 2.0}, 0.25, {});
+    bool rejected = false;
+    try {
+        group.enable_and_start(400.0);
+    } catch (const std::invalid_argument&) {
+        rejected = true;
+    }
+    CHECK(rejected);
+}

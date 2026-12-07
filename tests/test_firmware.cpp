@@ -440,3 +440,38 @@ int main() {
               << " checks, " << g_failures << " failures\n";
     return g_failures == 0 ? 0 : 1;
 }
+
+TEST(firmware_encoder_speed_uses_elapsed_time_after_invalid_sample) {
+    control::ControllerConfig config;
+    config.family = control::MotorFamily::Dc;
+    config.variant = control::Variant::DcPermanentMagnet;
+    config.mode = control::ControlMode::Speed;
+    config.maximum_current_a = 10.0;
+    config.maximum_speed_rpm = 3000.0;
+    config.nominal_bus_voltage_v = 24.0;
+    config.torque_constant_nm_per_a = 0.055;
+    config.armature_resistance_ohm = 1.2;
+    config.back_emf_constant_v_per_rad_s = 0.055;
+    firmware::FirmwareControl control(
+        config, firmware::MeasurementProfile{4096.0, 1.0, 1.0, 0.0}, 0.001);
+    firmware::ScanFrame frame;
+    frame.bus_voltage.valid = true;
+    frame.bus_voltage.voltage = 24.0;
+    frame.phase_current.valid = true;
+    frame.phase_current.voltage = 0.0;
+    frame.motor_temperature.valid = true;
+    frame.motor_temperature.voltage = 25.0;
+    frame.encoder.valid = true;
+    frame.now_ns = 1'000'000;
+    frame.encoder.delta = 4;
+    (void)control.feedback(frame);
+    frame.now_ns = 2'000'000;
+    frame.encoder.valid = false;
+    (void)control.feedback(frame);
+    frame.now_ns = 3'000'000;
+    frame.encoder.valid = true;
+    frame.encoder.delta = 8;
+    const control::FamilyFeedback result = control.feedback(frame);
+    CHECK(result.speed_valid);
+    CHECK(std::abs(result.speed_rpm - 8.0 / 4096.0 / 0.002 * 60.0) < 1e-9);
+}

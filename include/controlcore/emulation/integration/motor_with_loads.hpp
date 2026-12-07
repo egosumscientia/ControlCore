@@ -203,7 +203,7 @@ private:
         if (brake_) {
             result.brake = brake_->evaluate(
                 time_s, state[brake_offset_], brake_command,
-                config_.brake.supply_voltage, speed);
+                config_.brake.supply_voltage, speed, result.load_torque);
             brake_torque = result.brake.applied_torque;
         }
         motor_inputs[load_torque_input_] +=

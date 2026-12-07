@@ -633,3 +633,20 @@ int main() {
     std::cout << g_checks << " checks, " << g_failures << " failures\n";
     return g_failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }
+
+TEST(message_integrity_uses_full_double_precision_and_accepts_v1) {
+    communication::Message a;
+    a.kind = communication::MessageKind::Measurements;
+    a.speed_rpm = 1.2345671;
+    communication::Message b = a;
+    b.speed_rpm = 1.2345672;
+    CHECK(communication::message_integrity(a) !=
+          communication::message_integrity(b));
+    communication::seal_message(a);
+    CHECK(communication::verify_message(a));
+    // Historical evidence sealed with the 6-digit form remains verifiable.
+    a.integrity = communication::message_integrity_v1(a);
+    CHECK(communication::verify_message(a));
+    a.speed_rpm = 2.0;
+    CHECK(!communication::verify_message(a));
+}

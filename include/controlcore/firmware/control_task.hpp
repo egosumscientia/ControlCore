@@ -82,11 +82,24 @@ public:
                 result.mechanical_angle_rad *
                 static_cast<double>(controller_.config().pole_pairs);
             result.electrical_angle_valid = true;
-            const double revolutions_per_second =
-                static_cast<double>(frame.encoder.delta) /
-                measurements_.counts_per_revolution / scan_period_s_;
-            result.speed_rpm = revolutions_per_second * 60.0;
-            result.speed_valid = true;
+            // Divide by the time since the last accepted encoder sample, not
+            // by a nominal scan period; after a rejected sample the interval
+            // can span more than one scan. Leave the timestamp untouched on
+            // rejection so a recovering absolute counter is not compressed.
+            double elapsed_s = scan_period_s_;
+            if (has_encoder_time_ && frame.now_ns > last_encoder_ns_) {
+                elapsed_s = static_cast<double>(frame.now_ns - last_encoder_ns_) *
+                            1.0e-9;
+            }
+            if (elapsed_s > 0.0) {
+                const double revolutions_per_second =
+                    static_cast<double>(frame.encoder.delta) /
+                    measurements_.counts_per_revolution / elapsed_s;
+                result.speed_rpm = revolutions_per_second * 60.0;
+                result.speed_valid = true;
+            }
+            last_encoder_ns_ = frame.now_ns;
+            has_encoder_time_ = true;
         }
         return result;
     }
@@ -133,6 +146,8 @@ public:
 private:
     control::MotorController controller_;
     MeasurementProfile measurements_;
+    mutable hal::TimeNs last_encoder_ns_ = 0;
+    mutable bool has_encoder_time_ = false;
     double scan_period_s_;
     mutable std::int64_t total_counts_ = 0;
 };

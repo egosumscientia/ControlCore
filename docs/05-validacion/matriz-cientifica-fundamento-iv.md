@@ -2,7 +2,7 @@
 
 makeAutomatic · Auditoría estática en `main` · `20cfcf3492e26784455579a409a51a3914b9943d`
 
-**Estado abierto.** 109 entradas de modelos, métodos o variantes agrupadas y 34 hallazgos con causa trazada. El conteo mide entradas de la matriz, no modelos validados ni cobertura porcentual. El inventario a nivel de símbolo y los dominios marcados como pendientes aún requieren revisión. La auditoría inicial no ejecutó código del producto. La intervención IV-A (base `d8154bd`) corrigió F01–F05 y F16. La intervención IV-B (base `7e07ebd`) completó F05 y corrigió F06, F07, F09, F10 y F15. La intervención IV-B.1 (base `8ace863`) amplió F05 a todas las familias, dotó a F09 de un modelo termodinámico y completó la caracterización numérica de F10. La intervención IV-C (base `175ea9d`) corrigió F08, F11, F12, F13, F14 y el conteo de familias de informes. La intervención IV-D (base `6e3e4f4`) amplió el inventario a 228 unidades, clasificó los módulos restantes y corrigió F17–F34. Los registros están en [Intervención IV-A](#intervencion-iv-a), [Intervención IV-B](#intervencion-iv-b), [Intervención IV-B.1](#intervencion-iv-b1), [Intervención IV-C](#intervencion-iv-c) e [Intervención IV-D](#intervencion-iv-d). Ningún resultado de esta matriz acredita validación experimental.
+**Estado abierto.** 109 entradas de modelos, métodos o variantes agrupadas y 42 hallazgos con causa trazada. El conteo mide entradas de la matriz, no modelos validados ni cobertura porcentual. El inventario a nivel de símbolo y los dominios marcados como pendientes aún requieren revisión. La auditoría inicial no ejecutó código del producto. La intervención IV-A (base `d8154bd`) corrigió F01–F05 y F16. La intervención IV-B (base `7e07ebd`) completó F05 y corrigió F06, F07, F09, F10 y F15. La intervención IV-B.1 (base `8ace863`) amplió F05 a todas las familias, dotó a F09 de un modelo termodinámico y completó la caracterización numérica de F10. La intervención IV-C (base `175ea9d`) corrigió F08, F11, F12, F13, F14 y el conteo de familias de informes. La intervención IV-D (base `6e3e4f4`) amplió el inventario a 228 unidades, clasificó los módulos restantes y corrigió F17–F34 y, en IV-D.2, F35–F42. Los registros están en [Intervención IV-A](#intervencion-iv-a), [Intervención IV-B](#intervencion-iv-b), [Intervención IV-B.1](#intervencion-iv-b1), [Intervención IV-C](#intervencion-iv-c), [Intervención IV-D](#intervencion-iv-d) e [Intervención IV-D.2](#intervencion-iv-d2). Ningún resultado de esta matriz acredita validación experimental.
 
 [Hallazgos](#hallazgos) · [Matriz](#matriz) · [Fuentes independientes](#fuentes) · [Evidencia interna](#evidencia) · [Inventario pendiente](#pendientes)
 
@@ -68,6 +68,15 @@ Primero F01–F05 para restablecer unidades, balances y marcos físicos. Luego F
 | <a name="F32"></a>F32 | Media | [C16](#C16) | Frenado decidido por signo de duty, no por potencia | Se usaba `speed·duty<0`; a 1000 rpm y duty +0,2 la corriente es −0,8 A y la potencia de eje negativa. Se decide por `P=Kt·i·ω<0`. Prueba de movimiento actualizada. | [MR](#MR), [MIT-M](#MIT-M) | 1000 rpm, duty 0,2: None → Dynamic. | Corregido y verificado; el modo sigue siendo diagnóstico, no actúa el drive. |
 | <a name="F33"></a>F33 | Baja | [X08](#X08) | Entrada analógica host sin saturación superior | `raw=max(0,V/5)·65535` producía 98.302 para 7,5 V (>16 bits). Se recorta a [0,65535]. | [BIPM-SI](#BIPM-SI) | 7,5 V: 98.302 → 65.535. Prueba de firmware añadida. | Corregido y verificado. |
 | <a name="F34"></a>F34 | Baja | [X07](#X07) | Ángulo normalizado puede devolver 360° | El redondeo posterior al módulo convierte 359,9996° en 360,0°. Se aplica módulo tras redondear. | [BIPM-SI](#BIPM-SI), [MR](#MR) | `_angle(-0,0004)` y `_angle(359,9999)`: 360 → 0. Prueba añadida. | Corregido y verificado. |
+| <a name="F35"></a>F35 | Alta | [H11](#H11) [X10](#X10) | Colisión de integridad por 6 cifras significativas | `message_integrity` serializaba `double` con precisión 6; dos valores distintos podían producir el mismo digest. Se usa 17 dígitos (`max_digits10`) para el sello nuevo y se conserva `message_integrity_v1` para verificar evidencia histórica. | [TC-RFC8785](#TC-RFC8785), [TC-FIPS180-4](#TC-FIPS180-4) | `1.2345671` y `1.2345672`: mismo hash v1 → hashes distintos v2. Prueba `message_integrity_uses_full_double_precision_and_accepts_v1`. | Corregido y verificado; el formato v1 sigue verificable. |
+| <a name="F36"></a>F36 | Alta | [P07](#P07) [P08](#P08) | Rueda libre deshabilitada sin raíl ni neutro | El puente H promedio devolvía `−2Vd` y corriente de bus cero; los diodos devuelven la corriente al raíl (`−(Vbus+2Vd)`). El inversor promedio no restaba el neutro de la estrella flotante. Corregido en ambos caminos promedio. | [PE-PERREAULT](#PE-PERREAULT), [PE-ERICKSON](#PE-ERICKSON) | H-bridge ideal, I=1 A: salida 0/−0 A → −24 V/−1 A. Inversor {1,−0,5,−0,5} A: suma de fases 0, bus −1 A. Pruebas `h_bridge_averaged_four_quadrants_and_dead_time` actualizada e `inverter_disabled_freewheel_balances_neutral_and_bus`. | Corregido y verificado. |
+| <a name="F37"></a>F37 | Alta | [E03](#E03) [E08](#E08) | Freno de retención nulo a velocidad cero | `T·sign(ω)` no puede sostener carga estática. Se añade par externo opcional: a ω≈0 el freno aplica `clamp(−T_ext, ±T_nominal)`. La integración pasa el par de carga. | [ME-LYNCH-PARK](#ME-LYNCH-PARK), [ME-BUDYNAS](#ME-BUDYNAS) | T_ext=0,5 N·m a ω=0: 0 → −0,5 N·m; satura en −T_nominal. Prueba `holding_brake_static_hold_opposes_external_load_at_zero_speed`. | Corregido y verificado. |
+| <a name="F38"></a>F38 | Media | [C14](#C14) [C20](#C20) | Velocidad de encoder dividida por dt nominal | Tras una muestra inválida se usaba `scan_period_s_`, comprimiendo el delta acumulado. Se divide por el tiempo desde la última muestra aceptada y se conserva su marca temporal. | [SP-OPPENHEIM](#SP-OPPENHEIM), [M-FNC](#M-FNC) | 4 cuentas/1 ms, fallo, 8 cuentas/2 ms: 117,2 → 58,59 rpm. Prueba `firmware_encoder_speed_uses_elapsed_time_after_invalid_sample`. | Corregido y verificado. |
+| <a name="F39"></a>F39 | Media | [X10](#X10) | Bloque DCP con longitud de 1 byte y sin BlockInfo | DCP usa Option(1)+Suboption(1)+BlockLength(2 big-endian)+BlockInfo(2)+valor. Se corrigieron codificación y decodificación; el bloque IP conserva longitud 14. | [ST-PROFINET](#ST-PROFINET); edición/texto pendiente | Nombre de 15 bytes: longitud 1 byte/0x000F → 2 bytes/0x0012 con BlockInfo. Prueba golden en `profinet_dcp_identify_roundtrip`. | Corregido y verificado contra el formato declarado; falta cotejo con la especificación autorizada. |
+| <a name="F40"></a>F40 | Alta | [C07](#C07) | Modo velocidad DC ignoraba el límite de corriente | El PI entrega demanda normalizada de corriente, pero se aplicaba `duty=demand`, permitiendo `Vbus/R` (2× el límite). Se convierte a tensión con `I·R+Ke·ω` igual que el modo par. | [PE-PERREAULT](#PE-PERREAULT), [CT-ASTROM-MURRAY](#CT-ASTROM-MURRAY) | 24 V, R=1,2 Ω, demanda 1: 20 A → 10 A; duty 1 → 0,5. Pruebas de control, banco y movimiento pasan. | Corregido; el anti-windup vectorial del lazo dq sigue pendiente. |
+| <a name="F41"></a>F41 | Media | [C12](#C12) [C20](#C20) | Relación de engranaje recortada en silencio | `ratio·master` podía superar el máximo del eje y el controlador lo recortaba, cambiando la relación efectiva. Se rechaza con `invalid_argument` antes de comandar. | [ME-LYNCH-PARK](#ME-LYNCH-PARK), [ST-IEC61800](#ST-IEC61800) | Eje 600 rpm, maestro 400, ratio 2: antes 600 rpm (ratio 1,5); ahora rechazo. Prueba `multiaxis_rejects_geared_speed_above_axis_limit`. | Corregido y verificado. `move_master_to` conserva semántica de ventana de observación. |
+| <a name="F42"></a>F42 | Media | [U04](#U04) [A11](#A11) | Animación reproduce historia completa y usa stale | `seek` integraba toda la historia y luego rotulaba el instante; `stale` se integraba; la relación se omitía si el destino tenía cualquier binding directo. Se integra solo hasta el instante, se exige estado `valid` y se aplican los chequeos por propiedad. | [ME-LYNCH-PARK](#ME-LYNCH-PARK) | Historia 60 rpm/10 s, seek 2,5 s: 3600° → 900°; stale 60 rpm/1 s: 360° → 0°. Pruebas de animación (10). | Corregido y verificado. |
+
 
 
 <a name="intervencion-iv-a"></a>
@@ -213,9 +222,11 @@ Ejecutado en macOS, sin máquinas virtuales ni hardware:
 
 - `test_platform` 6 casos/38 comprobaciones; `test_power` 179; `test_control` 25 casos/115; `test_protection` 20/334; `test_motion` 61; `test_firmware` 10/149; `test_integration_link` 8/113; `test_sfc_runtime` OK; `test_emulation` 116; `test_family_runtime` 134; 0 fallos.
 - `PYTHONPATH=api .venv/bin/python -m pytest -q api/tests/test_engineering_tuning.py api/tests/test_spatial_api.py` → 17 pruebas superadas.
-- Inventario: 228 unidades clasificadas; 109 filas de modelo; 143 anclas = 34 hallazgos F + 109 filas de modelo.
+- Inventario: 228 unidades clasificadas; 109 filas de modelo; 151 anclas = 42 hallazgos F + 109 filas de modelo.
 
 ### Hallazgos demostrados no corregidos (bloqueo o decisión pendiente)
+
+Estado histórico de IV-D; IV-D.2 resolvió encoder, DCP, control DC (parcial), multieje (parcial) y animación. Se conserva la lista para trazabilidad.
 
 - Perfil de hardware: escala 0,5 A/V y 20 °C/V no alcanza umbrales de 5,5/10 A ni 100/115 °C; requiere decidir la escala física de la placa, no inventar ganancia.
 - ADC: la conversión usa la entrada del tick, no la del instante de conversión; corregirlo exige historial temporal de entradas.
@@ -236,6 +247,40 @@ Ejecutado en macOS, sin máquinas virtuales ni hardware:
 - Los fixtures de escenarios y portafolio siguen siendo datos sintéticos declarados.
 - Los hallazgos residuales anteriores están demostrados, pero su corrección requiere decisión de contrato, rediseño de control o datos de hardware; no se declaran resueltos.
 - No se declara conformidad normativa, PL/SIL ni aptitud industrial.
+
+<a name="intervencion-iv-d2"></a>
+
+## Intervención IV-D.2 — contraste y bloqueos residuales
+
+Base `a4175f0`. Alcance: completar la biblioteca, contrastar los cálculos con fuentes autorizadas y resolver los bloqueos documentados. La autorización bibliográfica no se confunde con texto consultado.
+
+| Bloqueo IV-D | Resolución | Estado |
+| --- | --- | --- |
+| Digest de 6 cifras | F35: sello v2 con 17 dígitos y verificación v1 compatible. | Resuelto |
+| Puente deshabilitado | F36: diodos devuelven al raíl y neutro flotante en inversor. | Resuelto |
+| Freno a velocidad cero | F37: par estático opuesto a carga externa, saturado. | Resuelto |
+| Encoder y dt | F38: tiempo transcurrido desde la última muestra aceptada. | Resuelto |
+| PROFINET DCP | F39: BlockLength de 2 bytes y BlockInfo. | Resuelto en formato; cotejo con especificación autorizada pendiente |
+| Control DC | F40: demanda de corriente convertida a tensión; anti-windup vectorial dq pendiente. | Parcial |
+| Multieje | F41: rechazo de relación que excede el límite; `move_master_to` mantiene semántica de ventana. | Parcial |
+| Fixtures y animación | F42: `seek`, `stale` y relaciones por propiedad corregidos; escalas de bobinado/posición siguen requiriendo radio/transmisión declarada. | Parcial |
+| Escala de perfil vs umbrales | El perfil B22 (0,5 A/V, 20 °C/V) no alcanza umbrales de 5,5/10 A y 100/115 °C. Cambiarlo exige decisión de acondicionamiento de placa; no se inventa ganancia. | Bloqueado por hardware |
+| ADC | La conversión usa la entrada del tick; corregir el instante exige contrato de historial temporal de entradas. | Bloqueado por contrato |
+
+### Reproducibilidad IV-D.2
+
+- C++: `test_power` 182; `test_control` 26/117; `test_protection` 20/334; `test_motion` 61; `test_firmware` 11/151; `test_platform` 6/38; `test_integration_link` 9/114; `test_sfc_runtime` OK; `test_emulation` 118; `test_family_runtime` 134; `test_communication` 131; `test_protocols` 202; 0 fallos.
+- UI: `animation.test.ts` 10 pruebas superadas.
+- No se ejecutaron suites no afectadas ni regresiones generales.
+- Las correcciones se contrastaron con oráculos analíticos y pruebas; las citas de sección/ecuación de obras comerciales siguen pendientes por falta de texto accesible.
+
+### Límites IV-D.2
+
+- No se adquirieron obras de pago ni normas; la cobertura de citas específicas verificadas sigue siendo 0.
+- Las normas IEC/ISO/IEEE/PROFINET no tienen edición registrada; F39 se valida contra el formato declarado, no contra cláusula autorizada.
+- Las escalas de fixtures de bobinado y posición multieje no se corrigen sin declarar radio o transmisión; son datos demostrativos.
+- El anti-windup vectorial del lazo de corriente y la resintonización asociada requieren rediseño y revalidación de bancos.
+- No se declara validación experimental, conformidad normativa ni cierre del Fundamento IV.
 
 <a name="inventario-iv-d"></a>
 

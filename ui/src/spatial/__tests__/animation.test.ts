@@ -136,6 +136,31 @@ describe("B47.3 animación determinista", () => {
     expect(withoutRelation.frame().some((entry) => entry.spatial_id === "gear-1")).toBe(false);
   });
 
+
+  it("seek con historia integra solo hasta el instante solicitado", () => {
+    const document = documentWith([{
+      binding_id: "vb-speed", spatial_id: "pump-1", property: "rotation", part_id: "impeller",
+      quantity: "shaft_speed_rpm", unit: "rpm", integration: "integrate", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000,
+    }], [{ binding_id: "tel-speed", spatial_id: "pump-1", quantity: "shaft_speed_rpm", unit: "rpm" }]);
+    const history = [{ dt_ms: 10000, readings: [reading("shaft_speed_rpm", 60)] }];
+    const engine = new AnimationEngine(document);
+    engine.seek(2500, history);
+    expect(engine.timeMs).toBe(2500);
+    expect(engine.frame()[0].visual.parts?.impeller.rotation_deg).toBeCloseTo(900, 9);
+  });
+
+  it("no integra lecturas stale", () => {
+    const document = documentWith([{
+      binding_id: "vb-speed", spatial_id: "pump-1", property: "rotation", part_id: "impeller",
+      quantity: "shaft_speed_rpm", unit: "rpm", integration: "integrate", sign: 1, scale: 1, offset: 0, stale_after_ms: 1000,
+    }], [{ binding_id: "tel-speed", spatial_id: "pump-1", quantity: "shaft_speed_rpm", unit: "rpm" }]);
+    const engine = new AnimationEngine(document);
+    engine.setReadings([reading("shaft_speed_rpm", 60, "stale")]);
+    engine.advance(1000);
+    const rotation = engine.frame()[0].visual.parts?.impeller.rotation_deg || 0;
+    expect(rotation).toBe(0);
+  });
+
   it("no modifica el documento ni los resultados de entrada", () => {
     const document = documentWith([{
       binding_id: "vb-angle", spatial_id: "pump-1", property: "rotation", part_id: "impeller",

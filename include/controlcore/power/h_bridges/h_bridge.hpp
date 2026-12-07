@@ -145,12 +145,22 @@ public:
                                  0.0, 1.0)
                     : 0.5;
             if (!enabled) {
+                // All gates off: the load current freewheels through the
+                // antiparallel diodes. For positive load current the return
+                // path forces terminal A low and terminal B high, so the
+                // bridge output is -(Vbus + 2Vd), not merely -2Vd, and the
+                // energy is returned to the DC bus.
                 const double drop = 2.0 * std::abs(
                     parameters_.diode_device.conduction_voltage(load_current));
-                result.output_voltage = -sign_of(load_current) * drop;
+                result.output_voltage =
+                    -sign_of(load_current) * (bus_voltage + drop);
                 result.conduction_loss = std::abs(load_current) * drop;
-                result.bus_current = 0.0;
                 result.output_power = result.output_voltage * load_current;
+                result.bus_current =
+                    std::abs(bus_voltage) > 1.0e-12
+                        ? (result.output_power + result.conduction_loss) /
+                              bus_voltage
+                        : 0.0;
                 return result;
             }
             const double differential = 2.0 * d_eff - 1.0;

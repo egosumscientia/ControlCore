@@ -923,3 +923,27 @@ TEST(svm_index_uses_peak_phase_over_half_bus) {
     CHECK_NEAR(limited.modulation_index, 0.95, 1e-12);
     CHECK(limited.limited);
 }
+
+TEST(dc_speed_mode_respects_current_reference_limit) {
+    ControllerConfig config =
+        base_config(MotorFamily::Dc, Variant::DcPermanentMagnet);
+    config.mode = ControlMode::Speed;
+    config.maximum_current_a = 10.0;
+    config.armature_resistance_ohm = 1.2;
+    config.back_emf_constant_v_per_rad_s = 0.055;
+    config.nominal_bus_voltage_v = 24.0;
+    MotorController controller(config);
+    controller.set_enabled(true);
+    controller.set_speed_reference_rpm(1000.0);
+    FamilyFeedback feedback = basic_feedback(MotorFamily::Dc);
+    feedback.speed_valid = true;
+    feedback.speed_rpm = 0.0;
+    DriveOutput output{};
+    for (int i = 0; i < 2000; ++i) {
+        output = controller.update(feedback, 0.001);
+    }
+    CHECK(output.current_reference_a <= config.maximum_current_a + 1e-9);
+    CHECK(output.duty <= config.maximum_current_a *
+                              config.armature_resistance_ohm /
+                              config.nominal_bus_voltage_v + 1e-6);
+}

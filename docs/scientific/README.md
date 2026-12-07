@@ -10,7 +10,7 @@ Esta carpeta contiene la política científica permanente, el catálogo de fuent
 - [`AUTHORIZED_SOURCES.md`](AUTHORIZED_SOURCES.md): catálogo oficial con estado de verificación y acceso.
 - [`references.bib`](references.bib): metadatos BibTeX; las entradas sin ISBN/DOI verificado no deben citarse como edición confirmada.
 - [`FOUNDATIONS.md`](FOUNDATIONS.md): fundamentos por dominio y fuentes que los respaldan.
-- [`TRACEABILITY.md`](TRACEABILITY.md): mapa de las 109 entradas y 34 hallazgos de la matriz a fuentes autorizadas.
+- [`TRACEABILITY.md`](TRACEABILITY.md): mapa de las 109 entradas y 42 hallazgos de la matriz a fuentes autorizadas.
 - [`DISCREPANCIES.md`](DISCREPANCIES.md): alias heredados, vacíos, fuentes inaccesibles y afirmaciones aún sin cita específica.
 - [`source_cards/`](source_cards/README.md): fichas de fuentes verificadas o abiertas.
 - [`sources/`](sources/README.md): sólo documentos cuya licencia permite incorporación; manifiesto y SHA-256.

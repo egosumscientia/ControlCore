@@ -71,6 +71,7 @@ public:
         if (!std::isfinite(master_rpm)) {
             throw std::invalid_argument("invalid master speed");
         }
+        require_ratio_within_limits(master_rpm);
         for (AxisSpec& axis : axes_) {
             axis.bench->enable();
         }
@@ -94,6 +95,7 @@ public:
         if (faulted_) {
             throw std::logic_error("multi-axis group is faulted");
         }
+        require_ratio_within_limits(master_rpm);
         for (AxisSpec& axis : axes_) {
             axis.bench->set_speed_reference(axis.ratio * master_rpm);
         }
@@ -196,6 +198,18 @@ private:
     void require_no_fault() const {
         if (faulted_) {
             throw std::runtime_error("multi-axis group fault: " + fault_axis_);
+        }
+    }
+
+    void require_ratio_within_limits(double master_rpm) const {
+        for (const AxisSpec& axis : axes_) {
+            const double geared = std::abs(axis.ratio * master_rpm);
+            if (geared > axis.bench->maximum_speed_rpm() * (1.0 + 1e-12)) {
+                // Never let the controller clamp the speed silently: that
+                // would change the effective gear ratio without a fault.
+                throw std::invalid_argument(
+                    "geared speed exceeds axis maximum_speed_rpm");
+            }
         }
     }
 

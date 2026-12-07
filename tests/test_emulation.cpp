@@ -670,3 +670,16 @@ TEST(analog_sensor_boundary_is_valid_and_dc_short_solves_exactly) {
     CHECK_NEAR(engine.outputs()[bus], 12.0, 0.2);
     CHECK_NEAR(engine.outputs()[current], 1200.0, 20.0);
 }
+
+TEST(holding_brake_static_hold_opposes_external_load_at_zero_speed) {
+    HoldingBrakeParameters parameters = reference_holding_brake();
+    HoldingBrakeModel brake(parameters);
+    const HoldingBrakeResult holding = brake.evaluate(
+        0.0, parameters.nominal_torque, 0.0, parameters.supply_voltage,
+        0.0, 0.5);
+    CHECK_NEAR(holding.applied_torque, -0.5, 1e-12);
+    const HoldingBrakeResult saturated = brake.evaluate(
+        0.0, parameters.nominal_torque, 0.0, parameters.supply_voltage,
+        0.0, 10.0 * parameters.nominal_torque);
+    CHECK_NEAR(saturated.applied_torque, -parameters.nominal_torque, 1e-12);
+}
