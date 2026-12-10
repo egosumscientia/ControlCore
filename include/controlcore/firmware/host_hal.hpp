@@ -103,6 +103,18 @@ public:
     }
 };
 
+class HostPhaseVoltage final : public hal::PhaseVoltageInput {
+public:
+    hal::PhaseVoltageSample sample;
+    hal::DriverError error = hal::DriverError::None;
+
+    hal::DriverError read(hal::PhaseVoltageSample& out) override {
+        out = sample;
+        if (error != hal::DriverError::None) out.valid = false;
+        return error;
+    }
+};
+
 class HostPwmOutput final : public drivers::PwmOutput {
 public:
     hal::DriverError set_duty_permille(std::uint16_t duty) override {

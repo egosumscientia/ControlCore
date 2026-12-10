@@ -41,6 +41,21 @@ public:
     virtual DriverError read(int channel, AnalogSample& sample) = 0;
 };
 
+// Optional three-phase terminal-voltage acquisition. The voltages are the
+// phase-to-neutral (or virtual-neutral) values used by the sensorless BLDC
+// zero-crossing detector. A board without this front end leaves the context
+// pointer null; the consumer must then declare the estimate unavailable.
+struct PhaseVoltageSample {
+    double voltage[3] = {0.0, 0.0, 0.0};
+    bool valid = false;
+};
+
+class PhaseVoltageInput {
+public:
+    virtual ~PhaseVoltageInput() = default;
+    virtual DriverError read(PhaseVoltageSample& sample) = 0;
+};
+
 class EncoderInput {
 public:
     virtual ~EncoderInput() = default;
@@ -72,6 +87,7 @@ struct HardwareContext {
     EncoderInput* encoder = nullptr;
     Actuation* actuation = nullptr;
     Communication* communication = nullptr;
+    PhaseVoltageInput* phase_voltage = nullptr;
 };
 
 }  // namespace controlcore::hal

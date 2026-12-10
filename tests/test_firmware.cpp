@@ -475,6 +475,19 @@ TEST(host_hal_reports_failures_without_fabricated_values) {
     CHECK(!sample.valid);
     CHECK(sample.out_of_range);
 
+    firmware::HostPhaseVoltage phase_voltage;
+    phase_voltage.sample.valid = true;
+    phase_voltage.sample.voltage[0] = 1.0;
+    phase_voltage.sample.voltage[1] = 7.5;
+    phase_voltage.sample.voltage[2] = 3.0;
+    hal::PhaseVoltageSample phases;
+    CHECK(phase_voltage.read(phases) == drivers::DriverError::None);
+    CHECK(phases.valid);
+    CHECK(std::abs(phases.voltage[1] - 7.5) < 1.0e-12);
+    phase_voltage.error = drivers::DriverError::IoError;
+    CHECK(phase_voltage.read(phases) == drivers::DriverError::IoError);
+    CHECK(!phases.valid);
+
     firmware::HostPwmOutput pwm;
     pwm.error = drivers::DriverError::IoError;
     CHECK(pwm.set_duty_permille(100) == drivers::DriverError::IoError);

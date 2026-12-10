@@ -1,6 +1,7 @@
 #include "controlcore/control/controller.hpp"
 #include "controlcore/control/modulation.hpp"
 #include "controlcore/control/observers.hpp"
+#include "controlcore/control/bldc_sensorless.hpp"
 #include "controlcore/control/position_profile.hpp"
 #include "controlcore/integration/family_bench.hpp"
 #include "controlcore/integration/multi_axis.hpp"
@@ -856,6 +857,64 @@ TEST(bench_wfsm_sensorless_holds_speed_after_encoder_loss) {
     bench.advance_ms(3000);
     CHECK(!bench.sensorless_active());
     CHECK(bench.snapshot().state != state::State::Running);
+}
+
+TEST(bldc_sensorless_estimates_speed_and_zero_crossings) {
+    control::BldcSensorlessConfig config;
+    config.pole_pairs = 2;
+    config.minimum_speed_rad_s = 10.0;
+    config.maximum_speed_rad_s = 200.0;
+    config.zero_crossing_hysteresis_v = 0.05;
+    const auto run = [&](double speed, double& angle_error,
+                         double& speed_error, bool& valid) {
+        control::BldcSensorlessObserver observer(config);
+        hal::PhaseVoltageSample sample;
+        sample.valid = true;
+        double theta = 0.0;
+        control::BldcSensorlessEstimate estimate;
+        for (int n = 0; n < 20000; ++n) {
+            double fa = 0.0;
+            double fb = 0.0;
+            double fc = 0.0;
+            motors::bldc_waveforms(theta, fa, fb, fc);
+            sample.voltage[0] = 12.0 + 5.0 * fa;
+            sample.voltage[1] = 12.0 + 5.0 * fb;
+            sample.voltage[2] = 12.0 + 5.0 * fc;
+            const int sector = static_cast<int>(
+                std::fmod(theta, motors::kTwoPi) /
+                (motors::kPi / 3.0)) % 6;
+            estimate = observer.update(sample, 0.0001, sector);
+            theta = motors::wrap_angle(theta + speed * 0.0001);
+        }
+        angle_error = std::abs(std::remainder(
+            estimate.electrical_angle_rad - theta, motors::kTwoPi));
+        speed_error = std::abs(estimate.electrical_speed_rad_s - speed) /
+                      std::abs(speed);
+        valid = estimate.valid;
+    };
+    double angle_error = 1.0;
+    double speed_error = 1.0;
+    bool valid = false;
+    run(100.0, angle_error, speed_error, valid);
+    CHECK(valid);
+    CHECK(angle_error < 0.1);
+    CHECK(speed_error < 0.05);
+    run(-100.0, angle_error, speed_error, valid);
+    CHECK(valid);
+    CHECK(angle_error < 0.1);
+    CHECK(speed_error < 0.05);
+
+    control::BldcSensorlessObserver standing(config);
+    hal::PhaseVoltageSample sample;
+    sample.valid = true;
+    sample.voltage[0] = 12.0;
+    sample.voltage[1] = 12.0;
+    sample.voltage[2] = 12.0;
+    auto estimate = standing.update(sample, 0.001, 0);
+    for (int n = 0; n < 100; ++n) {
+        estimate = standing.update(sample, 0.001, 0);
+    }
+    CHECK(!estimate.valid);
 }
 
 TEST(bench_scurve_position_profile_reaches_target) {
