@@ -387,6 +387,81 @@ TEST(firmware_control_maps_dc_output_to_bridge) {
     CHECK(actuation.pwm_output().duty() > 0);
 }
 
+TEST(firmware_control_keeps_power_on_operational_saturation) {
+    control::ControllerConfig config;
+    config.family = control::MotorFamily::Dc;
+    config.variant = control::Variant::DcPermanentMagnet;
+    config.mode = control::ControlMode::Speed;
+    config.maximum_current_a = 10.0;
+    config.maximum_speed_rpm = 3000.0;
+    config.nominal_bus_voltage_v = 24.0;
+    config.torque_constant_nm_per_a = 0.055;
+    config.armature_resistance_ohm = 1.2;
+    config.back_emf_constant_v_per_rad_s = 0.055;
+    config.speed = {0.05, 0.5, 0.01, -1.0, 1.0};
+    config.position_profile.acceleration_rad_s2 = 5000.0;
+
+    firmware::FirmwareControl control(
+        config, firmware::MeasurementProfile{4096.0, 0.5, 20.0, -20.0}, 0.001);
+    firmware::HostActuation actuation;
+    firmware::ScanFrame frame;
+    frame.bus_voltage.valid = true;
+    frame.bus_voltage.voltage = 24.0;
+    frame.phase_current.valid = true;
+    frame.phase_current.voltage = 1.0;
+    frame.motor_temperature.valid = true;
+    frame.motor_temperature.voltage = 2.0;
+    frame.encoder.valid = true;
+    frame.encoder.delta = 0;
+    frame.inputs_valid = true;
+
+    control.set_enabled(true);
+    control.set_speed_reference_rpm(3000.0);
+    for (int i = 0; i < 100; ++i) {
+        CHECK(control.step(frame, actuation) == drivers::DriverError::None);
+    }
+    CHECK(control.controller().snapshot().saturated);
+    CHECK(actuation.pwm_output().enabled());
+    CHECK(actuation.enable().active());
+    CHECK(actuation.pwm_output().duty() > 0);
+
+    // Negative saturation must keep the bridge enabled and reverse direction.
+    control.set_speed_reference_rpm(-3000.0);
+    for (int i = 0; i < 100; ++i) {
+        CHECK(control.step(frame, actuation) == drivers::DriverError::None);
+    }
+    CHECK(control.controller().snapshot().saturated);
+    CHECK(actuation.pwm_output().enabled());
+    CHECK(actuation.enable().active());
+    CHECK(!actuation.direction().active());
+    CHECK(actuation.pwm_output().duty() > 0);
+
+    // An invalid scan is a fault condition and must remove power even while
+    // the regulator remains saturated.
+    frame.inputs_valid = false;
+    CHECK(control.step(frame, actuation) == drivers::DriverError::None);
+    CHECK(!actuation.pwm_output().enabled());
+    CHECK(!actuation.enable().active());
+    CHECK(actuation.pwm_output().duty() == 0);
+
+    // Recovery: a valid scan and a zero reference keep the bridge enabled and
+    // return the duty to a limited value.
+    frame.inputs_valid = true;
+    control.set_speed_reference_rpm(0.0);
+    for (int i = 0; i < 100; ++i) {
+        CHECK(control.step(frame, actuation) == drivers::DriverError::None);
+    }
+    CHECK(actuation.pwm_output().enabled());
+    CHECK(actuation.enable().active());
+    CHECK(actuation.pwm_output().duty() <= 1000);
+
+    control.set_enabled(false);
+    CHECK(control.step(frame, actuation) == drivers::DriverError::None);
+    CHECK(!actuation.pwm_output().enabled());
+    CHECK(!actuation.enable().active());
+    CHECK(actuation.pwm_output().duty() == 0);
+}
+
 TEST(host_hal_reports_failures_without_fabricated_values) {
     firmware::HostAnalogInput analog(2);
     analog.channel(1).voltage = 7.5;

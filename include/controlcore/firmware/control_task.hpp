@@ -113,8 +113,13 @@ public:
             controller_.update(feedback(frame), scan_period_s_);
 
         drivers::DigitalLine* direction = actuation.direction_line();
+        // Saturation is an operational limit of the regulator, not a fault:
+        // the bridge must stay enabled and apply the limited duty. Power is
+        // removed only when the controller is disabled/invalid, the scan has
+        // an invalid input, or the commanded duty is not a finite number.
+        const bool numerically_valid = std::isfinite(output.duty);
         const bool enabled = output.enabled && output.valid &&
-                             frame.inputs_valid && !output.saturated;
+                             frame.inputs_valid && numerically_valid;
         double duty = enabled ? std::clamp(output.duty, -1.0, 1.0) : 0.0;
         const bool forward = duty >= 0.0;
         const auto permille = static_cast<std::uint16_t>(
