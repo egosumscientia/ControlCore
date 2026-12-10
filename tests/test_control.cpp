@@ -1913,6 +1913,115 @@ TEST(family_guard_detects_phase_loss_and_overspeed) {
     CHECK(output.fault == protection::FamilyFault::Overspeed);
 }
 
+TEST(family_guard_true_rms_estimator) {
+    protection::FamilyGuardConfig config;
+    config.instantaneous_balance = false;
+    config.rms_alpha = 0.005;
+    config.check_phase_balance = false;
+
+    const auto run = [&](double (*signal)(int), int samples,
+                         double& average) {
+        protection::FamilyGuard guard(config);
+        control::FamilyFeedback feedback;
+        feedback.phase_count = 1;
+        feedback.speed_valid = true;
+        feedback.speed_rpm = 0.0;
+        protection::FamilyGuardOutput output;
+        hal::TimeNs now = 0;
+        double sum = 0.0;
+        int counted = 0;
+        for (int n = 0; n < samples; ++n) {
+            feedback.phase_current_a[0] = signal(n);
+            output = guard.update(now, feedback, true, false, true);
+            now += 1'000'000;
+            if (n >= samples - 1000) {
+                sum += output.maximum_phase_current_a;
+                ++counted;
+            }
+        }
+        CHECK(std::isfinite(output.maximum_phase_current_a));
+        average = sum / static_cast<double>(counted);
+    };
+
+    const auto sinusoid = [](int n) {
+        return 2.0 * std::sin(2.0 * motors::kPi * 50.0 *
+                              static_cast<double>(n) * 1.0e-3);
+    };
+    const auto pulsating = [](int n) {
+        return (n % 20) < 4 ? 2.0 : 0.0;
+    };
+    double average = 0.0;
+    run(sinusoid, 5000, average);
+    CHECK_NEAR(average, 2.0 / std::sqrt(2.0), 0.01 * 2.0 / std::sqrt(2.0));
+    run(pulsating, 5000, average);
+    CHECK_NEAR(average, 2.0 * std::sqrt(0.2), 0.01 * 2.0 * std::sqrt(0.2));
+
+    // First-order step response: RMS reaches 2 A within 1 % after 5 tau,
+    // and decays symmetrically when the current is removed.
+    protection::FamilyGuard guard(config);
+    control::FamilyFeedback feedback;
+    feedback.phase_count = 1;
+    feedback.speed_valid = true;
+    protection::FamilyGuardOutput output;
+    hal::TimeNs now = 0;
+    for (int n = 0; n < 1000; ++n) {
+        feedback.phase_current_a[0] = 2.0;
+        output = guard.update(now, feedback, true, false, true);
+        now += 1'000'000;
+    }
+    CHECK_NEAR(output.maximum_phase_current_a, 2.0, 0.01 * 2.0);
+    for (int n = 0; n < 2000; ++n) {
+        feedback.phase_current_a[0] = 0.0;
+        output = guard.update(now, feedback, true, false, true);
+        now += 1'000'000;
+    }
+    CHECK(output.maximum_phase_current_a < 0.05);
+
+    // A non-finite sample must not poison the recursive mean square.
+    const double previous = output.maximum_phase_current_a;
+    feedback.phase_current_a[0] = std::numeric_limits<double>::quiet_NaN();
+    output = guard.update(now, feedback, true, false, true);
+    CHECK(std::isfinite(output.maximum_phase_current_a));
+    CHECK_NEAR(output.maximum_phase_current_a, previous, 1.0e-12);
+}
+
+TEST(family_guard_rms_phase_loss_detection) {
+    protection::FamilyGuardConfig config;
+    config.instantaneous_balance = false;
+    config.rms_alpha = 0.1;
+    config.confirmation_ns = 20'000'000;
+    protection::FamilyGuard guard(config);
+    control::FamilyFeedback feedback;
+    feedback.phase_count = 3;
+    feedback.speed_valid = true;
+    feedback.speed_rpm = 0.0;
+    hal::TimeNs now = 0;
+    protection::FamilyGuardOutput output;
+    for (int n = 0; n < 300; ++n) {
+        const double base = 2.0 * std::sin(2.0 * motors::kPi * 50.0 *
+                                            static_cast<double>(n) * 1.0e-3);
+        feedback.phase_current_a = {
+            base,
+            2.0 * std::sin(2.0 * motors::kPi * 50.0 *
+                               static_cast<double>(n) * 1.0e-3 -
+                           2.0 * motors::kPi / 3.0),
+            2.0 * std::sin(2.0 * motors::kPi * 50.0 *
+                               static_cast<double>(n) * 1.0e-3 +
+                           2.0 * motors::kPi / 3.0)};
+        output = guard.update(now, feedback, true, false, true);
+        now += 1'000'000;
+    }
+    CHECK(!output.trip);
+    CHECK(!output.phase_loss);
+    feedback.phase_current_a[0] = 0.0;
+    for (int n = 0; n < 300; ++n) {
+        output = guard.update(now, feedback, true, false, true);
+        now += 1'000'000;
+    }
+    CHECK(output.trip);
+    CHECK(output.fault == protection::FamilyFault::PhaseLoss);
+}
+
 TEST(family_guard_reset_requires_evidence_and_clearance) {
     protection::FamilyGuardConfig config;
     config.instantaneous_balance = true;

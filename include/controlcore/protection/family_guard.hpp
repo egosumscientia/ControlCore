@@ -42,6 +42,13 @@ struct FamilyGuardConfig {
     double minimum_active_current_a = 0.25;
     double maximum_speed_rpm = 3300.0;
     double minimum_field_current_a = 0.05;
+    // Exponential forgetting factor of the squared-current RMS estimator.
+    // At a 1 ms cadence alpha=0.1 gives a time constant
+    // tau = -1 ms / ln(1-alpha) = 9.49 ms; the estimator is sample-based
+    // because the guard has no time base. phase_loss_fraction and
+    // imbalance_fraction are ratios between phases, so they are unchanged;
+    // minimum_active_current_a is now an RMS threshold (11 % above the
+    // mean-absolute value of a sinusoid).
     double rms_alpha = 0.10;
     bool instantaneous_balance = false;
     bool check_following_error = false;
@@ -149,7 +156,7 @@ public:
     void apply_config(FamilyGuardConfig config) {
         config.validate();
         config_ = config;
-        phase_rms_.fill(0.0);
+        phase_rms_squared_.fill(0.0);
     }
 
     // A latched family fault is cleared only when its cause can be verified
@@ -191,10 +198,15 @@ private:
     void update_phase_filters(const control::FamilyFeedback& feedback) {
         if (config_.instantaneous_balance) return;
         for (std::uint8_t k = 0;
-             k < feedback.phase_count && k < phase_rms_.size(); ++k) {
-            const double raw = std::abs(feedback.phase_current_a[k]);
-            phase_rms_[k] = config_.rms_alpha * raw +
-                            (1.0 - config_.rms_alpha) * phase_rms_[k];
+             k < feedback.phase_count && k < phase_rms_squared_.size(); ++k) {
+            const double raw = feedback.phase_current_a[k];
+            // A non-finite sample would poison the recursive mean square;
+            // the previous estimate is kept and the channel is handled by
+            // the generic current-validity supervision.
+            if (!std::isfinite(raw)) continue;
+            phase_rms_squared_[k] =
+                config_.rms_alpha * raw * raw +
+                (1.0 - config_.rms_alpha) * phase_rms_squared_[k];
         }
     }
 
@@ -210,7 +222,7 @@ private:
         for (std::uint8_t k = 0; k < count; ++k) {
             const double value = config_.instantaneous_balance
                                      ? std::abs(feedback.phase_current_a[k])
-                                     : phase_rms_[k];
+                                     : std::sqrt(phase_rms_squared_[k]);
             metrics.maximum = std::max(metrics.maximum, value);
             metrics.minimum = std::min(metrics.minimum, value);
             sum += value;
@@ -219,7 +231,7 @@ private:
         for (std::uint8_t k = 0; k < count; ++k) {
             const double value = config_.instantaneous_balance
                                      ? std::abs(feedback.phase_current_a[k])
-                                     : phase_rms_[k];
+                                     : std::sqrt(phase_rms_squared_[k]);
             metrics.deviation =
                 std::max(metrics.deviation, std::abs(value - metrics.mean));
         }
@@ -280,7 +292,7 @@ private:
 
     FamilyGuardConfig config_;
     FamilyGuardOutput output_{};
-    std::array<double, 8> phase_rms_{};
+    std::array<double, 8> phase_rms_squared_{};
     bool latched_ = false;
     FamilyFault latched_fault_ = FamilyFault::None;
     FamilyFault pending_fault_ = FamilyFault::None;
