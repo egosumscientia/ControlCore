@@ -180,3 +180,14 @@
 ## Regla de lectura
 
 Una fila `A` tiene referencia específica y derivación concordante. Una fila `B` tiene referencia y una divergencia demostrada. Una fila `C` tiene al menos un componente contrastado y otro pendiente. `D` no tiene texto autorizado específico; `E` depende de una fuente indispensable inaccesible; `F` no contiene una formulación científica contrastable. Ninguna fila acredita validación experimental ni conformidad normativa.
+
+## R24 — Observadores y control sensorless (2026-12-10)
+
+| Formulación | Fuente y ecuación | Símbolo de implementación | Prueba | Resultado |
+| --- | --- | --- | --- | --- |
+| MRAS de inducción: modelos de tensión/corriente y adaptación PI | `EM-IM-SENSORLESS` §4.2.2, ecs. (53), (71)–(74); `CT-OBS-IM` ec. (42) | `InductionMrsObserver` | `induction_mras_observer_tracks_speed_and_detects_unobservability` | 95,52 vs 95 rad/s (0,55 %); frecuencia de estator nula inválida |
+| SMO de síncrona de campo devanado | `EM-WRSM-SMO` ecs. (7)–(26); `CT-OBS-WRSM` observabilidad | `WoundFieldSmoObserver` | `wound_field_smo_observer_tracks_position_and_speed`; `bench_wfsm_sensorless_holds_speed_after_encoder_loss` | ±100 rad/s, error de ángulo <0,1 rad; 500 rpm sensorless |
+| Flujo/EKF de SRM y posición módulo paso | `EM-SRM-EKF` ecs. (1)–(25); `EM-SRM-SENSORLESS` §3.1.1 | `SrmFluxObserver` | `srm_flux_observer_tracks_position_modulo_pitch_and_speed`; `bench_srm_sensorless_holds_speed_after_encoder_loss` | 10 rad/s, error módulo paso <0,05 rad; 90 rpm sensorless |
+| FEM/ZCD de BLDC y contrato HAL | `EM-BLDC-SENSORLESS` §3.1, §4, ecs. (3)–(11) | `BldcSensorlessObserver`, `hal::PhaseVoltageInput` | `bldc_sensorless_estimates_speed_and_zero_crossings` | ±100 rad/s, error de velocidad 3,7 %, ángulo <0,013 rad |
+
+**Límites registrados:** el índice absoluto del diente SRM no es observable; la inducción no se validó en banco por falta de tensión de fase promediada; el BLDC no se validó en banco por falta de modelo de fase flotante; WFSM y SRM no estiman a velocidad nula sin inyección.

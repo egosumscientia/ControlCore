@@ -24,7 +24,7 @@
 
 ## Cierre de la oleada 06
 
-R23 y R24 se ejecutaron con pruebas focalizadas: control 60 casos/61 109 comprobaciones, family-runtime 6/134, integration-link 9/114, power 190 y protection 22/347, sin fallos. No se ejecutó `make test` completo ni pruebas de hardware. El mando físico, la energización y el perfil de producción permanecen bloqueados; no se declara cierre definitivo del programa sin aceptación del propietario. Queda pendiente de autorización la bibliografía específica para observadores de inducción, SRM y BLDC.
+R24.1–R24.4 se ejecutaron con pruebas focalizadas: control 66 casos/61 149 comprobaciones, firmware 13/484, family-runtime 6/134, integration-link 9/114, power 190 y protection 22/347, sin fallos. No se ejecutó `make test` completo ni pruebas de hardware. El mando físico, la energización y el perfil de producción permanecen bloqueados; no se declara cierre definitivo del programa sin aceptación del propietario. Queda pendiente de autorización la bibliografía específica para observadores de inducción, SRM y BLDC.
 
 ## RMC-R24.1 — Observador MRAS de inducción
 
