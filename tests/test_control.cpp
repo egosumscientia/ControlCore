@@ -817,6 +817,255 @@ TEST(torque_demand_mtpa_optimality_and_saturation) {
     }
 }
 
+TEST(pmsm_field_weakening_and_voltage_envelope) {
+    struct Point {
+        double d = 0.0;
+        double q = 0.0;
+        double torque = 0.0;
+        double current = 0.0;
+        double voltage = 0.0;
+        bool valid = false;
+        bool saturated = false;
+    };
+    constexpr double flux = 0.05;
+    constexpr double pole_pairs = 2;
+    constexpr double resistance = 0.5;
+
+    auto run = [&](double ld, double lq, double imax, double bus,
+                   double speed_rpm, double torque_reference,
+                   double minimum_d = -1.0e9) {
+        ControllerConfig config =
+            base_config(MotorFamily::Pmsm, Variant::PmsmInterior);
+        config.pole_pairs = pole_pairs;
+        config.phase_count = 3;
+        config.maximum_current_a = imax;
+        config.torque_constant_nm_per_a = 1.5 * pole_pairs * flux;
+        config.minimum_d_current_a = minimum_d;
+        config.current_loop.stator_resistance_ohm = resistance;
+        config.current_loop.d_inductance_h = ld;
+        config.current_loop.q_inductance_h = lq;
+        config.current_loop.flux_linkage_wb = flux;
+        config.current_loop.maximum_voltage_v = 20.0;
+        config.current_loop.d_axis =
+            motion::PiConfig{0.4, 200.0, 0.002, -20.0, 20.0};
+        config.current_loop.q_axis =
+            motion::PiConfig{0.4, 200.0, 0.002, -20.0, 20.0};
+        MotorController controller(config);
+        controller.set_enabled(true);
+        controller.set_mode(ControlMode::Torque);
+        controller.set_torque_reference_nm(torque_reference);
+        FamilyFeedback feedback = basic_feedback(MotorFamily::Pmsm);
+        feedback.speed_rpm = speed_rpm;
+        feedback.bus_voltage_v = bus;
+        feedback.speed_valid = true;
+        feedback.electrical_angle_valid = true;
+        feedback.dq_valid = true;
+        feedback.d_current_a = 0.0;
+        feedback.q_current_a = 0.0;
+        const DriveOutput output = controller.update(feedback, 0.001);
+        const auto& snapshot = controller.snapshot();
+        Point point;
+        point.d = snapshot.d_current_reference_a;
+        point.q = snapshot.q_current_reference_a;
+        point.torque = snapshot.torque_estimate_nm;
+        point.current = std::hypot(point.d, point.q);
+        const double we =
+            pole_pairs * speed_rpm * 2.0 * 3.14159265358979323846 / 60.0;
+        const double vd = resistance * point.d - we * lq * point.q;
+        const double vq =
+            resistance * point.q + we * (ld * point.d + flux);
+        point.voltage = std::hypot(vd, vq);
+        point.valid = output.valid;
+        point.saturated = output.saturated;
+        return point;
+    };
+
+    const double vmax24 = 0.5 * 24.0 * control::kSvmLinearLimit;
+    // SPM: below base speed the MTPA point is id=0.
+    const Point spm_low = run(0.002, 0.002, 4.0, 24.0, 300.0, 0.2);
+    CHECK(spm_low.valid);
+    CHECK_NEAR(spm_low.d, 0.0, 1e-9);
+    CHECK(spm_low.voltage <= vmax24 + 1e-6);
+    // SPM: field weakening at 1500 rpm, reachable torque.
+    const Point spm_fw = run(0.002, 0.002, 4.0, 24.0, 1500.0, 0.05);
+    CHECK(spm_fw.valid);
+    CHECK(spm_fw.d < -0.5);
+    CHECK_NEAR(spm_fw.torque, 0.05, 1e-6);
+    CHECK(spm_fw.current <= 4.0 + 1e-9);
+    CHECK(spm_fw.voltage <= vmax24 + 1e-6);
+    // Zero torque at the same speed still needs field weakening.
+    const Point spm_zero = run(0.002, 0.002, 4.0, 24.0, 1500.0, 0.0);
+    CHECK(spm_zero.valid);
+    CHECK(spm_zero.d < -0.5);
+    CHECK_NEAR(spm_zero.q, 0.0, 1e-9);
+    CHECK(spm_zero.voltage <= vmax24 + 1e-6);
+
+    // IPM with positive saliency: 0.2 N m is reachable at 1200 rpm.
+    const Point ipm_fw = run(0.0015, 0.0030, 4.0, 24.0, 1200.0, 0.2);
+    CHECK(ipm_fw.valid);
+    CHECK(ipm_fw.d < 0.0);
+    CHECK_NEAR(ipm_fw.torque, 0.2, 1e-6);
+    CHECK(ipm_fw.current <= 4.0 + 1e-9);
+    CHECK(ipm_fw.voltage <= vmax24 + 1e-6);
+
+    // Negative saliency remains constrained and finite.
+    const Point inverse = run(0.0030, 0.0015, 4.0, 24.0, 300.0, 0.2);
+    CHECK(inverse.valid);
+    CHECK(inverse.d > 0.0);
+    CHECK(inverse.current <= 4.0 + 1e-9);
+    CHECK(inverse.voltage <= vmax24 + 1e-6);
+
+    // Demagnetization guard: the d-axis current cannot go below -2 A.
+    const Point guarded = run(0.002, 0.002, 4.0, 24.0, 1500.0, 0.05, -2.0);
+    // The guard prevents the field-weakening current required at this speed;
+    // the controller reports no feasible operating point instead of violating
+    // the demagnetization limit.
+    CHECK(!guarded.valid);
+
+    // No feasible point at very high speed with the reference machine.
+    const Point no_solution = run(0.002, 0.002, 4.0, 24.0, 2000.0, 0.1);
+    CHECK(!no_solution.valid);
+}
+
+TEST(pmsm_mtpv_maximum_torque_and_bus_variation) {
+    struct Point {
+        double d = 0.0;
+        double q = 0.0;
+        double torque = 0.0;
+        double current = 0.0;
+        double voltage = 0.0;
+        bool valid = false;
+        bool saturated = false;
+    };
+    constexpr double flux = 0.05;
+    constexpr double pole_pairs = 2;
+    constexpr double resistance = 0.5;
+
+    auto run = [&](double ld, double lq, double imax, double bus,
+                   double speed_rpm, double torque_reference) {
+        ControllerConfig config =
+            base_config(MotorFamily::Pmsm, Variant::PmsmInterior);
+        config.pole_pairs = pole_pairs;
+        config.phase_count = 3;
+        config.maximum_current_a = imax;
+        config.torque_constant_nm_per_a = 1.5 * pole_pairs * flux;
+        config.current_loop.stator_resistance_ohm = resistance;
+        config.current_loop.d_inductance_h = ld;
+        config.current_loop.q_inductance_h = lq;
+        config.current_loop.flux_linkage_wb = flux;
+        config.current_loop.maximum_voltage_v = 20.0;
+        config.current_loop.d_axis =
+            motion::PiConfig{0.4, 200.0, 0.002, -20.0, 20.0};
+        config.current_loop.q_axis =
+            motion::PiConfig{0.4, 200.0, 0.002, -20.0, 20.0};
+        MotorController controller(config);
+        controller.set_enabled(true);
+        controller.set_mode(ControlMode::Torque);
+        controller.set_torque_reference_nm(torque_reference);
+        FamilyFeedback feedback = basic_feedback(MotorFamily::Pmsm);
+        feedback.speed_rpm = speed_rpm;
+        feedback.bus_voltage_v = bus;
+        feedback.speed_valid = true;
+        feedback.electrical_angle_valid = true;
+        feedback.dq_valid = true;
+        feedback.d_current_a = 0.0;
+        feedback.q_current_a = 0.0;
+        const DriveOutput output = controller.update(feedback, 0.001);
+        const auto& snapshot = controller.snapshot();
+        Point point;
+        point.d = snapshot.d_current_reference_a;
+        point.q = snapshot.q_current_reference_a;
+        point.torque = snapshot.torque_estimate_nm;
+        point.current = std::hypot(point.d, point.q);
+        const double we =
+            pole_pairs * speed_rpm * 2.0 * 3.14159265358979323846 / 60.0;
+        const double vd = resistance * point.d - we * lq * point.q;
+        const double vq =
+            resistance * point.q + we * (ld * point.d + flux);
+        point.voltage = std::hypot(vd, vq);
+        point.valid = output.valid;
+        point.saturated = output.saturated;
+        return point;
+    };
+
+    auto kkt_multipliers = [&](double ld, double lq, double speed_rpm,
+                               const Point& point, double& lambda,
+                               double& mu) {
+        const double we =
+            pole_pairs * speed_rpm * 2.0 * 3.14159265358979323846 / 60.0;
+        const double delta = ld - lq;
+        const double dtdd =
+            1.5 * pole_pairs * delta * point.q;
+        const double dtdq =
+            1.5 * pole_pairs * (flux + delta * point.d);
+        const double did2 = 2.0 * point.d;
+        const double diq2 = 2.0 * point.q;
+        const double vd =
+            resistance * point.d - we * lq * point.q;
+        const double vq =
+            resistance * point.q + we * (ld * point.d + flux);
+        const double dvdd = 2.0 * vd * resistance +
+                            2.0 * vq * we * ld;
+        const double dvdq = 2.0 * vd * (-we * lq) +
+                            2.0 * vq * resistance;
+        const double det = did2 * dvdq - dvdd * diq2;
+        if (std::abs(det) < 1.0e-18) {
+            lambda = 0.0;
+            mu = 0.0;
+            return;
+        }
+        lambda = (dtdd * dvdq - dvdd * dtdq) / det;
+        mu = (did2 * dtdq - dtdd * diq2) / det;
+    };
+
+    const double vmax = 0.5 * 24.0 * control::kSvmLinearLimit;
+    // SPM MTPV: both the current circle and voltage ellipse are active.
+    const Point spm = run(0.002, 0.002, 4.0, 24.0, 1500.0, 1.0e9);
+    CHECK(spm.valid);
+    CHECK(spm.saturated);
+    CHECK(spm.torque > 0.0);
+    CHECK_NEAR(spm.current, 4.0, 1e-6);
+    CHECK_NEAR(spm.voltage, vmax, 1e-3);
+    double lambda = 0.0;
+    double mu = 0.0;
+    kkt_multipliers(0.002, 0.002, 1500.0, spm, lambda, mu);
+    CHECK(lambda >= -1e-9);
+    CHECK(mu >= -1e-9);
+
+    // IPM MTPV at 1200 rpm.
+    const Point ipm = run(0.0015, 0.0030, 4.0, 24.0, 1200.0, 1.0e9);
+    CHECK(ipm.valid);
+    CHECK(ipm.saturated);
+    CHECK(ipm.torque > 0.0);
+    CHECK_NEAR(ipm.current, 4.0, 1e-6);
+    CHECK_NEAR(ipm.voltage, vmax, 1e-3);
+    kkt_multipliers(0.0015, 0.0030, 1200.0, ipm, lambda, mu);
+    CHECK(lambda >= -1e-9);
+    CHECK(mu >= -1e-9);
+
+    // Negative torque has symmetric magnitude and the same constraints.
+    const Point negative = run(0.002, 0.002, 4.0, 24.0, 1500.0, -1.0e9);
+    CHECK(negative.valid);
+    CHECK(negative.torque < 0.0);
+    CHECK(negative.current <= 4.0 + 1e-9);
+    CHECK(negative.voltage <= vmax + 1e-3);
+
+    // Bus variation: the same reachable torque remains feasible and the
+    // voltage constraint is respected at each bus voltage.
+    for (double bus : {20.0, 24.0, 28.0}) {
+        const Point point = run(0.002, 0.002, 4.0, bus, 1200.0, 0.1);
+        CHECK(point.valid);
+        CHECK_NEAR(point.torque, 0.1, 1e-6);
+        const double limit = 0.5 * bus * control::kSvmLinearLimit;
+        CHECK(point.voltage <= limit + 1e-6);
+        CHECK(point.current <= 4.0 + 1e-9);
+    }
+
+    // No feasible point at 2000 rpm with the reference machine.
+    const Point unreachable = run(0.002, 0.002, 4.0, 24.0, 2000.0, 0.0);
+    CHECK(!unreachable.valid);
+}
+
 TEST(dc_bench_tracks_speed_with_protections_clear) {
     FamilyBenchConfig config = bench_config(
         dc_motor(), base_config(MotorFamily::Dc, Variant::DcPermanentMagnet));

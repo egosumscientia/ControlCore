@@ -77,6 +77,9 @@ struct ControllerConfig {
     // Field-flux normalization for wound-field DC variants. PM uses flux=1.
     double field_flux_reference_current_a = 1.0;
     double field_flux_saturation_current_a = 100.0;
+    // Lower bound for the d-axis current during field weakening. It is a
+    // parameterized demagnetization guard; -1e9 means no additional guard.
+    double minimum_d_current_a = -1.0e9;
     double position_gain_rad_s_per_rad = 5.0;
     PositionProfileConfig position_profile;
     CurrentLoopConfig current_loop;
@@ -155,6 +158,10 @@ struct ControllerConfig {
             !std::isfinite(field_flux_reference_current_a) ||
             !std::isfinite(field_flux_saturation_current_a)) {
             throw std::invalid_argument("invalid DC field flux parameters");
+        }
+        if (!std::isfinite(minimum_d_current_a) ||
+            minimum_d_current_a > 0.0) {
+            throw std::invalid_argument("invalid demagnetization current limit");
         }
         position_profile.validate();
         current_loop.validate();
@@ -925,6 +932,310 @@ private:
         return {mtpa_d_current(sign * q), sign * q};
     }
 
+    struct PmsmOperatingPoint {
+        double d = 0.0;
+        double q = 0.0;
+        double torque = 0.0;
+        bool feasible = false;
+        bool voltage_limited = false;
+        bool current_limited = false;
+    };
+
+    [[nodiscard]] double pmsm_voltage_limit(double bus_voltage) const
+        noexcept {
+        const double linear =
+            std::min(config_.maximum_modulation, kSvmLinearLimit);
+        return std::min(config_.current_loop.maximum_voltage_v,
+                        0.5 * bus_voltage * linear);
+    }
+
+    [[nodiscard]] double pmsm_voltage(double d_current, double q_current,
+                                      double electrical_speed) const noexcept {
+        const double rs = config_.current_loop.stator_resistance_ohm;
+        const double ld = config_.current_loop.d_inductance_h;
+        const double lq = config_.current_loop.q_inductance_h;
+        const double flux = config_.current_loop.flux_linkage_wb;
+        const double vd = rs * d_current - electrical_speed * lq * q_current;
+        const double vq =
+            rs * q_current + electrical_speed * (ld * d_current + flux);
+        return std::hypot(vd, vq);
+    }
+
+    [[nodiscard]] bool pmsm_point_ok(double d_current, double q_current,
+                                     double electrical_speed,
+                                     double voltage_limit) const noexcept {
+        if (!std::isfinite(d_current) || !std::isfinite(q_current)) {
+            return false;
+        }
+        if (d_current < config_.minimum_d_current_a - 1.0e-9) return false;
+        if (std::hypot(d_current, q_current) >
+            config_.maximum_current_a * (1.0 + 1.0e-9)) {
+            return false;
+        }
+        return pmsm_voltage(d_current, q_current, electrical_speed) <=
+               voltage_limit * (1.0 + 1.0e-9);
+    }
+
+    // Maximum torque at a fixed id under the voltage and current limits. The
+    // voltage constraint is a quadratic in iq; the feasible interval is
+    // intersected with the current circle. Returns false if no point exists.
+    [[nodiscard]] bool pmsm_max_torque_at_id(
+        double id, double sign, double electrical_speed, double voltage_limit,
+        double& q_out, double& torque_out) const noexcept {
+        const double imax = config_.maximum_current_a;
+        const double iq_current_limit =
+            std::sqrt(std::max(0.0, imax * imax - id * id));
+        const double rs = config_.current_loop.stator_resistance_ohm;
+        const double ld = config_.current_loop.d_inductance_h;
+        const double lq = config_.current_loop.q_inductance_h;
+        const double flux = config_.current_loop.flux_linkage_wb;
+        const double delta = ld - lq;
+        const double d_axis_voltage = ld * id + flux;
+        const double a = rs * rs +
+                         electrical_speed * electrical_speed * lq * lq;
+        const double b = 2.0 * rs * electrical_speed *
+                         (flux + delta * id);
+        const double c = rs * rs * id * id +
+                         electrical_speed * electrical_speed *
+                             d_axis_voltage * d_axis_voltage -
+                         voltage_limit * voltage_limit;
+        const double discriminant = b * b - 4.0 * a * c;
+        if (discriminant < 0.0) return false;
+        const double root = std::sqrt(discriminant);
+        const double low = (-b - root) / (2.0 * a);
+        const double high = (-b + root) / (2.0 * a);
+
+        double iq = 0.0;
+        if (sign >= 0.0) {
+            iq = std::min(iq_current_limit, high);
+            if (iq <= 0.0 || iq < low - 1.0e-12) return false;
+        } else {
+            iq = std::max(-iq_current_limit, low);
+            if (iq >= 0.0 || iq > high + 1.0e-12) return false;
+        }
+        if (!pmsm_point_ok(id, iq, electrical_speed, voltage_limit)) {
+            return false;
+        }
+        q_out = iq;
+        torque_out = torque_from_current(id, iq);
+        return true;
+    }
+
+    [[nodiscard]] PmsmOperatingPoint solve_pmsm_operating_point(
+        double torque_request, double electrical_speed,
+        double voltage_limit) const noexcept {
+        PmsmOperatingPoint result;
+        if (!std::isfinite(torque_request) ||
+            !std::isfinite(electrical_speed) ||
+            !std::isfinite(voltage_limit) || !(voltage_limit > 0.0)) {
+            return result;
+        }
+        const double sign = torque_request < 0.0 ? -1.0 : 1.0;
+        const double target = std::abs(torque_request);
+        const double imax = config_.maximum_current_a;
+        const double id_low =
+            std::max(-imax, config_.minimum_d_current_a);
+
+        if (target == 0.0) {
+            if (pmsm_point_ok(0.0, 0.0, electrical_speed, voltage_limit)) {
+                result.feasible = true;
+                return result;
+            }
+            // Zero torque at high speed still requires field weakening to
+            // reduce the back-emf below the voltage limit.
+            constexpr int kSamples = 64;
+            double previous_id = 0.0;
+            for (int k = 1; k <= kSamples; ++k) {
+                const double id = id_low * static_cast<double>(k) / kSamples;
+                if (pmsm_point_ok(id, 0.0, electrical_speed, voltage_limit)) {
+                    double low = previous_id;
+                    double high = id;
+                    for (int iteration = 0; iteration < 30; ++iteration) {
+                        const double mid = 0.5 * (low + high);
+                        if (pmsm_point_ok(mid, 0.0, electrical_speed,
+                                          voltage_limit)) {
+                            high = mid;
+                        } else {
+                            low = mid;
+                        }
+                    }
+                    result.d = high;
+                    result.q = 0.0;
+                    result.torque = 0.0;
+                    result.feasible = true;
+                    result.voltage_limited = true;
+                    return result;
+                }
+                previous_id = id;
+            }
+            return result;
+        }
+
+        const CurrentAllocation mtpa =
+            allocate_mtpa_torque(sign * target);
+        const double mtpa_torque =
+            std::abs(torque_from_current(mtpa.d, mtpa.q));
+        const double torque_tolerance =
+            std::max({1.0e-12, target * 1.0e-9,
+                      maximum_pmsm_torque() * 1.0e-9});
+
+        if (mtpa_torque + torque_tolerance >= target &&
+            pmsm_point_ok(mtpa.d, mtpa.q, electrical_speed, voltage_limit)) {
+            result.d = mtpa.d;
+            result.q = mtpa.q;
+            result.torque = torque_from_current(mtpa.d, mtpa.q);
+            result.feasible = true;
+            result.current_limited =
+                std::hypot(result.d, result.q) >= imax * (1.0 - 1.0e-6);
+            result.voltage_limited =
+                pmsm_voltage(result.d, result.q, electrical_speed) >=
+                voltage_limit * (1.0 - 1.0e-6);
+            return result;
+        }
+
+        // Reachable torque but the MTPA point exceeds the voltage limit:
+        // find the minimum-current point on the torque curve inside the
+        // voltage ellipse. The torque equation gives iq(id).
+        if (mtpa_torque + torque_tolerance >= target) {
+            const double id_start = mtpa.d;
+            if (id_start > id_low) {
+                constexpr int kSamples = 32;
+                double best_id = 0.0;
+                double best_q = 0.0;
+                double best_squared = std::numeric_limits<double>::max();
+                bool found = false;
+                for (int k = 0; k <= kSamples; ++k) {
+                    const double id =
+                        id_start + (id_low - id_start) *
+                                       static_cast<double>(k) / kSamples;
+                    const double denominator =
+                        config_.current_loop.flux_linkage_wb +
+                        (config_.current_loop.d_inductance_h -
+                         config_.current_loop.q_inductance_h) * id;
+                    if (!(denominator > 1.0e-12)) continue;
+                    const double iq =
+                        sign * target /
+                        (1.5 * static_cast<double>(config_.pole_pairs) *
+                         denominator);
+                    if (!pmsm_point_ok(id, iq, electrical_speed,
+                                       voltage_limit)) {
+                        continue;
+                    }
+                    const double squared = id * id + iq * iq;
+                    if (!found || squared < best_squared) {
+                        found = true;
+                        best_squared = squared;
+                        best_id = id;
+                        best_q = iq;
+                    }
+                }
+                if (found) {
+                    // Local refinement around the best sampled id.
+                    const double step =
+                        std::abs(id_low - id_start) / kSamples;
+                    for (int k = -16; k <= 16; ++k) {
+                        const double id = std::clamp(
+                            best_id + step * static_cast<double>(k) / 16.0,
+                            id_low, id_start);
+                        const double denominator =
+                            config_.current_loop.flux_linkage_wb +
+                            (config_.current_loop.d_inductance_h -
+                             config_.current_loop.q_inductance_h) * id;
+                        if (!(denominator > 1.0e-12)) continue;
+                        const double iq =
+                            sign * target /
+                            (1.5 * static_cast<double>(config_.pole_pairs) *
+                             denominator);
+                        if (!pmsm_point_ok(id, iq, electrical_speed,
+                                           voltage_limit)) {
+                            continue;
+                        }
+                        const double squared = id * id + iq * iq;
+                        if (squared < best_squared) {
+                            best_squared = squared;
+                            best_id = id;
+                            best_q = iq;
+                        }
+                    }
+                    result.d = best_id;
+                    result.q = best_q;
+                    result.torque = torque_from_current(best_id, best_q);
+                    result.feasible = true;
+                    result.voltage_limited = true;
+                    result.current_limited =
+                        std::hypot(best_id, best_q) >=
+                        imax * (1.0 - 1.0e-6);
+                    return result;
+                }
+            }
+        }
+
+        // The requested torque is not reachable: maximize the torque in the
+        // requested direction under both constraints. This search includes
+        // the MTPV boundary where the voltage ellipse and current circle meet.
+        constexpr int kSamples = 48;
+        double best_id = 0.0;
+        double best_q = 0.0;
+        double best_torque = 0.0;
+        bool found = false;
+        double previous_best_id = id_low;
+        double next_best_id = imax;
+        for (int k = 0; k <= kSamples; ++k) {
+            const double id =
+                id_low + (imax - id_low) * static_cast<double>(k) / kSamples;
+            double iq = 0.0;
+            double torque = 0.0;
+            if (!pmsm_max_torque_at_id(id, sign, electrical_speed,
+                                       voltage_limit, iq, torque)) {
+                continue;
+            }
+            if (!found || sign * torque > sign * best_torque) {
+                found = true;
+                best_id = id;
+                best_q = iq;
+                best_torque = torque;
+                previous_best_id = k > 0
+                                       ? id_low + (imax - id_low) *
+                                                      static_cast<double>(k - 1) /
+                                                      kSamples
+                                       : id_low;
+                next_best_id = k < kSamples
+                                   ? id_low + (imax - id_low) *
+                                                  static_cast<double>(k + 1) /
+                                                  kSamples
+                                   : imax;
+            }
+        }
+        if (found) {
+            // Local refinement of the maximum torque around the best id.
+            const double step = (next_best_id - previous_best_id) / 24.0;
+            for (int k = -24; k <= 24; ++k) {
+                const double id = std::clamp(
+                    best_id + step * static_cast<double>(k) / 24.0,
+                    id_low, imax);
+                double iq = 0.0;
+                double torque = 0.0;
+                if (!pmsm_max_torque_at_id(id, sign, electrical_speed,
+                                           voltage_limit, iq, torque)) {
+                    continue;
+                }
+                if (sign * torque > sign * best_torque) {
+                    best_id = id;
+                    best_q = iq;
+                    best_torque = torque;
+                }
+            }
+            result.d = best_id;
+            result.q = best_q;
+            result.torque = best_torque;
+            result.feasible = true;
+            result.voltage_limited = true;
+            result.current_limited =
+                std::hypot(best_id, best_q) >= imax * (1.0 - 1.0e-6);
+        }
+        return result;
+    }
+
     DriveOutput update_pmsm(const FamilyFeedback& feedback, double dt_s) {
         DriveOutput output = neutral_base();
         double stator_angle = 0.0;
@@ -939,10 +1250,23 @@ private:
         const double maximum = maximum_pmsm_torque();
         const double requested_torque =
             std::clamp(demand * maximum, -maximum, maximum);
-        const CurrentAllocation allocation =
-            allocate_mtpa_torque(requested_torque);
-        const double d_reference = allocation.d;
-        const double q_reference = allocation.q;
+        const double electrical_speed =
+            static_cast<double>(config_.pole_pairs) *
+            rpm_to_rad_s(feedback.speed_rpm);
+        const PmsmOperatingPoint operating = solve_pmsm_operating_point(
+            requested_torque, electrical_speed,
+            pmsm_voltage_limit(bus_voltage_v_));
+        if (!operating.feasible) {
+            output.valid = false;
+            snapshot_.valid = false;
+            snapshot_.enabled = enabled_;
+            snapshot_.saturated = true;
+            reset_integrators();
+            output_ = output;
+            return output;
+        }
+        const double d_reference = operating.d;
+        const double q_reference = operating.q;
         double d_current = feedback.d_current_a;
         double q_current = feedback.q_current_a;
         if (!feedback.dq_valid) {
@@ -963,9 +1287,8 @@ private:
         }
         const CurrentLoopOutput voltages = current_loop_.update(
             d_reference, q_reference, d_current, q_current,
-            static_cast<double>(config_.pole_pairs) *
-                rpm_to_rad_s(feedback.speed_rpm),
-            dt_s, bus_voltage_v_, config_.maximum_modulation);
+            electrical_speed, dt_s, bus_voltage_v_,
+            config_.maximum_modulation);
         const double alpha = voltages.d_voltage_v * std::cos(angle) -
                              voltages.q_voltage_v * std::sin(angle);
         const double beta = voltages.d_voltage_v * std::sin(angle) +
@@ -975,10 +1298,17 @@ private:
         output.voltage_mode = true;
         output.modulation_index = svm.modulation_index;
         output.electrical_angle_rad = svm.angle_rad;
+        const double torque_tolerance =
+            std::max({1.0e-12, std::abs(requested_torque) * 1.0e-9,
+                      maximum * 1.0e-9});
+        const bool torque_shortfall =
+            std::abs(requested_torque) >
+            std::abs(operating.torque) + torque_tolerance;
         output.saturated =
-            voltages.saturated || svm.limited || snapshot_.saturated;
-        const double torque_estimate =
-            torque_from_current(d_reference, q_reference);
+            voltages.saturated || svm.limited || snapshot_.saturated ||
+            operating.voltage_limited || operating.current_limited ||
+            torque_shortfall;
+        const double torque_estimate = operating.torque;
         output.torque_reference_nm = requested_torque;
         output.torque_estimate_nm = torque_estimate;
         output.current_reference_a = q_reference;

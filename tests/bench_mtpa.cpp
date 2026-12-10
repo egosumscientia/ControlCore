@@ -79,10 +79,18 @@ int main() {
     const double saturated = measure_ns_per_update(
         controller, feedback, 1.0e9, kIterations, kRepetitions);
 
+    feedback.speed_rpm = 1200.0;
+    const double field_weakening = measure_ns_per_update(
+        controller, feedback, 0.2, kIterations, kRepetitions);
+    const double mtpv = measure_ns_per_update(
+        controller, feedback, 1.0e9, kIterations, kRepetitions);
+
     std::cout << "mtpa_reachable_ns_per_update=" << reachable << "\n";
     std::cout << "mtpa_saturated_ns_per_update=" << saturated << "\n";
     std::cout << "mtpa_bisection_estimated_ns=" << (reachable - saturated)
               << "\n";
+    std::cout << "field_weakening_ns_per_update=" << field_weakening << "\n";
+    std::cout << "mtpv_ns_per_update=" << mtpv << "\n";
     std::cout << "timing_scope=host-cpu-not-wcet-not-jitter\n";
     return 0;
 }
