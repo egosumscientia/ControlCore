@@ -1346,6 +1346,175 @@ TEST(synchronous_field_weakening_coordinates_stator_and_field) {
     CHECK(!lost.valid);
 }
 
+TEST(synchronous_field_dynamics_step_antwindup_and_energy) {
+    auto make_controller = [&](double bus) {
+        ControllerConfig config = base_config(
+            MotorFamily::Synchronous, Variant::SynchronousCylindrical);
+        config.maximum_speed_rpm = 3000.0;
+        config.maximum_current_a = 5.0;
+        config.pole_pairs = 2;
+        config.phase_count = 3;
+        config.torque_constant_nm_per_a = 0.054;
+        config.field_current_reference_a = 1.0;
+        config.field_resistance_ohm = 2.0;
+        config.field_inductance_h = 0.04;
+        config.field_magnetizing_inductance_h = 0.018;
+        config.minimum_field_current_a = 0.05;
+        config.field_current = motion::PiConfig{0.20, 1.0, 0.005, -1.0, 1.0};
+        config.current_loop.stator_resistance_ohm = 0.5;
+        config.current_loop.d_inductance_h = 0.02;
+        config.current_loop.q_inductance_h = 0.02;
+        config.current_loop.flux_linkage_wb = 0.018;
+        config.current_loop.maximum_voltage_v = 20.0;
+        config.current_loop.d_axis =
+            motion::PiConfig{0.4, 200.0, 0.002, -20.0, 20.0};
+        config.current_loop.q_axis =
+            motion::PiConfig{0.4, 200.0, 0.002, -20.0, 20.0};
+        auto controller = std::make_unique<MotorController>(config);
+        controller->set_enabled(true);
+        controller->set_mode(ControlMode::Torque);
+        controller->set_torque_reference_nm(0.0);
+        return std::pair<std::unique_ptr<MotorController>, ControllerConfig>(
+            std::move(controller), config);
+    };
+
+    auto step = [&](double bus, int steps, double dt, double& field_current,
+                    double& energy, double& peak, int& time_to_63,
+                    bool disable = false) {
+        auto [controller, config] = make_controller(bus);
+        FamilyFeedback feedback = basic_feedback(MotorFamily::Synchronous);
+        feedback.speed_rpm = 0.0;
+        feedback.speed_valid = true;
+        feedback.mechanical_angle_valid = true;
+        feedback.electrical_angle_valid = true;
+        feedback.dq_valid = true;
+        feedback.d_current_a = 0.0;
+        feedback.q_current_a = 0.0;
+        feedback.phase_count = 3;
+        field_current = 0.0;
+        energy = 0.0;
+        peak = 0.0;
+        time_to_63 = -1;
+        double accumulated = 0.0;
+        for (int k = 0; k < steps; ++k) {
+            feedback.field_current_a = field_current;
+            feedback.field_valid = true;
+            feedback.bus_voltage_v = bus;
+            if (disable && k > steps / 2) {
+                controller->set_enabled(false);
+            }
+            const DriveOutput output = controller->update(feedback, dt);
+            const double voltage = output.field_voltage_v;
+            const double power =
+                voltage * field_current -
+                config.field_resistance_ohm * field_current * field_current;
+            field_current += dt *
+                             (voltage - config.field_resistance_ohm *
+                                            field_current) /
+                             config.field_inductance_h;
+            accumulated += power * dt;
+            peak = std::max(peak, field_current);
+            if (time_to_63 < 0 && field_current >= 0.63) {
+                time_to_63 = k;
+            }
+        }
+        energy = 0.5 * config.field_inductance_h *
+                 field_current * field_current;
+        return accumulated;
+    };
+
+    double field_current = 0.0;
+    double energy = 0.0;
+    double peak = 0.0;
+    int time_to_63 = -1;
+    const double accumulated =
+        step(24.0, 2000, 0.0002, field_current, energy, peak, time_to_63);
+    CHECK_NEAR(field_current, 1.0, 0.02);
+    CHECK(peak <= 1.05);
+    CHECK(time_to_63 > 5);
+    CHECK(time_to_63 < 60);
+    CHECK_NEAR(energy, 0.02, 0.001);
+    CHECK_NEAR(accumulated, energy, 0.001);
+
+    // Bus saturation: the field voltage cannot exceed the converter bus and
+    // the integrator must recover when the bus returns.
+    {
+        auto [controller, config] = make_controller(1.0);
+        FamilyFeedback feedback = basic_feedback(MotorFamily::Synchronous);
+        feedback.speed_valid = true;
+        feedback.mechanical_angle_valid = true;
+        feedback.electrical_angle_valid = true;
+        feedback.dq_valid = true;
+        feedback.phase_count = 3;
+        double current_a = 0.0;
+        for (int k = 0; k < 300; ++k) {
+            feedback.field_current_a = current_a;
+            feedback.field_valid = true;
+            feedback.bus_voltage_v = 1.0;
+            const DriveOutput output = controller->update(feedback, 0.001);
+            CHECK(output.field_voltage_v <= 1.0 + 1e-9);
+            current_a += 0.001 *
+                         (output.field_voltage_v -
+                          config.field_resistance_ohm * current_a) /
+                         config.field_inductance_h;
+        }
+        CHECK(current_a <= 0.5 + 1e-3);
+        for (int k = 0; k < 400; ++k) {
+            feedback.field_current_a = current_a;
+            feedback.field_valid = true;
+            feedback.bus_voltage_v = 24.0;
+            const DriveOutput output = controller->update(feedback, 0.001);
+            CHECK(output.field_voltage_v <= 24.0 + 1e-9);
+            current_a += 0.001 *
+                         (output.field_voltage_v -
+                          config.field_resistance_ohm * current_a) /
+                         config.field_inductance_h;
+        }
+        CHECK_NEAR(current_a, 1.0, 0.03);
+    }
+
+    // De-excitation with the converter off: field current and stored energy
+    // decay, and loss of field feedback is reported invalid.
+    {
+        auto [controller, config] = make_controller(24.0);
+        FamilyFeedback feedback = basic_feedback(MotorFamily::Synchronous);
+        feedback.speed_valid = true;
+        feedback.mechanical_angle_valid = true;
+        feedback.electrical_angle_valid = true;
+        feedback.dq_valid = true;
+        feedback.phase_count = 3;
+        double current_a = 0.0;
+        for (int k = 0; k < 400; ++k) {
+            feedback.field_current_a = current_a;
+            feedback.field_valid = true;
+            feedback.bus_voltage_v = 24.0;
+            const DriveOutput output = controller->update(feedback, 0.001);
+            current_a += 0.001 *
+                         (output.field_voltage_v -
+                          config.field_resistance_ohm * current_a) /
+                         config.field_inductance_h;
+        }
+        controller->set_enabled(false);
+        for (int k = 0; k < 300; ++k) {
+            feedback.field_current_a = current_a;
+            feedback.field_valid = true;
+            feedback.bus_voltage_v = 24.0;
+            const DriveOutput output = controller->update(feedback, 0.001);
+            CHECK(output.field_voltage_v == 0.0);
+            current_a += 0.001 *
+                         (output.field_voltage_v -
+                          config.field_resistance_ohm * current_a) /
+                         config.field_inductance_h;
+        }
+        CHECK(current_a < 0.05);
+        controller->set_enabled(true);
+        feedback.field_valid = false;
+        const DriveOutput lost = controller->update(feedback, 0.001);
+        CHECK(!lost.valid);
+        CHECK(lost.field_voltage_v == 0.0);
+    }
+}
+
 TEST(dc_bench_tracks_speed_with_protections_clear) {
     FamilyBenchConfig config = bench_config(
         dc_motor(), base_config(MotorFamily::Dc, Variant::DcPermanentMagnet));

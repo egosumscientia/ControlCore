@@ -74,6 +74,9 @@ struct ControllerConfig {
     // ampere). Their output limits are normalized actuation, not current.
     motion::PiConfig dc_current{0.05, 10.0, 0.002, -1.0, 1.0};
     motion::PiConfig bldc_current{0.10, 20.0, 0.002, 0.0, 1.0};
+    // Field current regulator for wound-field synchronous machines. Its
+    // output is normalized field voltage in [-1,1].
+    motion::PiConfig field_current{0.20, 1.0, 0.005, -1.0, 1.0};
     // Field-flux normalization for wound-field DC variants. PM uses flux=1.
     double field_flux_reference_current_a = 1.0;
     double field_flux_saturation_current_a = 100.0;
@@ -98,6 +101,7 @@ struct ControllerConfig {
     // Wound-field synchronous excitation: d-axis magnetizing inductance and
     // the minimum field current allowed during field weakening.
     double field_magnetizing_inductance_h = 0.018;
+    double field_inductance_h = 0.04;
     double minimum_field_current_a = 0.05;
 
     double commutation_offset_rad = 0.0;
@@ -157,6 +161,7 @@ struct ControllerConfig {
         speed.validate();
         dc_current.validate();
         bldc_current.validate();
+        field_current.validate();
         if (!(field_flux_reference_current_a > 0.0) ||
             !(field_flux_saturation_current_a > 0.0) ||
             !std::isfinite(field_flux_reference_current_a) ||
@@ -169,6 +174,8 @@ struct ControllerConfig {
         }
         if (!std::isfinite(field_magnetizing_inductance_h) ||
             !(field_magnetizing_inductance_h > 0.0) ||
+            !std::isfinite(field_inductance_h) ||
+            !(field_inductance_h > 0.0) ||
             !std::isfinite(minimum_field_current_a) ||
             minimum_field_current_a < 0.0 ||
             minimum_field_current_a > field_current_reference_a) {
@@ -195,6 +202,7 @@ struct ControllerSnapshot {
     bool following_error_valid = false;
     double following_error_rad = 0.0;
     double field_current_reference_a = 0.0;
+    double field_energy_j = 0.0;
     // True after position feedback was lost and until an explicit resume
     // authorization is issued. A maintained enable does not clear it.
     bool position_resume_inhibited = false;
@@ -211,6 +219,7 @@ public:
           speed_pi_(config_.speed),
           dc_current_pi_(config_.dc_current),
           bldc_current_pi_(config_.bldc_current),
+          field_current_pi_(config_.field_current),
           induction_trim_(vf_trim_config(config_)),
           position_(config_.position_profile),
           current_loop_(config_.current_loop) {
@@ -231,6 +240,8 @@ public:
         speed_pi_.reset(0.0);
         dc_current_pi_.reset(0.0);
         bldc_current_pi_.reset(0.0);
+        field_current_pi_.reset(0.0);
+        field_feedforward_ready_ = false;
         current_loop_.reset();
         induction_trim_.reset(0.0);
         speed_filter_ready_ = false;
@@ -266,6 +277,8 @@ public:
         speed_pi_ = motion::PiController(config_.speed);
         dc_current_pi_ = motion::PiController(config_.dc_current);
         bldc_current_pi_ = motion::PiController(config_.bldc_current);
+        field_current_pi_ = motion::PiController(config_.field_current);
+        field_feedforward_ready_ = false;
         induction_trim_ = motion::PiController(vf_trim_config(config_));
         position_.set_config(config_.position_profile);
         current_loop_ = CurrentLoop(config_.current_loop);
@@ -336,6 +349,8 @@ public:
         speed_pi_.reset(0.0);
         dc_current_pi_.reset(0.0);
         bldc_current_pi_.reset(0.0);
+        field_current_pi_.reset(0.0);
+        field_feedforward_ready_ = false;
         current_loop_.reset();
         induction_trim_.reset(0.0);
         speed_filter_ready_ = false;
@@ -482,6 +497,8 @@ private:
         speed_pi_.reset(0.0);
         dc_current_pi_.reset(0.0);
         bldc_current_pi_.reset(0.0);
+        field_current_pi_.reset(0.0);
+        field_feedforward_ready_ = false;
         current_loop_.reset();
         induction_trim_.reset(0.0);
         speed_filter_ready_ = false;
@@ -1756,14 +1773,44 @@ private:
 
         const double field_error =
             field_reference - feedback.field_current_a;
-        field_integrator_ += 0.5 * field_error * dt_s;
-        field_integrator_ = std::clamp(
-            field_integrator_, 0.0,
-            config_.field_resistance_ohm *
-                std::max(1.0, config_.field_current_reference_a));
-        double field_voltage = config_.field_resistance_ohm * field_reference +
-                               0.5 * field_error + field_integrator_;
-        field_voltage = std::clamp(field_voltage, 0.0, bus_voltage_v_);
+        const motion::PiOutput field_pi =
+            field_current_pi_.update(field_error, dt_s);
+        double field_reference_rate = 0.0;
+        double d_reference_rate = 0.0;
+        if (field_feedforward_ready_ && dt_s > 0.0) {
+            const double maximum_rate =
+                bus_voltage_v_ / config_.field_inductance_h;
+            field_reference_rate = std::clamp(
+                (field_reference - last_field_reference_a_) / dt_s,
+                -maximum_rate, maximum_rate);
+            d_reference_rate = std::clamp(
+                (d_reference - last_d_reference_a_) / dt_s,
+                -maximum_rate, maximum_rate);
+        }
+        last_field_reference_a_ = field_reference;
+        last_d_reference_a_ = d_reference;
+        field_feedforward_ready_ = true;
+        // vf = Rf*If + Lf*dIf/dt + 1.5*Lmd*did/dt. The PI output is a
+        // normalized field voltage; the feed-forward terms are in volts.
+        const double feedforward =
+            config_.field_resistance_ohm * field_reference +
+            config_.field_inductance_h * field_reference_rate +
+            1.5 * config_.field_magnetizing_inductance_h * d_reference_rate;
+        const double requested_field_voltage =
+            feedforward + bus_voltage_v_ * field_pi.value;
+        double field_voltage =
+            std::clamp(requested_field_voltage, 0.0, bus_voltage_v_);
+        const bool field_voltage_limited =
+            field_voltage != requested_field_voltage;
+        if (field_voltage_limited) {
+            const double applied_normalized =
+                (field_voltage - feedforward) / bus_voltage_v_;
+            field_current_pi_.apply_external_limit(
+                applied_normalized, field_pi.value, dt_s);
+        }
+        const double field_energy =
+            0.5 * config_.field_inductance_h *
+            feedback.field_current_a * feedback.field_current_a;
 
         const double torque_estimate =
             1.5 * static_cast<double>(config_.pole_pairs) *
@@ -1785,8 +1832,10 @@ private:
         output.saturated =
             voltages.saturated || svm.limited || snapshot_.saturated ||
             operating.voltage_limited || operating.current_limited ||
-            operating.field_limited || torque_shortfall;
+            operating.field_limited || field_pi.saturated ||
+            field_voltage_limited || torque_shortfall;
         output.field_voltage_v = field_voltage;
+        output.field_energy_j = field_energy;
         output.torque_reference_nm = requested_torque;
         output.torque_estimate_nm = torque_estimate;
         output.current_reference_a = q_reference;
@@ -1797,6 +1846,7 @@ private:
         snapshot_.torque_reference_nm = output.torque_reference_nm;
         snapshot_.torque_estimate_nm = output.torque_estimate_nm;
         snapshot_.field_current_reference_a = field_reference;
+        snapshot_.field_energy_j = field_energy;
         snapshot_.speed_reference_rpm = output.speed_reference_rpm;
         snapshot_.saturated = output.saturated;
         snapshot_.following_error_valid = false;
@@ -1982,9 +2032,13 @@ private:
     double pmsm_maximum_torque_ = 0.0;
     double synchronous_maximum_torque_ = 0.0;
     double field_current_reference_a_ = 0.0;
+    double last_field_reference_a_ = 0.0;
+    double last_d_reference_a_ = 0.0;
+    bool field_feedforward_ready_ = false;
     motion::PiController speed_pi_;
     motion::PiController dc_current_pi_;
     motion::PiController bldc_current_pi_;
+    motion::PiController field_current_pi_;
     motion::PiController induction_trim_;
     std::vector<motion::PiController> stepper_loops_;
     PositionProfile position_;
@@ -2005,7 +2059,6 @@ private:
     bool speed_filter_ready_ = false;
     double bus_voltage_v_ = 24.0;
     double stator_angle_ = 0.0;
-    double field_integrator_ = 0.0;
     double step_angle_ = 0.0;
     double srm_angle_ = 0.0;
     double last_dt_s_ = 0.001;

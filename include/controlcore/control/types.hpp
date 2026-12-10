@@ -131,6 +131,7 @@ struct DriveOutput {
     double stator_frequency_rad_s = 0.0;
     double synchronous_speed_rad_s = 0.0;
     double field_voltage_v = 0.0;
+    double field_energy_j = 0.0;
     double rotor_d_voltage_v = 0.0;
     double rotor_q_voltage_v = 0.0;
 

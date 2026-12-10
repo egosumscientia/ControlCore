@@ -633,6 +633,9 @@ private:
             config.controller.vf_boost = 0.08;
             config.controller.vf_nominal_frequency_hz = 50.0;
             config.controller.field_resistance_ohm = 2.0;
+            config.controller.field_inductance_h = p.field_inductance;
+            config.controller.field_magnetizing_inductance_h =
+                p.magnetizing_inductance;
             config.controller.field_current_reference_a = 1.0;
             config.controller.speed_filter_time_s = 0.001;
             // Rotor-referenced current control. The d axis carries the field
