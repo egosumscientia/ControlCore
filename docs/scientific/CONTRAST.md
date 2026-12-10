@@ -329,3 +329,17 @@ No se declara conformidad normativa, validación experimental ni aptitud industr
 ## 6. Cierre IV-E
 
 Las 65 filas pendientes se resolvieron así: 36 C y 3 D pasaron a A mediante las derivaciones de `CONSOLIDATION.md`; X03 pasó de E a A con Modbus V1.1b3; 14 C se clasificaron F por ser contratos de software; 11 E permanecen. Cobertura final: 108 A, 0 B/C/D, 11 E, 32 F. El dictamen está en `docs/05-validacion/ACEPTACION_FUNDAMENTO_IV.md`.
+
+## Actualización R24 (2026-12-10)
+
+| Fuente | Versión / URL consultada | Acceso | Secciones leídas |
+| --- | --- | --- | --- |
+| `EM-IM-SENSORLESS` | Energies 15(21):8260, CC BY 4.0 | 2026-12-10, mdpi.com | §2.2; §4.2.2 (observador en lazo abierto, flujo adaptativo, SMO, EKF, MRAS), ecs. (35), (36), (41), (53), (71)–(74); §5; §7 |
+| `CT-OBS-IM` | arXiv:1602.04468, DOI 10.48550/arXiv.1602.04468 | 2026-12-10, ar5iv/arxiv | Modelo IM (34a)–(34d); determinante (41); condición (42); línea de no observabilidad (43); WRSM (11)–(30); validación EKF |
+| `CT-OBS-WRSM` | ECC 2015, DOI 10.1109/ECC.2015.7331085; manuscrito arXiv:1512.03666 | 2026-12-10, arXiv | Modelo (4)–(11); observabilidad (16)–(32); inyección (43); EKF (36)–(42) |
+| `EM-WRSM-SMO` | Energies 12(9):1609, CC BY 4.0 | 2026-12-10, mdpi.com | Modelo (3)–(6); SMO (7)–(11); Lyapunov (12)–(17); filtros (18)–(22); ángulo (23)–(26); sensibilidad (27)–(29) |
+| `EM-SRM-SENSORLESS` | Applied Sciences 12(7):3616, CC BY 4.0 | 2026-12-10, mdpi.com | §2.2; §3.1.1; §3.1.4; §3.2; ecs. (1)–(12) |
+| `EM-SRM-EKF` | Energies 13(12):3081, CC BY 4.0 | 2026-12-10, mdpi.com | Modelo (1)–(3); EKF (5)–(8); SMO (9)–(25); Lyapunov (18)–(19); §4; Tabla 1 |
+| `EM-BLDC-SENSORLESS` | Sensors 10(7):6901–6947, CC BY 3.0 | 2026-12-10, mdpi.com | §3.1; §4.1–4.4; ecs. (3)–(11); §5 |
+
+**Conclusión R24:** las siete fuentes cubren las leyes de observación y sus límites; `CT-OBS-IM` es preprint y `CT-OBS-WRSM`/`EM-WRSM-SMO` no cuantifican coste. No se declara conformidad normativa.
