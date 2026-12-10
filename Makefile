@@ -6,7 +6,7 @@ HEADERS := $(shell find include -name '*.hpp')
 PG_INCLUDEDIR := $(shell pg_config --includedir 2>/dev/null)
 PG_LIBDIR := $(shell pg_config --libdir 2>/dev/null)
 
-.PHONY: all test test-postgres clean b20-extension test-api test-ui test-postgres-api test-b21 test-opcua-secure start restart status stop bench-runtime bench-sfc-l2 test-sfc-runtime
+.PHONY: all test test-postgres clean b20-extension test-api test-ui test-postgres-api test-b21 test-opcua-secure start restart status stop bench-runtime bench-sfc-l2 bench-mtpa test-sfc-runtime
 
 all: build/test_simulation build/test_motors build/test_power build/test_emulation build/test_peripherals build/test_drivers build/test_scenarios build/test_core build/test_motion build/test_protection build/test_state build/test_config build/test_diagnostics build/test_communication build/test_control build/test_protocols build/test_platform build/test_family_runtime build/test_firmware build/test_integration_link build/test_robustness
 
@@ -111,6 +111,13 @@ bench-runtime: build/bench_runtime_cycle
 
 bench-sfc-l2: build/bench_sfc_l2
 	./build/bench_sfc_l2 1000000
+
+build/bench_mtpa: tests/bench_mtpa.cpp $(HEADERS)
+	@mkdir -p build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< -o $@
+
+bench-mtpa: build/bench_mtpa
+	./build/bench_mtpa
 
 test-sfc-runtime: build/test_sfc_runtime
 	./build/test_sfc_runtime

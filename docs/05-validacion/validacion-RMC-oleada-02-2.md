@@ -17,4 +17,11 @@
 
 ## RMC-R08.3 — Eficiencia computacional
 
-Pendiente de cierre en esta oleada.
+**Causa demostrada:** cada actualización PMSM recalculaba `maximum_pmsm_torque()` y la frontera varias veces y ejecutaba 40 iteraciones fijas de bisección aunque la tolerancia de par se alcanzara antes.
+**Optimización aplicada:** `pmsm_maximum_torque_` y `pmsm_positive_boundary_` se calculan una vez en construcción y se refrescan en `apply_config`; `allocate_mtpa_torque` reutiliza la frontera positiva/negativa cacheada. La bisección termina por tolerancia: `q_tolerance = Imax·1e-10`, `torque_tolerance = Tmax·1e-10`, con un máximo de 40 iteraciones como cota de seguridad. No cambia la formulación MTPA ni la optimalidad; solo el criterio de terminación y el precálculo de invariantes.
+**Medición:** `tests/bench_mtpa.cpp`, PMSM IPM de referencia, período de control 1 ms, 100 000 actualizaciones por muestra, 5 repeticiones, mínimo, host macOS arm64, `-O2`. Antes de la optimización: ~1,20 µs/actualización. Después: **0,934 µs** con demanda alcanzable (bisección) y **0,064 µs** con demanda saturada (frontera cacheada); coste estimado de la bisección ~0,870 µs, coherente con ~34 iteraciones a ~25 ns/iteración. Mejora aproximada del 22 % en la ruta con bisección.
+**Compatibilidad temporal:** 0,934 µs sobre un período de 1 ms es ~0,093 % del presupuesto; la ruta saturada es ~0,006 %. La medición es de CPU host, no WCET ni jitter; no se extrapola a hardware objetivo.
+**Precisión y optimalidad:** las pruebas R08.2 siguen exigiendo `|Te−Treq| ≤ 1e-9·Tmax` y residuo KKT <1e-8; resultado **37 casos, 4 631 comprobaciones, 0 fallos**. `family_runtime` 6/134, `platform` 6/38 e `integration_link` 9/114, 0 fallos.
+**Fundamento:** `M-FNC` §3.2/§6.2 para condicionamiento y terminación de métodos numéricos; `EM-KIRTLEY` ch. 7 para el par; no se introduce fuente nueva.
+**Impacto:** II eficiencia computacional; I/IV sin cambio de resultados; III precálculo localizado sin duplicar la asignación.
+**Limitaciones:** la medición es local y no constituye WCET; no se midió en el hardware objetivo ni con HIL. La cota de 40 iteraciones se conserva aunque la tolerancia suele terminar antes.

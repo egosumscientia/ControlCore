@@ -178,6 +178,7 @@ public:
           position_(config_.position_profile),
           current_loop_(config_.current_loop) {
         config_.validate();
+        refresh_pmsm_torque_limit();
         stepper_loops_.reserve(config_.phase_count);
         for (std::uint8_t k = 0; k < config_.phase_count; ++k) {
             stepper_loops_.emplace_back(config_.stepper_current);
@@ -218,6 +219,7 @@ public:
         const ControlMode mode = config.mode;
         config_ = std::move(config);
         config_.mode = mode;
+        refresh_pmsm_torque_limit();
         speed_pi_ = motion::PiController(config_.speed);
         induction_trim_ = motion::PiController(vf_trim_config(config_));
         position_.set_config(config_.position_profile);
@@ -730,10 +732,20 @@ private:
     }
 
     // Maximum positive torque on the MTPA locus inside the current circle.
+    // The value and the boundary allocation depend only on the machine and
+    // current limit; they are refreshed when the configuration changes.
     [[nodiscard]] double maximum_pmsm_torque() const noexcept {
-        const CurrentAllocation boundary =
+        return pmsm_maximum_torque_;
+    }
+
+    void refresh_pmsm_torque_limit() {
+        pmsm_positive_boundary_ = {0.0, 0.0};
+        pmsm_maximum_torque_ = 0.0;
+        if (config_.family != MotorFamily::Pmsm) return;
+        pmsm_positive_boundary_ =
             allocate_mtpa_current(config_.maximum_current_a);
-        return torque_from_current(boundary.d, boundary.q);
+        pmsm_maximum_torque_ = torque_from_current(
+            pmsm_positive_boundary_.d, pmsm_positive_boundary_.q);
     }
 
     // Minimum-current allocation for a requested torque. Reachable requests
@@ -751,23 +763,36 @@ private:
         if (target == 0.0) return {0.0, 0.0};
 
         const CurrentAllocation boundary =
-            allocate_mtpa_current(sign * config_.maximum_current_a);
+            sign > 0.0
+                ? pmsm_positive_boundary_
+                : CurrentAllocation{pmsm_positive_boundary_.d,
+                                    -pmsm_positive_boundary_.q};
         if (target >= maximum * (1.0 - 1.0e-12)) {
             return boundary;
         }
 
         double low = 0.0;
         double high = std::abs(boundary.q);
+        const double q_tolerance =
+            std::max(1.0e-12, config_.maximum_current_a * 1.0e-10);
+        const double torque_tolerance =
+            std::max(1.0e-12, maximum * 1.0e-10);
         for (int iteration = 0; iteration < 40; ++iteration) {
             const double mid = 0.5 * (low + high);
             const double d_mid = mtpa_d_current(sign * mid);
             const double torque =
                 torque_from_current(d_mid, sign * mid);
+            if (std::abs(torque - target) <= torque_tolerance) {
+                low = mid;
+                high = mid;
+                break;
+            }
             if (std::abs(torque) < target) {
                 low = mid;
             } else {
                 high = mid;
             }
+            if (high - low <= q_tolerance) break;
         }
         const double q = 0.5 * (low + high);
         return {mtpa_d_current(sign * q), sign * q};
@@ -1161,6 +1186,8 @@ private:
     }
 
     ControllerConfig config_;
+    CurrentAllocation pmsm_positive_boundary_{};
+    double pmsm_maximum_torque_ = 0.0;
     motion::PiController speed_pi_;
     motion::PiController induction_trim_;
     std::vector<motion::PiController> stepper_loops_;
