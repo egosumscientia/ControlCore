@@ -14,6 +14,7 @@
 #include "controlcore/protection/family_guard.hpp"
 
 #include <cmath>
+#include <complex>
 #include <cstdlib>
 #include <functional>
 #include <iostream>
@@ -697,6 +698,72 @@ TEST(bench_pmsm_sensorless_takes_over_after_encoder_loss) {
     bench.advance_ms(5);
     CHECK(!bench.sensorless_active());
     CHECK(bench.feedback().speed_valid);
+}
+
+TEST(induction_mras_observer_tracks_speed_and_detects_unobservability) {
+    const double rs = 0.5;
+    const double rr = 0.4;
+    const double ls = 0.08;
+    const double lr = 0.08;
+    const double lm = 0.075;
+    const double sigma = 1.0 - lm * lm / (ls * lr);
+    const double rotor_time = lr / rr;
+    const double amplitude = 5.0;
+    control::InductionMrsConfig config;
+    config.stator_resistance_ohm = rs;
+    config.rotor_resistance_ohm = rr;
+    config.stator_inductance_h = ls;
+    config.rotor_inductance_h = lr;
+    config.magnetizing_inductance_h = lm;
+    config.pole_pairs = 2;
+    control::InductionMrsObserver observer(config);
+
+    const auto run = [&](double stator_speed, double& error) {
+        control::InductionMrsObserver local(config);
+        const double rotor_speed = 0.95 * stator_speed;
+        const double slip = stator_speed - rotor_speed;
+        const std::complex<double> flux_zero =
+            lm * amplitude / std::complex<double>(1.0, slip * rotor_time);
+        const std::complex<double> current_zero =
+            std::complex<double>(1.0, slip * rotor_time) * flux_zero / lm;
+        const auto rotate = [](std::complex<double> value, double angle) {
+            return value * std::exp(std::complex<double>(0.0, angle));
+        };
+        control::InductionMrsEstimate estimate;
+        for (int n = 0; n < 10000; ++n) {
+            const double t = static_cast<double>(n) * 0.001;
+            const auto rotor_flux = rotate(flux_zero, slip * t);
+            const auto rotor_current = rotate(current_zero, slip * t);
+            const auto flux = rotate(rotor_flux, rotor_speed * t);
+            const auto current = rotate(rotor_current, rotor_speed * t);
+            const auto dflux =
+                std::complex<double>(0.0, stator_speed) * flux;
+            const auto dcurrent =
+                std::complex<double>(0.0, stator_speed) * current;
+            const auto voltage = rs * current + sigma * ls * dcurrent +
+                                 (lm / lr) * dflux;
+            estimate = local.update(
+                voltage.real(), voltage.imag(), current.real(),
+                current.imag(), stator_speed, 0.001, true);
+        }
+        error = std::abs(estimate.electrical_speed_rad_s - rotor_speed) /
+                std::abs(rotor_speed);
+        CHECK(estimate.speed_valid);
+        CHECK(error < 0.02);
+    };
+    double error = 1.0;
+    run(100.0, error);
+    run(-100.0, error);
+
+    // Zero stator frequency: the speed is not observable.
+    control::InductionMrsObserver standing(config);
+    control::InductionMrsEstimate estimate;
+    for (int n = 0; n < 200; ++n) {
+        estimate = standing.update(rs * amplitude, 0.0, amplitude, 0.0, 0.0,
+                                   0.001, true);
+    }
+    CHECK(!estimate.speed_valid);
+    CHECK(!estimate.observable);
 }
 
 TEST(bench_scurve_position_profile_reaches_target) {

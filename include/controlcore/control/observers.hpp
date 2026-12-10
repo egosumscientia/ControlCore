@@ -346,4 +346,255 @@ private:
     DcObserverEstimate estimate_{};
 };
 
+// Model-reference adaptive observer for the induction machine. The reference
+// model integrates the stator voltage to obtain the rotor flux (EM-IM-SENSORLESS
+// eqs. (71)-(72)); the adaptive model is the rotor current/flux equation driven
+// by the estimated speed (eqs. (73)-(74)). The PI adaptation of eq. (53) is
+// applied to the cross product of the reference and adaptive rotor-flux
+// vectors, the flux-error form of the same PI law. Observability requires a
+// non-zero stator frequency (CT-OBS-IM eq. (42)); at zero stator frequency the
+// estimate is declared invalid instead of being extrapolated.
+struct InductionMrsConfig {
+    double stator_resistance_ohm = 0.5;
+    double rotor_resistance_ohm = 0.4;
+    double stator_inductance_h = 0.08;
+    double rotor_inductance_h = 0.08;
+    double magnetizing_inductance_h = 0.075;
+    int pole_pairs = 2;
+    double adaptation_kp = 2.0;
+    double adaptation_ki = 50.0;
+    // Leaky integration of the voltage model. A pure integrator retains the
+    // unknown initial flux and drifts; the leak is an implementation measure
+    // for the limitation identified in EM-IM-SENSORLESS §7.
+    double flux_leak_rad_s = 5.0;
+    double minimum_stator_frequency_rad_s = 2.0;
+    double minimum_flux_wb = 0.005;
+    double maximum_speed_rad_s = 400.0;
+    double confidence_time_s = 0.005;
+
+    void validate() const {
+        if (!(stator_resistance_ohm >= 0.0) ||
+            !(rotor_resistance_ohm > 0.0) ||
+            !(stator_inductance_h > 0.0) || !(rotor_inductance_h > 0.0) ||
+            !(magnetizing_inductance_h > 0.0) ||
+            !(magnetizing_inductance_h <
+              std::sqrt(stator_inductance_h * rotor_inductance_h)) ||
+            pole_pairs <= 0 || !(adaptation_kp >= 0.0) ||
+            !(adaptation_ki >= 0.0) || !(flux_leak_rad_s > 0.0) ||
+            !(minimum_stator_frequency_rad_s > 0.0) ||
+            !(minimum_flux_wb > 0.0) || !(maximum_speed_rad_s > 0.0) ||
+            !(confidence_time_s >= 0.0)) {
+            throw std::invalid_argument("invalid induction MRAS observer");
+        }
+    }
+};
+
+struct InductionMrsEstimate {
+    double flux_alpha_wb = 0.0;
+    double flux_beta_wb = 0.0;
+    double flux_angle_rad = 0.0;
+    double electrical_speed_rad_s = 0.0;
+    double speed_rad_s = 0.0;   // mechanical
+    double confidence = 0.0;
+    bool observable = false;
+    bool flux_valid = false;
+    bool speed_valid = false;
+};
+
+class InductionMrsObserver {
+public:
+    explicit InductionMrsObserver(InductionMrsConfig config)
+        : config_(config) {
+        config_.validate();
+        sigma_ = 1.0 - config_.magnetizing_inductance_h *
+                           config_.magnetizing_inductance_h /
+                           (config_.stator_inductance_h *
+                            config_.rotor_inductance_h);
+    }
+
+    void reset() noexcept {
+        stator_flux_alpha_ = 0.0;
+        stator_flux_beta_ = 0.0;
+        rotor_flux_alpha_ = 0.0;
+        rotor_flux_beta_ = 0.0;
+        reference_alpha_ = 0.0;
+        reference_beta_ = 0.0;
+        adaptation_integral_ = 0.0;
+        speed_electrical_ = 0.0;
+        rotor_angle_estimate_ = 0.0;
+        rotor_flux_d_ = 0.0;
+        rotor_flux_q_ = 0.0;
+        previous_voltage_alpha_ = 0.0;
+        previous_voltage_beta_ = 0.0;
+        confident_time_s_ = 0.0;
+        initialized_ = false;
+        estimate_ = InductionMrsEstimate{};
+    }
+
+    InductionMrsEstimate update(double alpha_voltage_v, double beta_voltage_v,
+                                double alpha_current_a, double beta_current_a,
+                                double stator_frequency_rad_s, double dt_s,
+                                bool measurement_valid) {
+        if (!(dt_s > 0.0) || !std::isfinite(dt_s)) {
+            throw std::invalid_argument("invalid observer period");
+        }
+        if (!measurement_valid || !std::isfinite(alpha_voltage_v) ||
+            !std::isfinite(beta_voltage_v) ||
+            !std::isfinite(alpha_current_a) ||
+            !std::isfinite(beta_current_a) ||
+            !std::isfinite(stator_frequency_rad_s)) {
+            estimate_.observable = false;
+            estimate_.flux_valid = false;
+            estimate_.speed_valid = false;
+            estimate_.confidence = 0.0;
+            confident_time_s_ = 0.0;
+            return estimate_;
+        }
+        if (!initialized_) {
+            previous_voltage_alpha_ =
+                alpha_voltage_v - config_.stator_resistance_ohm *
+                                      alpha_current_a;
+            previous_voltage_beta_ =
+                beta_voltage_v - config_.stator_resistance_ohm *
+                                     beta_current_a;
+            initialized_ = true;
+            estimate_.observable = false;
+            estimate_.flux_valid = false;
+            estimate_.speed_valid = false;
+            estimate_.confidence = 0.0;
+            return estimate_;
+        }
+        // Reference model: leaky-trapezoidal integration of v - R i, then
+        // remove the leakage term to obtain the rotor flux.
+        const double voltage_alpha =
+            alpha_voltage_v - config_.stator_resistance_ohm * alpha_current_a;
+        const double voltage_beta =
+            beta_voltage_v - config_.stator_resistance_ohm * beta_current_a;
+        stator_flux_alpha_ +=
+            0.5 * (previous_voltage_alpha_ + voltage_alpha) * dt_s -
+            config_.flux_leak_rad_s * stator_flux_alpha_ * dt_s;
+        stator_flux_beta_ +=
+            0.5 * (previous_voltage_beta_ + voltage_beta) * dt_s -
+            config_.flux_leak_rad_s * stator_flux_beta_ * dt_s;
+        previous_voltage_alpha_ = voltage_alpha;
+        previous_voltage_beta_ = voltage_beta;
+        const double leakage =
+            sigma_ * config_.stator_inductance_h;
+        reference_alpha_ =
+            config_.rotor_inductance_h /
+            config_.magnetizing_inductance_h *
+            (stator_flux_alpha_ - leakage * alpha_current_a);
+        reference_beta_ =
+            config_.rotor_inductance_h /
+            config_.magnetizing_inductance_h *
+            (stator_flux_beta_ - leakage * beta_current_a);
+
+        // Adaptive model in the estimated rotor frame: the stator current is
+        // rotated by -theta_hat, the scalar rotor-flux equation is integrated
+        // with its exact zero-order-hold solution, and the flux is rotated
+        // back for comparison. This avoids the fast explicit rotation that is
+        // numerically unstable at 1 ms and 100 rad/s.
+        const double cosine = std::cos(rotor_angle_estimate_);
+        const double sine = std::sin(rotor_angle_estimate_);
+        const double current_d =
+            cosine * alpha_current_a + sine * beta_current_a;
+        const double current_q =
+            -sine * alpha_current_a + cosine * beta_current_a;
+        const double decay =
+            std::exp(-dt_s * config_.rotor_resistance_ohm /
+                     config_.rotor_inductance_h);
+        rotor_flux_d_ = decay * rotor_flux_d_ +
+                        (1.0 - decay) * config_.magnetizing_inductance_h *
+                            current_d;
+        rotor_flux_q_ = decay * rotor_flux_q_ +
+                        (1.0 - decay) * config_.magnetizing_inductance_h *
+                            current_q;
+        rotor_flux_alpha_ =
+            cosine * rotor_flux_d_ - sine * rotor_flux_q_;
+        rotor_flux_beta_ =
+            sine * rotor_flux_d_ + cosine * rotor_flux_q_;
+
+        const double reference_magnitude_squared =
+            reference_alpha_ * reference_alpha_ +
+            reference_beta_ * reference_beta_;
+        const double adaptive_magnitude =
+            std::hypot(rotor_flux_alpha_, rotor_flux_beta_);
+        double error = 0.0;
+        if (reference_magnitude_squared > 1.0e-12 &&
+            adaptive_magnitude > 1.0e-12) {
+            error = (rotor_flux_alpha_ * reference_beta_ -
+                     rotor_flux_beta_ * reference_alpha_) /
+                    (adaptive_magnitude *
+                     std::sqrt(reference_magnitude_squared));
+        }
+        error = std::clamp(error, -1.0, 1.0);
+        adaptation_integral_ +=
+            config_.adaptation_ki * error * dt_s;
+        adaptation_integral_ = std::clamp(
+            adaptation_integral_, -config_.maximum_speed_rad_s,
+            config_.maximum_speed_rad_s);
+        speed_electrical_ = std::clamp(
+            config_.adaptation_kp * error + adaptation_integral_,
+            -config_.maximum_speed_rad_s,
+            config_.maximum_speed_rad_s);
+        rotor_angle_estimate_ = motors::wrap_angle(
+            rotor_angle_estimate_ + speed_electrical_ * dt_s);
+
+        const double reference_magnitude =
+            std::sqrt(reference_magnitude_squared);
+        const bool observable =
+            std::abs(stator_frequency_rad_s) >=
+                config_.minimum_stator_frequency_rad_s &&
+            reference_magnitude >= config_.minimum_flux_wb &&
+            std::abs(speed_electrical_) <= config_.maximum_speed_rad_s;
+        if (observable) {
+            confident_time_s_ += dt_s;
+        } else {
+            confident_time_s_ = 0.0;
+        }
+        const bool valid =
+            observable && confident_time_s_ >= config_.confidence_time_s;
+        estimate_.flux_alpha_wb = reference_alpha_;
+        estimate_.flux_beta_wb = reference_beta_;
+        estimate_.flux_angle_rad =
+            motors::wrap_angle(std::atan2(reference_beta_, reference_alpha_));
+        estimate_.electrical_speed_rad_s = speed_electrical_;
+        estimate_.speed_rad_s =
+            speed_electrical_ / static_cast<double>(config_.pole_pairs);
+        estimate_.confidence = std::clamp(
+            reference_magnitude / (2.0 * config_.minimum_flux_wb), 0.0, 1.0);
+        estimate_.observable = observable;
+        estimate_.flux_valid = valid;
+        estimate_.speed_valid = valid;
+        return estimate_;
+    }
+
+    [[nodiscard]] const InductionMrsConfig& config() const noexcept {
+        return config_;
+    }
+    [[nodiscard]] const InductionMrsEstimate& estimate() const noexcept {
+        return estimate_;
+    }
+
+private:
+    InductionMrsConfig config_;
+    double sigma_ = 0.0;
+    double stator_flux_alpha_ = 0.0;
+    double stator_flux_beta_ = 0.0;
+    double rotor_flux_alpha_ = 0.0;
+    double rotor_flux_beta_ = 0.0;
+    double reference_alpha_ = 0.0;
+    double reference_beta_ = 0.0;
+    double adaptation_integral_ = 0.0;
+    double speed_electrical_ = 0.0;
+    double rotor_angle_estimate_ = 0.0;
+    double rotor_flux_d_ = 0.0;
+    double rotor_flux_q_ = 0.0;
+    double previous_voltage_alpha_ = 0.0;
+    double previous_voltage_beta_ = 0.0;
+    double confident_time_s_ = 0.0;
+    bool initialized_ = false;
+    InductionMrsEstimate estimate_{};
+};
+
 }  // namespace controlcore::control

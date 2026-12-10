@@ -64,6 +64,13 @@ struct FamilyBenchConfig {
     double observer_minimum_emf_v = 0.05;
     double observer_confidence_time_s = 0.005;
     double dc_observer_inductance_h = 0.004;
+    double induction_observer_stator_resistance_ohm = 0.5;
+    double induction_observer_rotor_resistance_ohm = 0.4;
+    double induction_observer_stator_inductance_h = 0.08;
+    double induction_observer_rotor_inductance_h = 0.08;
+    double induction_observer_magnetizing_inductance_h = 0.075;
+    double induction_observer_kp = 2.0;
+    double induction_observer_ki = 50.0;
 
     sim::TimeNs simulation_step_ns = 5'000;
     sim::TimeNs control_period_ns = 1'000'000;
@@ -86,9 +93,10 @@ struct FamilyBenchConfig {
         guard.validate();
         if (sensorless_observer &&
             controller.family != control::MotorFamily::Pmsm &&
-            controller.family != control::MotorFamily::Dc) {
+            controller.family != control::MotorFamily::Dc &&
+            controller.family != control::MotorFamily::Induction) {
             throw std::invalid_argument(
-                "the back-EMF observer supports PMSM and DC only");
+                "the sensorless observer supports PMSM, DC and induction");
         }
     }
 };
@@ -156,7 +164,7 @@ public:
                     config_.observer_confidence_time_s;
                 observer_ =
                     std::make_unique<control::BackEmfObserver>(observer);
-            } else {
+            } else if (config_.controller.family == control::MotorFamily::Dc) {
                 control::DcBackEmfObserverConfig observer;
                 observer.resistance_ohm =
                     config_.controller.armature_resistance_ohm;
@@ -172,6 +180,29 @@ public:
                     config_.observer_confidence_time_s;
                 dc_observer_ =
                     std::make_unique<control::DcBackEmfObserver>(observer);
+            } else {
+                control::InductionMrsConfig observer;
+                observer.stator_resistance_ohm =
+                    config_.induction_observer_stator_resistance_ohm;
+                observer.rotor_resistance_ohm =
+                    config_.induction_observer_rotor_resistance_ohm;
+                observer.stator_inductance_h =
+                    config_.induction_observer_stator_inductance_h;
+                observer.rotor_inductance_h =
+                    config_.induction_observer_rotor_inductance_h;
+                observer.magnetizing_inductance_h =
+                    config_.induction_observer_magnetizing_inductance_h;
+                observer.pole_pairs = config_.controller.pole_pairs;
+                observer.adaptation_kp = config_.induction_observer_kp;
+                observer.adaptation_ki = config_.induction_observer_ki;
+                observer.maximum_speed_rad_s =
+                    control::rpm_to_rad_s(
+                        config_.controller.maximum_speed_rpm) *
+                    static_cast<double>(config_.controller.pole_pairs);
+                observer.confidence_time_s =
+                    config_.observer_confidence_time_s;
+                induction_observer_ =
+                    std::make_unique<control::InductionMrsObserver>(observer);
             }
         }
         build_drive();
@@ -266,7 +297,8 @@ public:
     // not observable from the back-EMF. A later loss of observability clears
     // the authorization and requires a new one, mirroring R05.2.
     bool authorize_sensorless() {
-        if ((!observer_ && !dc_observer_) || !bench_encoder_loss_) {
+        if ((!observer_ && !dc_observer_ && !induction_observer_) ||
+            !bench_encoder_loss_) {
             return false;
         }
         if (controller_.config().mode == control::ControlMode::Position) {
@@ -274,7 +306,9 @@ public:
         }
         if (observer_) {
             if (!observer_->estimate().position_valid) return false;
-        } else if (!dc_observer_->estimate().speed_valid) {
+        } else if (dc_observer_) {
+            if (!dc_observer_->estimate().speed_valid) return false;
+        } else if (!induction_observer_->estimate().speed_valid) {
             return false;
         }
         sensorless_authorized_ = true;
@@ -293,6 +327,11 @@ public:
         const noexcept {
         static const control::DcObserverEstimate empty{};
         return dc_observer_ ? dc_observer_->estimate() : empty;
+    }
+    [[nodiscard]] const control::InductionMrsEstimate&
+    induction_observer_estimate() const noexcept {
+        static const control::InductionMrsEstimate empty{};
+        return induction_observer_ ? induction_observer_->estimate() : empty;
     }
 
     [[nodiscard]] FamilyBenchSnapshot snapshot() const {
@@ -923,6 +962,37 @@ private:
                                     beta_current, dt_s, measurement_valid);
         }
 
+        if (induction_observer_) {
+            const control::DriveOutput& applied = controller_.output();
+            double alpha_voltage = 0.0;
+            double beta_voltage = 0.0;
+            if (stage_enabled_ && feedback.bus_valid) {
+                // Use the phase voltages actually applied to the plant, not
+                // the commanded modulation vector. This removes the modulator
+                // offset from the MRAS voltage model.
+                const sim::Inputs& plant_inputs = engine_->inputs();
+                control::abc_to_alpha_beta(plant_inputs[0], plant_inputs[1],
+                                           plant_inputs[2], alpha_voltage,
+                                           beta_voltage);
+            }
+            double alpha_current = 0.0;
+            double beta_current = 0.0;
+            const bool current_ok = feedback.phase_count >= 3;
+            if (current_ok) {
+                control::abc_to_alpha_beta(
+                    feedback.phase_current_a[0],
+                    feedback.phase_current_a[1],
+                    feedback.phase_current_a[2], alpha_current, beta_current);
+            }
+            const bool measurement_valid =
+                feedback.bus_valid && current_ok &&
+                std::isfinite(alpha_voltage) && std::isfinite(beta_voltage) &&
+                std::isfinite(alpha_current) && std::isfinite(beta_current);
+            (void)induction_observer_->update(
+                alpha_voltage, beta_voltage, alpha_current, beta_current,
+                applied.synchronous_speed_rad_s, dt_s, measurement_valid);
+        }
+
         if (bench_encoder_loss_ && sensorless_authorized_) {
             if (observer_) {
                 const control::ObserverEstimate& estimate =
@@ -941,6 +1011,16 @@ private:
                     // Force the dq currents to be reconstructed from the
                     // phase currents with the estimated angle.
                     feedback.dq_valid = false;
+                } else {
+                    sensorless_authorized_ = false;
+                }
+            } else if (induction_observer_) {
+                const control::InductionMrsEstimate& estimate =
+                    induction_observer_->estimate();
+                if (estimate.speed_valid) {
+                    feedback.speed_rpm =
+                        control::rad_s_to_rpm(estimate.speed_rad_s);
+                    feedback.speed_valid = true;
                 } else {
                     sensorless_authorized_ = false;
                 }
@@ -1305,6 +1385,7 @@ private:
     bool bench_encoder_loss_ = false;
     std::unique_ptr<control::BackEmfObserver> observer_;
     std::unique_ptr<control::DcBackEmfObserver> dc_observer_;
+    std::unique_ptr<control::InductionMrsObserver> induction_observer_;
     bool sensorless_authorized_ = false;
 
     std::size_t recorded_transitions_ = 0;
