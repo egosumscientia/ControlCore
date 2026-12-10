@@ -68,3 +68,7 @@
 **Referencias:** `AGENTS.md` §8 (respuesta segura ante fallas) y §10.9 (errores explícitos, sin valores ficticios); `POLICY.md` (trazabilidad de la validación numérica).
 **Evidencia:** `tests/test_control.cpp`, caso `svm_rejects_non_finite_inputs_and_separates_saturation`: NaN en `alpha`, `beta`, bus o límite, infinito y desbordamiento de `hypot` producen índice 0, ángulo 0, `limited=true`, `valid=false`; una entrada finita saturada (20 V sobre bus de 24 V) produce `2/√3`, `limited=true`, `valid=true`; una entrada lineal produce `valid=true`, `limited=false`. Resultado: control **53 casos/30 526 comprobaciones, 0 fallos**.
 **Limitaciones:** la prueba es unitaria de la conversión y de los consumidores; no se inyectaron NaN en el lazo cerrado completo ni se ejecutó hardware.
+
+## Cierre de la oleada 05
+
+Las ocho etapas se ejecutaron secuencialmente con pruebas focalizadas: control 53 casos/30 526 comprobaciones, motion 97, protection 22/347, motors 150, family-runtime 6/134, integration-link 9/114 y power 190, sin fallos. No se ejecutó `make test` completo ni pruebas de hardware: no se declara conformidad normativa, seguridad funcional, aptitud industrial ni WCET. El mando físico, la energización y el perfil de producción permanecen bloqueados. La oleada 06 no se inicia.
