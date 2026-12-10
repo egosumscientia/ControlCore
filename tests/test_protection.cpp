@@ -1487,3 +1487,29 @@ TEST(family_guard_detects_phase_imbalance_with_mean_relative_threshold) {
     CHECK(trip.trip);
     CHECK(trip.fault == protection::FamilyFault::PhaseImbalance);
 }
+
+TEST(power_loss_differential_requires_bus_confirmation) {
+    {
+        Rig rig;
+        rig.inputs.bus_voltage_v = 23.9;
+        rig.inputs.bus_derivative_v_s = -3000.0;
+        rig.step(100);
+        CHECK(!rig.out().latched);
+    }
+    {
+        Rig rig;
+        rig.inputs.bus_voltage_v = 21.0;
+        rig.inputs.bus_derivative_v_s = -3000.0;
+        rig.step(9);
+        CHECK(!rig.out().latched);
+        rig.step(1);
+        CHECK(rig.out().latched_id == Id::PowerLoss);
+    }
+    {
+        Rig rig;
+        rig.inputs.bus_voltage_v = 21.0;
+        rig.inputs.bus_derivative_v_s = 0.0;
+        rig.step(100);
+        CHECK(!rig.out().latched);
+    }
+}

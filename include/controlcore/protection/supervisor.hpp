@@ -502,13 +502,24 @@ private:
             case ProtectionId::FeedbackLoss:
                 return in.encoder_error ||
                        (!in.speed_valid && motion_expected(in));
-            case ProtectionId::PowerLoss:
+            case ProtectionId::PowerLoss: {
+                // A derivative alone is not evidence of a supply loss: a
+                // normal load step on a small DC link can exceed the slope
+                // threshold while the bus remains healthy. The differential
+                // criterion is therefore confirmed by a bus below 90 % of
+                // nominal; the absolute criterion remains independent.
+                const double confirmation_voltage =
+                    thresholds_.nominal_voltage_v * 0.9;
+                const bool rapid_and_low =
+                    in.bus_derivative_valid &&
+                    in.bus_derivative_v_s <=
+                        thresholds_.power_loss_derivative_v_s &&
+                    in.bus_voltage_v <= confirmation_voltage;
                 return in.bus_valid &&
                        (in.bus_voltage_v <=
                             thresholds_.power_loss_voltage_v ||
-                        (in.bus_derivative_valid &&
-                         in.bus_derivative_v_s <=
-                             thresholds_.power_loss_derivative_v_s));
+                        rapid_and_low);
+            }
             case ProtectionId::SensorInvalid:
                 return !in.current_valid || !in.bus_valid;
             case ProtectionId::InternalFault:
@@ -753,13 +764,19 @@ private:
             case ProtectionId::FeedbackLoss:
                 return (in.speed_valid && !in.encoder_error) ||
                        !motion_expected(in);
-            case ProtectionId::PowerLoss:
+            case ProtectionId::PowerLoss: {
+                const double confirmation_voltage =
+                    thresholds_.nominal_voltage_v * 0.9;
+                const bool rapid_and_low =
+                    in.bus_derivative_valid &&
+                    in.bus_derivative_v_s <=
+                        thresholds_.power_loss_derivative_v_s &&
+                    in.bus_voltage_v <= confirmation_voltage;
                 return in.bus_valid &&
                        in.bus_voltage_v >
                            clear_low(thresholds_.power_loss_voltage_v, h) &&
-                       !(in.bus_derivative_valid &&
-                         in.bus_derivative_v_s <=
-                             thresholds_.power_loss_derivative_v_s);
+                       !rapid_and_low;
+            }
             case ProtectionId::SensorInvalid:
                 return in.current_valid && in.bus_valid;
             case ProtectionId::InternalFault:

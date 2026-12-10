@@ -39,6 +39,14 @@
 
 ## RMC-R13 — Pérdida de alimentación
 
+**Causa:** el criterio diferencial de `PowerLoss` disparaba con `dVbus/dt ≤ −2000 V/s` sin confirmar la tensión absoluta. Un escalón de carga normal sobre 470 µF (1 A ⇒ ≈2128 V/s) podía superar el umbral con el bus aún sano.
+**Corrección:** el criterio diferencial exige ahora `Vbus ≤ 0,9·Vnominal` además de la pendiente; el criterio absoluto `Vbus ≤ power_loss_voltage_v` se conserva. La condición de borrado usa la misma confirmación, de modo que una perturbación de carga no enclava ni impide el rearme. No se relaja el umbral absoluto ni se alarga el tiempo de confirmación.
+**Referencias:** `PE-PERREAULT` lec. 20 (dinámica del enlace y rizado); `AGENTS.md` §8.
+**Evidencia:** `tests/test_protection.cpp`, caso `power_loss_differential_requires_bus_confirmation`: bus 23,9 V con −3000 V/s durante 100 ms no dispara; bus 21,0 V con −3000 V/s dispara en 10 ms; bus 21,0 V sin pendiente no dispara. Resultado: **21 casos, 338 comprobaciones, 0 fallos**.
+**Limitaciones:** umbrales virtuales; no se validó con una fuente real, carga dinámica ni EMC.
+
+## RMC-R14 — Integridad de realimentación
+
 Pendiente de cierre en esta oleada.
 
 ## RMC-R14 — Integridad de realimentación
@@ -46,6 +54,14 @@ Pendiente de cierre en esta oleada.
 Pendiente de cierre en esta oleada.
 
 ## RMC-R13 — Pérdida de alimentación
+
+**Causa:** el criterio diferencial de `PowerLoss` disparaba con `dVbus/dt ≤ −2000 V/s` sin confirmar la tensión absoluta. Un escalón de carga normal sobre 470 µF (1 A ⇒ ≈2128 V/s) podía superar el umbral con el bus aún sano.
+**Corrección:** el criterio diferencial exige ahora `Vbus ≤ 0,9·Vnominal` además de la pendiente; el criterio absoluto `Vbus ≤ power_loss_voltage_v` se conserva. La condición de borrado usa la misma confirmación, de modo que una perturbación de carga no enclava ni impide el rearme. No se relaja el umbral absoluto ni se alarga el tiempo de confirmación.
+**Referencias:** `PE-PERREAULT` lec. 20 (dinámica del enlace y rizado); `AGENTS.md` §8.
+**Evidencia:** `tests/test_protection.cpp`, caso `power_loss_differential_requires_bus_confirmation`: bus 23,9 V con −3000 V/s durante 100 ms no dispara; bus 21,0 V con −3000 V/s dispara en 10 ms; bus 21,0 V sin pendiente no dispara. Resultado: **21 casos, 338 comprobaciones, 0 fallos**.
+**Limitaciones:** umbrales virtuales; no se validó con una fuente real, carga dinámica ni EMC.
+
+## RMC-R14 — Integridad de realimentación
 
 Pendiente de cierre en esta oleada.
 
@@ -63,6 +79,14 @@ Pendiente de cierre en esta oleada.
 
 ## RMC-R13 — Pérdida de alimentación
 
+**Causa:** el criterio diferencial de `PowerLoss` disparaba con `dVbus/dt ≤ −2000 V/s` sin confirmar la tensión absoluta. Un escalón de carga normal sobre 470 µF (1 A ⇒ ≈2128 V/s) podía superar el umbral con el bus aún sano.
+**Corrección:** el criterio diferencial exige ahora `Vbus ≤ 0,9·Vnominal` además de la pendiente; el criterio absoluto `Vbus ≤ power_loss_voltage_v` se conserva. La condición de borrado usa la misma confirmación, de modo que una perturbación de carga no enclava ni impide el rearme. No se relaja el umbral absoluto ni se alarga el tiempo de confirmación.
+**Referencias:** `PE-PERREAULT` lec. 20 (dinámica del enlace y rizado); `AGENTS.md` §8.
+**Evidencia:** `tests/test_protection.cpp`, caso `power_loss_differential_requires_bus_confirmation`: bus 23,9 V con −3000 V/s durante 100 ms no dispara; bus 21,0 V con −3000 V/s dispara en 10 ms; bus 21,0 V sin pendiente no dispara. Resultado: **21 casos, 338 comprobaciones, 0 fallos**.
+**Limitaciones:** umbrales virtuales; no se validó con una fuente real, carga dinámica ni EMC.
+
+## RMC-R14 — Integridad de realimentación
+
 Pendiente de cierre en esta oleada.
 
 ## RMC-R14 — Integridad de realimentación
@@ -70,6 +94,14 @@ Pendiente de cierre en esta oleada.
 Pendiente de cierre en esta oleada.
 
 ## RMC-R13 — Pérdida de alimentación
+
+**Causa:** el criterio diferencial de `PowerLoss` disparaba con `dVbus/dt ≤ −2000 V/s` sin confirmar la tensión absoluta. Un escalón de carga normal sobre 470 µF (1 A ⇒ ≈2128 V/s) podía superar el umbral con el bus aún sano.
+**Corrección:** el criterio diferencial exige ahora `Vbus ≤ 0,9·Vnominal` además de la pendiente; el criterio absoluto `Vbus ≤ power_loss_voltage_v` se conserva. La condición de borrado usa la misma confirmación, de modo que una perturbación de carga no enclava ni impide el rearme. No se relaja el umbral absoluto ni se alarga el tiempo de confirmación.
+**Referencias:** `PE-PERREAULT` lec. 20 (dinámica del enlace y rizado); `AGENTS.md` §8.
+**Evidencia:** `tests/test_protection.cpp`, caso `power_loss_differential_requires_bus_confirmation`: bus 23,9 V con −3000 V/s durante 100 ms no dispara; bus 21,0 V con −3000 V/s dispara en 10 ms; bus 21,0 V sin pendiente no dispara. Resultado: **21 casos, 338 comprobaciones, 0 fallos**.
+**Limitaciones:** umbrales virtuales; no se validó con una fuente real, carga dinámica ni EMC.
+
+## RMC-R14 — Integridad de realimentación
 
 Pendiente de cierre en esta oleada.
 
@@ -95,6 +127,14 @@ Pendiente de cierre en esta oleada.
 
 ## RMC-R13 — Pérdida de alimentación
 
+**Causa:** el criterio diferencial de `PowerLoss` disparaba con `dVbus/dt ≤ −2000 V/s` sin confirmar la tensión absoluta. Un escalón de carga normal sobre 470 µF (1 A ⇒ ≈2128 V/s) podía superar el umbral con el bus aún sano.
+**Corrección:** el criterio diferencial exige ahora `Vbus ≤ 0,9·Vnominal` además de la pendiente; el criterio absoluto `Vbus ≤ power_loss_voltage_v` se conserva. La condición de borrado usa la misma confirmación, de modo que una perturbación de carga no enclava ni impide el rearme. No se relaja el umbral absoluto ni se alarga el tiempo de confirmación.
+**Referencias:** `PE-PERREAULT` lec. 20 (dinámica del enlace y rizado); `AGENTS.md` §8.
+**Evidencia:** `tests/test_protection.cpp`, caso `power_loss_differential_requires_bus_confirmation`: bus 23,9 V con −3000 V/s durante 100 ms no dispara; bus 21,0 V con −3000 V/s dispara en 10 ms; bus 21,0 V sin pendiente no dispara. Resultado: **21 casos, 338 comprobaciones, 0 fallos**.
+**Limitaciones:** umbrales virtuales; no se validó con una fuente real, carga dinámica ni EMC.
+
+## RMC-R14 — Integridad de realimentación
+
 Pendiente de cierre en esta oleada.
 
 ## RMC-R14 — Integridad de realimentación
@@ -102,6 +142,14 @@ Pendiente de cierre en esta oleada.
 Pendiente de cierre en esta oleada.
 
 ## RMC-R13 — Pérdida de alimentación
+
+**Causa:** el criterio diferencial de `PowerLoss` disparaba con `dVbus/dt ≤ −2000 V/s` sin confirmar la tensión absoluta. Un escalón de carga normal sobre 470 µF (1 A ⇒ ≈2128 V/s) podía superar el umbral con el bus aún sano.
+**Corrección:** el criterio diferencial exige ahora `Vbus ≤ 0,9·Vnominal` además de la pendiente; el criterio absoluto `Vbus ≤ power_loss_voltage_v` se conserva. La condición de borrado usa la misma confirmación, de modo que una perturbación de carga no enclava ni impide el rearme. No se relaja el umbral absoluto ni se alarga el tiempo de confirmación.
+**Referencias:** `PE-PERREAULT` lec. 20 (dinámica del enlace y rizado); `AGENTS.md` §8.
+**Evidencia:** `tests/test_protection.cpp`, caso `power_loss_differential_requires_bus_confirmation`: bus 23,9 V con −3000 V/s durante 100 ms no dispara; bus 21,0 V con −3000 V/s dispara en 10 ms; bus 21,0 V sin pendiente no dispara. Resultado: **21 casos, 338 comprobaciones, 0 fallos**.
+**Limitaciones:** umbrales virtuales; no se validó con una fuente real, carga dinámica ni EMC.
+
+## RMC-R14 — Integridad de realimentación
 
 Pendiente de cierre en esta oleada.
 
@@ -119,6 +167,14 @@ Pendiente de cierre en esta oleada.
 
 ## RMC-R13 — Pérdida de alimentación
 
+**Causa:** el criterio diferencial de `PowerLoss` disparaba con `dVbus/dt ≤ −2000 V/s` sin confirmar la tensión absoluta. Un escalón de carga normal sobre 470 µF (1 A ⇒ ≈2128 V/s) podía superar el umbral con el bus aún sano.
+**Corrección:** el criterio diferencial exige ahora `Vbus ≤ 0,9·Vnominal` además de la pendiente; el criterio absoluto `Vbus ≤ power_loss_voltage_v` se conserva. La condición de borrado usa la misma confirmación, de modo que una perturbación de carga no enclava ni impide el rearme. No se relaja el umbral absoluto ni se alarga el tiempo de confirmación.
+**Referencias:** `PE-PERREAULT` lec. 20 (dinámica del enlace y rizado); `AGENTS.md` §8.
+**Evidencia:** `tests/test_protection.cpp`, caso `power_loss_differential_requires_bus_confirmation`: bus 23,9 V con −3000 V/s durante 100 ms no dispara; bus 21,0 V con −3000 V/s dispara en 10 ms; bus 21,0 V sin pendiente no dispara. Resultado: **21 casos, 338 comprobaciones, 0 fallos**.
+**Limitaciones:** umbrales virtuales; no se validó con una fuente real, carga dinámica ni EMC.
+
+## RMC-R14 — Integridad de realimentación
+
 Pendiente de cierre en esta oleada.
 
 ## RMC-R14 — Integridad de realimentación
@@ -126,6 +182,14 @@ Pendiente de cierre en esta oleada.
 Pendiente de cierre en esta oleada.
 
 ## RMC-R13 — Pérdida de alimentación
+
+**Causa:** el criterio diferencial de `PowerLoss` disparaba con `dVbus/dt ≤ −2000 V/s` sin confirmar la tensión absoluta. Un escalón de carga normal sobre 470 µF (1 A ⇒ ≈2128 V/s) podía superar el umbral con el bus aún sano.
+**Corrección:** el criterio diferencial exige ahora `Vbus ≤ 0,9·Vnominal` además de la pendiente; el criterio absoluto `Vbus ≤ power_loss_voltage_v` se conserva. La condición de borrado usa la misma confirmación, de modo que una perturbación de carga no enclava ni impide el rearme. No se relaja el umbral absoluto ni se alarga el tiempo de confirmación.
+**Referencias:** `PE-PERREAULT` lec. 20 (dinámica del enlace y rizado); `AGENTS.md` §8.
+**Evidencia:** `tests/test_protection.cpp`, caso `power_loss_differential_requires_bus_confirmation`: bus 23,9 V con −3000 V/s durante 100 ms no dispara; bus 21,0 V con −3000 V/s dispara en 10 ms; bus 21,0 V sin pendiente no dispara. Resultado: **21 casos, 338 comprobaciones, 0 fallos**.
+**Limitaciones:** umbrales virtuales; no se validó con una fuente real, carga dinámica ni EMC.
+
+## RMC-R14 — Integridad de realimentación
 
 Pendiente de cierre en esta oleada.
 
