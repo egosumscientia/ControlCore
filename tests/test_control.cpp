@@ -1350,14 +1350,13 @@ TEST(position_feedback_loss_requires_explicit_authorization) {
         CHECK(output.neutral());
         CHECK(controller.snapshot().position_resume_inhibited);
 
-        // Premature authorization while feedback is still invalid must not
-        // create a resume window.
-        controller.authorize_position_resume();
-        output = controller.update(feedback, 0.001);
-        CHECK(!output.valid);
+        // Premature authorization while feedback is still invalid must be
+        // rejected and must not survive until a later valid recovery.
+        CHECK(!controller.authorize_position_resume());
         CHECK(controller.snapshot().position_resume_inhibited);
 
-        // Valid feedback alone, with the old target stored, does not resume.
+        // Feedback recovers without a new authorization: the old target must
+        // not resume automatically.
         feedback.mechanical_angle_valid = true;
         feedback.mechanical_angle_rad = 0.3;
         for (int k = 0; k < 5; ++k) {
@@ -1369,22 +1368,28 @@ TEST(position_feedback_loss_requires_explicit_authorization) {
                    before_loss, 1e-12);
         CHECK_NEAR(controller.current_speed_reference_rpm(), 0.0, 1e-12);
 
-        // A new position order is an explicit authorization.
+        // A new position order issued after valid feedback is an explicit
+        // authorization.
         controller.set_position_reference_rad(1.0);
         output = controller.update(feedback, 0.001);
         CHECK(output.valid);
         CHECK(!controller.snapshot().position_resume_inhibited);
         CHECK_NEAR(controller.snapshot().position_reference_rad, 0.3, 0.01);
 
-        // Repeated loss latches again; only an explicit resume authorizes.
+        // A new order issued while feedback is invalid must not authorize.
         feedback.mechanical_angle_valid = false;
         (void)controller.update(feedback, 0.001);
+        controller.set_position_reference_rad(2.0);
+        CHECK(controller.snapshot().position_resume_inhibited);
         feedback.mechanical_angle_valid = true;
         feedback.mechanical_angle_rad = 0.35;
         output = controller.update(feedback, 0.001);
         CHECK(!output.valid);
         CHECK(controller.snapshot().position_resume_inhibited);
-        controller.authorize_position_resume();
+
+        // Authorization after a valid update is accepted and reseeds the
+        // profile from 0.35 rad while preserving the pending target 2.0 rad.
+        CHECK(controller.authorize_position_resume());
         output = controller.update(feedback, 0.001);
         CHECK(output.valid);
         CHECK(!controller.snapshot().position_resume_inhibited);

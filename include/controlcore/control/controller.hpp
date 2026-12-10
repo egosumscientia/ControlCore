@@ -241,9 +241,12 @@ public:
     }
 
     void set_position_reference_rad(double position_rad) {
-        // A new position order is an explicit motion authorization. It does
-        // not reuse a target stored before a feedback loss.
-        position_resume_inhibited_ = false;
+        // A new position order can authorize motion only after the controller
+        // has observed valid position feedback. It never reuses a target
+        // stored before a feedback loss.
+        if (last_position_feedback_valid_) {
+            position_resume_inhibited_ = false;
+        }
         // Seed the profile from the measured axis position on entry so a
         // position command after a speed run does not command a huge error
         // against a profile that still starts at zero.
@@ -258,10 +261,15 @@ public:
     }
 
     // Explicit authorization required after position feedback was lost. It
-    // does not enable power, clear protections or restart motion by itself;
-    // the next update reseeds the profile from a valid measured position.
-    void authorize_position_resume() noexcept {
+    // is accepted only if the last update observed a valid mechanical angle,
+    // so an authorization issued while feedback is invalid cannot survive
+    // until a later recovery. It does not enable power, clear protections or
+    // restart motion by itself; the next update reseeds the profile from a
+    // valid measured position.
+    bool authorize_position_resume() noexcept {
+        if (!last_position_feedback_valid_) return false;
         position_resume_inhibited_ = false;
+        return true;
     }
 
     [[nodiscard]] bool position_resume_inhibited() const noexcept {
@@ -302,6 +310,10 @@ public:
             throw std::invalid_argument("controller requires dt > 0");
         }
         last_dt_s_ = dt_s;
+        const bool position_angle_valid =
+            feedback.mechanical_angle_valid &&
+            std::isfinite(feedback.mechanical_angle_rad);
+        last_position_feedback_valid_ = position_angle_valid;
         if (!enabled_) {
             output_ = neutral_base();
             snapshot_.enabled = false;
@@ -346,9 +358,6 @@ public:
             filtered_speed_rad_s_ = measured_speed_rad_s;
         }
 
-        const bool position_angle_valid =
-            feedback.mechanical_angle_valid &&
-            std::isfinite(feedback.mechanical_angle_rad);
         if (position_seed_pending_ && position_angle_valid &&
             !position_resume_inhibited_) {
             position_.reset(feedback.mechanical_angle_rad);
@@ -1158,6 +1167,7 @@ private:
     PositionProfile position_;
     bool position_seed_pending_ = false;
     bool position_resume_inhibited_ = false;
+    bool last_position_feedback_valid_ = false;
     double pending_position_rad_ = 0.0;
     CurrentLoop current_loop_;
     DriveOutput output_{};
