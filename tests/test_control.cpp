@@ -2513,6 +2513,143 @@ TEST(srm_precision_load_and_reversal) {
     }
 }
 
+TEST(srm_tabulated_flux_map_rejects_remanence) {
+    std::vector<double> currents{-1.0, 0.0, 1.0};
+    std::vector<double> angles{0.0, 0.5 * motors::kPi, motors::kPi,
+                               1.5 * motors::kPi};
+    std::vector<std::vector<double>> flux;
+    for (double current : currents) {
+        std::vector<double> row;
+        for ([[maybe_unused]] double angle : angles) {
+            row.push_back(current > 0.0 ? 0.02 : (current < 0.0 ? -0.02 : 0.01));
+        }
+        flux.push_back(std::move(row));
+    }
+    bool threw = false;
+    try {
+        motors::TabulatedFluxMap map(currents, angles, flux);
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    CHECK(threw);
+
+    // Removing the bias makes the same grid admissible.
+    for (auto& row : flux) {
+        if (row[0] == 0.01) {
+            for (double& value : row) value = 0.0;
+        }
+    }
+    threw = false;
+    try {
+        motors::TabulatedFluxMap map(currents, angles, flux);
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    CHECK(!threw);
+}
+
+TEST(srm_tabulated_flux_map_bilinear_oracle) {
+    constexpr double lmin = 0.001;
+    constexpr double lmax = 0.010;
+    constexpr double isat = 5.0;
+    constexpr int teeth = 6;
+    motors::AnalyticSrmFluxMap analytic(lmin, lmax, isat, teeth);
+    std::vector<double> currents;
+    std::vector<double> angles;
+    std::vector<std::vector<double>> flux;
+    for (int i = -20; i <= 20; ++i) currents.push_back(0.5 * i);
+    for (int j = 0; j < 120; ++j) angles.push_back(motors::kTwoPi * j / 120.0);
+    for (double current : currents) {
+        std::vector<double> row;
+        for (double angle : angles) row.push_back(analytic.flux(current, angle));
+        flux.push_back(std::move(row));
+    }
+    motors::TabulatedFluxMap map(currents, angles, flux);
+
+    double peak_torque = 0.0;
+    double peak_coenergy = 0.0;
+    double peak_incremental = 0.0;
+    double peak_angle_slope = 0.0;
+    for (double current : currents) {
+        for (double angle : angles) {
+            peak_torque = std::max(peak_torque, std::abs(analytic.torque(current, angle)));
+            peak_coenergy =
+                std::max(peak_coenergy, std::abs(analytic.coenergy(current, angle)));
+            peak_incremental = std::max(
+                peak_incremental, std::abs(analytic.dflux_dcurrent(current, angle)));
+            peak_angle_slope = std::max(
+                peak_angle_slope, std::abs(analytic.dflux_dtheta(current, angle)));
+        }
+    }
+    CHECK(peak_torque > 0.0);
+    CHECK(peak_coenergy > 0.0);
+
+    double torque_error = 0.0;
+    double coenergy_error = 0.0;
+    double incremental_error = 0.0;
+    double angle_slope_error = 0.0;
+    for (std::size_t a = 0; a < currents.size(); ++a) {
+        for (std::size_t b = 0; b < angles.size(); ++b) {
+            const double current = currents[a];
+            const double angle = angles[b];
+            // Interpolation reproduces the tabulated nodes.
+            CHECK_NEAR(map.flux(current, angle), flux[a][b], 1.0e-12);
+            torque_error = std::max(
+                torque_error,
+                std::abs(map.torque(current, angle) - analytic.torque(current, angle)) /
+                    peak_torque);
+            coenergy_error = std::max(
+                coenergy_error,
+                std::abs(map.coenergy(current, angle) -
+                         analytic.coenergy(current, angle)) /
+                    peak_coenergy);
+            incremental_error = std::max(
+                incremental_error,
+                std::abs(map.dflux_dcurrent(current, angle) -
+                         analytic.dflux_dcurrent(current, angle)) /
+                    peak_incremental);
+            angle_slope_error = std::max(
+                angle_slope_error,
+                std::abs(map.dflux_dtheta(current, angle) -
+                         analytic.dflux_dtheta(current, angle)) /
+                    peak_angle_slope);
+            CHECK(map.coenergy(current, angle) >= -1.0e-15);
+            CHECK_NEAR(map.flux(-current, angle), -map.flux(current, angle), 1.0e-12);
+            CHECK_NEAR(map.coenergy(-current, angle), map.coenergy(current, angle),
+                       1.0e-12);
+            CHECK_NEAR(map.torque(-current, angle), map.torque(current, angle),
+                       1.0e-12);
+        }
+    }
+    CHECK_NEAR(map.flux(0.0, 0.37), 0.0, 1.0e-15);
+    CHECK_NEAR(map.coenergy(0.0, 0.37), 0.0, 1.0e-15);
+    CHECK_NEAR(map.torque(0.0, 0.37), 0.0, 1.0e-15);
+    CHECK(torque_error <= 0.02);
+    CHECK(coenergy_error <= 0.01);
+    CHECK(incremental_error <= 0.01);
+    CHECK(angle_slope_error <= 0.02);
+
+    // Mid-cell bilinear interpolation against the analytic reference.
+    double flux_midpoint_error = 0.0;
+    double torque_midpoint_error = 0.0;
+    for (std::size_t a = 0; a + 1 < currents.size(); ++a) {
+        for (std::size_t b = 0; b + 1 < angles.size(); ++b) {
+            const double current = 0.5 * (currents[a] + currents[a + 1]);
+            const double angle = 0.5 * (angles[b] + angles[b + 1]);
+            flux_midpoint_error = std::max(
+                flux_midpoint_error,
+                std::abs(map.flux(current, angle) - analytic.flux(current, angle)) /
+                    (isat * lmax));
+            torque_midpoint_error = std::max(
+                torque_midpoint_error,
+                std::abs(map.torque(current, angle) - analytic.torque(current, angle)) /
+                    peak_torque);
+        }
+    }
+    CHECK(flux_midpoint_error <= 0.01);
+    CHECK(torque_midpoint_error <= 0.01);
+}
+
 int main() {
     for (const TestCase& test : registry()) {
         try {

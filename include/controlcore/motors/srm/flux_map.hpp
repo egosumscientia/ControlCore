@@ -115,7 +115,10 @@ private:
 
 // Bilinear interpolation of measured/tabulated flux data. Currents must be
 // strictly increasing. Angles are periodic in [0, 2*pi) and uniformly spaced.
-// Derivatives and coenergy are numerical; use an analytic map when available.
+// The table is interpreted under the no-remanence hypothesis psi(0, theta)=0;
+// a map with a permanent-magnet bias must declare it explicitly and cannot use
+// this class. Derivatives and coenergy are evaluated exactly for the bilinear
+// interpolant at O(number of current intervals) cost, without quadrature error.
 class TabulatedFluxMap final : public FluxMap {
 public:
     TabulatedFluxMap(std::vector<double> currents, std::vector<double> angles,
@@ -154,6 +157,33 @@ public:
             require_condition(std::abs(angles_[i] - i * step) <= 1.0e-9 * step,
                               "angle grid must be uniform over [0, 2*pi)");
         }
+
+        // No-remanence invariant: psi(0, theta)=0 for every tabulated angle.
+        // Without it the coenergy integral carries a bias and the torque is
+        // wrong. The tolerance is relative to the largest tabulated flux and
+        // only admits floating-point roundoff, not a physical remanence.
+        double maximum_magnitude = 0.0;
+        for (const auto& row : flux_) {
+            for (double value : row) {
+                maximum_magnitude = std::max(maximum_magnitude, std::abs(value));
+            }
+        }
+        require_condition(maximum_magnitude > 0.0,
+                          "flux map must contain a non-zero flux value");
+        auto zero = current_bracket(0.0);
+        const double zero_ti =
+            (0.0 - currents_[zero.first]) /
+            (currents_[zero.second] - currents_[zero.first]);
+        const double zero_tolerance = 1.0e-9 * maximum_magnitude;
+        for (std::size_t j = 0; j < angles_.size(); ++j) {
+            const double psi_zero =
+                (1.0 - zero_ti) * flux_[zero.first][j] +
+                zero_ti * flux_[zero.second][j];
+            require_condition(
+                std::abs(psi_zero) <= zero_tolerance,
+                "flux map must satisfy psi(0, theta) = 0; a remanence term "
+                "requires an explicit model");
+        }
     }
 
     [[nodiscard]] double flux(double current, double theta) const override {
@@ -176,52 +206,92 @@ public:
 
     [[nodiscard]] double dflux_dcurrent(double current, double theta) const override {
         require_current(current);
-        const double minimum = currents_.front();
-        const double maximum = currents_.back();
-        const double base_delta =
-            std::max(1.0e-6, 0.01 * (currents_[1] - currents_[0]));
-        if (current >= maximum) {
-            const double delta = std::min(base_delta, maximum - minimum);
-            return (flux(maximum, theta) - flux(maximum - delta, theta)) / delta;
-        }
-        if (current <= minimum) {
-            const double delta = std::min(base_delta, maximum - minimum);
-            return (flux(minimum + delta, theta) - flux(minimum, theta)) / delta;
-        }
-        // Stay inside the table for boundary cells.
-        const double delta = std::min({base_delta, maximum - current, current - minimum});
-        if (!(delta > 0.0)) return 0.0;
-        return (flux(current + delta, theta) - flux(current - delta, theta)) /
-               (2.0 * delta);
+        const double wrapped = wrap_angle(theta);
+        const auto ai = angle_bracket(wrapped);
+        const auto ci = current_bracket(current);
+        const double ta = angle_fraction(ai, wrapped);
+        const double right = cell_dflux_dcurrent(ci, ai, ta);
+        // At an interior current node the left and right cell slopes differ.
+        // The symmetric average is the second-order central derivative of the
+        // sampled smooth map; away from a node the cell slope is exact.
+        const double span = currents_.back() - currents_.front();
+        const bool at_node =
+            ci.first > 0 &&
+            std::abs(current - currents_[ci.first]) <= 1.0e-12 * span;
+        if (!at_node) return right;
+        const std::pair<std::size_t, std::size_t> left{ci.first - 1, ci.first};
+        return 0.5 * (right + cell_dflux_dcurrent(left, ai, ta));
     }
 
     [[nodiscard]] double dflux_dtheta(double current, double theta) const override {
         require_current(current);
-        const double delta = 1.0e-5;
-        return (flux(current, theta + delta) - flux(current, theta - delta)) /
-               (2.0 * delta);
+        const double wrapped = wrap_angle(theta);
+        const auto ai = angle_bracket(wrapped);
+        const auto ci = current_bracket(current);
+        const double ti = current_fraction(ci, current);
+        std::size_t node = 0;
+        if (!angle_is_node(wrapped, node)) {
+            return cell_dflux_dtheta(ci, ti, ai);
+        }
+        const std::size_t count = angles_.size();
+        const std::pair<std::size_t, std::size_t> right{node, (node + 1) % count};
+        const std::pair<std::size_t, std::size_t> left{(node + count - 1) % count,
+                                                       node};
+        return 0.5 * (cell_dflux_dtheta(ci, ti, right) +
+                      cell_dflux_dtheta(ci, ti, left));
     }
 
     [[nodiscard]] double coenergy(double current, double theta) const override {
         require_current(current);
         if (current == 0.0) return 0.0;
-        // Signed integration from zero: for an odd flux map the product of
-        // negative flux and negative step keeps coenergy non-negative.
-        constexpr int kSteps = 64;
-        const double step = current / kSteps;
-        double sum = 0.5 * flux(0.0, theta);
-        for (int k = 1; k < kSteps; ++k) {
-            sum += flux(k * step, theta);
+        const double wrapped = wrap_angle(theta);
+        const auto ai = angle_bracket(wrapped);
+        const double ta = angle_fraction(ai, wrapped);
+        // The bilinear interpolant is linear in current inside each cell, so
+        // the trapezoid over the grid intervals is exact: no 64-step
+        // quadrature and no truncation error from the integration itself.
+        double integral = 0.0;
+        double previous_current = 0.0;
+        double previous_flux = 0.0;
+        if (current > 0.0) {
+            for (std::size_t k = 0; k < currents_.size(); ++k) {
+                if (currents_[k] <= 0.0 || currents_[k] >= current) continue;
+                const double value = node_flux(k, ai, ta);
+                integral += trapezoid(previous_flux, value,
+                                      previous_current, currents_[k]);
+                previous_current = currents_[k];
+                previous_flux = value;
+            }
+        } else {
+            for (std::size_t k = currents_.size(); k-- > 0;) {
+                if (currents_[k] >= 0.0 || currents_[k] <= current) continue;
+                const double value = node_flux(k, ai, ta);
+                integral += trapezoid(previous_flux, value,
+                                      previous_current, currents_[k]);
+                previous_current = currents_[k];
+                previous_flux = value;
+            }
         }
-        sum += 0.5 * flux(current, theta);
-        return sum * step;
+        integral += trapezoid(previous_flux, flux_at_angle(current, ai, ta),
+                              previous_current, current);
+        return integral;
     }
 
     [[nodiscard]] double torque(double current, double theta) const override {
-        const double delta = 1.0e-5;
-        return (coenergy(current, theta + delta) -
-                coenergy(current, theta - delta)) /
-               (2.0 * delta);
+        require_current(current);
+        if (current == 0.0) return 0.0;
+        const double wrapped = wrap_angle(theta);
+        const auto ai = angle_bracket(wrapped);
+        std::size_t node = 0;
+        if (!angle_is_node(wrapped, node)) {
+            return integrate_angle_slope(current, ai);
+        }
+        const std::size_t count = angles_.size();
+        const std::pair<std::size_t, std::size_t> right{node, (node + 1) % count};
+        const std::pair<std::size_t, std::size_t> left{(node + count - 1) % count,
+                                                       node};
+        return 0.5 * (integrate_angle_slope(current, right) +
+                      integrate_angle_slope(current, left));
     }
 
     [[nodiscard]] const ParameterMetadata& metadata() const noexcept {
@@ -232,6 +302,125 @@ public:
     [[nodiscard]] double maximum_current() const noexcept { return currents_.back(); }
 
 private:
+    [[nodiscard]] static double trapezoid(double f0, double f1,
+                                          double i0, double i1) noexcept {
+        return 0.5 * (f0 + f1) * (i1 - i0);
+    }
+
+    [[nodiscard]] double current_fraction(
+        std::pair<std::size_t, std::size_t> ci, double current) const {
+        return (current - currents_[ci.first]) /
+               (currents_[ci.second] - currents_[ci.first]);
+    }
+
+    [[nodiscard]] double angle_fraction(
+        std::pair<std::size_t, std::size_t> ai, double wrapped) const {
+        const double a0 = angles_[ai.first];
+        const double a1 = ai.second == 0 ? kTwoPi : angles_[ai.second];
+        return (wrapped - a0) / (a1 - a0);
+    }
+
+    [[nodiscard]] double node_flux(std::size_t current_index,
+                                   std::pair<std::size_t, std::size_t> ai,
+                                   double ta) const {
+        return (1.0 - ta) * flux_[current_index][ai.first] +
+               ta * flux_[current_index][ai.second];
+    }
+
+    [[nodiscard]] double flux_at_angle(
+        double current, std::pair<std::size_t, std::size_t> ai,
+        double ta) const {
+        const auto ci = current_bracket(current);
+        const double ti = current_fraction(ci, current);
+        return (1.0 - ti) * node_flux(ci.first, ai, ta) +
+               ti * node_flux(ci.second, ai, ta);
+    }
+
+    // Exact derivative of the bilinear interpolant with respect to current.
+    [[nodiscard]] double cell_dflux_dcurrent(
+        std::pair<std::size_t, std::size_t> ci,
+        std::pair<std::size_t, std::size_t> ai, double ta) const {
+        const double delta =
+            currents_[ci.second] - currents_[ci.first];
+        const double lower = flux_[ci.second][ai.first] -
+                             flux_[ci.first][ai.first];
+        const double upper = flux_[ci.second][ai.second] -
+                             flux_[ci.first][ai.second];
+        return ((1.0 - ta) * lower + ta * upper) / delta;
+    }
+
+    // Exact derivative of the bilinear interpolant with respect to angle.
+    [[nodiscard]] double cell_dflux_dtheta(
+        std::pair<std::size_t, std::size_t> ci, double ti,
+        std::pair<std::size_t, std::size_t> ai) const {
+        const double a0 = angles_[ai.first];
+        const double a1 = ai.second == 0 ? kTwoPi : angles_[ai.second];
+        const double lower = flux_[ci.first][ai.second] - flux_[ci.first][ai.first];
+        const double upper = flux_[ci.second][ai.second] - flux_[ci.second][ai.first];
+        return ((1.0 - ti) * lower + ti * upper) / (a1 - a0);
+    }
+
+    // Exact integral over current of dpsi/dtheta inside one angle cell: the
+    // slope is linear in current, so the trapezoid over grid intervals is
+    // exact.
+    [[nodiscard]] double integrate_angle_slope(
+        double current, std::pair<std::size_t, std::size_t> ai) const {
+        const double a0 = angles_[ai.first];
+        const double a1 = ai.second == 0 ? kTwoPi : angles_[ai.second];
+        const double inverse_span = 1.0 / (a1 - a0);
+        const auto slope = [&](std::size_t k) {
+            return (flux_[k][ai.second] - flux_[k][ai.first]) * inverse_span;
+        };
+        double integral = 0.0;
+        double previous_current = 0.0;
+        double previous_slope = 0.0;
+        if (current > 0.0) {
+            for (std::size_t k = 0; k < currents_.size(); ++k) {
+                if (currents_[k] <= 0.0 || currents_[k] >= current) continue;
+                const double value = slope(k);
+                integral += trapezoid(previous_slope, value,
+                                      previous_current, currents_[k]);
+                previous_current = currents_[k];
+                previous_slope = value;
+            }
+        } else {
+            for (std::size_t k = currents_.size(); k-- > 0;) {
+                if (currents_[k] >= 0.0 || currents_[k] <= current) continue;
+                const double value = slope(k);
+                integral += trapezoid(previous_slope, value,
+                                      previous_current, currents_[k]);
+                previous_current = currents_[k];
+                previous_slope = value;
+            }
+        }
+        const auto ci = current_bracket(current);
+        const double ti = current_fraction(ci, current);
+        const double endpoint = (1.0 - ti) * slope(ci.first) +
+                                ti * slope(ci.second);
+        integral += trapezoid(previous_slope, endpoint,
+                              previous_current, current);
+        return integral;
+    }
+
+    [[nodiscard]] bool angle_is_node(double wrapped,
+                                     std::size_t& node) const {
+        const double step = kTwoPi / static_cast<double>(angles_.size());
+        const auto candidate =
+            static_cast<std::size_t>(std::llround(wrapped / step));
+        if (candidate >= angles_.size()) {
+            if (std::abs(wrapped - kTwoPi) <= 1.0e-9 * step) {
+                node = 0;
+                return true;
+            }
+            return false;
+        }
+        if (std::abs(wrapped - angles_[candidate]) <= 1.0e-9 * step) {
+            node = candidate;
+            return true;
+        }
+        return false;
+    }
+
     void require_current(double current) const {
         if (!(current >= currents_.front() && current <= currents_.back())) {
             throw std::out_of_range("flux map current outside declared grid");
