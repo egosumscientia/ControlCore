@@ -1066,6 +1066,170 @@ TEST(pmsm_mtpv_maximum_torque_and_bus_variation) {
     CHECK(!unreachable.valid);
 }
 
+TEST(pmsm_mtpv_interior_negative_speed_and_continuity) {
+    struct Point {
+        double d = 0.0;
+        double q = 0.0;
+        double torque = 0.0;
+        double current = 0.0;
+        double voltage = 0.0;
+        bool valid = false;
+        bool voltage_limited = false;
+        bool current_limited = false;
+    };
+    constexpr double flux = 0.05;
+    constexpr double pole_pairs = 2;
+    constexpr double resistance = 0.5;
+
+    auto run = [&](double imax, double speed_rpm, double torque_reference,
+                   double minimum_d = -1.0e9) {
+        ControllerConfig config =
+            base_config(MotorFamily::Pmsm, Variant::PmsmSurfaceMounted);
+        config.pole_pairs = pole_pairs;
+        config.phase_count = 3;
+        config.maximum_current_a = imax;
+        config.torque_constant_nm_per_a = 1.5 * pole_pairs * flux;
+        config.minimum_d_current_a = minimum_d;
+        config.current_loop.stator_resistance_ohm = resistance;
+        config.current_loop.d_inductance_h = 0.002;
+        config.current_loop.q_inductance_h = 0.002;
+        config.current_loop.flux_linkage_wb = flux;
+        config.current_loop.maximum_voltage_v = 20.0;
+        config.current_loop.d_axis =
+            motion::PiConfig{0.4, 200.0, 0.002, -20.0, 20.0};
+        config.current_loop.q_axis =
+            motion::PiConfig{0.4, 200.0, 0.002, -20.0, 20.0};
+        MotorController controller(config);
+        controller.set_enabled(true);
+        controller.set_mode(ControlMode::Torque);
+        controller.set_torque_reference_nm(torque_reference);
+        FamilyFeedback feedback = basic_feedback(MotorFamily::Pmsm);
+        feedback.speed_rpm = speed_rpm;
+        feedback.speed_valid = true;
+        feedback.electrical_angle_valid = true;
+        feedback.dq_valid = true;
+        feedback.d_current_a = 0.0;
+        feedback.q_current_a = 0.0;
+        const DriveOutput output = controller.update(feedback, 0.001);
+        const auto& snapshot = controller.snapshot();
+        Point point;
+        point.d = snapshot.d_current_reference_a;
+        point.q = snapshot.q_current_reference_a;
+        point.torque = snapshot.torque_estimate_nm;
+        point.current = std::hypot(point.d, point.q);
+        const double we =
+            pole_pairs * speed_rpm * 2.0 * 3.14159265358979323846 / 60.0;
+        const double vd = resistance * point.d - we * 0.002 * point.q;
+        const double vq =
+            resistance * point.q + we * (0.002 * point.d + flux);
+        point.voltage = std::hypot(vd, vq);
+        point.valid = output.valid;
+        point.voltage_limited = snapshot.saturated &&
+                                point.voltage >=
+                                    0.5 * 24.0 *
+                                            control::kSvmLinearLimit *
+                                            (1.0 - 1.0e-4);
+        point.current_limited = point.current >= imax * (1.0 - 1.0e-6);
+        return point;
+    };
+
+    auto kkt = [&](double speed_rpm, const Point& point,
+                   double& lambda, double& mu) {
+        const double we =
+            pole_pairs * speed_rpm * 2.0 * 3.14159265358979323846 / 60.0;
+        const double dtdd = 0.0;
+        const double dtdq = 1.5 * pole_pairs * flux;
+        const double did2 = 2.0 * point.d;
+        const double diq2 = 2.0 * point.q;
+        const double vd = resistance * point.d - we * 0.002 * point.q;
+        const double vq =
+            resistance * point.q + we * (0.002 * point.d + flux);
+        const double dvdd =
+            2.0 * vd * resistance + 2.0 * vq * we * 0.002;
+        const double dvdq =
+            2.0 * vd * (-we * 0.002) + 2.0 * vq * resistance;
+        const double det = did2 * dvdq - dvdd * diq2;
+        if (std::abs(det) < 1.0e-18) {
+            lambda = 0.0;
+            mu = 0.0;
+            return;
+        }
+        lambda = (dtdd * dvdq - dvdd * dtdq) / det;
+        mu = (did2 * dtdq - dtdd * diq2) / det;
+    };
+
+    const double vmax = 0.5 * 24.0 * control::kSvmLinearLimit;
+    // Voltage-limited interior MTPV: high current limit, current not active.
+    const Point interior = run(20.0, 1500.0, 1.0e9);
+    CHECK(interior.valid);
+    CHECK(interior.torque > 0.0);
+    CHECK(interior.current < 20.0 - 1.0e-6);
+    CHECK_NEAR(interior.voltage, vmax, 1e-3);
+    double lambda = 0.0;
+    double mu = 0.0;
+    kkt(1500.0, interior, lambda, mu);
+    CHECK(lambda >= -1e-5);
+    CHECK(mu >= -1e-9);
+    CHECK(std::abs(lambda) * (20.0 * 20.0 - interior.current * interior.current) <
+          1e-3);
+
+    // Current-limited maximum at low speed: voltage is inactive.
+    const Point low = run(4.0, 300.0, 1.0e9);
+    CHECK(low.valid);
+    CHECK(low.torque > 0.0);
+    CHECK_NEAR(low.current, 4.0, 1e-6);
+    CHECK(low.voltage < vmax - 1e-3);
+    kkt(300.0, low, lambda, mu);
+    CHECK(lambda >= -1e-9);
+    CHECK(mu >= -1e-9);
+    CHECK(std::abs(mu) * (vmax * vmax - low.voltage * low.voltage) < 1e-3);
+
+    // Negative speed: same constraints, mirrored d/q and torque.
+    const Point negative_speed = run(4.0, -1500.0, 1.0e9);
+    CHECK(negative_speed.valid);
+    CHECK(negative_speed.torque > 0.0);
+    CHECK(negative_speed.current <= 4.0 + 1e-9);
+    CHECK(negative_speed.voltage <= vmax + 1e-3);
+
+    // Desmagnetization limit is respected or the region is infeasible.
+    const Point guarded = run(4.0, 1500.0, 0.05, -1.0);
+    if (guarded.valid) {
+        CHECK(guarded.d >= -1.0 - 1e-9);
+    }
+
+    // Continuity of the torque envelope across MTPA and field weakening.
+    double previous = 0.0;
+    for (int k = 0; k <= 20; ++k) {
+        const double request = 0.03 * static_cast<double>(k);
+        const Point point = run(4.0, 1200.0, request);
+        CHECK(point.valid);
+        if (k > 0) {
+            CHECK(point.torque >= previous - 1e-4);
+            CHECK(point.torque - previous < 0.08);
+        }
+        previous = point.torque;
+    }
+
+    // Independent dense feasible-grid corroboration of the global maximum
+    // (KKT is the primary optimality check; the grid is supplementary).
+    double grid_max = 0.0;
+    const double we = pole_pairs * 1500.0 * 2.0 *
+                      3.14159265358979323846 / 60.0;
+    for (int i = 0; i <= 720; ++i) {
+        const double id = -20.0 + 40.0 * i / 720.0;
+        const double iq2 = 400.0 - id * id;
+        if (iq2 < 0.0) continue;
+        const double iq = std::sqrt(iq2);
+        const double vd = resistance * id - we * 0.002 * iq;
+        const double vq =
+            resistance * iq + we * (0.002 * id + flux);
+        if (std::hypot(vd, vq) > vmax * (1.0 + 1e-9)) continue;
+        grid_max = std::max(grid_max,
+                            1.5 * pole_pairs * flux * iq);
+    }
+    CHECK(interior.torque >= grid_max - 1e-3);
+}
+
 TEST(synchronous_field_weakening_coordinates_stator_and_field) {
     struct Point {
         double d = 0.0;

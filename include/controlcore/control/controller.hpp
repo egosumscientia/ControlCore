@@ -1117,7 +1117,10 @@ private:
                     result.q = 0.0;
                     result.torque = 0.0;
                     result.feasible = true;
-                    result.voltage_limited = true;
+                    result.voltage_limited =
+                        pmsm_voltage(high, 0.0, electrical_speed,
+                                     config_.current_loop.flux_linkage_wb) >=
+                        voltage_limit * (1.0 - 1.0e-6);
                     return result;
                 }
                 previous_id = id;
@@ -1215,7 +1218,10 @@ private:
                     result.q = best_q;
                     result.torque = torque_from_current(best_id, best_q);
                     result.feasible = true;
-                    result.voltage_limited = true;
+                    result.voltage_limited =
+                        pmsm_voltage(best_id, best_q, electrical_speed,
+                                     config_.current_loop.flux_linkage_wb) >=
+                        voltage_limit * (1.0 - 1.0e-6);
                     result.current_limited =
                         std::hypot(best_id, best_q) >=
                         imax * (1.0 - 1.0e-6);
@@ -1283,7 +1289,10 @@ private:
             result.q = best_q;
             result.torque = best_torque;
             result.feasible = true;
-            result.voltage_limited = true;
+            result.voltage_limited =
+                pmsm_voltage(best_id, best_q, electrical_speed,
+                             config_.current_loop.flux_linkage_wb) >=
+                voltage_limit * (1.0 - 1.0e-6);
             result.current_limited =
                 std::hypot(best_id, best_q) >= imax * (1.0 - 1.0e-6);
         }
