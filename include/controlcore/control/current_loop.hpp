@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 
 namespace controlcore::control {
@@ -57,7 +58,8 @@ public:
                              double electrical_speed_rad_s, double dt_s) {
         return update_with_limit(d_reference_a, q_reference_a, d_current_a,
                                  q_current_a, electrical_speed_rad_s, dt_s,
-                                 config_.maximum_voltage_v);
+                                 config_.maximum_voltage_v,
+                                 config_.flux_linkage_wb);
     }
 
     // Dynamic limit for a two-level voltage-source inverter. The effective
@@ -68,7 +70,9 @@ public:
     CurrentLoopOutput update(double d_reference_a, double q_reference_a,
                              double d_current_a, double q_current_a,
                              double electrical_speed_rad_s, double dt_s,
-                             double bus_voltage_v, double modulation_limit) {
+                             double bus_voltage_v, double modulation_limit,
+                             double flux_linkage_wb =
+                                 std::numeric_limits<double>::quiet_NaN()) {
         if (!std::isfinite(bus_voltage_v) || !(bus_voltage_v > 0.0) ||
             !std::isfinite(modulation_limit) || !(modulation_limit > 0.0)) {
             throw std::invalid_argument("invalid current loop voltage limit");
@@ -77,10 +81,14 @@ public:
             std::min(modulation_limit, kSvmLinearLimit);
         const double svm_voltage_limit =
             0.5 * bus_voltage_v * linear_modulation;
+        const double effective_flux =
+            std::isfinite(flux_linkage_wb) ? flux_linkage_wb
+                                           : config_.flux_linkage_wb;
         return update_with_limit(
             d_reference_a, q_reference_a, d_current_a, q_current_a,
             electrical_speed_rad_s, dt_s,
-            std::min(config_.maximum_voltage_v, svm_voltage_limit));
+            std::min(config_.maximum_voltage_v, svm_voltage_limit),
+            effective_flux);
     }
 
     void reset() {
@@ -94,7 +102,8 @@ private:
                                         double d_current_a,
                                         double q_current_a,
                                         double electrical_speed_rad_s,
-                                        double dt_s, double voltage_limit) {
+                                        double dt_s, double voltage_limit,
+                                        double flux_linkage_wb) {
         if (!(dt_s > 0.0) || !std::isfinite(d_reference_a) ||
             !std::isfinite(q_reference_a)) {
             throw std::invalid_argument("invalid current loop update");
@@ -111,7 +120,7 @@ private:
                            omega * config_.q_inductance_h * q_current_a;
         double q_voltage = q_pi.value +
                            omega * (config_.d_inductance_h * d_current_a +
-                                    config_.flux_linkage_wb);
+                                    flux_linkage_wb);
         const double requested_d_voltage = d_voltage;
         const double requested_q_voltage = q_voltage;
         const double magnitude = std::hypot(d_voltage, q_voltage);

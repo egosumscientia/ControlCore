@@ -1066,6 +1066,122 @@ TEST(pmsm_mtpv_maximum_torque_and_bus_variation) {
     CHECK(!unreachable.valid);
 }
 
+TEST(synchronous_field_weakening_coordinates_stator_and_field) {
+    struct Point {
+        double d = 0.0;
+        double q = 0.0;
+        double torque = 0.0;
+        double current = 0.0;
+        double voltage = 0.0;
+        double field_reference = 0.0;
+        bool valid = false;
+        bool saturated = false;
+    };
+    auto run = [&](double speed_rpm, double torque_reference, double bus,
+                   bool field_valid = true) {
+        ControllerConfig config = base_config(
+            MotorFamily::Synchronous, Variant::SynchronousCylindrical);
+        config.maximum_speed_rpm = 9000.0;
+        config.maximum_current_a = 10.0;
+        config.pole_pairs = 2;
+        config.phase_count = 3;
+        config.torque_constant_nm_per_a = 0.054;
+        config.field_current_reference_a = 1.0;
+        config.field_resistance_ohm = 2.0;
+        config.field_magnetizing_inductance_h = 0.018;
+        config.minimum_field_current_a = 0.05;
+        config.current_loop.stator_resistance_ohm = 0.2;
+        config.current_loop.d_inductance_h = 0.005;
+        config.current_loop.q_inductance_h = 0.005;
+        config.current_loop.flux_linkage_wb = 0.018;
+        config.current_loop.maximum_voltage_v = 20.0;
+        config.current_loop.d_axis =
+            motion::PiConfig{0.4, 200.0, 0.002, -20.0, 20.0};
+        config.current_loop.q_axis =
+            motion::PiConfig{0.4, 200.0, 0.002, -20.0, 20.0};
+        MotorController controller(config);
+        controller.set_enabled(true);
+        controller.set_mode(ControlMode::Torque);
+        controller.set_torque_reference_nm(torque_reference);
+        FamilyFeedback feedback = basic_feedback(MotorFamily::Synchronous);
+        feedback.speed_rpm = speed_rpm;
+        feedback.bus_voltage_v = bus;
+        feedback.speed_valid = true;
+        feedback.mechanical_angle_valid = true;
+        feedback.electrical_angle_valid = true;
+        feedback.dq_valid = true;
+        feedback.d_current_a = 0.0;
+        feedback.q_current_a = 0.0;
+        feedback.field_current_a = 1.0;
+        feedback.field_valid = field_valid;
+        for (int iteration = 0; iteration < 12; ++iteration) {
+            const DriveOutput output = controller.update(feedback, 0.001);
+            feedback.field_current_a =
+                controller.snapshot().field_current_reference_a;
+            feedback.d_current_a =
+                controller.snapshot().d_current_reference_a;
+            feedback.q_current_a =
+                controller.snapshot().q_current_reference_a;
+            feedback.field_valid = field_valid;
+            if (!output.valid) break;
+        }
+        const auto& snapshot = controller.snapshot();
+        Point point;
+        point.d = snapshot.d_current_reference_a;
+        point.q = snapshot.q_current_reference_a;
+        point.torque = snapshot.torque_estimate_nm;
+        point.current = std::hypot(point.d, point.q);
+        point.field_reference = snapshot.field_current_reference_a;
+        const double we =
+            2.0 * speed_rpm * 2.0 * 3.14159265358979323846 / 60.0;
+        const double flux = 0.018 * point.field_reference;
+        const double vd = 0.2 * point.d - we * 0.005 * point.q;
+        const double vq =
+            0.2 * point.q + we * (0.005 * point.d + flux);
+        point.voltage = std::hypot(vd, vq);
+        point.valid = controller.snapshot().valid;
+        point.saturated = controller.snapshot().saturated;
+        return point;
+    };
+
+    const double vmax24 = 0.5 * 24.0 * control::kSvmLinearLimit;
+    // Below base speed the nominal excitation is retained.
+    const Point low = run(500.0, 0.1, 24.0);
+    CHECK(low.valid);
+    CHECK_NEAR(low.field_reference, 1.0, 1e-9);
+    CHECK_NEAR(low.torque, 0.1, 1e-6);
+    CHECK(low.voltage <= vmax24 + 1e-6);
+
+    // Above base speed the excitation is reduced while torque is preserved.
+    const Point high = run(3500.0, 0.1, 24.0);
+    CHECK(high.valid);
+    CHECK(high.field_reference < 1.0);
+    CHECK(high.field_reference >= 0.05 - 1e-9);
+    CHECK_NEAR(high.torque, 0.1, 1e-5);
+    CHECK(high.current <= 10.0 + 1e-9);
+    CHECK(high.voltage <= vmax24 + 1e-5);
+
+    // Negative torque uses the same coordinated constraint set.
+    const Point negative = run(3500.0, -0.1, 24.0);
+    CHECK(negative.valid);
+    CHECK(negative.torque < 0.0);
+    CHECK(negative.voltage <= vmax24 + 1e-5);
+    CHECK(negative.current <= 10.0 + 1e-9);
+
+    // Bus variation requires deeper field weakening at lower voltage.
+    const Point bus20 = run(3000.0, 0.1, 20.0);
+    const Point bus28 = run(3000.0, 0.1, 28.0);
+    CHECK(bus20.valid);
+    CHECK(bus28.valid);
+    CHECK(bus20.field_reference <= bus28.field_reference + 1e-9);
+    CHECK(bus20.voltage <= 0.5 * 20.0 * control::kSvmLinearLimit + 1e-5);
+    CHECK(bus28.voltage <= 0.5 * 28.0 * control::kSvmLinearLimit + 1e-5);
+
+    // Loss of field feedback must not synthesize a field current.
+    const Point lost = run(500.0, 0.1, 24.0, false);
+    CHECK(!lost.valid);
+}
+
 TEST(dc_bench_tracks_speed_with_protections_clear) {
     FamilyBenchConfig config = bench_config(
         dc_motor(), base_config(MotorFamily::Dc, Variant::DcPermanentMagnet));

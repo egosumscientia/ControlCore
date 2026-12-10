@@ -95,6 +95,10 @@ struct ControllerConfig {
     double back_emf_constant_v_per_rad_s = 0.055;
     double field_resistance_ohm = 10.0;
     double field_current_reference_a = 1.0;
+    // Wound-field synchronous excitation: d-axis magnetizing inductance and
+    // the minimum field current allowed during field weakening.
+    double field_magnetizing_inductance_h = 0.018;
+    double minimum_field_current_a = 0.05;
 
     double commutation_offset_rad = 0.0;
     double vf_boost = 0.05;
@@ -163,6 +167,13 @@ struct ControllerConfig {
             minimum_d_current_a > 0.0) {
             throw std::invalid_argument("invalid demagnetization current limit");
         }
+        if (!std::isfinite(field_magnetizing_inductance_h) ||
+            !(field_magnetizing_inductance_h > 0.0) ||
+            !std::isfinite(minimum_field_current_a) ||
+            minimum_field_current_a < 0.0 ||
+            minimum_field_current_a > field_current_reference_a) {
+            throw std::invalid_argument("invalid synchronous field parameters");
+        }
         position_profile.validate();
         current_loop.validate();
     }
@@ -183,6 +194,7 @@ struct ControllerSnapshot {
     // Mechanical following error reported for position-controlled steppers.
     bool following_error_valid = false;
     double following_error_rad = 0.0;
+    double field_current_reference_a = 0.0;
     // True after position feedback was lost and until an explicit resume
     // authorization is issued. A maintained enable does not clear it.
     bool position_resume_inhibited = false;
@@ -204,6 +216,8 @@ public:
           current_loop_(config_.current_loop) {
         config_.validate();
         refresh_pmsm_torque_limit();
+        refresh_synchronous_torque_limit();
+        field_current_reference_a_ = config_.field_current_reference_a;
         stepper_loops_.reserve(config_.phase_count);
         for (std::uint8_t k = 0; k < config_.phase_count; ++k) {
             stepper_loops_.emplace_back(config_.stepper_current);
@@ -247,6 +261,8 @@ public:
         config_ = std::move(config);
         config_.mode = mode;
         refresh_pmsm_torque_limit();
+        refresh_synchronous_torque_limit();
+        field_current_reference_a_ = config_.field_current_reference_a;
         speed_pi_ = motion::PiController(config_.speed);
         dc_current_pi_ = motion::PiController(config_.dc_current);
         bldc_current_pi_ = motion::PiController(config_.bldc_current);
@@ -577,6 +593,16 @@ private:
                 snapshot_.saturated = std::abs(raw) > 1.0;
                 return std::clamp(raw, -1.0, 1.0);
             }
+            if (config_.family == MotorFamily::Synchronous) {
+                const double maximum = synchronous_maximum_torque_;
+                if (!(maximum > 0.0) || !std::isfinite(maximum)) {
+                    snapshot_.saturated = true;
+                    return 0.0;
+                }
+                const double raw = torque_reference_nm_ / maximum;
+                snapshot_.saturated = std::abs(raw) > 1.0;
+                return std::clamp(raw, -1.0, 1.0);
+            }
             // In six-step BLDC operation two phases conduct, so the
             // electromagnetic torque for a phase current i is 2*Kt*i.
             const double torque_per_ampere =
@@ -882,6 +908,16 @@ private:
             pmsm_positive_boundary_.d, pmsm_positive_boundary_.q);
     }
 
+    void refresh_synchronous_torque_limit() {
+        synchronous_maximum_torque_ = 0.0;
+        if (config_.family != MotorFamily::Synchronous) return;
+        synchronous_maximum_torque_ =
+            1.5 * static_cast<double>(config_.pole_pairs) *
+            config_.field_magnetizing_inductance_h *
+            config_.field_current_reference_a *
+            config_.maximum_current_a;
+    }
+
     // Minimum-current allocation for a requested torque. Reachable requests
     // are inverted on the MTPA locus by bisection; unreachable requests are
     // clamped to the maximum torque on the current circle. The returned
@@ -936,9 +972,11 @@ private:
         double d = 0.0;
         double q = 0.0;
         double torque = 0.0;
+        double field_current = 0.0;
         bool feasible = false;
         bool voltage_limited = false;
         bool current_limited = false;
+        bool field_limited = false;
     };
 
     [[nodiscard]] double pmsm_voltage_limit(double bus_voltage) const
@@ -949,21 +987,27 @@ private:
                         0.5 * bus_voltage * linear);
     }
 
-    [[nodiscard]] double pmsm_voltage(double d_current, double q_current,
-                                      double electrical_speed) const noexcept {
+    [[nodiscard]] double pmsm_voltage(
+        double d_current, double q_current, double electrical_speed,
+        double flux_override =
+            std::numeric_limits<double>::quiet_NaN()) const noexcept {
         const double rs = config_.current_loop.stator_resistance_ohm;
         const double ld = config_.current_loop.d_inductance_h;
         const double lq = config_.current_loop.q_inductance_h;
-        const double flux = config_.current_loop.flux_linkage_wb;
+        const double flux = std::isfinite(flux_override)
+                                ? flux_override
+                                : config_.current_loop.flux_linkage_wb;
         const double vd = rs * d_current - electrical_speed * lq * q_current;
         const double vq =
             rs * q_current + electrical_speed * (ld * d_current + flux);
         return std::hypot(vd, vq);
     }
 
-    [[nodiscard]] bool pmsm_point_ok(double d_current, double q_current,
-                                     double electrical_speed,
-                                     double voltage_limit) const noexcept {
+    [[nodiscard]] bool pmsm_point_ok(
+        double d_current, double q_current, double electrical_speed,
+        double voltage_limit,
+        double flux_override =
+            std::numeric_limits<double>::quiet_NaN()) const noexcept {
         if (!std::isfinite(d_current) || !std::isfinite(q_current)) {
             return false;
         }
@@ -972,7 +1016,8 @@ private:
             config_.maximum_current_a * (1.0 + 1.0e-9)) {
             return false;
         }
-        return pmsm_voltage(d_current, q_current, electrical_speed) <=
+        return pmsm_voltage(d_current, q_current, electrical_speed,
+                            flux_override) <=
                voltage_limit * (1.0 + 1.0e-9);
     }
 
@@ -981,14 +1026,20 @@ private:
     // intersected with the current circle. Returns false if no point exists.
     [[nodiscard]] bool pmsm_max_torque_at_id(
         double id, double sign, double electrical_speed, double voltage_limit,
-        double& q_out, double& torque_out) const noexcept {
+        double& q_out, double& torque_out,
+        double flux_override =
+            std::numeric_limits<double>::quiet_NaN()) const noexcept {
         const double imax = config_.maximum_current_a;
+        const double effective_flux =
+            std::isfinite(flux_override)
+                ? flux_override
+                : config_.current_loop.flux_linkage_wb;
         const double iq_current_limit =
             std::sqrt(std::max(0.0, imax * imax - id * id));
         const double rs = config_.current_loop.stator_resistance_ohm;
         const double ld = config_.current_loop.d_inductance_h;
         const double lq = config_.current_loop.q_inductance_h;
-        const double flux = config_.current_loop.flux_linkage_wb;
+        const double flux = effective_flux;
         const double delta = ld - lq;
         const double d_axis_voltage = ld * id + flux;
         const double a = rs * rs +
@@ -1013,11 +1064,14 @@ private:
             iq = std::max(-iq_current_limit, low);
             if (iq >= 0.0 || iq > high + 1.0e-12) return false;
         }
-        if (!pmsm_point_ok(id, iq, electrical_speed, voltage_limit)) {
+        if (!pmsm_point_ok(id, iq, electrical_speed, voltage_limit,
+                           flux_override)) {
             return false;
         }
         q_out = iq;
-        torque_out = torque_from_current(id, iq);
+        torque_out =
+            1.5 * static_cast<double>(config_.pole_pairs) *
+            (effective_flux * iq + delta * id * iq);
         return true;
     }
 
@@ -1236,6 +1290,224 @@ private:
         return result;
     }
 
+    [[nodiscard]] PmsmOperatingPoint solve_synchronous_operating_point(
+        double torque_request, double electrical_speed, double voltage_limit,
+        double bus_voltage) const noexcept {
+        PmsmOperatingPoint result;
+        const double if_max = config_.field_current_reference_a;
+        const double if_min = config_.minimum_field_current_a;
+        if (!std::isfinite(torque_request) ||
+            !std::isfinite(electrical_speed) ||
+            !std::isfinite(voltage_limit) || !(voltage_limit > 0.0) ||
+            !(if_max > 0.0) || if_min < 0.0 || if_min > if_max) {
+            return result;
+        }
+        const double sign = torque_request < 0.0 ? -1.0 : 1.0;
+        const double target = std::abs(torque_request);
+        const double imax = config_.maximum_current_a;
+        const double id_low =
+            std::max(-imax, config_.minimum_d_current_a);
+        const double rs = config_.current_loop.stator_resistance_ohm;
+        const double ld = config_.current_loop.d_inductance_h;
+        const double lq = config_.current_loop.q_inductance_h;
+        const double lm = config_.field_magnetizing_inductance_h;
+        const double rf = config_.field_resistance_ohm;
+        const double p = static_cast<double>(config_.pole_pairs);
+        const double field_voltage_limit = bus_voltage;
+
+        auto field_ok = [&](double ifield) {
+            return ifield >= if_min - 1.0e-12 &&
+                   ifield <= if_max + 1.0e-12 &&
+                   ifield * rf <= field_voltage_limit * (1.0 + 1.0e-9);
+        };
+        auto voltage_ok = [&](double d, double q, double ifield) {
+            return pmsm_voltage(d, q, electrical_speed, lm * ifield) <=
+                   voltage_limit * (1.0 + 1.0e-9);
+        };
+        auto torque_at = [&](double ifield, double id, double iq) {
+            return 1.5 * p * (lm * ifield * iq + (ld - lq) * id * iq);
+        };
+        auto evaluate = [&](double ifield, double id, double iq,
+                            double& copper) {
+            const double flux = lm * ifield;
+            const double denominator = flux + (ld - lq) * id;
+            if (!field_ok(ifield) || !(denominator > 1.0e-12)) return false;
+            if (id < id_low - 1.0e-9) return false;
+            if (std::hypot(id, iq) > imax * (1.0 + 1.0e-9)) return false;
+            if (!voltage_ok(id, iq, ifield)) return false;
+            copper = 1.5 * rs * (id * id + iq * iq) + rf * ifield * ifield;
+            return true;
+        };
+
+        // Nominal excitation, id=0: the normal operating region.
+        if (target == 0.0) {
+            if (field_ok(if_max) && voltage_ok(0.0, 0.0, if_max)) {
+                result.feasible = true;
+                result.field_current = if_max;
+                result.field_limited = if_max <= if_min + 1.0e-12;
+                return result;
+            }
+        } else {
+            const double denominator = lm * if_max;
+            if (denominator > 1.0e-12) {
+                const double iq =
+                    sign * target / (1.5 * p * denominator);
+                double copper = 0.0;
+                if (evaluate(if_max, 0.0, iq, copper)) {
+                    result.d = 0.0;
+                    result.q = iq;
+                    result.torque = torque_at(if_max, 0.0, iq);
+                    result.field_current = if_max;
+                    result.feasible = true;
+                    result.current_limited =
+                        std::abs(iq) >= imax * (1.0 - 1.0e-6);
+                    result.voltage_limited =
+                        pmsm_voltage(0.0, iq, electrical_speed,
+                                     lm * if_max) >=
+                        voltage_limit * (1.0 - 1.0e-6);
+                    return result;
+                }
+            }
+        }
+
+        // Field weakening by excitation first: keep id=0 and reduce the field
+        // current to the highest value that satisfies the torque and voltage
+        // constraints. This preserves stator current margin and the field
+        // converter operating point. Stator demagnetizing current is used only
+        // if no excitation-only point is feasible.
+        constexpr int kFieldSamples = 24;
+        for (int fi = 1; fi <= kFieldSamples; ++fi) {
+            const double ifield =
+                if_max + (if_min - if_max) *
+                             static_cast<double>(fi) / kFieldSamples;
+            if (!field_ok(ifield)) continue;
+            const double denominator = lm * ifield;
+            if (!(denominator > 1.0e-12)) continue;
+            const double iq =
+                target == 0.0
+                    ? 0.0
+                    : sign * target / (1.5 * p * denominator);
+            double copper = 0.0;
+            if (!evaluate(ifield, 0.0, iq, copper)) continue;
+            result.d = 0.0;
+            result.q = iq;
+            result.torque = torque_at(ifield, 0.0, iq);
+            result.field_current = ifield;
+            result.feasible = true;
+            result.current_limited =
+                std::abs(iq) >= imax * (1.0 - 1.0e-6);
+            result.voltage_limited =
+                pmsm_voltage(0.0, iq, electrical_speed, lm * ifield) >=
+                voltage_limit * (1.0 - 1.0e-6);
+            result.field_limited = ifield <= if_min + 1.0e-9;
+            return result;
+        }
+
+        // If excitation-only weakening is insufficient, add a demagnetizing
+        // d-axis current. The objective is minimum total copper loss (stator
+        // plus field) among the feasible points.
+        constexpr int kAxisSamples = 12;
+        double best_copper = std::numeric_limits<double>::max();
+        bool found = false;
+        double best_if = if_max;
+        double best_id = 0.0;
+        double best_iq = 0.0;
+        for (int fi = 0; fi <= kFieldSamples; ++fi) {
+            const double ifield =
+                if_max + (if_min - if_max) *
+                             static_cast<double>(fi) / kFieldSamples;
+            if (!field_ok(ifield)) continue;
+            const double flux = lm * ifield;
+            for (int di = 0; di <= kAxisSamples; ++di) {
+                const double id =
+                    id_low * static_cast<double>(di) / kAxisSamples;
+                const double denominator = flux + (ld - lq) * id;
+                if (!(denominator > 1.0e-12)) continue;
+                const double iq =
+                    sign * target / (1.5 * p * denominator);
+                double copper = 0.0;
+                if (!evaluate(ifield, id, iq, copper)) continue;
+                if (!found || copper < best_copper) {
+                    found = true;
+                    best_copper = copper;
+                    best_if = ifield;
+                    best_id = id;
+                    best_iq = iq;
+                }
+            }
+        }
+        if (found) {
+            result.d = best_id;
+            result.q = best_iq;
+            result.torque = torque_at(best_if, best_id, best_iq);
+            result.field_current = best_if;
+            result.feasible = true;
+            result.current_limited =
+                std::hypot(best_id, best_iq) >= imax * (1.0 - 1.0e-6);
+            result.voltage_limited =
+                pmsm_voltage(best_id, best_iq, electrical_speed,
+                             lm * best_if) >=
+                voltage_limit * (1.0 - 1.0e-6);
+            result.field_limited = best_if <= if_min + 1.0e-9;
+            result.d = best_id;
+            result.q = best_iq;
+            // The caller needs the selected field current; encode it through
+            // a dedicated field to avoid a second solver.
+            result.torque = torque_from_current(best_id, best_iq);
+            return result;
+        }
+
+        // Requested torque unreachable: maximize torque under stator current,
+        // stator voltage and field limits.
+        double best_torque = 0.0;
+        double best_if_m = if_max;
+        double best_id_m = 0.0;
+        double best_iq_m = 0.0;
+        bool found_max = false;
+        for (int fi = 0; fi <= kFieldSamples; ++fi) {
+            const double ifield =
+                if_max + (if_min - if_max) *
+                             static_cast<double>(fi) / kFieldSamples;
+            if (!field_ok(ifield)) continue;
+            const double flux = lm * ifield;
+            for (int di = 0; di <= kAxisSamples; ++di) {
+                const double id =
+                    id_low * static_cast<double>(di) / kAxisSamples;
+                double iq = 0.0;
+                double torque = 0.0;
+                if (!pmsm_max_torque_at_id(id, sign, electrical_speed,
+                                           voltage_limit, iq, torque, flux)) {
+                    continue;
+                }
+                if (!field_ok(ifield)) continue;
+                if (!found_max ||
+                    sign * torque > sign * best_torque) {
+                    found_max = true;
+                    best_torque = torque;
+                    best_if_m = ifield;
+                    best_id_m = id;
+                    best_iq_m = iq;
+                }
+            }
+        }
+        if (found_max) {
+            result.d = best_id_m;
+            result.q = best_iq_m;
+            result.torque = best_torque;
+            result.field_current = best_if_m;
+            result.feasible = true;
+            result.voltage_limited =
+                pmsm_voltage(best_id_m, best_iq_m, electrical_speed,
+                             lm * best_if_m) >=
+                voltage_limit * (1.0 - 1.0e-6);
+            result.current_limited =
+                std::hypot(best_id_m, best_iq_m) >=
+                imax * (1.0 - 1.0e-6);
+            result.field_limited = best_if_m <= if_min + 1.0e-9;
+        }
+        return result;
+    }
+
     DriveOutput update_pmsm(const FamilyFeedback& feedback, double dt_s) {
         DriveOutput output = neutral_base();
         double stator_angle = 0.0;
@@ -1408,9 +1680,48 @@ private:
             snapshot_.valid = false;
             return output;
         }
+        const bool current_valid =
+            feedback.dq_valid ||
+            (feedback.phase_count >= 3 &&
+             std::isfinite(feedback.phase_current_a[0]) &&
+             std::isfinite(feedback.phase_current_a[1]) &&
+             std::isfinite(feedback.phase_current_a[2]));
+        const bool field_valid =
+            feedback.field_valid && std::isfinite(feedback.field_current_a);
+        if (!current_valid || !field_valid) {
+            output.valid = false;
+            snapshot_.valid = false;
+            snapshot_.enabled = enabled_;
+            reset_integrators();
+            output_ = output;
+            return output;
+        }
+
         const double demand = speed_demand(feedback, dt_s);
-        const double q_reference = current_from_demand(demand);
-        const double d_reference = 0.0;  // field supplies the d-axis flux
+        const double maximum = synchronous_maximum_torque_;
+        const double requested_torque =
+            std::clamp(demand * maximum, -maximum, maximum);
+        const double electrical_speed =
+            static_cast<double>(config_.pole_pairs) * filtered_speed_rad_s_;
+        const double voltage_limit = pmsm_voltage_limit(bus_voltage_v_);
+        const PmsmOperatingPoint operating =
+            solve_synchronous_operating_point(
+                requested_torque, electrical_speed, voltage_limit,
+                bus_voltage_v_);
+        if (!operating.feasible) {
+            output.valid = false;
+            snapshot_.valid = false;
+            snapshot_.enabled = enabled_;
+            snapshot_.saturated = true;
+            reset_integrators();
+            output_ = output;
+            return output;
+        }
+
+        const double d_reference = operating.d;
+        const double q_reference = operating.q;
+        const double field_reference = operating.field_current;
+        field_current_reference_a_ = field_reference;
         double d_current = feedback.d_current_a;
         double q_current = feedback.q_current_a;
         if (!feedback.dq_valid && feedback.phase_count >= 3) {
@@ -1420,12 +1731,13 @@ private:
             d_current = currents.d;
             q_current = currents.q;
         }
-        const double electrical_speed =
-            static_cast<double>(config_.pole_pairs) * filtered_speed_rad_s_;
+        const double flux_linkage =
+            config_.field_magnetizing_inductance_h *
+            feedback.field_current_a;
         const CurrentLoopOutput voltages = current_loop_.update(
             d_reference, q_reference, d_current, q_current,
             electrical_speed, dt_s, bus_voltage_v_,
-            config_.maximum_modulation);
+            config_.maximum_modulation, flux_linkage);
         const double alpha = voltages.d_voltage_v * std::cos(angle) -
                              voltages.q_voltage_v * std::sin(angle);
         const double beta = voltages.d_voltage_v * std::sin(angle) +
@@ -1434,34 +1746,48 @@ private:
             alpha, beta, bus_voltage_v_, config_.maximum_modulation);
 
         const double field_error =
-            config_.field_current_reference_a - feedback.field_current_a;
+            field_reference - feedback.field_current_a;
         field_integrator_ += 0.5 * field_error * dt_s;
         field_integrator_ = std::clamp(
             field_integrator_, 0.0,
             config_.field_resistance_ohm *
                 std::max(1.0, config_.field_current_reference_a));
-        double field_voltage = config_.field_resistance_ohm *
-                                   config_.field_current_reference_a +
+        double field_voltage = config_.field_resistance_ohm * field_reference +
                                0.5 * field_error + field_integrator_;
-        field_voltage = std::clamp(field_voltage, 0.0,
-                                   bus_voltage_v_);
+        field_voltage = std::clamp(field_voltage, 0.0, bus_voltage_v_);
 
+        const double torque_estimate =
+            1.5 * static_cast<double>(config_.pole_pairs) *
+            (config_.field_magnetizing_inductance_h *
+                 feedback.field_current_a * q_current +
+             (config_.current_loop.d_inductance_h -
+              config_.current_loop.q_inductance_h) *
+                 d_current * q_current);
+        const double torque_tolerance =
+            std::max(1.0e-12, std::abs(requested_torque) * 1.0e-9);
+        const bool torque_shortfall =
+            std::abs(requested_torque) >
+            std::abs(operating.torque) + torque_tolerance;
         output.voltage_mode = true;
         output.modulation_index = svm.modulation_index;
         output.electrical_angle_rad = svm.angle_rad;
         output.stator_frequency_rad_s = electrical_speed;
         output.synchronous_speed_rad_s = electrical_speed;
-        output.saturated = voltages.saturated || svm.limited;
+        output.saturated =
+            voltages.saturated || svm.limited || snapshot_.saturated ||
+            operating.voltage_limited || operating.current_limited ||
+            operating.field_limited || torque_shortfall;
         output.field_voltage_v = field_voltage;
-        output.current_reference_a = current_from_demand(demand);
-        output.torque_reference_nm =
-            demand * config_.maximum_current_a *
-            config_.torque_constant_nm_per_a;
+        output.torque_reference_nm = requested_torque;
+        output.torque_estimate_nm = torque_estimate;
+        output.current_reference_a = q_reference;
         output.speed_reference_rpm = current_speed_reference_rpm_;
         snapshot_.d_current_reference_a = d_reference;
         snapshot_.q_current_reference_a = q_reference;
         snapshot_.current_reference_a = output.current_reference_a;
         snapshot_.torque_reference_nm = output.torque_reference_nm;
+        snapshot_.torque_estimate_nm = output.torque_estimate_nm;
+        snapshot_.field_current_reference_a = field_reference;
         snapshot_.speed_reference_rpm = output.speed_reference_rpm;
         snapshot_.saturated = output.saturated;
         snapshot_.following_error_valid = false;
@@ -1645,6 +1971,8 @@ private:
     ControllerConfig config_;
     CurrentAllocation pmsm_positive_boundary_{};
     double pmsm_maximum_torque_ = 0.0;
+    double synchronous_maximum_torque_ = 0.0;
+    double field_current_reference_a_ = 0.0;
     motion::PiController speed_pi_;
     motion::PiController dc_current_pi_;
     motion::PiController bldc_current_pi_;
