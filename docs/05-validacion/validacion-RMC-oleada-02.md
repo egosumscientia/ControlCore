@@ -41,4 +41,11 @@
 
 ## RMC-R08 — Limitación vectorial de corriente compatible con MTPA
 
-Pendiente de cierre en esta oleada.
+**Hallazgo:** F-08 de `CC-RMC-00-DIAGNOSIS.md`.
+**Causa demostrada:** `update_pmsm` calculaba `q_reference = current_from_demand(demand)` y añadía `d_reference = mtpa_d_current(q_reference)` sin comprobar `id²+iq²`. Con saliencia, la magnitud podía superar `maximum_current_a` (p. ej. 4,03 A para Imax=4 A en el caso de referencia).
+**Corrección mínima:** se implementa una asignación MTPA restringida. Si el vector MTPA de la demanda cabe en el círculo, se usa; si no, se toma la intersección de la locus MTPA con `id²+iq²=Imax²`, no una proyección radial. La expresión es válida para saliencia cero, positiva y negativa. El par de referencia se calcula con la expresión dq completa. No se implementa debilitamiento de campo; la asignación queda preparada para añadir después la restricción de tensión.
+**Ecuaciones y convenciones:** Park de amplitud invariante; `T=1,5·p·[λiq+(Ld−Lq)idiq]`; `s=Lq−Ld`; locus MTPA `id=(λ−√(λ²+4s²iq²))/(2s)` (para `s=0`, `id=0`). En la frontera, con `r=√(λ²+8s²Imax²)`, `id=(λ−r)/(2s)` y `iq=signo·√((r²−λ²)/(4s²))`. Referencias: `EM-KIRTLEY` ch. 7 ecs. (17)–(19); `CONSOLIDATION` §4; fila C08. La convención de signos es la del modelo PMSM de B7 y del lazo dq de R02.
+**Evidencia:** `tests/test_control.cpp`, caso `mtpa_current_allocation_respects_vector_limit_and_optimality`: SPM, IPM con saliencia positiva y negativa, par positivo/negativo/nulo, demanda alcanzable e inalcanzable, frontera del círculo y optimalidad numérica frente a una rejilla de 36 000 puntos sobre la circunferencia de corriente. Resultado: **34 casos, 4 288 comprobaciones, 0 fallos**. La magnitud en la frontera es 4,000000 A (tolerancia 1e-9); el par saturado coincide con el máximo de la rejilla dentro de 1e-4.
+**Antes/después:** antes `|idq|` podía exceder Imax; después `id²+iq²≤Imax²` en todas las demandas, con continuidad y sin recortes independientes por eje.
+**Impacto:** I corrección del lazo; IV coherencia con el par electromagnético y MTPA; II coste despreciable (fórmula cerrada, sin bisección).
+**Limitaciones:** no se modela saturación magnética ni debilitamiento de campo; la saliencia negativa se valida como caso matemático del controlador, no como variante física admitida por `PmsmParameters::validate`; no se ejecutó HIL ni banco físico.

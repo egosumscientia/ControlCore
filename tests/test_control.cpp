@@ -377,6 +377,118 @@ TEST(mtpa_produces_negative_d_current_for_ipm) {
     CHECK(controller.snapshot().d_current_reference_a < 0.0);
 }
 
+TEST(mtpa_current_allocation_respects_vector_limit_and_optimality) {
+    constexpr double flux = 0.05;
+    constexpr double imax = 4.0;
+    constexpr int pole_pairs = 2;
+
+    auto run_case = [&](double ld, double lq, Variant variant,
+                        double torque_reference) {
+        ControllerConfig config =
+            base_config(MotorFamily::Pmsm, variant);
+        config.pole_pairs = pole_pairs;
+        config.phase_count = 3;
+        config.maximum_current_a = imax;
+        config.torque_constant_nm_per_a = 1.5 * pole_pairs * flux;
+        config.current_loop.stator_resistance_ohm = 0.5;
+        config.current_loop.d_inductance_h = ld;
+        config.current_loop.q_inductance_h = lq;
+        config.current_loop.flux_linkage_wb = flux;
+        config.current_loop.maximum_voltage_v = 20.0;
+        config.current_loop.d_axis =
+            motion::PiConfig{0.4, 200.0, 0.002, -20.0, 20.0};
+        config.current_loop.q_axis =
+            motion::PiConfig{0.4, 200.0, 0.002, -20.0, 20.0};
+        MotorController controller(config);
+        controller.set_enabled(true);
+        controller.set_mode(ControlMode::Torque);
+        controller.set_torque_reference_nm(torque_reference);
+        FamilyFeedback feedback = basic_feedback(MotorFamily::Pmsm);
+        feedback.speed_valid = true;
+        feedback.electrical_angle_valid = true;
+        feedback.dq_valid = true;
+        feedback.d_current_a = 0.0;
+        feedback.q_current_a = 0.0;
+        const DriveOutput output = controller.update(feedback, 0.001);
+        CHECK(output.valid);
+        const auto& snapshot = controller.snapshot();
+        const double d = snapshot.d_current_reference_a;
+        const double q = snapshot.q_current_reference_a;
+        CHECK(std::isfinite(d));
+        CHECK(std::isfinite(q));
+        CHECK(std::hypot(d, q) <= imax + 1.0e-9);
+        const double expected_torque =
+            1.5 * pole_pairs *
+            (flux * q + (ld - lq) * d * q);
+        CHECK_NEAR(snapshot.torque_reference_nm, expected_torque, 1.0e-9);
+        return std::tuple<double, double, double>(
+            d, q, snapshot.torque_reference_nm);
+    };
+
+    auto maximum_torque_on_circle = [&](double ld, double lq) {
+        double best = -1.0e300;
+        constexpr int kSamples = 36000;
+        for (int k = 0; k < kSamples; ++k) {
+            const double angle =
+                2.0 * 3.14159265358979323846 * k / kSamples;
+            const double d = imax * std::cos(angle);
+            const double q = imax * std::sin(angle);
+            const double torque =
+                1.5 * pole_pairs *
+                (flux * q + (ld - lq) * d * q);
+            best = std::max(best, torque);
+        }
+        return best;
+    };
+
+    // SPM: no saliency, MTPA is id=0, iq=Imax.
+    const auto spm = run_case(0.002, 0.002, Variant::PmsmSurfaceMounted,
+                              1.0e9);
+    CHECK_NEAR(std::get<0>(spm), 0.0, 1.0e-12);
+    CHECK_NEAR(std::get<1>(spm), imax, 1.0e-9);
+    CHECK_NEAR(std::get<2>(spm), maximum_torque_on_circle(0.002, 0.002),
+               1.0e-4);
+
+    // IPM with positive saliency (Lq > Ld): id < 0 at the current limit.
+    const auto ipm = run_case(0.0015, 0.0030, Variant::PmsmInterior, 1.0e9);
+    CHECK(std::get<0>(ipm) < 0.0);
+    CHECK(std::get<1>(ipm) > 0.0);
+    CHECK(std::get<1>(ipm) < imax);
+    CHECK_NEAR(std::hypot(std::get<0>(ipm), std::get<1>(ipm)), imax,
+               1.0e-9);
+    CHECK_NEAR(std::get<2>(ipm), maximum_torque_on_circle(0.0015, 0.0030),
+               1.0e-4);
+
+    // Negative saliency (Ld > Lq): the d-axis current changes sign and the
+    // allocation remains on the MTPA locus and inside the current circle.
+    const auto inverse =
+        run_case(0.0030, 0.0015, Variant::PmsmInterior, 1.0e9);
+    CHECK(std::get<0>(inverse) > 0.0);
+    CHECK(std::get<1>(inverse) > 0.0);
+    CHECK_NEAR(std::hypot(std::get<0>(inverse), std::get<1>(inverse)), imax,
+               1.0e-9);
+    CHECK_NEAR(std::get<2>(inverse),
+               maximum_torque_on_circle(0.0030, 0.0015), 1.0e-4);
+
+    // Reachable demand: MTPA vector below the circle, not clipped.
+    const auto reachable = run_case(0.0015, 0.0030, Variant::PmsmInterior,
+                                    0.5 * 1.5 * pole_pairs * flux * imax);
+    CHECK(std::hypot(std::get<0>(reachable), std::get<1>(reachable)) < imax);
+    CHECK_NEAR(std::get<1>(reachable), 0.5 * imax, 1.0e-9);
+
+    // Negative torque uses the symmetric MTPA allocation.
+    const auto negative = run_case(0.0015, 0.0030, Variant::PmsmInterior,
+                                   -1.0e9);
+    CHECK(std::get<1>(negative) < 0.0);
+    CHECK_NEAR(std::get<2>(negative), -std::get<2>(ipm), 1.0e-9);
+
+    // Zero torque has no residual current.
+    const auto zero = run_case(0.0015, 0.0030, Variant::PmsmInterior, 0.0);
+    CHECK_NEAR(std::get<0>(zero), 0.0, 1.0e-12);
+    CHECK_NEAR(std::get<1>(zero), 0.0, 1.0e-12);
+    CHECK_NEAR(std::get<2>(zero), 0.0, 1.0e-12);
+}
+
 TEST(dc_bench_tracks_speed_with_protections_clear) {
     FamilyBenchConfig config = bench_config(
         dc_motor(), base_config(MotorFamily::Dc, Variant::DcPermanentMagnet));

@@ -596,15 +596,66 @@ private:
         return output;
     }
 
+    struct CurrentAllocation {
+        double d = 0.0;
+        double q = 0.0;
+    };
+
+    // MTPA locus id(iq) = (lambda - sqrt(lambda^2 + 4*saliency^2*iq^2)) /
+    // (2*saliency), with saliency = Lq - Ld. The formula is valid for zero,
+    // positive and negative saliency; the sign of saliency selects the
+    // d-axis polarity that adds reluctance torque. For surface-mounted
+    // machines the implementation keeps id=0.
     [[nodiscard]] double mtpa_d_current(double q_current) const noexcept {
         if (config_.variant != Variant::PmsmInterior) return 0.0;
         const double ld = config_.current_loop.d_inductance_h;
         const double lq = config_.current_loop.q_inductance_h;
         const double flux = config_.current_loop.flux_linkage_wb;
         const double saliency = lq - ld;
-        if (!(saliency > 0.0)) return 0.0;
+        if (saliency == 0.0) return 0.0;
         const double term = flux / (2.0 * saliency);
-        return term - std::sqrt(term * term + q_current * q_current);
+        return term -
+               std::copysign(std::sqrt(term * term +
+                                       q_current * q_current),
+                             saliency);
+    }
+
+    // Restricted MTPA allocation. If the MTPA vector for the requested q
+    // current fits inside the current circle, it is used unchanged. If it
+    // does not, the allocation is the intersection of the MTPA locus with
+    // id^2+iq^2=Imax^2 (not a radial projection), which is the maximum-torque
+    // point on the MTPA locus inside the admissible current envelope.
+    [[nodiscard]] CurrentAllocation allocate_mtpa_current(
+        double q_demand) const noexcept {
+        const double limit = config_.maximum_current_a;
+        const double q_desired = std::clamp(q_demand, -limit, limit);
+        const double d_desired = mtpa_d_current(q_desired);
+        if (std::hypot(d_desired, q_desired) <=
+            limit * (1.0 + 1.0e-12)) {
+            return {d_desired, q_desired};
+        }
+
+        const double ld = config_.current_loop.d_inductance_h;
+        const double lq = config_.current_loop.q_inductance_h;
+        const double flux = config_.current_loop.flux_linkage_wb;
+        const double saliency = lq - ld;
+        if (saliency == 0.0) {
+            return {0.0, std::copysign(limit, q_desired)};
+        }
+        // Closed-form intersection with the current circle. Let
+        // r=sqrt(lambda^2+4*s^2*iq^2). The MTPA locus and the circle give
+        // r(r-lambda)=2*s^2*Imax^2; the positive root and id=(lambda-r)/(2s)
+        // define the boundary point.
+        const double radicand =
+            flux * flux + 8.0 * saliency * saliency * limit * limit;
+        const double r = 0.5 * (flux + std::sqrt(radicand));
+        const double q_limit_squared =
+            (r * r - flux * flux) / (4.0 * saliency * saliency);
+        const double q_limit =
+            std::sqrt(std::max(0.0, q_limit_squared));
+        const double d_limit = (flux - r) / (2.0 * saliency);
+        const double sign = q_desired < 0.0 ? -1.0 : 1.0;
+        return {d_limit, sign * q_limit};
     }
 
     DriveOutput update_pmsm(const FamilyFeedback& feedback, double dt_s) {
@@ -618,8 +669,10 @@ private:
             return output;
         }
         const double demand = speed_demand(feedback, dt_s);
-        const double q_reference = current_from_demand(demand);
-        const double d_reference = mtpa_d_current(q_reference);
+        const CurrentAllocation allocation =
+            allocate_mtpa_current(current_from_demand(demand));
+        const double d_reference = allocation.d;
+        const double q_reference = allocation.q;
         double d_current = feedback.d_current_a;
         double q_current = feedback.q_current_a;
         if (!feedback.dq_valid) {
@@ -654,8 +707,11 @@ private:
         output.electrical_angle_rad = svm.angle_rad;
         output.saturated = voltages.saturated || svm.limited;
         output.torque_reference_nm =
-            demand * config_.maximum_current_a *
-            config_.torque_constant_nm_per_a;
+            1.5 * static_cast<double>(config_.pole_pairs) *
+            (config_.current_loop.flux_linkage_wb * q_reference +
+             (config_.current_loop.d_inductance_h -
+              config_.current_loop.q_inductance_h) *
+                 d_reference * q_reference);
         output.current_reference_a = q_reference;
         output.speed_reference_rpm = current_speed_reference_rpm_;
         snapshot_.d_current_reference_a = d_reference;
