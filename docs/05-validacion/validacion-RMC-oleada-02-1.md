@@ -18,7 +18,14 @@
 
 ## RMC-R08.1 — Estabilidad numérica de MTPA
 
-Pendiente de cierre en esta oleada.
+**Hallazgo:** cancelación numérica de la forma `λ/(2s) − √(λ²/(4s²)+iq²)` y de `r²−λ²` en la intersección con el círculo.
+**Causa demostrada:** para `iq` pequeño o `λ/|s|` grande, la diferencia de cantidades casi iguales pierde dígitos; para saliencia muy pequeña, `r²−λ²` puede colapsar a cero y devolver una referencia ficticia nula.
+**Corrección mínima:** se usa la forma estable `id = −2·s·iq²/(λ + √(λ²+4·s²·iq²))`, con `hypot` para el radicando. La frontera usa `r = 0,5·(λ + √(λ²+8·s²·Imax²))`, `id = −s·Imax²/r` y `iq = Imax·√((r+λ)/(2r))`, evitando `r²−λ²` y `λ−r`. `CurrentLoopConfig` exige parámetros finitos y flujo no negativo; `ControllerConfig` exige flujo positivo en PMSM/síncrona. No se generan referencias para parámetros inválidos.
+**Ecuaciones y convenciones:** `s=Lq−Ld`; `λ>0` para PMSM/síncrona; `iq` en A; `id` en A. La forma es continua en `s→0` (`id→0`) y en `λ→0` para `iq>0` (`id→−signo(s)·|iq|`). Referencias: `EM-KIRTLEY` ch. 7 ecs. (17)–(19); `M-FNC` §3.2/§6.2 para condicionamiento y estabilidad numérica; `CONSOLIDATION` §4.
+**Evidencia:** `tests/test_control.cpp`, caso `mtpa_numerical_stability_near_degenerate_parameters`: saliencia positiva/negativa cercana a cero (`s=±1e-9`), saliencia nula, flujo pequeño (`1e-9`), frontera con `r²−λ²` degenerado, flujo cero/negativo rechazado e inductancia infinita rechazada. Comparación con referencia `long double`; error absoluto ≤1e-18 en los casos cercanos a cero y ≤1e-15 en la frontera. Resultado: **36 casos, 4 420 comprobaciones, 0 fallos**.
+**Antes/después:** antes, la forma con cancelación podía devolver 0 o perder la frontera; después, `id` conserva el signo y la magnitud, y la frontera permanece en `|idq|=Imax`.
+**Impacto:** I corrección numérica; IV estabilidad del método; II coste O(1) (sin bisección).
+**Limitaciones:** esta etapa conserva la semántica de demanda de corriente por eje q; R08.2 sustituye la asignación por una demanda de par. No se modela saturación magnética; no se ejecutó HIL.
 
 ## RMC-R08.2 — Coherencia entre demanda de par y optimalidad MTPA
 

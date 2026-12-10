@@ -20,8 +20,13 @@ struct CurrentLoopConfig {
     motion::PiConfig q_axis{0.5, 300.0, 0.002, -20.0, 20.0};
 
     void validate() const {
-        if (!(stator_resistance_ohm > 0.0) || !(d_inductance_h > 0.0) ||
-            !(q_inductance_h > 0.0) || !(maximum_voltage_v > 0.0)) {
+        if (!std::isfinite(stator_resistance_ohm) ||
+            !(stator_resistance_ohm > 0.0) ||
+            !std::isfinite(d_inductance_h) || !(d_inductance_h > 0.0) ||
+            !std::isfinite(q_inductance_h) || !(q_inductance_h > 0.0) ||
+            !std::isfinite(flux_linkage_wb) || flux_linkage_wb < 0.0 ||
+            !std::isfinite(maximum_voltage_v) ||
+            !(maximum_voltage_v > 0.0)) {
             throw std::invalid_argument("invalid current loop parameters");
         }
         d_axis.validate();

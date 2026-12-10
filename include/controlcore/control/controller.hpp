@@ -131,6 +131,14 @@ struct ControllerConfig {
             !(vf_speed_trim_limit_rad_s > 0.0) || speed_filter_time_s < 0.0) {
             throw std::invalid_argument("invalid V/f speed trim");
         }
+        if (family == MotorFamily::Pmsm ||
+            family == MotorFamily::Synchronous) {
+            if (!std::isfinite(current_loop.flux_linkage_wb) ||
+                !(current_loop.flux_linkage_wb > 0.0)) {
+                throw std::invalid_argument(
+                    "PMSM/synchronous flux linkage must be positive");
+            }
+        }
         speed.validate();
         position_profile.validate();
         current_loop.validate();
@@ -642,11 +650,14 @@ private:
         const double flux = config_.current_loop.flux_linkage_wb;
         const double saliency = lq - ld;
         if (saliency == 0.0) return 0.0;
-        const double term = flux / (2.0 * saliency);
-        return term -
-               std::copysign(std::sqrt(term * term +
-                                       q_current * q_current),
-                             saliency);
+        // Stable form: id = -2*s*iq^2 / (lambda + sqrt(lambda^2+4*s^2*iq^2)).
+        // It avoids the cancellation of lambda/(2s) - sqrt(...) for small iq
+        // or large lambda/s. hypot prevents overflow in the radicand.
+        const double q_abs = std::abs(q_current);
+        const double denominator =
+            flux + std::hypot(flux, 2.0 * std::abs(saliency) * q_abs);
+        if (!(denominator > 0.0)) return 0.0;
+        return -2.0 * saliency * q_current * q_current / denominator;
     }
 
     // Restricted MTPA allocation. If the MTPA vector for the requested q
@@ -671,18 +682,19 @@ private:
         if (saliency == 0.0) {
             return {0.0, std::copysign(limit, q_desired)};
         }
-        // Closed-form intersection with the current circle. Let
-        // r=sqrt(lambda^2+4*s^2*iq^2). The MTPA locus and the circle give
-        // r(r-lambda)=2*s^2*Imax^2; the positive root and id=(lambda-r)/(2s)
-        // define the boundary point.
-        const double radicand =
-            flux * flux + 8.0 * saliency * saliency * limit * limit;
-        const double r = 0.5 * (flux + std::sqrt(radicand));
-        const double q_limit_squared =
-            (r * r - flux * flux) / (4.0 * saliency * saliency);
-        const double q_limit =
-            std::sqrt(std::max(0.0, q_limit_squared));
-        const double d_limit = (flux - r) / (2.0 * saliency);
+        // Stable closed-form intersection with the current circle. With
+        // r=sqrt(lambda^2+4*s^2*iq^2), the MTPA locus and the circle give
+        // r(r-lambda)=2*s^2*Imax^2. The boundary is
+        //   id = -s*Imax^2/r,  iq = Imax*sqrt((r+lambda)/(2r)),
+        // which avoids r^2-lambda^2 and lambda-r cancellation.
+        const double r =
+            0.5 * (flux +
+                   std::hypot(flux, std::sqrt(8.0) *
+                                        std::abs(saliency) * limit));
+        if (!(r > 0.0)) return {0.0, std::copysign(limit, q_desired)};
+        const double d_limit = -saliency * limit * limit / r;
+        const double q_limit = std::min(
+            limit, limit * std::sqrt((r + flux) / (2.0 * r)));
         const double sign = q_desired < 0.0 ? -1.0 : 1.0;
         return {d_limit, sign * q_limit};
     }

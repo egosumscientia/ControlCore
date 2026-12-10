@@ -16,6 +16,7 @@
 #include <cstdlib>
 #include <functional>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -487,6 +488,175 @@ TEST(mtpa_current_allocation_respects_vector_limit_and_optimality) {
     CHECK_NEAR(std::get<0>(zero), 0.0, 1.0e-12);
     CHECK_NEAR(std::get<1>(zero), 0.0, 1.0e-12);
     CHECK_NEAR(std::get<2>(zero), 0.0, 1.0e-12);
+}
+
+TEST(mtpa_numerical_stability_near_degenerate_parameters) {
+    auto run_case = [&](double flux, double ld, double lq, double imax,
+                        double q_desired, double kt) {
+        ControllerConfig config =
+            base_config(MotorFamily::Pmsm, Variant::PmsmInterior);
+        config.maximum_current_a = imax;
+        config.torque_constant_nm_per_a = kt;
+        config.current_loop.stator_resistance_ohm = 0.5;
+        config.current_loop.d_inductance_h = ld;
+        config.current_loop.q_inductance_h = lq;
+        config.current_loop.flux_linkage_wb = flux;
+        config.current_loop.maximum_voltage_v = 20.0;
+        config.current_loop.d_axis =
+            motion::PiConfig{0.4, 200.0, 0.002, -20.0, 20.0};
+        config.current_loop.q_axis =
+            motion::PiConfig{0.4, 200.0, 0.002, -20.0, 20.0};
+        MotorController controller(config);
+        controller.set_enabled(true);
+        controller.set_mode(ControlMode::Torque);
+        controller.set_torque_reference_nm(q_desired * kt);
+        FamilyFeedback feedback = basic_feedback(MotorFamily::Pmsm);
+        feedback.speed_valid = true;
+        feedback.electrical_angle_valid = true;
+        feedback.dq_valid = true;
+        feedback.d_current_a = 0.0;
+        feedback.q_current_a = 0.0;
+        const DriveOutput output = controller.update(feedback, 0.001);
+        CHECK(output.valid);
+        return std::tuple<double, double>(
+            controller.snapshot().d_current_reference_a,
+            controller.snapshot().q_current_reference_a);
+    };
+
+    auto stable_reference = [](double flux, double ld, double lq, double q) {
+        const long double s =
+            static_cast<long double>(lq) - static_cast<long double>(ld);
+        const long double ql = static_cast<long double>(q);
+        const long double fl = static_cast<long double>(flux);
+        const long double denominator =
+            fl + std::hypot(fl, 2.0L * std::abs(s) * std::abs(ql));
+        return static_cast<double>(-2.0L * s * ql * ql / denominator);
+    };
+
+    // Near-zero positive saliency with large flux: the old difference
+    // lambda/(2s)-sqrt(...) cancels to zero in double precision.
+    {
+        const double flux = 10.0;
+        const double ld = 0.001;
+        const double lq = 0.001 + 1.0e-9;
+        const double q = 0.01;
+        const auto result = run_case(flux, ld, lq, 1.0, q, 30.0);
+        const double d = std::get<0>(result);
+        const double reference = stable_reference(flux, ld, lq, q);
+        CHECK(d < 0.0);
+        CHECK(std::isfinite(d));
+        CHECK_NEAR(d, reference, 1.0e-18);
+    }
+
+    // Near-zero negative saliency: the stable form must remain positive.
+    {
+        const double flux = 10.0;
+        const double ld = 0.001 + 1.0e-9;
+        const double lq = 0.001;
+        const double q = 0.01;
+        const auto result = run_case(flux, ld, lq, 1.0, q, 30.0);
+        const double d = std::get<0>(result);
+        const double reference = stable_reference(flux, ld, lq, q);
+        CHECK(d > 0.0);
+        CHECK_NEAR(d, reference, 1.0e-18);
+    }
+
+    // Zero saliency: id must be exactly zero and finite.
+    {
+        const auto result = run_case(0.05, 0.002, 0.002, 4.0, 0.01, 0.15);
+        CHECK_NEAR(std::get<0>(result), 0.0, 1.0e-15);
+        CHECK(std::isfinite(std::get<1>(result)));
+    }
+
+    // Boundary intersection with negligible saliency: the old r^2-lambda^2
+    // form collapses to zero; the stable form stays on the current circle.
+    {
+        const double flux = 10.0;
+        const double ld = 0.001;
+        const double lq = 0.001 + 1.0e-9;
+        const double imax = 1.0;
+        ControllerConfig config =
+            base_config(MotorFamily::Pmsm, Variant::PmsmInterior);
+        config.maximum_current_a = imax;
+        config.torque_constant_nm_per_a = 30.0;
+        config.current_loop.stator_resistance_ohm = 0.5;
+        config.current_loop.d_inductance_h = ld;
+        config.current_loop.q_inductance_h = lq;
+        config.current_loop.flux_linkage_wb = flux;
+        config.current_loop.maximum_voltage_v = 20.0;
+        config.current_loop.d_axis =
+            motion::PiConfig{0.4, 200.0, 0.002, -20.0, 20.0};
+        config.current_loop.q_axis =
+            motion::PiConfig{0.4, 200.0, 0.002, -20.0, 20.0};
+        MotorController controller(config);
+        controller.set_enabled(true);
+        controller.set_mode(ControlMode::Torque);
+        controller.set_torque_reference_nm(1.0e9);
+        FamilyFeedback feedback = basic_feedback(MotorFamily::Pmsm);
+        feedback.speed_valid = true;
+        feedback.electrical_angle_valid = true;
+        feedback.dq_valid = true;
+        feedback.d_current_a = 0.0;
+        feedback.q_current_a = 0.0;
+        const DriveOutput output = controller.update(feedback, 0.001);
+        CHECK(output.valid);
+        const double d = controller.snapshot().d_current_reference_a;
+        const double q = controller.snapshot().q_current_reference_a;
+        CHECK(std::hypot(d, q) > 0.999999);
+        CHECK(std::hypot(d, q) <= imax + 1.0e-12);
+        const long double s = static_cast<long double>(lq - ld);
+        const long double fl = static_cast<long double>(flux);
+        const long double il = static_cast<long double>(imax);
+        const long double r =
+            0.5L * (fl + std::hypot(fl, std::sqrt(8.0L) *
+                                         std::abs(s) * il));
+        const double d_ref = static_cast<double>(-s * il * il / r);
+        const double q_ref = static_cast<double>(
+            il * std::sqrt((r + fl) / (2.0L * r)));
+        CHECK_NEAR(d, d_ref, 1.0e-15);
+        CHECK_NEAR(q, q_ref, 1.0e-15);
+        CHECK(d < 0.0);
+        CHECK(q > 0.999);
+    }
+
+    // Flux near zero: the reluctance limit is finite and avoids 0/0.
+    {
+        const double flux = 1.0e-9;
+        const double ld = 0.001;
+        const double lq = 0.002;
+        const double q = 0.01;
+        const auto result = run_case(flux, ld, lq, 1.0, q, 3.0e-9);
+        CHECK(std::isfinite(std::get<0>(result)));
+        CHECK(std::isfinite(std::get<1>(result)));
+        CHECK(std::get<0>(result) < 0.0);
+    }
+
+    // Invalid flux and non-finite parameters are rejected, not replaced by
+    // fictitious references.
+    for (double bad_flux : {0.0, -0.1}) {
+        ControllerConfig config =
+            base_config(MotorFamily::Pmsm, Variant::PmsmInterior);
+        config.current_loop.flux_linkage_wb = bad_flux;
+        bool threw = false;
+        try {
+            MotorController controller(config);
+        } catch (const std::invalid_argument&) {
+            threw = true;
+        }
+        CHECK(threw);
+    }
+
+    {
+        control::CurrentLoopConfig config;
+        config.d_inductance_h = std::numeric_limits<double>::infinity();
+        bool threw = false;
+        try {
+            control::CurrentLoop loop(config);
+        } catch (const std::invalid_argument&) {
+            threw = true;
+        }
+        CHECK(threw);
+    }
 }
 
 TEST(dc_bench_tracks_speed_with_protections_clear) {
