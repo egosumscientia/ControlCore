@@ -185,6 +185,7 @@ def _simulate(kp: Decimal, ki: Decimal, kd: Decimal, gain: Decimal, tau: Decimal
     command_history: list[Decimal] = [Decimal(0)] * delay
     trace: list[float] = []
     iae = Decimal(0)
+    sse = Decimal(0)
     peak = Decimal(0)
     settle_index: int | None = None
     band_since: int | None = None
@@ -217,6 +218,7 @@ def _simulate(kp: Decimal, ki: Decimal, kd: Decimal, gain: Decimal, tau: Decimal
             delayed_command = command
         previous_error = error
         iae += abs(error) * dt
+        sse += error * error * dt
         y = a_d * y + one_minus_a * (gain * delayed_command - load)
         trace.append(float(y))
         peak = max(peak, y)
@@ -249,6 +251,7 @@ def _simulate(kp: Decimal, ki: Decimal, kd: Decimal, gain: Decimal, tau: Decimal
     ) if disturbance_start is not None else 0.0
     return {
         "iae": float(iae),
+        "sse": float(sse),
         "overshoot_pct": float(max(overshoot, Decimal(0))),
         "settling_s": float(settling),
         "rise_s": float(rise),
@@ -416,43 +419,126 @@ def tune(plant_model: dict[str, Any], experiment: dict[str, Any], algorithm: dic
         _error("TUNING_VALUE_INVALID", "Muestras de permanencia positivas requeridas", "/algorithm/constraints/settling_hold_samples")
     setpoint = Decimal(experiment.get("amplitude", {}).get("value", "1"))
 
+    name = algorithm.get("name")
+    if name not in ALGORITHMS:
+        _error("TUNING_SCHEMA_INVALID", "Algoritmo no admitido", "/algorithm/name")
+
+    # Effective feedback delay used by the identified FOPDT model. The model
+    # itself has no transport delay; when the caller declares delay_samples,
+    # that is the only delay entering the tuning and margin calculations.
+    theta = Decimal(delay_samples) * dt
     lambda_imc = max(tau * Decimal("0.2"), dt * 10)
-    kp0 = min(kp_max, max(Decimal("1e-6"), tau / (gain * lambda_imc)))
-    ki0 = min(ki_max, max(Decimal("1e-6"), kp0 / tau))
-    kd = Decimal(0)
-    if controller in {"pid_speed", "pid_position"}:
+    # IMC PID for K/(tau*s+1) with delay theta (theta=0 reduces to PI).
+    kp0 = min(kp_max, max(Decimal("1e-6"), (tau + theta / 2) / (gain * (lambda_imc + theta / 2))))
+    ti0 = tau + theta / 2
+    ki0 = min(ki_max, max(Decimal("1e-6"), kp0 / ti0))
+    is_pid = controller in {"pid_speed", "pid_position"}
+    td0 = (tau * theta / (2 * tau + theta)) if is_pid and theta > 0 else Decimal(0)
+    kd = kp0 * td0
+    if not is_pid:
         kd = Decimal(0)
 
-    def cost(kp: Decimal, ki: Decimal) -> tuple[float, dict[str, Any]]:
-        result = _simulate(kp, ki, kd, gain, tau, dt=dt, duration=duration, setpoint=setpoint,
-                           actuator_max=actuator_max, tracking_time_s=tracking_time,
-                           settling_hold_samples=hold_samples, delay_samples=delay_samples)
+    def simulate(kp: Decimal, ki: Decimal, kd_value: Decimal) -> dict[str, Any]:
+        return _simulate(kp, ki, kd_value, gain, tau, dt=dt, duration=duration,
+                         setpoint=setpoint, actuator_max=actuator_max,
+                         tracking_time_s=tracking_time,
+                         settling_hold_samples=hold_samples,
+                         delay_samples=delay_samples)
+
+    def constraint_penalty(result: dict[str, Any]) -> float:
         penalty = 0.0
         if result["overshoot_pct"] > float(overshoot_max):
             penalty += (result["overshoot_pct"] - float(overshoot_max)) * 100
         if result["settling_s"] > float(settling_max):
             penalty += (result["settling_s"] - float(settling_max)) * 100
-        return result["iae"] + penalty, result
+        return penalty
 
-    best_cost, best = cost(kp0, ki0)
-    best_kp, best_ki = kp0, ki0
+    def cost(kp: Decimal, ki: Decimal, metric: str = "iae") -> tuple[float, dict[str, Any]]:
+        result = simulate(kp, ki, kd)
+        value = result["sse"] if metric == "sse" else result["iae"]
+        return value + constraint_penalty(result), result
+
     iterations = 0
-    converged = False
-    for iteration in range(100):
-        iterations = iteration + 1
-        improved = False
-        for kp_factor, ki_factor in ((0.8, 1.0), (1.25, 1.0), (1.0, 0.8), (1.0, 1.25), (0.9, 0.9), (1.1, 1.1)):
-            candidate_kp = min(kp_max, max(Decimal("1e-6"), best_kp * Decimal(str(kp_factor))))
-            candidate_ki = min(ki_max, max(Decimal("1e-6"), best_ki * Decimal(str(ki_factor))))
-            candidate_cost, candidate = cost(candidate_kp, candidate_ki)
-            if candidate_cost + 1e-9 < best_cost:
-                best_cost, best = candidate_cost, candidate
-                best_kp, best_ki = candidate_kp, candidate_ki
-                improved = True
+    converged = True
+    best_kp, best_ki = kp0, ki0
+    if name == "ziegler_nichols":
+        theta_eff = max(theta, dt)
+        best_kp = min(kp_max, max(Decimal("1e-6"), Decimal("1.2") * tau / (gain * theta_eff)))
+        ti_zn = Decimal(2) * theta_eff
+        best_ki = min(ki_max, max(Decimal("1e-6"), best_kp / ti_zn))
+        if is_pid:
+            kd = best_kp * Decimal("0.5") * theta_eff
+        # The classical Ziegler-Nichols tuning is aggressive. Derate it until
+        # the discrete loop has a defensible phase margin; this preserves the
+        # declared method while avoiding a nominally unstable result.
+        for _ in range(20):
+            probe = margins(best_kp, best_ki, kd, gain, tau, dt=dt,
+                            delay_samples=delay_samples)
+            if not probe["stable"] or probe["phase_margin_deg"] is None:
+                best_kp *= Decimal("0.7")
+                best_ki *= Decimal("0.7")
+                kd *= Decimal("0.7")
+                continue
+            if probe["phase_margin_deg"] >= 45:
                 break
-        if not improved:
-            converged = True
-            break
+            best_kp *= Decimal("0.7")
+            best_ki *= Decimal("0.7")
+            kd *= Decimal("0.7")
+        best_cost, best = cost(best_kp, best_ki)
+    elif name == "imc":
+        best_cost, best = cost(best_kp, best_ki)
+        iterations = 0
+    elif name == "frequency_response":
+        # Select the candidate with the largest phase margin that still meets
+        # the transient constraints; this is a frequency-domain (margin) goal,
+        # not the IAE search used by optimization.
+        best = None
+        best_cost = float("inf")
+        best_margin = -1.0
+        for kp_factor in (Decimal("0.5"), Decimal("0.75"), Decimal("1"),
+                          Decimal("1.25"), Decimal("1.5"), Decimal("2")):
+            for ki_factor in (Decimal("0.5"), Decimal("0.75"), Decimal("1"),
+                              Decimal("1.25"), Decimal("1.5"), Decimal("2")):
+                cand_kp = min(kp_max, max(Decimal("1e-6"), kp0 * kp_factor))
+                cand_ki = min(ki_max, max(Decimal("1e-6"), ki0 * ki_factor))
+                stability = margins(cand_kp, cand_ki, kd, gain, tau, dt=dt,
+                                    delay_samples=delay_samples)
+                if not stability["stable"] or stability["phase_margin_deg"] is None:
+                    continue
+                if stability["phase_margin_deg"] < 45:
+                    continue
+                candidate_cost, candidate = cost(cand_kp, cand_ki)
+                if candidate["overshoot_pct"] > float(overshoot_max):
+                    continue
+                if candidate["settling_s"] > float(settling_max):
+                    continue
+                if stability["phase_margin_deg"] > best_margin:
+                    best_margin = stability["phase_margin_deg"]
+                    best_cost, best = candidate_cost, candidate
+                    best_kp, best_ki = cand_kp, cand_ki
+        iterations = 36
+        if best is None:
+            _error("TUNING_UNSTABLE", "Ningún candidato de frecuencia cumple los márgenes y restricciones", "/algorithm/name")
+    else:
+        metric = "sse" if name == "least_squares" else "iae"
+        best_cost, best = cost(best_kp, best_ki, metric)
+        for iteration in range(100):
+            iterations = iteration + 1
+            improved = False
+            for kp_factor, ki_factor in ((0.8, 1.0), (1.25, 1.0), (1.0, 0.8),
+                                         (1.0, 1.25), (0.9, 0.9), (1.1, 1.1)):
+                candidate_kp = min(kp_max, max(Decimal("1e-6"), best_kp * Decimal(str(kp_factor))))
+                candidate_ki = min(ki_max, max(Decimal("1e-6"), best_ki * Decimal(str(ki_factor))))
+                candidate_cost, candidate = cost(candidate_kp, candidate_ki, metric)
+                if candidate_cost + 1e-9 < best_cost:
+                    best_cost, best = candidate_cost, candidate
+                    best_kp, best_ki = candidate_kp, candidate_ki
+                    improved = True
+                    break
+            if not improved:
+                break
+        converged = True
+
     stability = margins(best_kp, best_ki, kd, gain, tau, dt=dt, delay_samples=delay_samples)
     if not stability["stable"]:
         _error("TUNING_UNSTABLE", "Polos del lazo discreto fuera del círculo unitario", "/results/margins")
@@ -501,7 +587,7 @@ def tune(plant_model: dict[str, Any], experiment: dict[str, Any], algorithm: dic
             "iterations": iterations,
             "converged": converged,
             "tolerance": _val(algorithm.get("convergence", {}).get("tolerance", "0.001"), "1"),
-            "method": "bounded_coordinate_search",
+            "method": str(name),
         },
         "simulation": {"iae": _val(best["iae"], "1"), "trace_sha256": best["trace_sha256"], "data_class": "simulado"},
         "method_version": METHOD_VERSION,

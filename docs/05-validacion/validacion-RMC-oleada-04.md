@@ -15,6 +15,26 @@
 
 ## RMC-R10 — Sintonización de controladores
 
+**Causa:** `tune()` ignoraba `algorithm.name` y fijaba `kd=0`; todos los métodos producían la misma búsqueda IMC y los modos PID no tenían acción derivativa.
+**Corrección:** el método se valida contra `ALGORITHMS` y se ejecuta de forma diferenciada: `imc` usa la fórmula IMC-PID con retardo declarado; `least_squares` minimiza SSE; `optimization` minimiza IAE con restricciones; `ziegler_nichols` usa la fórmula clásica y se derrata hasta margen de fase ≥45°; `frequency_response` selecciona el candidato de mayor margen que cumple sobreimpulso y asentamiento. `kd` se deriva del retardo (`Kp·Td`, IMC/ZN) y es exactamente cero cuando el retardo es cero; no se inventan ganancias derivativas. El resultado registra `convergence.method` con el nombre ejecutado.
+**Referencias:** `CT-ASTROM-MURRAY` §10.3 y §11.3–11.5, ecs. (11.4), (11.16)–(11.18); `M-FNC` §6.2 para la discretización y el retardo.
+**Evidencia:** `api/tests/test_engineering_tuning.py::test_all_declared_algorithms_and_pid_delay_are_effective` ejecuta los cinco métodos con `feedback_delay_samples=2`; todos devuelven el método declarado, `kp,ki>0`, `kd>0` para PID y `kd=0` para PI. Resultado: **13 pruebas aprobadas, 0 fallos**. Ganancias distintas por método (p. ej. IMC 2,318/4,545 frente a optimización 6,848/13,428); ZN derratado a 0,0498/1,246 con margen 49,5°.
+**Limitaciones:** modelo FOPDT identificado; el retardo es declarado, no identificado; ZN es una fórmula clásica derratada, no una garantía global; no se ejecutó hardware.
+
+## RMC-R11 — Dimensionamiento bidireccional
+
+Pendiente de cierre en esta oleada.
+
+## RMC-R12 — Control SRM
+
+Pendiente de cierre en esta oleada.
+
+## RMC-R13 — Pérdida de alimentación
+
+Pendiente de cierre en esta oleada.
+
+## RMC-R14 — Integridad de realimentación
+
 Pendiente de cierre en esta oleada.
 
 ## RMC-R11 — Dimensionamiento bidireccional

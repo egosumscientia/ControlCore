@@ -367,3 +367,31 @@ def test_discrete_controller_matches_simulator_and_delay_is_simulated():
     )
     assert delayed["overshoot_pct"] > base["overshoot_pct"] + 10
     assert delayed["settling_s"] > base["settling_s"]
+
+
+def test_all_declared_algorithms_and_pid_delay_are_effective():
+    import tuning_engine
+    from engineering_contract import EngineeringError
+
+    for name in sorted(tuning_engine.ALGORITHMS):
+        alg = algorithm()
+        alg["name"] = name
+        alg["constraints"]["feedback_delay_samples"] = 2
+        alg["constraints"]["kp_max"] = "100"
+        alg["constraints"]["ki_max"] = "1000"
+        result = tuning_engine.tune(plant(), experiment(), alg, "pid_speed")
+        assert result["convergence"]["method"] == name
+        kd = float(result["gains"]["kd"]["value"])
+        assert kd > 0.0
+        assert float(result["gains"]["kp"]["value"]) > 0.0
+        assert float(result["gains"]["ki"]["value"]) > 0.0
+
+    pi_alg = algorithm()
+    pi_alg["constraints"]["feedback_delay_samples"] = 2
+    pi_result = tuning_engine.tune(plant(), experiment(), pi_alg, "pi_speed")
+    assert float(pi_result["gains"]["kd"]["value"]) == 0.0
+
+    bad = algorithm()
+    bad["name"] = "not_declared"
+    with pytest.raises(EngineeringError):
+        tuning_engine.tune(plant(), experiment(), bad, "pi_speed")
