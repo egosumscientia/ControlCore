@@ -539,14 +539,71 @@ TEST(firmware_encoder_speed_uses_elapsed_time_after_invalid_sample) {
     frame.encoder.valid = true;
     frame.now_ns = 1'000'000;
     frame.encoder.delta = 4;
-    (void)control.feedback(frame);
+    (void)control.update_feedback(frame);
     frame.now_ns = 2'000'000;
     frame.encoder.valid = false;
-    (void)control.feedback(frame);
+    (void)control.update_feedback(frame);
     frame.now_ns = 3'000'000;
     frame.encoder.valid = true;
     frame.encoder.delta = 8;
-    const control::FamilyFeedback result = control.feedback(frame);
+    const control::FamilyFeedback result = control.update_feedback(frame);
     CHECK(result.speed_valid);
     CHECK(std::abs(result.speed_rpm - 8.0 / 4096.0 / 0.002 * 60.0) < 1e-9);
+}
+
+TEST(firmware_feedback_is_idempotent_and_preserves_current_sign) {
+    control::ControllerConfig config;
+    config.family = control::MotorFamily::Dc;
+    config.variant = control::Variant::DcPermanentMagnet;
+    config.mode = control::ControlMode::Speed;
+    config.maximum_current_a = 10.0;
+    config.maximum_speed_rpm = 3000.0;
+    config.torque_constant_nm_per_a = 0.055;
+    config.armature_resistance_ohm = 1.2;
+    config.back_emf_constant_v_per_rad_s = 0.055;
+    config.speed = {0.05, 0.5, 0.01, -1.0, 1.0};
+
+    firmware::MeasurementProfile profile{4096.0, 1.0, 20.0, -20.0};
+    profile.current_bipolar = true;
+    firmware::FirmwareControl control(config, profile, 0.001);
+    firmware::ScanFrame frame;
+    frame.now_ns = 1'000'000;
+    frame.bus_voltage.valid = true;
+    frame.bus_voltage.voltage = 24.0;
+    frame.phase_current.valid = true;
+    frame.phase_current.voltage = -2.0;
+    frame.motor_temperature.valid = true;
+    frame.motor_temperature.voltage = 2.0;
+    frame.encoder.valid = true;
+    frame.encoder.delta = 4;
+
+    const auto first = control.update_feedback(frame);
+    const auto repeated = control.update_feedback(frame);
+    CHECK(first.mechanical_angle_rad == repeated.mechanical_angle_rad);
+    CHECK(first.speed_rpm == repeated.speed_rpm);
+    CHECK(first.phase_count == 1);
+    CHECK(std::abs(first.phase_current_a[0] + 2.0) < 1e-12);
+    CHECK(control.feedback().phase_count == 1);
+
+    frame.now_ns = 2'000'000;
+    frame.encoder.delta = 4;
+    const auto second = control.update_feedback(frame);
+    CHECK(second.mechanical_angle_rad > first.mechanical_angle_rad);
+
+    firmware::MeasurementProfile unipolar = profile;
+    unipolar.current_bipolar = false;
+    unipolar.current_minimum_a = 0.0;
+    unipolar.current_maximum_a = 10.0;
+    firmware::FirmwareControl unipolar_control(config, unipolar, 0.001);
+    frame.now_ns = 3'000'000;
+    const auto rejected = unipolar_control.update_feedback(frame);
+    CHECK(rejected.phase_count == 0);
+
+    firmware::MeasurementProfile limited = profile;
+    limited.current_minimum_a = -1.0;
+    limited.current_maximum_a = 1.0;
+    firmware::FirmwareControl limited_control(config, limited, 0.001);
+    frame.now_ns = 4'000'000;
+    const auto out_of_range = limited_control.update_feedback(frame);
+    CHECK(out_of_range.phase_count == 0);
 }

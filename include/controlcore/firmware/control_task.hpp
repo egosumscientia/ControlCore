@@ -17,6 +17,13 @@ struct MeasurementProfile {
     double current_a_per_volt = 1.0;
     double motor_temperature_gain_c_per_v = 20.0;
     double motor_temperature_offset_c = -20.0;
+    // Current channel conditioning. A bipolar channel preserves the sign;
+    // a unipolar channel declares its allowed interval and rejects readings
+    // outside it instead of clamping them to a fictitious value.
+    bool current_bipolar = true;
+    double current_offset_a = 0.0;
+    double current_minimum_a = -1.0e9;
+    double current_maximum_a = 1.0e9;
 };
 
 // Runs the portable B14 controller on the firmware scan frame and maps its
@@ -32,7 +39,13 @@ public:
           measurements_(measurements),
           scan_period_s_(scan_period_s) {
         if (!(scan_period_s_ > 0.0) ||
-            !(measurements_.counts_per_revolution > 0.0)) {
+            !(measurements_.counts_per_revolution > 0.0) ||
+            !std::isfinite(measurements_.current_a_per_volt) ||
+            !std::isfinite(measurements_.current_offset_a) ||
+            !std::isfinite(measurements_.current_minimum_a) ||
+            !std::isfinite(measurements_.current_maximum_a) ||
+            !(measurements_.current_minimum_a <
+              measurements_.current_maximum_a)) {
             throw std::invalid_argument("invalid firmware measurement profile");
         }
         if (controller_.config().family != control::MotorFamily::Dc) {
@@ -52,7 +65,12 @@ public:
         controller_.set_torque_reference_nm(torque_nm);
     }
 
-    [[nodiscard]] control::FamilyFeedback feedback(const ScanFrame& frame) const {
+    // Acquisition/state update. Calling it twice with the same timestamp is
+    // idempotent and does not double-integrate the encoder delta.
+    control::FamilyFeedback update_feedback(const ScanFrame& frame) {
+        if (has_frame_ && frame.now_ns == last_frame_ns_) {
+            return last_feedback_;
+        }
         control::FamilyFeedback result;
         result.bus_voltage_v = frame.bus_voltage.voltage;
         result.bus_valid = frame.bus_voltage.valid;
@@ -66,9 +84,18 @@ public:
         }
 
         if (frame.phase_current.valid) {
-            result.phase_current_a[0] = std::max(
-                0.0, frame.phase_current.voltage * measurements_.current_a_per_volt);
-            result.phase_count = 1;
+            const double current =
+                frame.phase_current.voltage * measurements_.current_a_per_volt +
+                measurements_.current_offset_a;
+            const bool polarity_ok =
+                measurements_.current_bipolar || current >= 0.0;
+            const bool range_ok =
+                current >= measurements_.current_minimum_a &&
+                current <= measurements_.current_maximum_a;
+            if (std::isfinite(current) && polarity_ok && range_ok) {
+                result.phase_current_a[0] = current;
+                result.phase_count = 1;
+            }
         }
 
         if (frame.encoder.valid) {
@@ -101,7 +128,14 @@ public:
             last_encoder_ns_ = frame.now_ns;
             has_encoder_time_ = true;
         }
+        last_feedback_ = result;
+        last_frame_ns_ = frame.now_ns;
+        has_frame_ = true;
         return result;
+    }
+
+    [[nodiscard]] const control::FamilyFeedback& feedback() const noexcept {
+        return last_feedback_;
     }
 
     drivers::DriverError step(const ScanFrame& frame,
@@ -110,7 +144,7 @@ public:
             return drivers::DriverError::Unsupported;
         }
         const control::DriveOutput output =
-            controller_.update(feedback(frame), scan_period_s_);
+            controller_.update(update_feedback(frame), scan_period_s_);
 
         drivers::DigitalLine* direction = actuation.direction_line();
         // Saturation is an operational limit of the regulator, not a fault:
@@ -151,10 +185,13 @@ public:
 private:
     control::MotorController controller_;
     MeasurementProfile measurements_;
-    mutable hal::TimeNs last_encoder_ns_ = 0;
-    mutable bool has_encoder_time_ = false;
+    hal::TimeNs last_encoder_ns_ = 0;
+    bool has_encoder_time_ = false;
     double scan_period_s_;
-    mutable std::int64_t total_counts_ = 0;
+    std::int64_t total_counts_ = 0;
+    control::FamilyFeedback last_feedback_{};
+    hal::TimeNs last_frame_ns_ = 0;
+    bool has_frame_ = false;
 };
 
 }  // namespace controlcore::firmware

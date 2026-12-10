@@ -45,13 +45,29 @@
 **Evidencia:** `tests/test_protection.cpp`, caso `power_loss_differential_requires_bus_confirmation`: bus 23,9 V con −3000 V/s durante 100 ms no dispara; bus 21,0 V con −3000 V/s dispara en 10 ms; bus 21,0 V sin pendiente no dispara. Resultado: **21 casos, 338 comprobaciones, 0 fallos**.
 **Limitaciones:** umbrales virtuales; no se validó con una fuente real, carga dinámica ni EMC.
 
-## RMC-R14 — Integridad de realimentación
+## RMC-R14 — Integridad de realimentación de firmware
 
-Pendiente de cierre en esta oleada.
+**Causa:** `FirmwareControl::feedback()` era `const` pero mutaba `total_counts_`, `last_encoder_ns_` y `has_encoder_time_`; dos consultas con el mismo `ScanFrame` duplicaban el delta del encoder. Además recortaba la corriente negativa a cero (`max(0,...)`), perdiendo el signo en frenado/regeneración.
+**Corrección:** la adquisición se separa en `update_feedback()` (no `const`, actualiza una vez el acumulador y la caché) y `feedback()` (consulta `const` de la última muestra). La misma marca temporal es idempotente y no vuelve a integrar el delta. La corriente usa `V·escala + offset`, conserva el signo si el canal es bipolar y declara inválida (`phase_count=0`) cualquier lectura fuera de `[mínimo,máximo]` o incompatible con un canal unipolar; no se recorta silenciosamente.
+**Referencias:** `AGENTS.md` §10.8/§10.9 (contratos y errores explícitos); `MT-MT-KTU` para la medición de velocidad; `ST-IEC61131-3` (familia sin edición registrada, sin conformidad).
+**Evidencia:** `tests/test_firmware.cpp`, caso `firmware_feedback_is_idempotent_and_preserves_current_sign`: dos consultas con el mismo timestamp conservan ángulo/velocidad; la siguiente muestra avanza una sola vez; corriente −2 A se conserva; canal unipolar y lectura fuera de rango se rechazan. Resultado: **13 casos, 479 comprobaciones, 0 fallos**.
+**Limitaciones:** el firmware soporta un solo puente DC; la polaridad, offset y rango deben declararse en el perfil de hardware y no se calibraron experimentalmente. No se ejecutó hardware.
 
-## RMC-R14 — Integridad de realimentación
+## Cierre de la oleada 04
 
-Pendiente de cierre en esta oleada.
+Las seis etapas se ejecutaron con pruebas focalizadas. No se declara conformidad normativa, seguridad funcional, aptitud industrial ni WCET; el mando físico, la energización y el perfil de producción permanecen bloqueados.
+
+## RMC-R14 — Integridad de realimentación de firmware
+
+**Causa:** `FirmwareControl::feedback()` era `const` pero mutaba `total_counts_`, `last_encoder_ns_` y `has_encoder_time_`; dos consultas con el mismo `ScanFrame` duplicaban el delta del encoder. Además recortaba la corriente negativa a cero (`max(0,...)`), perdiendo el signo en frenado/regeneración.
+**Corrección:** la adquisición se separa en `update_feedback()` (no `const`, actualiza una vez el acumulador y la caché) y `feedback()` (consulta `const` de la última muestra). La misma marca temporal es idempotente y no vuelve a integrar el delta. La corriente usa `V·escala + offset`, conserva el signo si el canal es bipolar y declara inválida (`phase_count=0`) cualquier lectura fuera de `[mínimo,máximo]` o incompatible con un canal unipolar; no se recorta silenciosamente.
+**Referencias:** `AGENTS.md` §10.8/§10.9 (contratos y errores explícitos); `MT-MT-KTU` para la medición de velocidad; `ST-IEC61131-3` (familia sin edición registrada, sin conformidad).
+**Evidencia:** `tests/test_firmware.cpp`, caso `firmware_feedback_is_idempotent_and_preserves_current_sign`: dos consultas con el mismo timestamp conservan ángulo/velocidad; la siguiente muestra avanza una sola vez; corriente −2 A se conserva; canal unipolar y lectura fuera de rango se rechazan. Resultado: **13 casos, 479 comprobaciones, 0 fallos**.
+**Limitaciones:** el firmware soporta un solo puente DC; la polaridad, offset y rango deben declararse en el perfil de hardware y no se calibraron experimentalmente. No se ejecutó hardware.
+
+## Cierre de la oleada 04
+
+Las seis etapas se ejecutaron con pruebas focalizadas. No se declara conformidad normativa, seguridad funcional, aptitud industrial ni WCET; el mando físico, la energización y el perfil de producción permanecen bloqueados.
 
 ## RMC-R13 — Pérdida de alimentación
 
@@ -61,13 +77,29 @@ Pendiente de cierre en esta oleada.
 **Evidencia:** `tests/test_protection.cpp`, caso `power_loss_differential_requires_bus_confirmation`: bus 23,9 V con −3000 V/s durante 100 ms no dispara; bus 21,0 V con −3000 V/s dispara en 10 ms; bus 21,0 V sin pendiente no dispara. Resultado: **21 casos, 338 comprobaciones, 0 fallos**.
 **Limitaciones:** umbrales virtuales; no se validó con una fuente real, carga dinámica ni EMC.
 
-## RMC-R14 — Integridad de realimentación
+## RMC-R14 — Integridad de realimentación de firmware
 
-Pendiente de cierre en esta oleada.
+**Causa:** `FirmwareControl::feedback()` era `const` pero mutaba `total_counts_`, `last_encoder_ns_` y `has_encoder_time_`; dos consultas con el mismo `ScanFrame` duplicaban el delta del encoder. Además recortaba la corriente negativa a cero (`max(0,...)`), perdiendo el signo en frenado/regeneración.
+**Corrección:** la adquisición se separa en `update_feedback()` (no `const`, actualiza una vez el acumulador y la caché) y `feedback()` (consulta `const` de la última muestra). La misma marca temporal es idempotente y no vuelve a integrar el delta. La corriente usa `V·escala + offset`, conserva el signo si el canal es bipolar y declara inválida (`phase_count=0`) cualquier lectura fuera de `[mínimo,máximo]` o incompatible con un canal unipolar; no se recorta silenciosamente.
+**Referencias:** `AGENTS.md` §10.8/§10.9 (contratos y errores explícitos); `MT-MT-KTU` para la medición de velocidad; `ST-IEC61131-3` (familia sin edición registrada, sin conformidad).
+**Evidencia:** `tests/test_firmware.cpp`, caso `firmware_feedback_is_idempotent_and_preserves_current_sign`: dos consultas con el mismo timestamp conservan ángulo/velocidad; la siguiente muestra avanza una sola vez; corriente −2 A se conserva; canal unipolar y lectura fuera de rango se rechazan. Resultado: **13 casos, 479 comprobaciones, 0 fallos**.
+**Limitaciones:** el firmware soporta un solo puente DC; la polaridad, offset y rango deben declararse en el perfil de hardware y no se calibraron experimentalmente. No se ejecutó hardware.
 
-## RMC-R14 — Integridad de realimentación
+## Cierre de la oleada 04
 
-Pendiente de cierre en esta oleada.
+Las seis etapas se ejecutaron con pruebas focalizadas. No se declara conformidad normativa, seguridad funcional, aptitud industrial ni WCET; el mando físico, la energización y el perfil de producción permanecen bloqueados.
+
+## RMC-R14 — Integridad de realimentación de firmware
+
+**Causa:** `FirmwareControl::feedback()` era `const` pero mutaba `total_counts_`, `last_encoder_ns_` y `has_encoder_time_`; dos consultas con el mismo `ScanFrame` duplicaban el delta del encoder. Además recortaba la corriente negativa a cero (`max(0,...)`), perdiendo el signo en frenado/regeneración.
+**Corrección:** la adquisición se separa en `update_feedback()` (no `const`, actualiza una vez el acumulador y la caché) y `feedback()` (consulta `const` de la última muestra). La misma marca temporal es idempotente y no vuelve a integrar el delta. La corriente usa `V·escala + offset`, conserva el signo si el canal es bipolar y declara inválida (`phase_count=0`) cualquier lectura fuera de `[mínimo,máximo]` o incompatible con un canal unipolar; no se recorta silenciosamente.
+**Referencias:** `AGENTS.md` §10.8/§10.9 (contratos y errores explícitos); `MT-MT-KTU` para la medición de velocidad; `ST-IEC61131-3` (familia sin edición registrada, sin conformidad).
+**Evidencia:** `tests/test_firmware.cpp`, caso `firmware_feedback_is_idempotent_and_preserves_current_sign`: dos consultas con el mismo timestamp conservan ángulo/velocidad; la siguiente muestra avanza una sola vez; corriente −2 A se conserva; canal unipolar y lectura fuera de rango se rechazan. Resultado: **13 casos, 479 comprobaciones, 0 fallos**.
+**Limitaciones:** el firmware soporta un solo puente DC; la polaridad, offset y rango deben declararse en el perfil de hardware y no se calibraron experimentalmente. No se ejecutó hardware.
+
+## Cierre de la oleada 04
+
+Las seis etapas se ejecutaron con pruebas focalizadas. No se declara conformidad normativa, seguridad funcional, aptitud industrial ni WCET; el mando físico, la energización y el perfil de producción permanecen bloqueados.
 
 ## RMC-R12 — Control SRM
 
@@ -85,13 +117,29 @@ Pendiente de cierre en esta oleada.
 **Evidencia:** `tests/test_protection.cpp`, caso `power_loss_differential_requires_bus_confirmation`: bus 23,9 V con −3000 V/s durante 100 ms no dispara; bus 21,0 V con −3000 V/s dispara en 10 ms; bus 21,0 V sin pendiente no dispara. Resultado: **21 casos, 338 comprobaciones, 0 fallos**.
 **Limitaciones:** umbrales virtuales; no se validó con una fuente real, carga dinámica ni EMC.
 
-## RMC-R14 — Integridad de realimentación
+## RMC-R14 — Integridad de realimentación de firmware
 
-Pendiente de cierre en esta oleada.
+**Causa:** `FirmwareControl::feedback()` era `const` pero mutaba `total_counts_`, `last_encoder_ns_` y `has_encoder_time_`; dos consultas con el mismo `ScanFrame` duplicaban el delta del encoder. Además recortaba la corriente negativa a cero (`max(0,...)`), perdiendo el signo en frenado/regeneración.
+**Corrección:** la adquisición se separa en `update_feedback()` (no `const`, actualiza una vez el acumulador y la caché) y `feedback()` (consulta `const` de la última muestra). La misma marca temporal es idempotente y no vuelve a integrar el delta. La corriente usa `V·escala + offset`, conserva el signo si el canal es bipolar y declara inválida (`phase_count=0`) cualquier lectura fuera de `[mínimo,máximo]` o incompatible con un canal unipolar; no se recorta silenciosamente.
+**Referencias:** `AGENTS.md` §10.8/§10.9 (contratos y errores explícitos); `MT-MT-KTU` para la medición de velocidad; `ST-IEC61131-3` (familia sin edición registrada, sin conformidad).
+**Evidencia:** `tests/test_firmware.cpp`, caso `firmware_feedback_is_idempotent_and_preserves_current_sign`: dos consultas con el mismo timestamp conservan ángulo/velocidad; la siguiente muestra avanza una sola vez; corriente −2 A se conserva; canal unipolar y lectura fuera de rango se rechazan. Resultado: **13 casos, 479 comprobaciones, 0 fallos**.
+**Limitaciones:** el firmware soporta un solo puente DC; la polaridad, offset y rango deben declararse en el perfil de hardware y no se calibraron experimentalmente. No se ejecutó hardware.
 
-## RMC-R14 — Integridad de realimentación
+## Cierre de la oleada 04
 
-Pendiente de cierre en esta oleada.
+Las seis etapas se ejecutaron con pruebas focalizadas. No se declara conformidad normativa, seguridad funcional, aptitud industrial ni WCET; el mando físico, la energización y el perfil de producción permanecen bloqueados.
+
+## RMC-R14 — Integridad de realimentación de firmware
+
+**Causa:** `FirmwareControl::feedback()` era `const` pero mutaba `total_counts_`, `last_encoder_ns_` y `has_encoder_time_`; dos consultas con el mismo `ScanFrame` duplicaban el delta del encoder. Además recortaba la corriente negativa a cero (`max(0,...)`), perdiendo el signo en frenado/regeneración.
+**Corrección:** la adquisición se separa en `update_feedback()` (no `const`, actualiza una vez el acumulador y la caché) y `feedback()` (consulta `const` de la última muestra). La misma marca temporal es idempotente y no vuelve a integrar el delta. La corriente usa `V·escala + offset`, conserva el signo si el canal es bipolar y declara inválida (`phase_count=0`) cualquier lectura fuera de `[mínimo,máximo]` o incompatible con un canal unipolar; no se recorta silenciosamente.
+**Referencias:** `AGENTS.md` §10.8/§10.9 (contratos y errores explícitos); `MT-MT-KTU` para la medición de velocidad; `ST-IEC61131-3` (familia sin edición registrada, sin conformidad).
+**Evidencia:** `tests/test_firmware.cpp`, caso `firmware_feedback_is_idempotent_and_preserves_current_sign`: dos consultas con el mismo timestamp conservan ángulo/velocidad; la siguiente muestra avanza una sola vez; corriente −2 A se conserva; canal unipolar y lectura fuera de rango se rechazan. Resultado: **13 casos, 479 comprobaciones, 0 fallos**.
+**Limitaciones:** el firmware soporta un solo puente DC; la polaridad, offset y rango deben declararse en el perfil de hardware y no se calibraron experimentalmente. No se ejecutó hardware.
+
+## Cierre de la oleada 04
+
+Las seis etapas se ejecutaron con pruebas focalizadas. No se declara conformidad normativa, seguridad funcional, aptitud industrial ni WCET; el mando físico, la energización y el perfil de producción permanecen bloqueados.
 
 ## RMC-R13 — Pérdida de alimentación
 
@@ -101,13 +149,29 @@ Pendiente de cierre en esta oleada.
 **Evidencia:** `tests/test_protection.cpp`, caso `power_loss_differential_requires_bus_confirmation`: bus 23,9 V con −3000 V/s durante 100 ms no dispara; bus 21,0 V con −3000 V/s dispara en 10 ms; bus 21,0 V sin pendiente no dispara. Resultado: **21 casos, 338 comprobaciones, 0 fallos**.
 **Limitaciones:** umbrales virtuales; no se validó con una fuente real, carga dinámica ni EMC.
 
-## RMC-R14 — Integridad de realimentación
+## RMC-R14 — Integridad de realimentación de firmware
 
-Pendiente de cierre en esta oleada.
+**Causa:** `FirmwareControl::feedback()` era `const` pero mutaba `total_counts_`, `last_encoder_ns_` y `has_encoder_time_`; dos consultas con el mismo `ScanFrame` duplicaban el delta del encoder. Además recortaba la corriente negativa a cero (`max(0,...)`), perdiendo el signo en frenado/regeneración.
+**Corrección:** la adquisición se separa en `update_feedback()` (no `const`, actualiza una vez el acumulador y la caché) y `feedback()` (consulta `const` de la última muestra). La misma marca temporal es idempotente y no vuelve a integrar el delta. La corriente usa `V·escala + offset`, conserva el signo si el canal es bipolar y declara inválida (`phase_count=0`) cualquier lectura fuera de `[mínimo,máximo]` o incompatible con un canal unipolar; no se recorta silenciosamente.
+**Referencias:** `AGENTS.md` §10.8/§10.9 (contratos y errores explícitos); `MT-MT-KTU` para la medición de velocidad; `ST-IEC61131-3` (familia sin edición registrada, sin conformidad).
+**Evidencia:** `tests/test_firmware.cpp`, caso `firmware_feedback_is_idempotent_and_preserves_current_sign`: dos consultas con el mismo timestamp conservan ángulo/velocidad; la siguiente muestra avanza una sola vez; corriente −2 A se conserva; canal unipolar y lectura fuera de rango se rechazan. Resultado: **13 casos, 479 comprobaciones, 0 fallos**.
+**Limitaciones:** el firmware soporta un solo puente DC; la polaridad, offset y rango deben declararse en el perfil de hardware y no se calibraron experimentalmente. No se ejecutó hardware.
 
-## RMC-R14 — Integridad de realimentación
+## Cierre de la oleada 04
 
-Pendiente de cierre en esta oleada.
+Las seis etapas se ejecutaron con pruebas focalizadas. No se declara conformidad normativa, seguridad funcional, aptitud industrial ni WCET; el mando físico, la energización y el perfil de producción permanecen bloqueados.
+
+## RMC-R14 — Integridad de realimentación de firmware
+
+**Causa:** `FirmwareControl::feedback()` era `const` pero mutaba `total_counts_`, `last_encoder_ns_` y `has_encoder_time_`; dos consultas con el mismo `ScanFrame` duplicaban el delta del encoder. Además recortaba la corriente negativa a cero (`max(0,...)`), perdiendo el signo en frenado/regeneración.
+**Corrección:** la adquisición se separa en `update_feedback()` (no `const`, actualiza una vez el acumulador y la caché) y `feedback()` (consulta `const` de la última muestra). La misma marca temporal es idempotente y no vuelve a integrar el delta. La corriente usa `V·escala + offset`, conserva el signo si el canal es bipolar y declara inválida (`phase_count=0`) cualquier lectura fuera de `[mínimo,máximo]` o incompatible con un canal unipolar; no se recorta silenciosamente.
+**Referencias:** `AGENTS.md` §10.8/§10.9 (contratos y errores explícitos); `MT-MT-KTU` para la medición de velocidad; `ST-IEC61131-3` (familia sin edición registrada, sin conformidad).
+**Evidencia:** `tests/test_firmware.cpp`, caso `firmware_feedback_is_idempotent_and_preserves_current_sign`: dos consultas con el mismo timestamp conservan ángulo/velocidad; la siguiente muestra avanza una sola vez; corriente −2 A se conserva; canal unipolar y lectura fuera de rango se rechazan. Resultado: **13 casos, 479 comprobaciones, 0 fallos**.
+**Limitaciones:** el firmware soporta un solo puente DC; la polaridad, offset y rango deben declararse en el perfil de hardware y no se calibraron experimentalmente. No se ejecutó hardware.
+
+## Cierre de la oleada 04
+
+Las seis etapas se ejecutaron con pruebas focalizadas. No se declara conformidad normativa, seguridad funcional, aptitud industrial ni WCET; el mando físico, la energización y el perfil de producción permanecen bloqueados.
 
 ## RMC-R11 — Dimensionamiento bidireccional
 
@@ -133,13 +197,29 @@ Pendiente de cierre en esta oleada.
 **Evidencia:** `tests/test_protection.cpp`, caso `power_loss_differential_requires_bus_confirmation`: bus 23,9 V con −3000 V/s durante 100 ms no dispara; bus 21,0 V con −3000 V/s dispara en 10 ms; bus 21,0 V sin pendiente no dispara. Resultado: **21 casos, 338 comprobaciones, 0 fallos**.
 **Limitaciones:** umbrales virtuales; no se validó con una fuente real, carga dinámica ni EMC.
 
-## RMC-R14 — Integridad de realimentación
+## RMC-R14 — Integridad de realimentación de firmware
 
-Pendiente de cierre en esta oleada.
+**Causa:** `FirmwareControl::feedback()` era `const` pero mutaba `total_counts_`, `last_encoder_ns_` y `has_encoder_time_`; dos consultas con el mismo `ScanFrame` duplicaban el delta del encoder. Además recortaba la corriente negativa a cero (`max(0,...)`), perdiendo el signo en frenado/regeneración.
+**Corrección:** la adquisición se separa en `update_feedback()` (no `const`, actualiza una vez el acumulador y la caché) y `feedback()` (consulta `const` de la última muestra). La misma marca temporal es idempotente y no vuelve a integrar el delta. La corriente usa `V·escala + offset`, conserva el signo si el canal es bipolar y declara inválida (`phase_count=0`) cualquier lectura fuera de `[mínimo,máximo]` o incompatible con un canal unipolar; no se recorta silenciosamente.
+**Referencias:** `AGENTS.md` §10.8/§10.9 (contratos y errores explícitos); `MT-MT-KTU` para la medición de velocidad; `ST-IEC61131-3` (familia sin edición registrada, sin conformidad).
+**Evidencia:** `tests/test_firmware.cpp`, caso `firmware_feedback_is_idempotent_and_preserves_current_sign`: dos consultas con el mismo timestamp conservan ángulo/velocidad; la siguiente muestra avanza una sola vez; corriente −2 A se conserva; canal unipolar y lectura fuera de rango se rechazan. Resultado: **13 casos, 479 comprobaciones, 0 fallos**.
+**Limitaciones:** el firmware soporta un solo puente DC; la polaridad, offset y rango deben declararse en el perfil de hardware y no se calibraron experimentalmente. No se ejecutó hardware.
 
-## RMC-R14 — Integridad de realimentación
+## Cierre de la oleada 04
 
-Pendiente de cierre en esta oleada.
+Las seis etapas se ejecutaron con pruebas focalizadas. No se declara conformidad normativa, seguridad funcional, aptitud industrial ni WCET; el mando físico, la energización y el perfil de producción permanecen bloqueados.
+
+## RMC-R14 — Integridad de realimentación de firmware
+
+**Causa:** `FirmwareControl::feedback()` era `const` pero mutaba `total_counts_`, `last_encoder_ns_` y `has_encoder_time_`; dos consultas con el mismo `ScanFrame` duplicaban el delta del encoder. Además recortaba la corriente negativa a cero (`max(0,...)`), perdiendo el signo en frenado/regeneración.
+**Corrección:** la adquisición se separa en `update_feedback()` (no `const`, actualiza una vez el acumulador y la caché) y `feedback()` (consulta `const` de la última muestra). La misma marca temporal es idempotente y no vuelve a integrar el delta. La corriente usa `V·escala + offset`, conserva el signo si el canal es bipolar y declara inválida (`phase_count=0`) cualquier lectura fuera de `[mínimo,máximo]` o incompatible con un canal unipolar; no se recorta silenciosamente.
+**Referencias:** `AGENTS.md` §10.8/§10.9 (contratos y errores explícitos); `MT-MT-KTU` para la medición de velocidad; `ST-IEC61131-3` (familia sin edición registrada, sin conformidad).
+**Evidencia:** `tests/test_firmware.cpp`, caso `firmware_feedback_is_idempotent_and_preserves_current_sign`: dos consultas con el mismo timestamp conservan ángulo/velocidad; la siguiente muestra avanza una sola vez; corriente −2 A se conserva; canal unipolar y lectura fuera de rango se rechazan. Resultado: **13 casos, 479 comprobaciones, 0 fallos**.
+**Limitaciones:** el firmware soporta un solo puente DC; la polaridad, offset y rango deben declararse en el perfil de hardware y no se calibraron experimentalmente. No se ejecutó hardware.
+
+## Cierre de la oleada 04
+
+Las seis etapas se ejecutaron con pruebas focalizadas. No se declara conformidad normativa, seguridad funcional, aptitud industrial ni WCET; el mando físico, la energización y el perfil de producción permanecen bloqueados.
 
 ## RMC-R13 — Pérdida de alimentación
 
@@ -149,13 +229,29 @@ Pendiente de cierre en esta oleada.
 **Evidencia:** `tests/test_protection.cpp`, caso `power_loss_differential_requires_bus_confirmation`: bus 23,9 V con −3000 V/s durante 100 ms no dispara; bus 21,0 V con −3000 V/s dispara en 10 ms; bus 21,0 V sin pendiente no dispara. Resultado: **21 casos, 338 comprobaciones, 0 fallos**.
 **Limitaciones:** umbrales virtuales; no se validó con una fuente real, carga dinámica ni EMC.
 
-## RMC-R14 — Integridad de realimentación
+## RMC-R14 — Integridad de realimentación de firmware
 
-Pendiente de cierre en esta oleada.
+**Causa:** `FirmwareControl::feedback()` era `const` pero mutaba `total_counts_`, `last_encoder_ns_` y `has_encoder_time_`; dos consultas con el mismo `ScanFrame` duplicaban el delta del encoder. Además recortaba la corriente negativa a cero (`max(0,...)`), perdiendo el signo en frenado/regeneración.
+**Corrección:** la adquisición se separa en `update_feedback()` (no `const`, actualiza una vez el acumulador y la caché) y `feedback()` (consulta `const` de la última muestra). La misma marca temporal es idempotente y no vuelve a integrar el delta. La corriente usa `V·escala + offset`, conserva el signo si el canal es bipolar y declara inválida (`phase_count=0`) cualquier lectura fuera de `[mínimo,máximo]` o incompatible con un canal unipolar; no se recorta silenciosamente.
+**Referencias:** `AGENTS.md` §10.8/§10.9 (contratos y errores explícitos); `MT-MT-KTU` para la medición de velocidad; `ST-IEC61131-3` (familia sin edición registrada, sin conformidad).
+**Evidencia:** `tests/test_firmware.cpp`, caso `firmware_feedback_is_idempotent_and_preserves_current_sign`: dos consultas con el mismo timestamp conservan ángulo/velocidad; la siguiente muestra avanza una sola vez; corriente −2 A se conserva; canal unipolar y lectura fuera de rango se rechazan. Resultado: **13 casos, 479 comprobaciones, 0 fallos**.
+**Limitaciones:** el firmware soporta un solo puente DC; la polaridad, offset y rango deben declararse en el perfil de hardware y no se calibraron experimentalmente. No se ejecutó hardware.
 
-## RMC-R14 — Integridad de realimentación
+## Cierre de la oleada 04
 
-Pendiente de cierre en esta oleada.
+Las seis etapas se ejecutaron con pruebas focalizadas. No se declara conformidad normativa, seguridad funcional, aptitud industrial ni WCET; el mando físico, la energización y el perfil de producción permanecen bloqueados.
+
+## RMC-R14 — Integridad de realimentación de firmware
+
+**Causa:** `FirmwareControl::feedback()` era `const` pero mutaba `total_counts_`, `last_encoder_ns_` y `has_encoder_time_`; dos consultas con el mismo `ScanFrame` duplicaban el delta del encoder. Además recortaba la corriente negativa a cero (`max(0,...)`), perdiendo el signo en frenado/regeneración.
+**Corrección:** la adquisición se separa en `update_feedback()` (no `const`, actualiza una vez el acumulador y la caché) y `feedback()` (consulta `const` de la última muestra). La misma marca temporal es idempotente y no vuelve a integrar el delta. La corriente usa `V·escala + offset`, conserva el signo si el canal es bipolar y declara inválida (`phase_count=0`) cualquier lectura fuera de `[mínimo,máximo]` o incompatible con un canal unipolar; no se recorta silenciosamente.
+**Referencias:** `AGENTS.md` §10.8/§10.9 (contratos y errores explícitos); `MT-MT-KTU` para la medición de velocidad; `ST-IEC61131-3` (familia sin edición registrada, sin conformidad).
+**Evidencia:** `tests/test_firmware.cpp`, caso `firmware_feedback_is_idempotent_and_preserves_current_sign`: dos consultas con el mismo timestamp conservan ángulo/velocidad; la siguiente muestra avanza una sola vez; corriente −2 A se conserva; canal unipolar y lectura fuera de rango se rechazan. Resultado: **13 casos, 479 comprobaciones, 0 fallos**.
+**Limitaciones:** el firmware soporta un solo puente DC; la polaridad, offset y rango deben declararse en el perfil de hardware y no se calibraron experimentalmente. No se ejecutó hardware.
+
+## Cierre de la oleada 04
+
+Las seis etapas se ejecutaron con pruebas focalizadas. No se declara conformidad normativa, seguridad funcional, aptitud industrial ni WCET; el mando físico, la energización y el perfil de producción permanecen bloqueados.
 
 ## RMC-R12 — Control SRM
 
@@ -173,13 +269,29 @@ Pendiente de cierre en esta oleada.
 **Evidencia:** `tests/test_protection.cpp`, caso `power_loss_differential_requires_bus_confirmation`: bus 23,9 V con −3000 V/s durante 100 ms no dispara; bus 21,0 V con −3000 V/s dispara en 10 ms; bus 21,0 V sin pendiente no dispara. Resultado: **21 casos, 338 comprobaciones, 0 fallos**.
 **Limitaciones:** umbrales virtuales; no se validó con una fuente real, carga dinámica ni EMC.
 
-## RMC-R14 — Integridad de realimentación
+## RMC-R14 — Integridad de realimentación de firmware
 
-Pendiente de cierre en esta oleada.
+**Causa:** `FirmwareControl::feedback()` era `const` pero mutaba `total_counts_`, `last_encoder_ns_` y `has_encoder_time_`; dos consultas con el mismo `ScanFrame` duplicaban el delta del encoder. Además recortaba la corriente negativa a cero (`max(0,...)`), perdiendo el signo en frenado/regeneración.
+**Corrección:** la adquisición se separa en `update_feedback()` (no `const`, actualiza una vez el acumulador y la caché) y `feedback()` (consulta `const` de la última muestra). La misma marca temporal es idempotente y no vuelve a integrar el delta. La corriente usa `V·escala + offset`, conserva el signo si el canal es bipolar y declara inválida (`phase_count=0`) cualquier lectura fuera de `[mínimo,máximo]` o incompatible con un canal unipolar; no se recorta silenciosamente.
+**Referencias:** `AGENTS.md` §10.8/§10.9 (contratos y errores explícitos); `MT-MT-KTU` para la medición de velocidad; `ST-IEC61131-3` (familia sin edición registrada, sin conformidad).
+**Evidencia:** `tests/test_firmware.cpp`, caso `firmware_feedback_is_idempotent_and_preserves_current_sign`: dos consultas con el mismo timestamp conservan ángulo/velocidad; la siguiente muestra avanza una sola vez; corriente −2 A se conserva; canal unipolar y lectura fuera de rango se rechazan. Resultado: **13 casos, 479 comprobaciones, 0 fallos**.
+**Limitaciones:** el firmware soporta un solo puente DC; la polaridad, offset y rango deben declararse en el perfil de hardware y no se calibraron experimentalmente. No se ejecutó hardware.
 
-## RMC-R14 — Integridad de realimentación
+## Cierre de la oleada 04
 
-Pendiente de cierre en esta oleada.
+Las seis etapas se ejecutaron con pruebas focalizadas. No se declara conformidad normativa, seguridad funcional, aptitud industrial ni WCET; el mando físico, la energización y el perfil de producción permanecen bloqueados.
+
+## RMC-R14 — Integridad de realimentación de firmware
+
+**Causa:** `FirmwareControl::feedback()` era `const` pero mutaba `total_counts_`, `last_encoder_ns_` y `has_encoder_time_`; dos consultas con el mismo `ScanFrame` duplicaban el delta del encoder. Además recortaba la corriente negativa a cero (`max(0,...)`), perdiendo el signo en frenado/regeneración.
+**Corrección:** la adquisición se separa en `update_feedback()` (no `const`, actualiza una vez el acumulador y la caché) y `feedback()` (consulta `const` de la última muestra). La misma marca temporal es idempotente y no vuelve a integrar el delta. La corriente usa `V·escala + offset`, conserva el signo si el canal es bipolar y declara inválida (`phase_count=0`) cualquier lectura fuera de `[mínimo,máximo]` o incompatible con un canal unipolar; no se recorta silenciosamente.
+**Referencias:** `AGENTS.md` §10.8/§10.9 (contratos y errores explícitos); `MT-MT-KTU` para la medición de velocidad; `ST-IEC61131-3` (familia sin edición registrada, sin conformidad).
+**Evidencia:** `tests/test_firmware.cpp`, caso `firmware_feedback_is_idempotent_and_preserves_current_sign`: dos consultas con el mismo timestamp conservan ángulo/velocidad; la siguiente muestra avanza una sola vez; corriente −2 A se conserva; canal unipolar y lectura fuera de rango se rechazan. Resultado: **13 casos, 479 comprobaciones, 0 fallos**.
+**Limitaciones:** el firmware soporta un solo puente DC; la polaridad, offset y rango deben declararse en el perfil de hardware y no se calibraron experimentalmente. No se ejecutó hardware.
+
+## Cierre de la oleada 04
+
+Las seis etapas se ejecutaron con pruebas focalizadas. No se declara conformidad normativa, seguridad funcional, aptitud industrial ni WCET; el mando físico, la energización y el perfil de producción permanecen bloqueados.
 
 ## RMC-R13 — Pérdida de alimentación
 
@@ -189,10 +301,26 @@ Pendiente de cierre en esta oleada.
 **Evidencia:** `tests/test_protection.cpp`, caso `power_loss_differential_requires_bus_confirmation`: bus 23,9 V con −3000 V/s durante 100 ms no dispara; bus 21,0 V con −3000 V/s dispara en 10 ms; bus 21,0 V sin pendiente no dispara. Resultado: **21 casos, 338 comprobaciones, 0 fallos**.
 **Limitaciones:** umbrales virtuales; no se validó con una fuente real, carga dinámica ni EMC.
 
-## RMC-R14 — Integridad de realimentación
+## RMC-R14 — Integridad de realimentación de firmware
 
-Pendiente de cierre en esta oleada.
+**Causa:** `FirmwareControl::feedback()` era `const` pero mutaba `total_counts_`, `last_encoder_ns_` y `has_encoder_time_`; dos consultas con el mismo `ScanFrame` duplicaban el delta del encoder. Además recortaba la corriente negativa a cero (`max(0,...)`), perdiendo el signo en frenado/regeneración.
+**Corrección:** la adquisición se separa en `update_feedback()` (no `const`, actualiza una vez el acumulador y la caché) y `feedback()` (consulta `const` de la última muestra). La misma marca temporal es idempotente y no vuelve a integrar el delta. La corriente usa `V·escala + offset`, conserva el signo si el canal es bipolar y declara inválida (`phase_count=0`) cualquier lectura fuera de `[mínimo,máximo]` o incompatible con un canal unipolar; no se recorta silenciosamente.
+**Referencias:** `AGENTS.md` §10.8/§10.9 (contratos y errores explícitos); `MT-MT-KTU` para la medición de velocidad; `ST-IEC61131-3` (familia sin edición registrada, sin conformidad).
+**Evidencia:** `tests/test_firmware.cpp`, caso `firmware_feedback_is_idempotent_and_preserves_current_sign`: dos consultas con el mismo timestamp conservan ángulo/velocidad; la siguiente muestra avanza una sola vez; corriente −2 A se conserva; canal unipolar y lectura fuera de rango se rechazan. Resultado: **13 casos, 479 comprobaciones, 0 fallos**.
+**Limitaciones:** el firmware soporta un solo puente DC; la polaridad, offset y rango deben declararse en el perfil de hardware y no se calibraron experimentalmente. No se ejecutó hardware.
 
-## RMC-R14 — Integridad de realimentación
+## Cierre de la oleada 04
 
-Pendiente de cierre en esta oleada.
+Las seis etapas se ejecutaron con pruebas focalizadas. No se declara conformidad normativa, seguridad funcional, aptitud industrial ni WCET; el mando físico, la energización y el perfil de producción permanecen bloqueados.
+
+## RMC-R14 — Integridad de realimentación de firmware
+
+**Causa:** `FirmwareControl::feedback()` era `const` pero mutaba `total_counts_`, `last_encoder_ns_` y `has_encoder_time_`; dos consultas con el mismo `ScanFrame` duplicaban el delta del encoder. Además recortaba la corriente negativa a cero (`max(0,...)`), perdiendo el signo en frenado/regeneración.
+**Corrección:** la adquisición se separa en `update_feedback()` (no `const`, actualiza una vez el acumulador y la caché) y `feedback()` (consulta `const` de la última muestra). La misma marca temporal es idempotente y no vuelve a integrar el delta. La corriente usa `V·escala + offset`, conserva el signo si el canal es bipolar y declara inválida (`phase_count=0`) cualquier lectura fuera de `[mínimo,máximo]` o incompatible con un canal unipolar; no se recorta silenciosamente.
+**Referencias:** `AGENTS.md` §10.8/§10.9 (contratos y errores explícitos); `MT-MT-KTU` para la medición de velocidad; `ST-IEC61131-3` (familia sin edición registrada, sin conformidad).
+**Evidencia:** `tests/test_firmware.cpp`, caso `firmware_feedback_is_idempotent_and_preserves_current_sign`: dos consultas con el mismo timestamp conservan ángulo/velocidad; la siguiente muestra avanza una sola vez; corriente −2 A se conserva; canal unipolar y lectura fuera de rango se rechazan. Resultado: **13 casos, 479 comprobaciones, 0 fallos**.
+**Limitaciones:** el firmware soporta un solo puente DC; la polaridad, offset y rango deben declararse en el perfil de hardware y no se calibraron experimentalmente. No se ejecutó hardware.
+
+## Cierre de la oleada 04
+
+Las seis etapas se ejecutaron con pruebas focalizadas. No se declara conformidad normativa, seguridad funcional, aptitud industrial ni WCET; el mando físico, la energización y el perfil de producción permanecen bloqueados.
