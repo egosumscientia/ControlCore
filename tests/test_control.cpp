@@ -421,9 +421,9 @@ TEST(mtpa_current_allocation_respects_vector_limit_and_optimality) {
         const double expected_torque =
             1.5 * pole_pairs *
             (flux * q + (ld - lq) * d * q);
-        CHECK_NEAR(snapshot.torque_reference_nm, expected_torque, 1.0e-9);
+        CHECK_NEAR(snapshot.torque_estimate_nm, expected_torque, 1.0e-9);
         return std::tuple<double, double, double>(
-            d, q, snapshot.torque_reference_nm);
+            d, q, snapshot.torque_estimate_nm);
     };
 
     auto maximum_torque_on_circle = [&](double ld, double lq) {
@@ -471,11 +471,13 @@ TEST(mtpa_current_allocation_respects_vector_limit_and_optimality) {
     CHECK_NEAR(std::get<2>(inverse),
                maximum_torque_on_circle(0.0030, 0.0015), 1.0e-4);
 
-    // Reachable demand: MTPA vector below the circle, not clipped.
+    // Reachable demand: the MTPA vector is below the circle and the
+    // electromagnetic torque estimate matches the requested torque.
+    const double reachable_torque = 0.5 * 1.5 * pole_pairs * flux * imax;
     const auto reachable = run_case(0.0015, 0.0030, Variant::PmsmInterior,
-                                    0.5 * 1.5 * pole_pairs * flux * imax);
+                                    reachable_torque);
     CHECK(std::hypot(std::get<0>(reachable), std::get<1>(reachable)) < imax);
-    CHECK_NEAR(std::get<1>(reachable), 0.5 * imax, 1.0e-9);
+    CHECK_NEAR(std::get<2>(reachable), reachable_torque, 1.0e-9);
 
     // Negative torque uses the symmetric MTPA allocation.
     const auto negative = run_case(0.0015, 0.0030, Variant::PmsmInterior,
@@ -542,7 +544,8 @@ TEST(mtpa_numerical_stability_near_degenerate_parameters) {
         const double q = 0.01;
         const auto result = run_case(flux, ld, lq, 1.0, q, 30.0);
         const double d = std::get<0>(result);
-        const double reference = stable_reference(flux, ld, lq, q);
+        const double reference =
+            stable_reference(flux, ld, lq, std::get<1>(result));
         CHECK(d < 0.0);
         CHECK(std::isfinite(d));
         CHECK_NEAR(d, reference, 1.0e-18);
@@ -556,7 +559,8 @@ TEST(mtpa_numerical_stability_near_degenerate_parameters) {
         const double q = 0.01;
         const auto result = run_case(flux, ld, lq, 1.0, q, 30.0);
         const double d = std::get<0>(result);
-        const double reference = stable_reference(flux, ld, lq, q);
+        const double reference =
+            stable_reference(flux, ld, lq, std::get<1>(result));
         CHECK(d > 0.0);
         CHECK_NEAR(d, reference, 1.0e-18);
     }
@@ -656,6 +660,160 @@ TEST(mtpa_numerical_stability_near_degenerate_parameters) {
             threw = true;
         }
         CHECK(threw);
+    }
+}
+
+TEST(torque_demand_mtpa_optimality_and_saturation) {
+    constexpr double flux = 0.05;
+    constexpr double pole_pairs = 2;
+    constexpr double imax = 4.0;
+
+    struct TorqueResult {
+        double d = 0.0;
+        double q = 0.0;
+        double requested = 0.0;
+        double estimate = 0.0;
+    };
+
+    auto run = [&](double ld, double lq, Variant variant,
+                   double torque_reference) {
+        ControllerConfig config = base_config(MotorFamily::Pmsm, variant);
+        config.pole_pairs = pole_pairs;
+        config.phase_count = 3;
+        config.maximum_current_a = imax;
+        config.torque_constant_nm_per_a = 1.5 * pole_pairs * flux;
+        config.current_loop.stator_resistance_ohm = 0.5;
+        config.current_loop.d_inductance_h = ld;
+        config.current_loop.q_inductance_h = lq;
+        config.current_loop.flux_linkage_wb = flux;
+        config.current_loop.maximum_voltage_v = 20.0;
+        config.current_loop.d_axis =
+            motion::PiConfig{0.4, 200.0, 0.002, -20.0, 20.0};
+        config.current_loop.q_axis =
+            motion::PiConfig{0.4, 200.0, 0.002, -20.0, 20.0};
+        MotorController controller(config);
+        controller.set_enabled(true);
+        controller.set_mode(ControlMode::Torque);
+        controller.set_torque_reference_nm(torque_reference);
+        FamilyFeedback feedback = basic_feedback(MotorFamily::Pmsm);
+        feedback.speed_valid = true;
+        feedback.electrical_angle_valid = true;
+        feedback.dq_valid = true;
+        feedback.d_current_a = 0.0;
+        feedback.q_current_a = 0.0;
+        const DriveOutput output = controller.update(feedback, 0.001);
+        CHECK(output.valid);
+        TorqueResult result;
+        result.d = controller.snapshot().d_current_reference_a;
+        result.q = controller.snapshot().q_current_reference_a;
+        result.requested = controller.snapshot().torque_reference_nm;
+        result.estimate = controller.snapshot().torque_estimate_nm;
+        return result;
+    };
+
+    auto kkt_relative_residual = [&](double ld, double lq,
+                                     const TorqueResult& result) {
+        const double a = 1.5 * pole_pairs;
+        const double dtdd = a * (ld - lq) * result.q;
+        const double dtdq = a * (flux + (ld - lq) * result.d);
+        const double residual =
+            result.d * dtdq - result.q * dtdd;
+        const double scale = std::abs(result.d * dtdq) +
+                             std::abs(result.q * dtdd) + 1.0e-12;
+        return std::abs(residual) / scale;
+    };
+
+    auto check_family = [&](double ld, double lq, Variant variant) {
+        const TorqueResult saturated = run(ld, lq, variant, 1.0e9);
+        const double tmax = saturated.requested;
+        CHECK(tmax > 0.0);
+        CHECK_NEAR(std::hypot(saturated.d, saturated.q), imax, 1.0e-9);
+        CHECK_NEAR(saturated.estimate, tmax, 1.0e-9);
+        CHECK(kkt_relative_residual(ld, lq, saturated) < 1.0e-9);
+
+        const double fractions[] = {0.0, 0.1, 0.5, 0.9, 1.0, 1.2};
+        for (double fraction : fractions) {
+            const TorqueResult positive =
+                run(ld, lq, variant, fraction * tmax);
+            const double expected = std::min(fraction, 1.0) * tmax;
+            CHECK_NEAR(positive.requested, expected, 1.0e-12 * tmax);
+            CHECK_NEAR(positive.estimate, expected, 1.0e-9 * tmax);
+            CHECK(std::hypot(positive.d, positive.q) <= imax + 1.0e-9);
+            CHECK(kkt_relative_residual(ld, lq, positive) < 1.0e-8);
+            if (fraction < 1.0) {
+                CHECK(std::hypot(positive.d, positive.q) < imax);
+            } else {
+                CHECK_NEAR(std::hypot(positive.d, positive.q), imax,
+                           1.0e-9);
+            }
+
+            const TorqueResult negative =
+                run(ld, lq, variant, -fraction * tmax);
+            CHECK_NEAR(negative.requested, -expected, 1.0e-12 * tmax);
+            CHECK_NEAR(negative.estimate, -expected, 1.0e-9 * tmax);
+            CHECK(kkt_relative_residual(ld, lq, negative) < 1.0e-8);
+        }
+        CHECK_NEAR(run(ld, lq, variant, 0.0).estimate, 0.0, 1.0e-12);
+    };
+
+    check_family(0.002, 0.002, Variant::PmsmSurfaceMounted);
+    check_family(0.0015, 0.0030, Variant::PmsmInterior);
+    check_family(0.0030, 0.0015, Variant::PmsmInterior);
+
+    // Independent Newton solution of the two optimality equations:
+    // Te(id,iq)=Treq and d*Te_q - q*Te_d = 0. It checks the allocation
+    // without using a finite angular grid.
+    {
+        const double ld = 0.0015;
+        const double lq = 0.0030;
+        const TorqueResult saturated =
+            run(ld, lq, Variant::PmsmInterior, 1.0e9);
+        const double target = 0.6 * saturated.requested;
+        const TorqueResult allocated =
+            run(ld, lq, Variant::PmsmInterior, target);
+        CHECK_NEAR(allocated.estimate, target, 1.0e-9);
+
+        const double a = 1.5 * pole_pairs;
+        const double delta_l = ld - lq;
+        auto torque = [&](double d, double q) {
+            return a * (flux * q + delta_l * d * q);
+        };
+        auto dtdd = [&](double q) { return a * delta_l * q; };
+        auto dtdq = [&](double d) { return a * (flux + delta_l * d); };
+        auto f2 = [&](double d, double q) {
+            return d * dtdq(d) - q * dtdd(q);
+        };
+        auto df2dd = [&](double d, double) {
+            return dtdq(d) + d * a * delta_l;
+        };
+        auto df2dq = [&](double, double q) {
+            return -dtdd(q) - q * a * delta_l;
+        };
+
+        double d = 0.8 * allocated.d;
+        double q = 0.8 * allocated.q;
+        bool converged = false;
+        for (int iteration = 0; iteration < 40; ++iteration) {
+            const double f1 = torque(d, q) - target;
+            const double f2v = f2(d, q);
+            const double j11 = dtdd(q);
+            const double j12 = dtdq(d);
+            const double j21 = df2dd(d, q);
+            const double j22 = df2dq(d, q);
+            const double det = j11 * j22 - j12 * j21;
+            if (std::abs(det) < 1.0e-18) break;
+            const double dd = (-f1 * j22 + j12 * f2v) / det;
+            const double dq = (-j11 * f2v + j21 * f1) / det;
+            d += dd;
+            q += dq;
+            if (std::abs(dd) + std::abs(dq) < 1.0e-13) {
+                converged = true;
+                break;
+            }
+        }
+        CHECK(converged);
+        CHECK_NEAR(d, allocated.d, 1.0e-8);
+        CHECK_NEAR(q, allocated.q, 1.0e-8);
     }
 }
 

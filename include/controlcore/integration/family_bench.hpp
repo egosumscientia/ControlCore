@@ -90,6 +90,7 @@ struct FamilyBenchSnapshot {
     double field_current_a = 0.0;
     double motor_temperature_c = 0.0;
     double torque_reference_nm = 0.0;
+    double torque_estimate_nm = 0.0;
     bool valid = false;
     bool saturated = false;
 };
@@ -214,6 +215,7 @@ public:
         result.field_current_a = last_feedback_.field_current_a;
         result.motor_temperature_c = last_feedback_.motor_temperature_c;
         result.torque_reference_nm = controller_.snapshot().torque_reference_nm;
+        result.torque_estimate_nm = controller_.snapshot().torque_estimate_nm;
         result.valid = controller_.snapshot().valid;
         result.saturated = controller_.snapshot().saturated;
         return result;

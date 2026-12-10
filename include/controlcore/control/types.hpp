@@ -138,9 +138,12 @@ struct DriveOutput {
     std::array<double, 8> phase_duty{};
     std::uint8_t phase_count = 0;
 
-    // Diagnostic references.
+    // Diagnostic references. torque_reference_nm is the requested/commanded
+    // torque; torque_estimate_nm is the electromagnetic torque estimated from
+    // the allocated currents, not a physical measurement.
     double speed_reference_rpm = 0.0;
     double torque_reference_nm = 0.0;
+    double torque_estimate_nm = 0.0;
     double current_reference_a = 0.0;
     double position_reference_rad = 0.0;
 

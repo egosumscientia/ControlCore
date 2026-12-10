@@ -313,6 +313,7 @@ public:
         result["field_current_a"] = number(state.field_current_a);
         result["motor_temperature_c"] = number(state.motor_temperature_c);
         result["torque_reference_nm"] = number(state.torque_reference_nm);
+        result["torque_estimate_nm"] = number(state.torque_estimate_nm);
         result["valid"] = state.valid ? "true" : "false";
         result["saturated"] = state.saturated ? "true" : "false";
         result["protection_trip"] = state.protection_trip ? "true" : "false";

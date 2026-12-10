@@ -188,6 +188,7 @@ export interface FamilySnapshot {
   field_current_a: number;
   motor_temperature_c: number;
   torque_reference_nm: number;
+  torque_estimate_nm?: number;
   valid: boolean;
   saturated: boolean;
   protection_trip: boolean;

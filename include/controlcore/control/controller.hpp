@@ -151,6 +151,7 @@ struct ControllerSnapshot {
     bool valid = false;
     double speed_reference_rpm = 0.0;
     double torque_reference_nm = 0.0;
+    double torque_estimate_nm = 0.0;
     double current_reference_a = 0.0;
     double position_reference_rad = 0.0;
     double d_current_reference_a = 0.0;
@@ -522,10 +523,21 @@ private:
     [[nodiscard]] double speed_demand(const FamilyFeedback& feedback,
                                       double dt_s) {
         if (config_.mode == ControlMode::Torque) {
-            return std::clamp(torque_reference_nm_ /
-                                  config_.torque_constant_nm_per_a /
-                                  config_.maximum_current_a,
-                              -1.0, 1.0);
+            if (config_.family == MotorFamily::Pmsm) {
+                const double maximum = maximum_pmsm_torque();
+                if (!(maximum > 0.0) || !std::isfinite(maximum)) {
+                    snapshot_.saturated = true;
+                    return 0.0;
+                }
+                const double raw = torque_reference_nm_ / maximum;
+                snapshot_.saturated = std::abs(raw) > 1.0;
+                return std::clamp(raw, -1.0, 1.0);
+            }
+            const double raw = torque_reference_nm_ /
+                               config_.torque_constant_nm_per_a /
+                               config_.maximum_current_a;
+            snapshot_.saturated = std::abs(raw) > 1.0;
+            return std::clamp(raw, -1.0, 1.0);
         }
         const double error =
             current_speed_reference_rad_s_ - filtered_speed_rad_s_;
@@ -699,6 +711,59 @@ private:
         return {d_limit, sign * q_limit};
     }
 
+    [[nodiscard]] double torque_from_current(double d_current,
+                                             double q_current) const noexcept {
+        return 1.5 * static_cast<double>(config_.pole_pairs) *
+               (config_.current_loop.flux_linkage_wb * q_current +
+                (config_.current_loop.d_inductance_h -
+                 config_.current_loop.q_inductance_h) *
+                    d_current * q_current);
+    }
+
+    // Maximum positive torque on the MTPA locus inside the current circle.
+    [[nodiscard]] double maximum_pmsm_torque() const noexcept {
+        const CurrentAllocation boundary =
+            allocate_mtpa_current(config_.maximum_current_a);
+        return torque_from_current(boundary.d, boundary.q);
+    }
+
+    // Minimum-current allocation for a requested torque. Reachable requests
+    // are inverted on the MTPA locus by bisection; unreachable requests are
+    // clamped to the maximum torque on the current circle. The returned
+    // current vector is always inside id^2+iq^2=Imax^2.
+    [[nodiscard]] CurrentAllocation allocate_mtpa_torque(
+        double torque_request) const noexcept {
+        const double maximum = maximum_pmsm_torque();
+        if (!(maximum > 0.0) || !std::isfinite(torque_request)) {
+            return {0.0, 0.0};
+        }
+        const double sign = torque_request < 0.0 ? -1.0 : 1.0;
+        const double target = std::min(std::abs(torque_request), maximum);
+        if (target == 0.0) return {0.0, 0.0};
+
+        const CurrentAllocation boundary =
+            allocate_mtpa_current(sign * config_.maximum_current_a);
+        if (target >= maximum * (1.0 - 1.0e-12)) {
+            return boundary;
+        }
+
+        double low = 0.0;
+        double high = std::abs(boundary.q);
+        for (int iteration = 0; iteration < 40; ++iteration) {
+            const double mid = 0.5 * (low + high);
+            const double d_mid = mtpa_d_current(sign * mid);
+            const double torque =
+                torque_from_current(d_mid, sign * mid);
+            if (std::abs(torque) < target) {
+                low = mid;
+            } else {
+                high = mid;
+            }
+        }
+        const double q = 0.5 * (low + high);
+        return {mtpa_d_current(sign * q), sign * q};
+    }
+
     DriveOutput update_pmsm(const FamilyFeedback& feedback, double dt_s) {
         DriveOutput output = neutral_base();
         double stator_angle = 0.0;
@@ -710,8 +775,11 @@ private:
             return output;
         }
         const double demand = speed_demand(feedback, dt_s);
+        const double maximum = maximum_pmsm_torque();
+        const double requested_torque =
+            std::clamp(demand * maximum, -maximum, maximum);
         const CurrentAllocation allocation =
-            allocate_mtpa_current(current_from_demand(demand));
+            allocate_mtpa_torque(requested_torque);
         const double d_reference = allocation.d;
         const double q_reference = allocation.q;
         double d_current = feedback.d_current_a;
@@ -746,19 +814,19 @@ private:
         output.voltage_mode = true;
         output.modulation_index = svm.modulation_index;
         output.electrical_angle_rad = svm.angle_rad;
-        output.saturated = voltages.saturated || svm.limited;
-        output.torque_reference_nm =
-            1.5 * static_cast<double>(config_.pole_pairs) *
-            (config_.current_loop.flux_linkage_wb * q_reference +
-             (config_.current_loop.d_inductance_h -
-              config_.current_loop.q_inductance_h) *
-                 d_reference * q_reference);
+        output.saturated =
+            voltages.saturated || svm.limited || snapshot_.saturated;
+        const double torque_estimate =
+            torque_from_current(d_reference, q_reference);
+        output.torque_reference_nm = requested_torque;
+        output.torque_estimate_nm = torque_estimate;
         output.current_reference_a = q_reference;
         output.speed_reference_rpm = current_speed_reference_rpm_;
         snapshot_.d_current_reference_a = d_reference;
         snapshot_.q_current_reference_a = q_reference;
         snapshot_.current_reference_a = q_reference;
-        snapshot_.torque_reference_nm = output.torque_reference_nm;
+        snapshot_.torque_reference_nm = requested_torque;
+        snapshot_.torque_estimate_nm = torque_estimate;
         snapshot_.speed_reference_rpm = output.speed_reference_rpm;
         snapshot_.saturated = output.saturated;
         snapshot_.enabled = true;
