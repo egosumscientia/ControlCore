@@ -564,7 +564,7 @@ TEST(family_guard_detects_stepper_step_loss) {
     CHECK(output.fault == protection::FamilyFault::StepLoss);
     CHECK(guard.latched());
     feedback.following_error_rad = 0.0;
-    CHECK(guard.reset());
+    CHECK(guard.reset(feedback, true, false));
     output = guard.update(3'000'000, feedback, false, false);
     CHECK(!output.trip);
 }
@@ -589,12 +589,130 @@ TEST(family_guard_detects_phase_loss_and_overspeed) {
     CHECK(output.fault == protection::FamilyFault::PhaseLoss);
     CHECK(guard.latched());
     feedback.phase_current_a = {2.0, 2.0, 2.0};
+    feedback.speed_rpm = 100.0;
+    CHECK(guard.reset(feedback, true, false));
     feedback.speed_rpm = 4000.0;
-    CHECK(guard.reset());
     output = guard.update(3'000'000, feedback, true, false);
     output = guard.update(4'000'000, feedback, true, false);
     CHECK(output.trip);
     CHECK(output.fault == protection::FamilyFault::Overspeed);
+}
+
+TEST(family_guard_reset_requires_evidence_and_clearance) {
+    protection::FamilyGuardConfig config;
+    config.instantaneous_balance = true;
+    config.confirmation_ns = 1'000'000;
+    config.check_following_error = true;
+    config.maximum_following_error_rad = 0.5;
+    config.minimum_field_current_a = 0.05;
+
+    control::FamilyFeedback feedback;
+    feedback.bus_valid = true;
+    feedback.bus_voltage_v = 24.0;
+    feedback.speed_valid = true;
+    feedback.speed_rpm = 0.0;
+    feedback.phase_count = 3;
+    feedback.phase_current_a = {2.0, 2.0, 2.0};
+    feedback.following_error_valid = true;
+    feedback.following_error_rad = 0.0;
+    feedback.field_valid = true;
+    feedback.field_current_a = 1.0;
+
+    {
+        protection::FamilyGuard guard(config);
+        feedback.following_error_rad = 0.8;
+        (void)guard.update(1'000'000, feedback, true, false);
+        (void)guard.update(2'000'000, feedback, true, false);
+        CHECK(guard.latched());
+        feedback.following_error_rad = 0.8;
+        CHECK(!guard.reset(feedback, true, false));
+        feedback.following_error_valid = false;
+        CHECK(!guard.reset(feedback, true, false));
+        feedback.following_error_valid = true;
+        feedback.following_error_rad = 0.0;
+        CHECK(guard.reset(feedback, true, false));
+    }
+
+    {
+        protection::FamilyGuard guard(config);
+        feedback.phase_current_a = {2.0, 2.0, 0.0};
+        (void)guard.update(1'000'000, feedback, true, false);
+        (void)guard.update(2'000'000, feedback, true, false);
+        CHECK(guard.latched());
+        feedback.phase_current_a = {2.0, 2.0, 2.0};
+        // De-energized phase currents cannot prove that the lost phase is
+        // connected, so the latch must survive.
+        CHECK(!guard.reset(feedback, false, false));
+        CHECK(guard.reset(feedback, true, false));
+    }
+
+    {
+        protection::FamilyGuard guard(config);
+        feedback.speed_rpm = 4000.0;
+        (void)guard.update(1'000'000, feedback, true, false);
+        (void)guard.update(2'000'000, feedback, true, false);
+        CHECK(guard.latched());
+        CHECK(!guard.reset(feedback, true, false));
+        feedback.speed_rpm = 100.0;
+        CHECK(guard.reset(feedback, true, false));
+    }
+
+    {
+        protection::FamilyGuard guard(config);
+        feedback.speed_rpm = 4000.0;
+        feedback.phase_current_a = {2.0, 2.0, 0.0};
+        (void)guard.update(1'000'000, feedback, true, false);
+        (void)guard.update(2'000'000, feedback, true, false);
+        CHECK(guard.latched());
+        // The phase-loss cause clears, but the simultaneous overspeed keeps
+        // the latch.
+        feedback.phase_current_a = {2.0, 2.0, 2.0};
+        CHECK(!guard.reset(feedback, true, false));
+        feedback.speed_rpm = 100.0;
+        CHECK(guard.reset(feedback, true, false));
+    }
+
+    {
+        protection::FamilyGuard guard(config);
+        feedback.speed_rpm = 0.0;
+        feedback.field_current_a = 0.0;
+        (void)guard.update(1'000'000, feedback, true, true);
+        (void)guard.update(2'000'000, feedback, true, true);
+        CHECK(guard.latched());
+        CHECK(!guard.reset(feedback, true, true));
+        feedback.field_current_a = 1.0;
+        CHECK(guard.reset(feedback, true, true));
+    }
+}
+
+TEST(bench_phase_loss_reset_requires_verified_clearance) {
+    FamilyBenchConfig config = bench_config(
+        induction_motor(InductionRotor::SquirrelCage),
+        base_config(MotorFamily::Induction, Variant::InductionSquirrelCage));
+    FamilyBench bench(config);
+    run_speed_bench(bench, 500.0, 1000);
+    bench.inject_phase_loss(0);
+    bench.advance_ms(400);
+    auto snapshot = bench.snapshot();
+    CHECK(snapshot.state == state::State::Fault);
+    CHECK(snapshot.family_latched);
+
+    bench.reset();
+    bench.advance_ms(50);
+    snapshot = bench.snapshot();
+    CHECK(snapshot.state == state::State::Fault);
+    CHECK(snapshot.family_latched);
+
+    // Even after the physical fault is removed, a de-energized axis cannot
+    // prove phase continuity; the safe block remains until a verified
+    // maintenance/enable procedure exists.
+    bench.clear_bench_faults();
+    bench.advance_ms(10);
+    bench.reset();
+    bench.advance_ms(50);
+    snapshot = bench.snapshot();
+    CHECK(snapshot.state == state::State::Fault);
+    CHECK(snapshot.family_latched);
 }
 
 TEST(bench_fault_injection_stops_and_latches) {

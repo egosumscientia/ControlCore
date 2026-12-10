@@ -83,6 +83,9 @@ public:
                              bool enabled, bool field_expected,
                              bool continuous_phase_supply = true) {
         output_ = FamilyGuardOutput{};
+        // Measurement filtering continues while latched so a conditioned
+        // reset can use current evidence instead of the pre-fault samples.
+        update_phase_filters(feedback);
         if (latched_) {
             output_.trip = true;
             output_.latched = true;
@@ -90,49 +93,20 @@ public:
             return output_;
         }
 
-        double maximum = 0.0;
-        double minimum = INFINITY;
-        for (std::uint8_t k = 0; k < feedback.phase_count &&
-                                k < feedback.phase_current_a.size();
-             ++k) {
-            const double raw = std::abs(feedback.phase_current_a[k]);
-            if (!config_.instantaneous_balance) {
-                phase_rms_[k] = config_.rms_alpha * raw +
-                                (1.0 - config_.rms_alpha) * phase_rms_[k];
-            }
-            const double value =
-                config_.instantaneous_balance ? raw : phase_rms_[k];
-            maximum = std::max(maximum, value);
-            minimum = std::min(minimum, value);
-        }
-        output_.maximum_phase_current_a = maximum;
+        const PhaseMetrics metrics = phase_metrics(feedback);
+        output_.maximum_phase_current_a = metrics.maximum;
 
         if (config_.check_phase_balance && enabled && continuous_phase_supply &&
-            feedback.phase_count >= 3 && maximum >= config_.minimum_active_current_a) {
-            const double mean = [&] {
-                double sum = 0.0;
-                for (std::uint8_t k = 0; k < feedback.phase_count; ++k) {
-                    sum += config_.instantaneous_balance
-                               ? std::abs(feedback.phase_current_a[k])
-                               : phase_rms_[k];
-                }
-                return sum / static_cast<double>(feedback.phase_count);
-            }();
-            double deviation = 0.0;
-            for (std::uint8_t k = 0; k < feedback.phase_count; ++k) {
-                const double value = config_.instantaneous_balance
-                                         ? std::abs(feedback.phase_current_a[k])
-                                         : phase_rms_[k];
-                deviation = std::max(deviation, std::abs(value - mean));
-            }
+            feedback.phase_count >= 3 &&
+            metrics.maximum >= config_.minimum_active_current_a) {
             output_.phase_loss =
-                minimum < config_.phase_loss_fraction * maximum;
+                metrics.minimum < config_.phase_loss_fraction * metrics.maximum;
             // Deviation relative to the phase mean. A threshold relative to
             // the maximum is algebraically unreachable for valid phase counts
             // once phase_loss (<10 % of maximum) has been excluded.
             output_.phase_imbalance =
-                !output_.phase_loss && mean > 0.0 &&
-                deviation > config_.imbalance_fraction * mean;
+                !output_.phase_loss && metrics.mean > 0.0 &&
+                metrics.deviation > config_.imbalance_fraction * metrics.mean;
         }
         output_.overspeed =
             feedback.speed_valid &&
@@ -178,8 +152,19 @@ public:
         phase_rms_.fill(0.0);
     }
 
-    bool reset() noexcept {
+    // A latched family fault is cleared only when its cause can be verified
+    // as absent with current, valid feedback. If the required evidence is not
+    // available (for example, phase currents with the drive de-energized),
+    // the latch is preserved: the caller must repair and verify the axis
+    // before a new enable. The method never enables power or starts motion.
+    bool reset(const control::FamilyFeedback& feedback, bool enabled,
+               bool field_expected,
+               bool continuous_phase_supply = true) {
         if (!latched_) return true;
+        if (!reset_conditions_clear(feedback, enabled, field_expected,
+                                    continuous_phase_supply)) {
+            return false;
+        }
         latched_ = false;
         latched_fault_ = FamilyFault::None;
         pending_fault_ = FamilyFault::None;
@@ -196,6 +181,103 @@ public:
     }
 
 private:
+    struct PhaseMetrics {
+        double maximum = 0.0;
+        double minimum = 0.0;
+        double mean = 0.0;
+        double deviation = 0.0;
+    };
+
+    void update_phase_filters(const control::FamilyFeedback& feedback) {
+        if (config_.instantaneous_balance) return;
+        for (std::uint8_t k = 0;
+             k < feedback.phase_count && k < phase_rms_.size(); ++k) {
+            const double raw = std::abs(feedback.phase_current_a[k]);
+            phase_rms_[k] = config_.rms_alpha * raw +
+                            (1.0 - config_.rms_alpha) * phase_rms_[k];
+        }
+    }
+
+    [[nodiscard]] PhaseMetrics phase_metrics(
+        const control::FamilyFeedback& feedback) const {
+        PhaseMetrics metrics;
+        const std::uint8_t count = std::min<std::uint8_t>(
+            feedback.phase_count,
+            static_cast<std::uint8_t>(feedback.phase_current_a.size()));
+        if (count == 0) return metrics;
+        metrics.minimum = INFINITY;
+        double sum = 0.0;
+        for (std::uint8_t k = 0; k < count; ++k) {
+            const double value = config_.instantaneous_balance
+                                     ? std::abs(feedback.phase_current_a[k])
+                                     : phase_rms_[k];
+            metrics.maximum = std::max(metrics.maximum, value);
+            metrics.minimum = std::min(metrics.minimum, value);
+            sum += value;
+        }
+        metrics.mean = sum / static_cast<double>(count);
+        for (std::uint8_t k = 0; k < count; ++k) {
+            const double value = config_.instantaneous_balance
+                                     ? std::abs(feedback.phase_current_a[k])
+                                     : phase_rms_[k];
+            metrics.deviation =
+                std::max(metrics.deviation, std::abs(value - metrics.mean));
+        }
+        return metrics;
+    }
+
+    [[nodiscard]] bool reset_conditions_clear(
+        const control::FamilyFeedback& feedback, bool enabled,
+        bool field_expected, bool continuous_phase_supply) {
+        update_phase_filters(feedback);
+        const PhaseMetrics metrics = phase_metrics(feedback);
+        const bool phase_evidence =
+            enabled && continuous_phase_supply && feedback.phase_count >= 3 &&
+            metrics.maximum >= config_.minimum_active_current_a;
+        const bool phase_clear =
+            phase_evidence &&
+            metrics.minimum >= config_.phase_loss_fraction * metrics.maximum &&
+            !(metrics.mean > 0.0 &&
+              metrics.deviation > config_.imbalance_fraction * metrics.mean);
+        const bool phase_latched =
+            latched_fault_ == FamilyFault::PhaseLoss ||
+            latched_fault_ == FamilyFault::PhaseImbalance;
+        if (phase_latched && !phase_clear) return false;
+        if (phase_evidence && !phase_clear) return false;
+
+        const bool speed_clear =
+            feedback.speed_valid &&
+            std::abs(feedback.speed_rpm) <= config_.maximum_speed_rpm;
+        if (latched_fault_ == FamilyFault::Overspeed && !speed_clear) {
+            return false;
+        }
+        if (feedback.speed_valid && !speed_clear) return false;
+
+        if (field_expected || latched_fault_ == FamilyFault::FieldLoss) {
+            const bool field_clear =
+                feedback.field_valid &&
+                std::abs(feedback.field_current_a) >=
+                    config_.minimum_field_current_a;
+            if (latched_fault_ == FamilyFault::FieldLoss && !field_clear) {
+                return false;
+            }
+            if (feedback.field_valid && !field_clear) return false;
+        }
+
+        if (config_.check_following_error ||
+            latched_fault_ == FamilyFault::StepLoss) {
+            const bool step_clear =
+                feedback.following_error_valid &&
+                std::abs(feedback.following_error_rad) <=
+                    config_.maximum_following_error_rad;
+            if (latched_fault_ == FamilyFault::StepLoss && !step_clear) {
+                return false;
+            }
+            if (feedback.following_error_valid && !step_clear) return false;
+        }
+        return true;
+    }
+
     FamilyGuardConfig config_;
     FamilyGuardOutput output_{};
     std::array<double, 8> phase_rms_{};

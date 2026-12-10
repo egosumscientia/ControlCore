@@ -763,15 +763,13 @@ private:
         // machines whose phase currents are reconstructed from dq. The
         // synchronous machine's field/load transients and the six-step /
         // switched machines intentionally have zero-current phases.
-        const bool continuous_phase_supply =
-            config_.controller.family == control::MotorFamily::Pmsm ||
-            config_.controller.family == control::MotorFamily::Induction ||
-            config_.controller.family == control::MotorFamily::Synchronous;
+        const bool continuous_phase_supply = continuous_phase_supply_family();
         control::FamilyFeedback guard_feedback = feedback;
         guard_feedback.following_error_valid =
             controller_.snapshot().following_error_valid;
         guard_feedback.following_error_rad =
             controller_.snapshot().following_error_rad;
+        last_guard_feedback_ = guard_feedback;
         const protection::FamilyGuardOutput guard = guard_.update(
             now_ns, guard_feedback, stage_enabled_, field_expected(),
             continuous_phase_supply);
@@ -845,6 +843,13 @@ private:
                    control::Variant::SynchronousCylindrical;
     }
 
+    [[nodiscard]] bool continuous_phase_supply_family() const noexcept {
+        return config_.controller.family == control::MotorFamily::Pmsm ||
+               config_.controller.family == control::MotorFamily::Induction ||
+               config_.controller.family ==
+                   control::MotorFamily::Synchronous;
+    }
+
     state::ExecutionResult execute(const state::Command& command,
                                    sim::TimeNs now_ns,
                                    const state::SafetyView& safety) {
@@ -906,7 +911,12 @@ private:
                     result.reason = state::RejectionReason::SafetyBlocked;
                     return result;
                 }
-                guard_.reset();
+                if (!guard_.reset(last_guard_feedback_, stage_enabled_,
+                                  field_expected(),
+                                  continuous_phase_supply_family())) {
+                    result.reason = state::RejectionReason::SafetyBlocked;
+                    return result;
+                }
                 external_stop_ = false;
                 controller_.set_enabled(false);
                 if (!state_.reset(now_ns, command.authorized, true)) {
@@ -1034,6 +1044,7 @@ private:
 
     protection::ProtectionOutput status_{};
     control::FamilyFeedback last_feedback_{};
+    control::FamilyFeedback last_guard_feedback_{};
     diagnostics::EventLog events_;
     diagnostics::AlarmManager alarms_{events_};
 
