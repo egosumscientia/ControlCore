@@ -320,12 +320,27 @@ public:
             filtered_speed_rad_s_ = measured_speed_rad_s;
         }
 
-        if (position_seed_pending_ && feedback.mechanical_angle_valid) {
+        const bool position_angle_valid =
+            feedback.mechanical_angle_valid &&
+            std::isfinite(feedback.mechanical_angle_rad);
+        if (position_seed_pending_ && position_angle_valid) {
             position_.reset(feedback.mechanical_angle_rad);
             position_.set_target(pending_position_rad_);
             position_seed_pending_ = false;
         }
-        update_speed_reference(feedback, dt_s);
+        if (!update_speed_reference(feedback, dt_s)) {
+            // Position mode without a valid mechanical angle must not use a
+            // synthetic position. Apply neutral output, keep the profile and
+            // its target, and mark the output invalid. On recovery the profile
+            // is reseeded from the measured position before it advances.
+            output_ = neutral_base();
+            output_.valid = false;
+            snapshot_.valid = false;
+            snapshot_.enabled = enabled_;
+            snapshot_.saturated = false;
+            reset_integrators();
+            return output_;
+        }
         switch (config_.family) {
             case MotorFamily::Dc: return update_dc(feedback, dt_s);
             case MotorFamily::Bldc: return update_bldc(feedback, dt_s);
@@ -405,16 +420,36 @@ private:
 
     void neutral_output() noexcept { output_ = neutral_base(); }
 
-    void update_speed_reference(const FamilyFeedback& feedback, double dt_s) {
+    bool update_speed_reference(const FamilyFeedback& feedback, double dt_s) {
         if (config_.mode == ControlMode::Position) {
-            if (!feedback.mechanical_angle_valid &&
-                config_.family != MotorFamily::Induction &&
-                config_.family != MotorFamily::Synchronous) {
-                position_.reset(feedback.mechanical_angle_rad);
+            const bool angle_valid =
+                feedback.mechanical_angle_valid &&
+                std::isfinite(feedback.mechanical_angle_rad);
+            if (!angle_valid) {
+                current_speed_reference_rad_s_ = 0.0;
+                current_speed_reference_rpm_ = 0.0;
+                // Preserve the commanded target and force a reseed from the
+                // measured position when valid feedback returns. Do not
+                // overwrite a target that has not yet been applied.
+                if (!position_seed_pending_) {
+                    pending_position_rad_ = position_.target_rad();
+                }
+                position_seed_pending_ = true;
+                return false;
             }
             const PositionProfileState profile = position_.update(dt_s);
             const double position_error = profile.position_rad -
                                           feedback.mechanical_angle_rad;
+            if (!std::isfinite(profile.position_rad) ||
+                !std::isfinite(position_error)) {
+                current_speed_reference_rad_s_ = 0.0;
+                current_speed_reference_rpm_ = 0.0;
+                if (!position_seed_pending_) {
+                    pending_position_rad_ = position_.target_rad();
+                }
+                position_seed_pending_ = true;
+                return false;
+            }
             double velocity = profile.velocity_rad_s +
                               config_.position_gain_rad_s_per_rad *
                                   position_error;
@@ -444,6 +479,7 @@ private:
         }
         current_speed_reference_rpm_ =
             rad_s_to_rpm(current_speed_reference_rad_s_);
+        return true;
     }
 
     [[nodiscard]] double speed_demand(const FamilyFeedback& feedback,

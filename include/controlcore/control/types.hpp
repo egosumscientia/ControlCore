@@ -111,7 +111,8 @@ struct FamilyFeedback {
 // Family-independent control output. Exactly one of the drive descriptions is
 // used per family:
 //   DC                      -> duty
-//   BLDC, Stepper, SRM      -> phase_duty (full-bridge, 0.5 is neutral)
+//   BLDC, Stepper           -> phase_duty (full-bridge, 0.5 is neutral)
+//   SRM                     -> phase_duty (half-bridge, 0.0 is off)
 //   PMSM, Induction, Sync   -> modulation_index + electrical_angle
 struct DriveOutput {
     MotorFamily family = MotorFamily::Dc;
@@ -146,8 +147,14 @@ struct DriveOutput {
     [[nodiscard]] bool neutral() const noexcept {
         if (family == MotorFamily::Dc) return std::abs(duty) < 1.0e-12;
         if (voltage_mode) return modulation_index < 1.0e-12;
+        // SRM phases use a half-bridge with 0.0 as the off state; the other
+        // multiphase families use a full bridge with 0.5 as neutral.
+        const double neutral_level =
+            family == MotorFamily::Srm ? 0.0 : 0.5;
         for (std::uint8_t k = 0; k < phase_count; ++k) {
-            if (std::abs(phase_duty[k] - 0.5) > 1.0e-12) return false;
+            if (std::abs(phase_duty[k] - neutral_level) > 1.0e-12) {
+                return false;
+            }
         }
         return true;
     }

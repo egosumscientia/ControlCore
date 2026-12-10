@@ -30,7 +30,14 @@
 
 ## RMC-R05 — Integridad de la realimentación de posición
 
-Pendiente de cierre en esta oleada.
+**Hallazgo:** F-05 de `CC-RMC-00-DIAGNOSIS.md`.
+**Causa demostrada:** en modo posición, `update_speed_reference` reiniciaba el perfil con `feedback.mechanical_angle_rad` aunque `mechanical_angle_valid` fuera falso y calculaba el error contra ese valor. Además, `DriveOutput::neutral()` exigía 0,5 en todas las familias multiphase, mientras SRM usa 0,0 como estado apagado.
+**Corrección mínima:** el modo posición exige `mechanical_angle_valid && isfinite(mechanical_angle_rad)`. Si no se cumple, la salida es neutra e inválida, la referencia de velocidad es cero, el perfil no avanza y se conserva el objetivo pendiente; al recuperar la medida, el perfil se siembra desde la posición medida y luego avanza hacia el objetivo. No se usa ningún valor ficticio. `neutral()` distingue SRM (0,0) de BLDC/paso a paso (0,5).
+**Ecuaciones y convenciones:** error de posición `e=θ_ref−θ_med`; perfil trapezoidal con límites de velocidad/aceleración; la siembra evita un escalón de referencia. Referencia: `ME-LYNCH-PARK` §9.2.2; fila C05. No se introduce fuente nueva.
+**Evidencia:** `tests/test_control.cpp`, caso `position_mode_requires_valid_mechanical_angle`: siete familias, ángulo inválido con valor 0,7, ángulo NaN con bandera válida, recuperación a 0,2 rad y objetivo 1,0 rad; la referencia sembrada queda en 0,2 ±0,01 y la velocidad de referencia <100 rpm. Resultado: **33 casos, 4 239 comprobaciones, 0 fallos**.
+**Antes/después:** antes el perfil podía reiniciarse en 0 y comandarse movimiento hacia una posición falsa; después la salida es neutra, el perfil se conserva y la recuperación es sembrada.
+**Impacto:** I corrección funcional; VI seguridad (ninguna posición inválida origina orden de movimiento).
+**Limitaciones:** la reanudación es automática hacia el objetivo conservado cuando vuelve la medida válida, pero no habilita potencia ni reinicia el eje; no se ejecutó HIL ni banco físico.
 
 ## RMC-R08 — Limitación vectorial de corriente compatible con MTPA
 
