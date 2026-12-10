@@ -55,6 +55,14 @@ La secuencia P0→P1→P2→P3 es una recomendación; makeAutomatic puede reorde
 
 ### P1 — Corrección funcional del lazo
 
+#### RMC-R25 — Compuertas en extremos de duty y expectativas open-switch/diode
+- **Hallazgo:** F-25.
+- **Cambio mínimo:** en `leg_gates`, asignar explícitamente el dispositivo activo para `duty<=0` y `duty>=1`; conservar el blanking para `0<duty<1`. Corregir las expectativas `open_diode_voltage` y `open_diode_recovery` a `−Vbus/2` y `−Vbus` con KVL; no relajar tolerancias.
+- **Dependencias:** ninguna.
+- **Criterio de aceptación:** `electrical_open_switch_diode` pasa sus cinco criterios; `test_power` y `test_scenarios` sin fallos; la reproducibilidad conserva un digest estable.
+- **Validación:** `test_scenarios` 272/0 y `test_power` 190/0; regresión `explicit_gate_extremes_keep_the_active_device_on`.
+- **Revalidación:** P05–P07; `PE-PERREAULT` lecs. 5–8, 15–17, 20 y 23.
+
 #### RMC-R04 — Anti-windup para límites externos
 - **Hallazgo:** F-04.
 - **Cambio mínimo:** aplicar la corrección de anti-windup con el duty realmente aplicado por la envolvente y por B15; reutilizar `PiController::apply_external_limit` o una función equivalente; no duplicar lógica.
@@ -240,12 +248,12 @@ Los umbrales de margen y error son los ya usados en B14/B14-002; los demás se p
 
 | Fundamento | Acciones | Evidencia de cierre |
 | --- | --- | --- |
-| I — Corrección técnica y funcional | R01–R06, R08, R09, R12, R14, R15, R16, R19, R22 | Pruebas focalizadas y simulación; sin regresiones. |
+| I — Corrección técnica y funcional | R01–R06, R08, R09, R12, R14–R16, R19, R22, R25 | Pruebas focalizadas y simulación; sin regresiones. |
 | II — Eficiencia computacional | R02, R07, R12, R15 | Perfilado del mapa SRM y del lazo; presupuesto declarado. |
 | III — Calidad arquitectónica | R14, R21 | Contratos `const` y de lado de carga alineados; sin duplicación. |
-| IV — Validación científica integral | R02, R06–R08, R10–R12, R15, R18, R20, R21, R23 | Revalidación de filas C03/C06/C08/F07/F15/M11/T02; citas existentes. |
+| IV — Validación científica integral | R02, R06–R08, R10–R12, R15, R18, R20, R21, R23, R25 | Revalidación de filas C03/C06/C08/F07/F15/M11/T02; citas existentes. |
 | V — Integridad, persistencia y datos | R10, R11 | Método y cuadrante correctos en documentos sellados; hash y auditoría. |
-| VI — Seguridad y resiliencia | R01, R02, R03, R05, R08, R13–R17, R19, R22 | Rutas de reset, saturación, encoder, potencia y adquisición probadas; sin declarar seguridad funcional. |
+| VI — Seguridad y resiliencia | R01–R03, R05, R08, R13–R17, R19, R22, R25 | Rutas de reset, saturación, encoder, potencia y adquisición probadas; sin declarar seguridad funcional. |
 
 ## 6. Bloqueos y autorizaciones
 

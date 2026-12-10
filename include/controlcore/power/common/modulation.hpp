@@ -103,8 +103,20 @@ struct ThreePhaseGates {
     const double high_threshold = std::max(0.0, duty - dead_fraction);
     const double low_threshold = std::min(1.0, duty + dead_fraction);
     LegGates gates;
-    gates.high = carrier < high_threshold;
-    gates.low = carrier > low_threshold;
+    // The carrier boundary belongs to the active device. Without these two
+    // extremes, duty 0 leaves the low switch open at the carrier zero and
+    // duty 1 leaves the high switch open at the carrier peak, producing a
+    // spurious freewheel interval once per switching period.
+    if (duty <= 0.0) {
+        gates.high = false;
+        gates.low = true;
+    } else if (duty >= 1.0) {
+        gates.high = true;
+        gates.low = false;
+    } else {
+        gates.high = carrier < high_threshold;
+        gates.low = carrier >= low_threshold;
+    }
     // With a non-zero dead time both gates are off in the blanking interval.
     return gates;
 }

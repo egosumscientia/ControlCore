@@ -51,8 +51,9 @@
 | F-22 | Baja | R | `voltage_to_svm` convierte una entrada no finita en modulación cero con `limited=false` y ángulo NaN | I, VI | P3 |
 | F-23 | Baja | A | El perfil de posición no limita jerk | I | P3 |
 | F-24 | Baja | A | No existe observador de estados, flujo, par ni control sensorless | I, IV | P3 |
+| F-25 | Media | D | `leg_gates` deja el dispositivo activo abierto en los extremos de duty; dos expectativas del escenario open-switch/diode tienen signo incorrecto | I, IV | P1 |
 
-**Recuento:** 3 Alta, 14 Media, 7 Baja. De ellos, 16 defectos demostrados, 5 riesgos demostrables, 1 limitación declarada y 2 ausencias de capacidad. La clasificación es estática; no se ejecutaron pruebas para confirmar cada escenario.
+**Recuento:** 3 Alta, 15 Media, 7 Baja. De ellos, 17 defectos demostrados, 5 riesgos demostrables, 1 limitación declarada y 2 ausencias de capacidad. La clasificación es estática; no se ejecutaron pruebas para confirmar cada escenario.
 
 ## 3. Hallazgos de severidad alta
 
@@ -195,6 +196,12 @@ output.phase_duty[phase] =
 **Evidencia.** `include/controlcore/firmware/control_task.hpp:55-105`: `feedback()` es `const` pero modifica `total_counts_`, `last_encoder_ns_` y `has_encoder_time_` (miembros `mutable`); `:68-71` recorta `phase_current_a[0] = max(0, voltage·scale)`.
 **Mecanismo.** Dos llamadas con el mismo `ScanFrame` acumulan el delta dos veces; el ángulo y la velocidad se corrompen. La telemetría o un diagnóstico que llame a `feedback()` antes de `step()` altera el control. El recorte a cero elimina la corriente negativa (frenado/regeneración) y debilita la protección.
 **Impacto.** I, III (contrato de interfaz), VI. **Corrección mínima:** separar una función pura de conversión de una actualización de estado con nombre explícito; no recortar corriente negativa o documentar el sensor unipolar con offset. **Validación:** dos llamadas consecutivas con el mismo frame; criterio: ángulo/velocidad no cambian; corriente negativa representada o marcada inválida.
+
+### F-25 — Generación de compuertas en extremos de duty y expectativas del escenario open-switch/diode
+**Evidencia.** `include/controlcore/power/common/modulation.hpp:100-109` usaba `gates.low = carrier > low_threshold`. Con `duty=0` y `carrier=0` la compuerta baja quedaba abierta; con `duty=1` y `carrier=1` la compuerta alta quedaba abierta y la baja cerrada. `include/controlcore/scenarios/fault_library.hpp:70-84` esperaba `open_diode_voltage ≥ +10 V` y `open_diode_recovery ≈ 0 V`.
+**Mecanismo.** En el puente H explícito, los instantes de evidencia del escenario caen en el cruce del carrier; el intervalo espurio de rueda libre hacía que la recuperación del interruptor abierto midiera 0 V. Con la etapa deshabilitada y corriente positiva A→B, el camino normal es diodo bajo de A / diodo alto de B (`Vout=−Vbus`); al abrir el diodo bajo de A, A flota en `Vbus/2` y B sigue en `+Vbus` (`Vout=−Vbus/2`). Las expectativas de signo no correspondían al camino físico.
+**Corrección aplicada (RMC-R25).** Extremos explícitos en `leg_gates` y corrección de las dos expectativas con KVL, tolerancia 0,5 V justificada por dispositivos ideales y bus ≈24 V. Evidencia: `test_scenarios` 272/0 y `test_power` 190/0; valores −11,999 V y −23,999 V. No se relajaron tolerancias ni se eliminaron pruebas.
+**Impacto.** I, IV. **Limitaciones:** dispositivos ideales, sin recuperación inversa ni validación física.
 
 ## 5. Hallazgos de severidad baja
 

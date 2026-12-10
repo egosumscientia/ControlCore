@@ -78,10 +78,18 @@ namespace controlcore::scenarios {
          20.0, 0.0, to_ns(0.012)},
         {"open_diode_freewheel", {SignalKind::Output, "freewheeling"},
          Comparison::AtLeast, 0.5, 0.0, to_ns(0.022)},
+        // With stage disabled and positive load current (A -> B), the normal
+        // freewheel path is A low diode / B high diode, so Vout = -Vbus.
+        // Opening the A low diode removes that path and leaves A floating at
+        // Vbus/2 while B remains at +Vbus: Vout = -Vbus/2, i.e. the freewheel
+        // voltage is raised from -24 V to -12 V (KVL, ideal devices).
         {"open_diode_voltage", {SignalKind::Output, "bridge_output_voltage"},
-         Comparison::AtLeast, 10.0, 0.0, to_ns(0.022)},
+         Comparison::Near, -12.0, 0.5, to_ns(0.022)},
+        // After the diode fault clears, the normal freewheel path returns:
+        // A low diode / B high diode, Vout = -Vbus with the still-positive
+        // load current.
         {"open_diode_recovery", {SignalKind::Output, "bridge_output_voltage"},
-         Comparison::Near, 0.0, 0.5, to_ns(0.030)}};
+         Comparison::Near, -24.0, 0.5, to_ns(0.030)}};
     spec.evidence_times = {to_ns(0.006), to_ns(0.012), to_ns(0.022),
                            to_ns(0.030)};
     spec.requirements = {"RF-015", "RF-019"};

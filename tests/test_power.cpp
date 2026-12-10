@@ -716,6 +716,31 @@ TEST(fault_schedule_and_leg_states) {
     CHECK(blocked.open_circuit);
 }
 
+TEST(explicit_gate_extremes_keep_the_active_device_on) {
+    SwitchingParameters switching;
+    switching.frequency_hz = 20'000.0;
+    switching.dead_time_s = 0.0;
+
+    const LegGates at_zero = leg_gates(0.0, 0.0, switching);
+    CHECK(!at_zero.high);
+    CHECK(at_zero.low);
+
+    const LegGates at_one_peak = leg_gates(1.0, 1.0, switching);
+    CHECK(at_one_peak.high);
+    CHECK(!at_one_peak.low);
+
+    // With zero dead time the carrier boundary belongs to the low device;
+    // the high device is already off, so there is no shoot-through.
+    const LegGates mid_boundary = leg_gates(0.5, 0.5, switching);
+    CHECK(!mid_boundary.high);
+    CHECK(mid_boundary.low);
+
+    switching.dead_time_s = 1.0e-6;  // 2 % of a 20 kHz period
+    const LegGates blanking = leg_gates(0.5, 0.5, switching);
+    CHECK(!blanking.high);
+    CHECK(!blanking.low);
+}
+
 TEST(switching_resolution_validation) {
     SwitchingParameters switching;
     switching.frequency_hz = 20'000.0;
