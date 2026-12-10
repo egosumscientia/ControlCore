@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../motion/pi.hpp"
+#include "modulation.hpp"
 #include "types.hpp"
 
 #include <algorithm>
@@ -49,9 +50,52 @@ public:
     CurrentLoopOutput update(double d_reference_a, double q_reference_a,
                              double d_current_a, double q_current_a,
                              double electrical_speed_rad_s, double dt_s) {
+        return update_with_limit(d_reference_a, q_reference_a, d_current_a,
+                                 q_current_a, electrical_speed_rad_s, dt_s,
+                                 config_.maximum_voltage_v);
+    }
+
+    // Dynamic limit for a two-level voltage-source inverter. The effective
+    // vector limit is the smallest of the configured voltage, the linear SVM
+    // capability `Vbus/√3` (peak phase voltage for modulation index 2/√3),
+    // and an explicitly configured modulation ceiling. The latter is passed
+    // as a modulation index (peak phase / (Vbus/2)).
+    CurrentLoopOutput update(double d_reference_a, double q_reference_a,
+                             double d_current_a, double q_current_a,
+                             double electrical_speed_rad_s, double dt_s,
+                             double bus_voltage_v, double modulation_limit) {
+        if (!std::isfinite(bus_voltage_v) || !(bus_voltage_v > 0.0) ||
+            !std::isfinite(modulation_limit) || !(modulation_limit > 0.0)) {
+            throw std::invalid_argument("invalid current loop voltage limit");
+        }
+        const double linear_modulation =
+            std::min(modulation_limit, kSvmLinearLimit);
+        const double svm_voltage_limit =
+            0.5 * bus_voltage_v * linear_modulation;
+        return update_with_limit(
+            d_reference_a, q_reference_a, d_current_a, q_current_a,
+            electrical_speed_rad_s, dt_s,
+            std::min(config_.maximum_voltage_v, svm_voltage_limit));
+    }
+
+    void reset() {
+        d_axis_.reset(0.0);
+        q_axis_.reset(0.0);
+    }
+
+private:
+    CurrentLoopOutput update_with_limit(double d_reference_a,
+                                        double q_reference_a,
+                                        double d_current_a,
+                                        double q_current_a,
+                                        double electrical_speed_rad_s,
+                                        double dt_s, double voltage_limit) {
         if (!(dt_s > 0.0) || !std::isfinite(d_reference_a) ||
             !std::isfinite(q_reference_a)) {
             throw std::invalid_argument("invalid current loop update");
+        }
+        if (!std::isfinite(voltage_limit) || !(voltage_limit > 0.0)) {
+            throw std::invalid_argument("invalid current loop voltage limit");
         }
         const double d_error = d_reference_a - d_current_a;
         const double q_error = q_reference_a - q_current_a;
@@ -67,8 +111,8 @@ public:
         const double requested_q_voltage = q_voltage;
         const double magnitude = std::hypot(d_voltage, q_voltage);
         CurrentLoopOutput result;
-        if (magnitude > config_.maximum_voltage_v) {
-            const double scale = config_.maximum_voltage_v / magnitude;
+        if (magnitude > voltage_limit) {
+            const double scale = voltage_limit / magnitude;
             d_voltage *= scale;
             q_voltage *= scale;
             result.saturated = true;
@@ -83,11 +127,7 @@ public:
         return result;
     }
 
-    void reset() {
-        d_axis_.reset(0.0);
-        q_axis_.reset(0.0);
-    }
-
+public:
     [[nodiscard]] const CurrentLoopConfig& config() const noexcept {
         return config_;
     }

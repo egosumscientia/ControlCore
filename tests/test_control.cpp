@@ -948,6 +948,180 @@ TEST(dq_current_loop_vector_limit_corrects_both_integrators) {
     CHECK(loop.q_integrator() > 0.0);
 }
 
+TEST(current_loop_dynamic_voltage_limit_matches_svm) {
+    control::CurrentLoopConfig config;
+    config.maximum_voltage_v = 20.0;
+    config.stator_resistance_ohm = 0.5;
+    config.d_inductance_h = 0.002;
+    config.q_inductance_h = 0.002;
+    config.flux_linkage_wb = 0.0;
+    config.d_axis = motion::PiConfig{0.2, 50.0, 0.002, -20.0, 20.0};
+    config.q_axis = motion::PiConfig{0.2, 50.0, 0.002, -20.0, 20.0};
+
+    auto saturated_magnitude = [&](double bus_voltage,
+                                   double modulation_limit) {
+        control::CurrentLoop loop(config);
+        double magnitude = 0.0;
+        for (int k = 0; k < 500; ++k) {
+            const auto out = loop.update(20.0, 20.0, 0.0, 0.0, 0.0,
+                                         0.001, bus_voltage,
+                                         modulation_limit);
+            magnitude = std::hypot(out.d_voltage_v, out.q_voltage_v);
+        }
+        return magnitude;
+    };
+
+    CHECK_NEAR(saturated_magnitude(24.0, control::kSvmLinearLimit),
+               24.0 / std::sqrt(3.0), 1e-9);
+    CHECK_NEAR(saturated_magnitude(32.0, control::kSvmLinearLimit),
+               32.0 / std::sqrt(3.0), 1e-9);
+    // An explicit sinusoidal-modulation ceiling (index 1.0) is tighter than
+    // the linear SVM limit and must be honored.
+    CHECK_NEAR(saturated_magnitude(24.0, 1.0), 12.0, 1e-9);
+    // Modulation ceilings above the linear SVM limit are clamped to 2/sqrt(3).
+    CHECK_NEAR(saturated_magnitude(24.0, 2.0),
+               24.0 / std::sqrt(3.0), 1e-9);
+
+    // Individual axis saturation must use the same shared vector limit.
+    auto individual_axis_magnitude = [&](double d_reference,
+                                         double q_reference) {
+        control::CurrentLoop loop(config);
+        double magnitude = 0.0;
+        for (int k = 0; k < 500; ++k) {
+            const auto out = loop.update(d_reference, q_reference, 0.0, 0.0,
+                                         0.0, 0.001, 24.0,
+                                         control::kSvmLinearLimit);
+            magnitude = std::hypot(out.d_voltage_v, out.q_voltage_v);
+        }
+        return magnitude;
+    };
+    CHECK_NEAR(individual_axis_magnitude(20.0, 0.0),
+               24.0 / std::sqrt(3.0), 1e-9);
+    CHECK_NEAR(individual_axis_magnitude(0.0, 20.0),
+               24.0 / std::sqrt(3.0), 1e-9);
+
+    bool threw = false;
+    try {
+        control::CurrentLoop loop(config);
+        (void)loop.update(1.0, 1.0, 0.0, 0.0, 0.0, 0.001, 0.0,
+                          control::kSvmLinearLimit);
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    CHECK(threw);
+
+    threw = false;
+    try {
+        control::CurrentLoop loop(config);
+        (void)loop.update(1.0, 1.0, 0.0, 0.0, 0.0, 0.001, std::nan(""),
+                          control::kSvmLinearLimit);
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    CHECK(threw);
+
+    threw = false;
+    try {
+        control::CurrentLoop loop(config);
+        (void)loop.update(std::nan(""), 1.0, 0.0, 0.0, 0.0, 0.001);
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    CHECK(threw);
+}
+
+TEST(current_loop_recovers_after_prolonged_voltage_saturation) {
+    control::CurrentLoopConfig config;
+    config.maximum_voltage_v = 20.0;
+    config.stator_resistance_ohm = 0.5;
+    config.d_inductance_h = 0.002;
+    config.q_inductance_h = 0.002;
+    config.flux_linkage_wb = 0.0;
+    config.d_axis = motion::PiConfig{0.2, 50.0, 0.002, -20.0, 20.0};
+    config.q_axis = motion::PiConfig{0.2, 50.0, 0.002, -20.0, 20.0};
+    control::CurrentLoop loop(config);
+
+    const double dt = 0.001;
+    const double resistance = config.stator_resistance_ohm;
+    const double inductance = config.d_inductance_h;
+    double id = 0.0;
+    double iq = 0.0;
+    auto plant_step = [&](const control::CurrentLoopOutput& out) {
+        id += dt * (out.d_voltage_v - resistance * id) / inductance;
+        iq += dt * (out.q_voltage_v - resistance * iq) / inductance;
+    };
+
+    for (int k = 0; k < 2000; ++k) {
+        const auto out = loop.update(20.0, 20.0, id, iq, 0.0, dt, 24.0,
+                                     control::kSvmLinearLimit);
+        CHECK(std::hypot(out.d_voltage_v, out.q_voltage_v) <=
+              24.0 / std::sqrt(3.0) + 1e-9);
+        plant_step(out);
+    }
+    CHECK(id > 15.0);
+    CHECK(iq > 15.0);
+
+    for (int k = 0; k < 2000; ++k) {
+        const auto out = loop.update(0.0, 0.0, id, iq, 0.0, dt, 24.0,
+                                     control::kSvmLinearLimit);
+        CHECK(std::hypot(out.d_voltage_v, out.q_voltage_v) <=
+              24.0 / std::sqrt(3.0) + 1e-9);
+        plant_step(out);
+    }
+    CHECK(std::abs(id) < 0.5);
+    CHECK(std::abs(iq) < 0.5);
+    CHECK(std::isfinite(loop.d_integrator()));
+    CHECK(std::isfinite(loop.q_integrator()));
+}
+
+TEST(dq_current_loop_uses_dynamic_svm_limit_for_pmsm_and_synchronous) {
+    const struct {
+        MotorFamily family;
+        Variant variant;
+    } cases[] = {{MotorFamily::Pmsm, Variant::PmsmSurfaceMounted},
+                 {MotorFamily::Synchronous, Variant::SynchronousCylindrical}};
+    for (const auto& item : cases) {
+        ControllerConfig config = base_config(item.family, item.variant);
+        config.pole_pairs = 2;
+        config.phase_count = 3;
+        config.maximum_current_a = 5.0;
+        config.current_loop.maximum_voltage_v = 20.0;
+        config.current_loop.stator_resistance_ohm = 0.5;
+        config.current_loop.d_inductance_h = 0.002;
+        config.current_loop.q_inductance_h = 0.002;
+        config.current_loop.flux_linkage_wb = 0.05;
+        config.current_loop.d_axis =
+            motion::PiConfig{0.4, 200.0, 0.002, -20.0, 20.0};
+        config.current_loop.q_axis =
+            motion::PiConfig{0.4, 200.0, 0.002, -20.0, 20.0};
+        MotorController controller(config);
+        controller.set_enabled(true);
+        FamilyFeedback feedback = basic_feedback(item.family);
+        feedback.speed_rpm = 3000.0;
+        feedback.speed_valid = true;
+        feedback.dq_valid = true;
+        feedback.d_current_a = 0.0;
+        // The speed loop commands the full negative current because the
+        // measured speed is above the zero reference. Matching that current
+        // leaves the q-axis PI at zero, so the back-emf feed-forward alone
+        // exceeds the linear SVM voltage limit.
+        feedback.q_current_a = -5.0;
+        feedback.field_current_a = 1.0;
+        feedback.field_valid = true;
+        DriveOutput output{};
+        bool saw_saturation = false;
+        for (int k = 0; k < 1000; ++k) {
+            output = controller.update(feedback, 0.001);
+            saw_saturation = saw_saturation || output.saturated;
+        }
+        CHECK(output.valid);
+        CHECK(saw_saturation);
+        CHECK(std::isfinite(output.modulation_index));
+        CHECK(output.modulation_index <=
+              control::kSvmLinearLimit + 1e-9);
+    }
+}
+
 TEST(dc_speed_mode_respects_current_reference_limit) {
     ControllerConfig config =
         base_config(MotorFamily::Dc, Variant::DcPermanentMagnet);

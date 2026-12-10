@@ -606,7 +606,7 @@ private:
             d_reference, q_reference, d_current, q_current,
             static_cast<double>(config_.pole_pairs) *
                 rpm_to_rad_s(feedback.speed_rpm),
-            dt_s);
+            dt_s, bus_voltage_v_, config_.maximum_modulation);
         const double alpha = voltages.d_voltage_v * std::cos(angle) -
                              voltages.q_voltage_v * std::sin(angle);
         const double beta = voltages.d_voltage_v * std::sin(angle) +
@@ -732,7 +732,8 @@ private:
             static_cast<double>(config_.pole_pairs) * filtered_speed_rad_s_;
         const CurrentLoopOutput voltages = current_loop_.update(
             d_reference, q_reference, d_current, q_current,
-            electrical_speed, dt_s);
+            electrical_speed, dt_s, bus_voltage_v_,
+            config_.maximum_modulation);
         const double alpha = voltages.d_voltage_v * std::cos(angle) -
                              voltages.q_voltage_v * std::sin(angle);
         const double beta = voltages.d_voltage_v * std::sin(angle) +
