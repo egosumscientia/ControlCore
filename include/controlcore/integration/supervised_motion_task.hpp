@@ -164,7 +164,7 @@ public:
         const protection::SupervisionInputs inputs =
             build_inputs(now_ns, dt_s, motion_error);
         status_ = supervisor_.update(inputs);
-        apply_status();
+        apply_status(dt_s);
 
         if (status_.trip || status_.stop_requested) {
             return drivers::DriverError::ProtectionActive;
@@ -391,7 +391,7 @@ private:
         return inputs;
     }
 
-    void apply_status() {
+    void apply_status(double dt_s) {
         if (status_.disable_power) {
             motion_.force_reference(0.0);
             (void)actuation_.pwm().set_duty_permille(500);
@@ -407,9 +407,12 @@ private:
         }
         disable_verified_ = true;
         if (status_.current_limited) {
+            const double requested = motion_.output().signed_duty;
             const double limited = std::clamp(
-                motion_.output().signed_duty, status_.duty_lower,
-                status_.duty_upper);
+                requested, status_.duty_lower, status_.duty_upper);
+            if (dt_s > 0.0 && limited != requested) {
+                motion_.apply_external_duty_limit(limited, requested, dt_s);
+            }
             const std::uint16_t permille = static_cast<std::uint16_t>(
                 std::lround(std::clamp((limited + 1.0) * 500.0, 0.0, 1000.0)));
             (void)actuation_.pwm().set_duty_permille(permille);

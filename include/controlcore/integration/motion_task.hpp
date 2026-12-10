@@ -78,6 +78,13 @@ public:
     // removed. It never enables power nor substitutes a measurement.
     void force_reference(double rpm = 0.0) { loop_.force_reference(rpm); }
 
+    // B15 integration hook: the supervisor may clamp the duty after the loop
+    // has produced it. Correct the integrator with the duty actually written.
+    void apply_external_duty_limit(double applied_duty, double requested_duty,
+                                   double dt_s) {
+        loop_.apply_external_duty_limit(applied_duty, requested_duty, dt_s);
+    }
+
     drivers::DriverError update(hal::TimeNs now_ns) {
         if (!started_) {
             started_ = true;

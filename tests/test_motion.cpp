@@ -396,6 +396,45 @@ TEST(filter_pi_and_reference_contracts) {
     CHECK_NEAR(inversion.reference_rpm(), -1000.0, 1e-9);
 }
 
+TEST(envelope_and_supervisor_limits_correct_speed_integrator) {
+    SpeedLoopConfig config;
+    config.pi = PiConfig{0.015, 0.0785, 0.0033, -1.0, 1.0};
+    config.reference.maximum_speed_rpm = 3000.0;
+    config.reference.default_rate_rpm_s = 1000.0;
+    config.reference.maximum_rate_rpm_s = 6000.0;
+    config.envelope.current_limit = 10.0;
+    SpeedLoop loop(config);
+    (void)loop.set_acceleration_rpm_s(6000.0);
+    (void)loop.set_target_rpm(3000.0);
+
+    SpeedLoopOutput output;
+    for (int k = 0; k < 1000; ++k) {
+        output = loop.update(0.0, true, 0.001);
+    }
+    CHECK(output.envelope_limited);
+    CHECK_NEAR(output.signed_duty, 0.5, 1e-12);
+    // The PI alone would settle near -3.71 (its own +/-1 limit); the envelope
+    // correction must move the integrator to the applied duty minus the
+    // proportional term, about -4.21.
+    CHECK(loop.pi().integrator() < -4.0);
+
+    // Remove the demand and keep the measured speed at zero. The reference
+    // ramps back and the integrator must leave the windup region and settle at
+    // the active lower envelope bound, not remain at the saturated value.
+    (void)loop.set_target_rpm(0.0);
+    for (int k = 0; k < 3000; ++k) {
+        output = loop.update(0.0, true, 0.001);
+    }
+    CHECK(std::abs(loop.pi().integrator()) <= 0.6);
+    CHECK(std::abs(output.signed_duty) <= 0.5 + 1e-12);
+
+    // The B15 hook uses the same tracking time and corrects the integrator
+    // when supervision authorizes a smaller duty than the loop requested.
+    const double before = loop.pi().integrator();
+    loop.apply_external_duty_limit(0.0, 0.4, 0.001);
+    CHECK(loop.pi().integrator() < before);
+}
+
 TEST(mt_measurement_validity_and_obsolescence) {
     MtConfig config;
     config.window_ns = 5'000'000;

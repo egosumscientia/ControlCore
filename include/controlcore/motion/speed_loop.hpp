@@ -118,6 +118,12 @@ public:
         double signed_duty = pi_output.value;
         const bool envelope_limited =
             envelope_.limit_duty(signed_duty, filtered_rad_s);
+        // The envelope is an actuator limit applied after the PI. Correct the
+        // integrator against the duty that is actually authorized; otherwise
+        // the PI would accumulate the difference while the envelope is active.
+        if (signed_duty != pi_output.value) {
+            pi_.apply_external_limit(signed_duty, pi_output.value, dt_s);
+        }
 
         output.status = drivers::DriverError::None;
         output.filtered_rpm = filtered_rad_s * kRadToRpm;
@@ -139,6 +145,16 @@ public:
     void force_reference(double rpm = 0.0) {
         ramp_.force_reference(rpm);
         pi_.reset(0.0);
+    }
+
+    // B15/actuation hook. The caller reports the duty that was finally
+    // authorized after supervision; the integrator is corrected with the same
+    // tracking time used by the PI, without applying a second saturation path.
+    void apply_external_duty_limit(double applied_duty, double requested_duty,
+                                   double dt_s) {
+        if (applied_duty != requested_duty) {
+            pi_.apply_external_limit(applied_duty, requested_duty, dt_s);
+        }
     }
 
     [[nodiscard]] const SpeedLoopConfig& config() const noexcept {
