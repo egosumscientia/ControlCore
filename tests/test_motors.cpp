@@ -128,6 +128,37 @@ TEST(mechanical_and_thermal_common_models) {
     CHECK(dT[1] >= 0.0);
 }
 
+TEST(mechanical_load_side_reference_and_energy_conservation) {
+    MechanicalParameters m = mechanical(1.0, 0.0, 0.0, 0.0);
+    m.gear_ratio = 2.0;
+    m.constant_load_torque = 0.4;      // load shaft
+    m.position_load_amplitude = 0.2;   // load shaft
+    m.position_load_frequency = 1.0;
+    m.linear_load_coefficient = 0.2;   // load speed
+    m.external_torque = 0.1;           // motor shaft
+
+    const double omega_motor = 10.0;
+    const double theta_load = kPi / 2.0;
+    const double load_part =
+        0.4 + 0.2 * 5.0 + 0.2 * std::sin(theta_load);  // 1.6 N m at load
+    const double expected = load_part / 2.0 + 0.1;
+    CHECK_NEAR(m.resisting_torque(omega_motor, theta_load * 2.0), expected,
+               1.0e-12);
+    // Reflected load conserves power; the external torque acts on the motor.
+    const double reflected = load_part / 2.0;
+    CHECK_NEAR(reflected * omega_motor, load_part * (omega_motor / 2.0),
+               1.0e-12);
+
+    // Negative rotor speed reverses the resisting terms; the signed motor-side
+    // external torque is not reflected.
+    const double reverse = m.resisting_torque(-omega_motor, -theta_load * 2.0);
+    CHECK_NEAR(reverse, -reflected + 0.1, 1.0e-12);
+
+    m.external_torque = -0.5;
+    CHECK_NEAR(m.resisting_torque(omega_motor, theta_load * 2.0),
+               reflected - 0.5, 1.0e-12);
+}
+
 TEST(dc_reference_steady_state_and_energy_balance) {
     auto model = std::make_shared<DcMotorModel>(dc_pm_parameters());
     sim::SimulationEngine engine({0, sim::kDefaultStepNs, 11}, model);

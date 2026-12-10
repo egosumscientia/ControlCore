@@ -11,20 +11,24 @@ namespace controlcore::motors {
 // dependent load are regularized with tanh(omega / stiction_epsilon) so the
 // model remains a smooth ODE; stiction_epsilon is a numerical parameter, not
 // a physical claim. Position and external torque terms are signed.
+// Side convention: load-dependent terms are expressed on the LOAD shaft and
+// are reflected to the motor by 1/gear_ratio (ideal gear, power conservation);
+// friction and external_torque act directly on the MOTOR shaft. The gear ratio
+// is r = motor rad / load rad.
 struct MechanicalParameters {
-    double rotor_inertia = 0.0;              // kg m^2
-    double load_inertia = 0.0;               // kg m^2
+    double rotor_inertia = 0.0;              // kg m^2, motor
+    double load_inertia = 0.0;               // kg m^2, load
     double gear_ratio = 1.0;                 // motor rad / load rad
-    double viscous_friction = 0.0;           // N m s/rad
-    double dry_friction = 0.0;               // N m
+    double viscous_friction = 0.0;           // N m s/rad, motor
+    double dry_friction = 0.0;               // N m, motor
     double stiction_epsilon = 1.0e-3;        // rad/s
-    double constant_load_torque = 0.0;       // N m (motor side after gear)
-    double linear_load_coefficient = 0.0;    // N m s/rad
-    double quadratic_load_coefficient = 0.0; // N m s^2/rad^2
-    double position_load_amplitude = 0.0;    // N m
-    double position_load_frequency = 1.0;    // rad/rad
+    double constant_load_torque = 0.0;       // N m, load shaft
+    double linear_load_coefficient = 0.0;    // N m s/rad, load speed
+    double quadratic_load_coefficient = 0.0; // N m s^2/rad^2, load speed
+    double position_load_amplitude = 0.0;    // N m, load shaft
+    double position_load_frequency = 1.0;    // rad/rad of load angle
     double position_load_phase = 0.0;        // rad
-    double external_torque = 0.0;            // N m (motor side)
+    double external_torque = 0.0;            // N m, motor shaft, signed
     ParameterMetadata metadata;
 
     void validate() const {
@@ -50,6 +54,9 @@ struct MechanicalParameters {
     }
 
     // Resisting torque referred to the motor shaft, positive opposing motion.
+    // The load-side terms are computed with load speed/angle and reflected by
+    // 1/gear_ratio; external_torque is already a motor-shaft torque and is not
+    // reflected. A negative external_torque therefore assists motion.
     [[nodiscard]] double resisting_torque(double omega_rotor,
                                           double theta_rotor) const {
         const double omega_load = omega_rotor / gear_ratio;
@@ -62,8 +69,9 @@ struct MechanicalParameters {
         const double position_dependent =
             position_load_amplitude *
             std::sin(position_load_frequency * theta_load + position_load_phase);
-        return (speed_dependent * motion + position_dependent + external_torque) /
-               gear_ratio;
+        const double reflected_load =
+            (speed_dependent * motion + position_dependent) / gear_ratio;
+        return reflected_load + external_torque;
     }
 
     void derivative(double torque_electromagnetic, double omega_rotor,
