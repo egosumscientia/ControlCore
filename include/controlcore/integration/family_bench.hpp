@@ -73,6 +73,9 @@ struct FamilyBenchConfig {
     double induction_observer_ki = 50.0;
     double wfsm_observer_gain_v = 20.0;
     double wfsm_observer_filter_cutoff_rad_s = 1000.0;
+    // The SRM observer needs the same flux map as the plant; it is declared
+    // separately because the plant interface does not expose it.
+    std::shared_ptr<const motors::FluxMap> srm_flux_map;
 
     sim::TimeNs simulation_step_ns = 5'000;
     sim::TimeNs control_period_ns = 1'000'000;
@@ -97,10 +100,15 @@ struct FamilyBenchConfig {
             controller.family != control::MotorFamily::Pmsm &&
             controller.family != control::MotorFamily::Dc &&
             controller.family != control::MotorFamily::Induction &&
-            controller.family != control::MotorFamily::Synchronous) {
+            controller.family != control::MotorFamily::Synchronous &&
+            controller.family != control::MotorFamily::Srm) {
             throw std::invalid_argument(
-                "the sensorless observer supports PMSM, DC, induction and "
-                "wound-field synchronous");
+                "unsupported sensorless observer family");
+        }
+        if (sensorless_observer &&
+            controller.family == control::MotorFamily::Srm &&
+            !srm_flux_map) {
+            throw std::invalid_argument("SRM sensorless needs a flux map");
         }
     }
 };
@@ -184,6 +192,20 @@ public:
                     config_.observer_confidence_time_s;
                 dc_observer_ =
                     std::make_unique<control::DcBackEmfObserver>(observer);
+            } else if (config_.controller.family ==
+                       control::MotorFamily::Srm) {
+                control::SrmFluxObserverConfig observer;
+                observer.phase_count =
+                    static_cast<int>(config_.controller.phase_count);
+                observer.rotor_teeth = config_.controller.rotor_teeth;
+                observer.phase_resistance_ohm = 0.5;
+                observer.maximum_speed_rad_s =
+                    control::rpm_to_rad_s(
+                        config_.controller.maximum_speed_rpm);
+                observer.confidence_time_s =
+                    config_.observer_confidence_time_s;
+                srm_observer_ = std::make_unique<control::SrmFluxObserver>(
+                    observer, config_.srm_flux_map);
             } else if (config_.controller.family ==
                        control::MotorFamily::Synchronous) {
                 control::WoundFieldSmoConfig observer;
@@ -322,7 +344,7 @@ public:
     // the authorization and requires a new one, mirroring R05.2.
     bool authorize_sensorless() {
         if ((!observer_ && !dc_observer_ && !induction_observer_ &&
-             !wfsm_observer_) || !bench_encoder_loss_) {
+             !wfsm_observer_ && !srm_observer_) || !bench_encoder_loss_) {
             return false;
         }
         if (controller_.config().mode == control::ControlMode::Position) {
@@ -334,6 +356,8 @@ public:
             if (!dc_observer_->estimate().speed_valid) return false;
         } else if (wfsm_observer_) {
             if (!wfsm_observer_->estimate().position_valid) return false;
+        } else if (srm_observer_) {
+            if (!srm_observer_->estimate().position_valid) return false;
         } else if (!induction_observer_->estimate().speed_valid) {
             return false;
         }
@@ -358,6 +382,11 @@ public:
     induction_observer_estimate() const noexcept {
         static const control::InductionMrsEstimate empty{};
         return induction_observer_ ? induction_observer_->estimate() : empty;
+    }
+    [[nodiscard]] const control::SrmFluxEstimate& srm_observer_estimate()
+        const noexcept {
+        static const control::SrmFluxEstimate empty{};
+        return srm_observer_ ? srm_observer_->estimate() : empty;
     }
     [[nodiscard]] const control::ObserverEstimate& wfsm_observer_estimate()
         const noexcept {
@@ -993,6 +1022,21 @@ private:
                                     beta_current, dt_s, measurement_valid);
         }
 
+        if (srm_observer_) {
+            const control::DriveOutput& applied = controller_.output();
+            std::array<double, 8> currents{};
+            std::array<double, 8> voltages{};
+            std::array<bool, 8> active{};
+            for (std::uint8_t k = 0; k < feedback.phase_count && k < 8; ++k) {
+                currents[k] = feedback.phase_current_a[k];
+                active[k] = applied.phase_duty[k] > 0.5 && stage_enabled_;
+                voltages[k] =
+                    active[k] ? feedback.bus_voltage_v : 0.0;
+            }
+            (void)srm_observer_->update(currents, voltages, active, dt_s,
+                                        feedback.bus_valid);
+        }
+
         if (wfsm_observer_) {
             const control::DriveOutput& applied = controller_.output();
             double alpha_voltage = 0.0;
@@ -1071,6 +1115,23 @@ private:
                     // Force the dq currents to be reconstructed from the
                     // phase currents with the estimated angle.
                     feedback.dq_valid = false;
+                } else {
+                    sensorless_authorized_ = false;
+                }
+            } else if (srm_observer_) {
+                const control::SrmFluxEstimate& estimate =
+                    srm_observer_->estimate();
+                if (estimate.position_valid) {
+                    feedback.mechanical_angle_rad = estimate.position_rad;
+                    feedback.mechanical_angle_valid = true;
+                    feedback.electrical_angle_rad =
+                        static_cast<double>(
+                            config_.controller.rotor_teeth) *
+                        estimate.position_rad;
+                    feedback.electrical_angle_valid = true;
+                    feedback.speed_rpm =
+                        control::rad_s_to_rpm(estimate.speed_rad_s);
+                    feedback.speed_valid = true;
                 } else {
                     sensorless_authorized_ = false;
                 }
@@ -1465,6 +1526,7 @@ private:
     std::unique_ptr<control::DcBackEmfObserver> dc_observer_;
     std::unique_ptr<control::InductionMrsObserver> induction_observer_;
     std::unique_ptr<control::WoundFieldSmoObserver> wfsm_observer_;
+    std::unique_ptr<control::SrmFluxObserver> srm_observer_;
     bool sensorless_authorized_ = false;
 
     std::size_t recorded_transitions_ = 0;

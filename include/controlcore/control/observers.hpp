@@ -1,6 +1,7 @@
 #pragma once
 
 #include "controlcore/motors/common/transforms.hpp"
+#include "controlcore/motors/srm/flux_map.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -523,6 +524,238 @@ private:
     double confident_time_s_ = 0.0;
     bool initialized_ = false;
     ObserverEstimate estimate_{};
+};
+
+// Flux-linkage position observer for the switched reluctance machine. The
+// phase flux is obtained by integrating v - R i while the phase is excited and
+// is reset when the phase is off (unipolar operation). The measured current
+// and flux are matched against the existing FluxMap over one rotor-tooth
+// pitch to produce an angle measurement, which is fused with a two-state EKF
+// [theta, omega]. With no excited phase the measurement is unavailable and the
+// estimate is declared invalid; the class does not inject diagnostic pulses.
+struct SrmFluxObserverConfig {
+    int phase_count = 3;
+    int rotor_teeth = 6;
+    double phase_resistance_ohm = 0.5;
+    double minimum_current_a = 0.05;
+    double flux_leak_rad_s = 2.0;
+    double measurement_sigma_rad = 0.02;
+    double process_speed_variance = 1.0;
+    double maximum_speed_rad_s = 200.0;
+    double confidence_time_s = 0.005;
+    int angle_grid_points = 72;
+
+    void validate() const {
+        if (phase_count <= 0 || phase_count > 8 || rotor_teeth <= 0 ||
+            !(phase_resistance_ohm >= 0.0) ||
+            !(minimum_current_a > 0.0) || !(flux_leak_rad_s > 0.0) ||
+            !(measurement_sigma_rad > 0.0) ||
+            !(process_speed_variance > 0.0) ||
+            !(maximum_speed_rad_s > 0.0) ||
+            !(confidence_time_s >= 0.0) || angle_grid_points < 8) {
+            throw std::invalid_argument("invalid SRM flux observer");
+        }
+    }
+};
+
+struct SrmFluxEstimate {
+    double position_rad = 0.0;
+    double speed_rad_s = 0.0;
+    double flux_residual_wb = 0.0;
+    double confidence = 0.0;
+    int used_phases = 0;
+    bool observable = false;
+    bool position_valid = false;
+};
+
+class SrmFluxObserver {
+public:
+    SrmFluxObserver(SrmFluxObserverConfig config,
+                    std::shared_ptr<const motors::FluxMap> flux_map)
+        : config_(config), flux_map_(std::move(flux_map)) {
+        config_.validate();
+        if (!flux_map_) {
+            throw std::invalid_argument("SRM flux observer needs a flux map");
+        }
+    }
+
+    void reset() noexcept {
+        phase_flux_.fill(0.0);
+        previous_active_.fill(false);
+        position_ = 0.0;
+        speed_ = 0.0;
+        covariance_[0][0] = 1.0;
+        covariance_[0][1] = 0.0;
+        covariance_[1][0] = 0.0;
+        covariance_[1][1] = 1.0;
+        confident_time_s_ = 0.0;
+        initialized_ = false;
+        estimate_ = SrmFluxEstimate{};
+    }
+
+    // Commissioning seed from a known flux state (for example while an encoder
+    // is still available). It does not provide a position; it only removes the
+    // unknown integration constant of the unipolar phase flux.
+    void seed_phase_flux(const std::array<double, 8>& flux) noexcept {
+        for (std::size_t k = 0; k < phase_flux_.size(); ++k) {
+            phase_flux_[k] = flux[k];
+        }
+    }
+
+    SrmFluxEstimate update(const std::array<double, 8>& currents,
+                           const std::array<double, 8>& voltages,
+                           const std::array<bool, 8>& active, double dt_s,
+                           bool measurement_valid) {
+        if (!(dt_s > 0.0) || !std::isfinite(dt_s)) {
+            throw std::invalid_argument("invalid observer period");
+        }
+        if (!measurement_valid) {
+            estimate_.position_valid = false;
+            estimate_.observable = false;
+            estimate_.confidence = 0.0;
+            confident_time_s_ = 0.0;
+            return estimate_;
+        }
+        // The flux map is periodic in one rotor-tooth pitch; the absolute
+        // tooth index is not observable. The EKF state is kept in [0, pitch).
+        const double pitch =
+            motors::kTwoPi / static_cast<double>(config_.rotor_teeth);
+        position_ = std::fmod(position_ + speed_ * dt_s, pitch);
+        if (position_ < 0.0) position_ += pitch;
+        covariance_[0][0] += dt_s * (2.0 * covariance_[0][1] +
+                                     dt_s * covariance_[1][1]);
+        covariance_[0][1] += dt_s * covariance_[1][1];
+        covariance_[1][0] = covariance_[0][1];
+        covariance_[1][1] += config_.process_speed_variance * dt_s;
+
+        for (int k = 0; k < config_.phase_count; ++k) {
+            const double current = currents[static_cast<std::size_t>(k)];
+            const bool excited = active[static_cast<std::size_t>(k)] &&
+                                 std::isfinite(current);
+            if (!excited) {
+                if (std::abs(current) < config_.minimum_current_a) {
+                    phase_flux_[static_cast<std::size_t>(k)] = 0.0;
+                }
+                previous_active_[static_cast<std::size_t>(k)] = false;
+                continue;
+            }
+            if (!std::isfinite(voltages[static_cast<std::size_t>(k)])) {
+                previous_active_[static_cast<std::size_t>(k)] = true;
+                continue;
+            }
+            double& flux = phase_flux_[static_cast<std::size_t>(k)];
+            flux += (voltages[static_cast<std::size_t>(k)] -
+                     config_.phase_resistance_ohm * current) *
+                    dt_s;
+            flux -= config_.flux_leak_rad_s * flux * dt_s;
+            previous_active_[static_cast<std::size_t>(k)] = true;
+        }
+
+        // Angle measurement: grid search over one rotor-tooth pitch.
+        const double step = pitch / static_cast<double>(config_.angle_grid_points);
+        double best_cost = 1.0e300;
+        double best_angle = position_;
+        int used = 0;
+        for (int j = 0; j < config_.angle_grid_points; ++j) {
+            const double candidate = j * step;
+            double cost = 0.0;
+            int count = 0;
+            for (int k = 0; k < config_.phase_count; ++k) {
+                const double current = currents[static_cast<std::size_t>(k)];
+                if (std::abs(current) < config_.minimum_current_a) continue;
+                const double offset =
+                    motors::kTwoPi * static_cast<double>(k) /
+                    (static_cast<double>(config_.phase_count) *
+                     static_cast<double>(config_.rotor_teeth));
+                const double phase_angle = candidate - offset;
+                const double predicted =
+                    flux_map_->flux(current, phase_angle);
+                const double difference =
+                    predicted - phase_flux_[static_cast<std::size_t>(k)];
+                cost += difference * difference;
+                ++count;
+            }
+            if (count > 0 && cost < best_cost) {
+                best_cost = cost;
+                best_angle = candidate;
+                used = count;
+            }
+        }
+        const bool observable = used > 0;
+        if (observable) {
+            // Wrap the measurement near the prediction and apply the EKF.
+            double measurement = best_angle;
+            const double difference =
+                std::remainder(measurement - position_, pitch);
+            measurement = position_ + difference;
+            const double variance =
+                config_.measurement_sigma_rad * config_.measurement_sigma_rad;
+            const double innovation_variance = covariance_[0][0] + variance;
+            const double gain_position = covariance_[0][0] / innovation_variance;
+            const double gain_speed = covariance_[1][0] / innovation_variance;
+            const double innovation = measurement - position_;
+            position_ = std::fmod(position_ + gain_position * innovation,
+                                  pitch);
+            if (position_ < 0.0) position_ += pitch;
+            speed_ = std::clamp(speed_ + gain_speed * innovation,
+                                -config_.maximum_speed_rad_s,
+                                config_.maximum_speed_rad_s);
+            const double p00 = (1.0 - gain_position) * covariance_[0][0];
+            const double p01 = (1.0 - gain_position) * covariance_[0][1];
+            const double p10 = covariance_[1][0] -
+                               gain_speed * covariance_[0][0];
+            const double p11 = covariance_[1][1] -
+                               gain_speed * covariance_[0][1];
+            covariance_[0][0] = p00;
+            covariance_[0][1] = p01;
+            covariance_[1][0] = p10;
+            covariance_[1][1] = p11;
+            if (!initialized_) {
+                position_ = measurement;
+                initialized_ = true;
+            }
+        }
+        const double residual = std::sqrt(best_cost);
+        if (observable) {
+            confident_time_s_ += dt_s;
+        } else {
+            confident_time_s_ = 0.0;
+        }
+        estimate_.position_rad = position_;
+        estimate_.speed_rad_s = speed_;
+        estimate_.flux_residual_wb = residual;
+        estimate_.used_phases = used;
+        estimate_.observable = observable;
+        estimate_.position_valid =
+            observable && initialized_ &&
+            confident_time_s_ >= config_.confidence_time_s &&
+            residual < 0.1;
+        estimate_.confidence =
+            estimate_.position_valid
+                ? std::clamp(1.0 / (1.0 + residual * residual * 100.0), 0.0,
+                             1.0)
+                : 0.0;
+        return estimate_;
+    }
+
+    [[nodiscard]] const SrmFluxObserverConfig& config() const noexcept {
+        return config_;
+    }
+    [[nodiscard]] const SrmFluxEstimate& estimate() const noexcept {
+        return estimate_;
+    }
+
+private:
+    SrmFluxObserverConfig config_;
+    std::shared_ptr<const motors::FluxMap> flux_map_;
+    std::array<double, 8> phase_flux_{};
+    std::array<bool, 8> previous_active_{};
+    double position_ = 0.0;
+    double speed_ = 0.0;
+    double covariance_[2][2] = {{1.0, 0.0}, {0.0, 1.0}};
+    double confident_time_s_ = 0.0;
+    bool initialized_ = false;
+    SrmFluxEstimate estimate_{};
 };
 
 // Model-reference adaptive observer for the induction machine. The reference

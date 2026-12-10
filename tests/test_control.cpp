@@ -205,13 +205,15 @@ std::shared_ptr<StepperMotorModel> stepper_motor(StepperVariant variant,
     return std::make_shared<StepperMotorModel>(p);
 }
 
-std::shared_ptr<SrmMotorModel> srm_motor() {
+std::shared_ptr<SrmMotorModel> srm_motor(
+    std::shared_ptr<const motors::FluxMap> flux_map = nullptr) {
     SrmParameters p;
     p.phase_count = 3;
     p.rotor_teeth = 6;
     p.phase_resistance = 0.5;
-    p.flux_map =
-        std::make_shared<motors::AnalyticSrmFluxMap>(0.001, 0.01, 5.0, 6);
+    p.flux_map = flux_map ? flux_map
+                          : std::make_shared<motors::AnalyticSrmFluxMap>(
+                                0.001, 0.01, 5.0, 6);
     p.mechanical = mechanical(0.001, 1.0e-4, 0.0, 0.0);
     p.thermal = ThermalParameters::two_node(10.0, 3.0, 1.0, 0.5);
     return std::make_shared<SrmMotorModel>(p);
@@ -915,6 +917,93 @@ TEST(bldc_sensorless_estimates_speed_and_zero_crossings) {
         estimate = standing.update(sample, 0.001, 0);
     }
     CHECK(!estimate.valid);
+}
+
+TEST(srm_flux_observer_tracks_position_modulo_pitch_and_speed) {
+    auto flux_map =
+        std::make_shared<motors::AnalyticSrmFluxMap>(0.001, 0.01, 5.0, 6);
+    control::SrmFluxObserverConfig config;
+    config.phase_count = 3;
+    config.rotor_teeth = 6;
+    config.phase_resistance_ohm = 0.5;
+    config.flux_leak_rad_s = 0.001;
+    control::SrmFluxObserver observer(config, flux_map);
+    std::array<double, 8> currents{};
+    std::array<double, 8> voltages{};
+    std::array<bool, 8> active{};
+    const double pitch = motors::kTwoPi / 6.0;
+    double theta = 0.2;
+    const double speed = 10.0;
+    control::SrmFluxEstimate estimate;
+    for (int n = 0; n < 30000; ++n) {
+        const double t = static_cast<double>(n) * 0.0001;
+        const double current = 1.0 - std::exp(-t / 0.002);
+        const double current_rate = 500.0 * std::exp(-t / 0.002);
+        for (int k = 0; k < 3; ++k) {
+            const double offset =
+                motors::kTwoPi * static_cast<double>(k) / (3.0 * 6.0);
+            const double angle = theta - offset;
+            currents[static_cast<std::size_t>(k)] = current;
+            active[static_cast<std::size_t>(k)] = true;
+            voltages[static_cast<std::size_t>(k)] =
+                0.5 * current +
+                flux_map->dflux_dcurrent(current, angle) * current_rate +
+                flux_map->dflux_dtheta(current, angle) * speed;
+        }
+        estimate = observer.update(currents, voltages, active, 0.0001, true);
+        theta = motors::wrap_angle(theta + speed * 0.0001);
+    }
+    CHECK(estimate.position_valid);
+    CHECK(std::abs(std::remainder(estimate.position_rad - theta, pitch)) <
+          0.05);
+    CHECK(std::abs(estimate.speed_rad_s - speed) < 0.05 * speed);
+
+    // No excited phase: position is unavailable.
+    control::SrmFluxObserver idle(config, flux_map);
+    std::array<double, 8> zero{};
+    std::array<bool, 8> off{};
+    auto idle_estimate = idle.update(zero, zero, off, 0.0001, true);
+    for (int n = 0; n < 100; ++n) {
+        idle_estimate = idle.update(zero, zero, off, 0.0001, true);
+    }
+    CHECK(!idle_estimate.position_valid);
+    CHECK(!idle_estimate.observable);
+}
+
+TEST(bench_srm_sensorless_holds_speed_after_encoder_loss) {
+    auto flux_map =
+        std::make_shared<motors::AnalyticSrmFluxMap>(0.001, 0.01, 5.0, 6);
+    ControllerConfig controller =
+        base_config(MotorFamily::Srm, Variant::SrmAnalyticMap);
+    controller.phase_count = 3;
+    controller.rotor_teeth = 6;
+    controller.maximum_speed_rpm = 600.0;
+    controller.speed = motion::PiConfig{0.3, 0.3, 0.005, -1.0, 1.0};
+    controller.maximum_current_a = 0.7;
+    controller.srm_turn_on_rad = motors::kPi;
+    controller.srm_turn_off_rad = 1.95 * motors::kPi;
+    controller.srm_current_hysteresis_a = 0.03;
+    controller.speed_filter_time_s = 0.003;
+    FamilyBenchConfig config = bench_config(srm_motor(flux_map), controller);
+    config.control_period_ns = 100'000;
+    config.sensorless_observer = true;
+    config.srm_flux_map = flux_map;
+    FamilyBench bench(config);
+    bench.enable();
+    bench.advance_ms(10);
+    bench.start_speed(90.0);
+    bench.advance_ms(1500);
+    CHECK(bench.srm_observer_estimate().position_valid);
+    CHECK(std::abs(bench.srm_observer_estimate().speed_rad_s -
+                   control::rpm_to_rad_s(90.0)) <
+          20.0);
+
+    bench.inject_encoder_loss(true);
+    CHECK(bench.authorize_sensorless());
+    bench.advance_ms(1000);
+    CHECK(bench.sensorless_active());
+    CHECK_NEAR(mean_speed(bench, 200), 90.0, 20.0);
+    CHECK(bench.snapshot().state == state::State::Running);
 }
 
 TEST(bench_scurve_position_profile_reaches_target) {
