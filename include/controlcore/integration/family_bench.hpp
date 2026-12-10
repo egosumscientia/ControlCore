@@ -71,6 +71,8 @@ struct FamilyBenchConfig {
     double induction_observer_magnetizing_inductance_h = 0.075;
     double induction_observer_kp = 2.0;
     double induction_observer_ki = 50.0;
+    double wfsm_observer_gain_v = 20.0;
+    double wfsm_observer_filter_cutoff_rad_s = 1000.0;
 
     sim::TimeNs simulation_step_ns = 5'000;
     sim::TimeNs control_period_ns = 1'000'000;
@@ -94,9 +96,11 @@ struct FamilyBenchConfig {
         if (sensorless_observer &&
             controller.family != control::MotorFamily::Pmsm &&
             controller.family != control::MotorFamily::Dc &&
-            controller.family != control::MotorFamily::Induction) {
+            controller.family != control::MotorFamily::Induction &&
+            controller.family != control::MotorFamily::Synchronous) {
             throw std::invalid_argument(
-                "the sensorless observer supports PMSM, DC and induction");
+                "the sensorless observer supports PMSM, DC, induction and "
+                "wound-field synchronous");
         }
     }
 };
@@ -180,6 +184,26 @@ public:
                     config_.observer_confidence_time_s;
                 dc_observer_ =
                     std::make_unique<control::DcBackEmfObserver>(observer);
+            } else if (config_.controller.family ==
+                       control::MotorFamily::Synchronous) {
+                control::WoundFieldSmoConfig observer;
+                observer.stator_resistance_ohm =
+                    config_.controller.current_loop.stator_resistance_ohm;
+                observer.q_inductance_h =
+                    config_.controller.current_loop.q_inductance_h;
+                observer.sliding_gain_v = config_.wfsm_observer_gain_v;
+                observer.filter_cutoff_rad_s =
+                    config_.wfsm_observer_filter_cutoff_rad_s;
+                observer.minimum_field_current_a =
+                    config_.controller.minimum_field_current_a;
+                observer.maximum_speed_rad_s =
+                    control::rpm_to_rad_s(
+                        config_.controller.maximum_speed_rpm) *
+                    static_cast<double>(config_.controller.pole_pairs);
+                observer.confidence_time_s =
+                    config_.observer_confidence_time_s;
+                wfsm_observer_ =
+                    std::make_unique<control::WoundFieldSmoObserver>(observer);
             } else {
                 control::InductionMrsConfig observer;
                 observer.stator_resistance_ohm =
@@ -297,8 +321,8 @@ public:
     // not observable from the back-EMF. A later loss of observability clears
     // the authorization and requires a new one, mirroring R05.2.
     bool authorize_sensorless() {
-        if ((!observer_ && !dc_observer_ && !induction_observer_) ||
-            !bench_encoder_loss_) {
+        if ((!observer_ && !dc_observer_ && !induction_observer_ &&
+             !wfsm_observer_) || !bench_encoder_loss_) {
             return false;
         }
         if (controller_.config().mode == control::ControlMode::Position) {
@@ -308,6 +332,8 @@ public:
             if (!observer_->estimate().position_valid) return false;
         } else if (dc_observer_) {
             if (!dc_observer_->estimate().speed_valid) return false;
+        } else if (wfsm_observer_) {
+            if (!wfsm_observer_->estimate().position_valid) return false;
         } else if (!induction_observer_->estimate().speed_valid) {
             return false;
         }
@@ -332,6 +358,11 @@ public:
     induction_observer_estimate() const noexcept {
         static const control::InductionMrsEstimate empty{};
         return induction_observer_ ? induction_observer_->estimate() : empty;
+    }
+    [[nodiscard]] const control::ObserverEstimate& wfsm_observer_estimate()
+        const noexcept {
+        static const control::ObserverEstimate empty{};
+        return wfsm_observer_ ? wfsm_observer_->estimate() : empty;
     }
 
     [[nodiscard]] FamilyBenchSnapshot snapshot() const {
@@ -962,6 +993,35 @@ private:
                                     beta_current, dt_s, measurement_valid);
         }
 
+        if (wfsm_observer_) {
+            const control::DriveOutput& applied = controller_.output();
+            double alpha_voltage = 0.0;
+            double beta_voltage = 0.0;
+            if (stage_enabled_ && applied.voltage_mode && feedback.bus_valid) {
+                const double magnitude =
+                    0.5 * feedback.bus_voltage_v * applied.modulation_index;
+                alpha_voltage = magnitude * std::cos(applied.electrical_angle_rad);
+                beta_voltage = magnitude * std::sin(applied.electrical_angle_rad);
+            }
+            double alpha_current = 0.0;
+            double beta_current = 0.0;
+            const bool current_ok = feedback.phase_count >= 3;
+            if (current_ok) {
+                control::abc_to_alpha_beta(
+                    feedback.phase_current_a[0],
+                    feedback.phase_current_a[1],
+                    feedback.phase_current_a[2], alpha_current, beta_current);
+            }
+            const bool measurement_valid =
+                feedback.bus_valid && current_ok &&
+                std::isfinite(alpha_voltage) && std::isfinite(beta_voltage) &&
+                std::isfinite(alpha_current) && std::isfinite(beta_current) &&
+                std::isfinite(feedback.field_current_a);
+            (void)wfsm_observer_->update(
+                alpha_voltage, beta_voltage, alpha_current, beta_current,
+                feedback.field_current_a, dt_s, measurement_valid);
+        }
+
         if (induction_observer_) {
             const control::DriveOutput& applied = controller_.output();
             double alpha_voltage = 0.0;
@@ -1010,6 +1070,24 @@ private:
                     feedback.speed_valid = true;
                     // Force the dq currents to be reconstructed from the
                     // phase currents with the estimated angle.
+                    feedback.dq_valid = false;
+                } else {
+                    sensorless_authorized_ = false;
+                }
+            } else if (wfsm_observer_) {
+                const control::ObserverEstimate& estimate =
+                    wfsm_observer_->estimate();
+                if (estimate.position_valid && estimate.speed_valid) {
+                    const double pole_pairs =
+                        static_cast<double>(config_.controller.pole_pairs);
+                    feedback.electrical_angle_rad = estimate.position_rad;
+                    feedback.electrical_angle_valid = true;
+                    feedback.mechanical_angle_rad =
+                        estimate.position_rad / pole_pairs;
+                    feedback.mechanical_angle_valid = true;
+                    feedback.speed_rpm = control::rad_s_to_rpm(
+                        estimate.speed_rad_s / pole_pairs);
+                    feedback.speed_valid = true;
                     feedback.dq_valid = false;
                 } else {
                     sensorless_authorized_ = false;
@@ -1386,6 +1464,7 @@ private:
     std::unique_ptr<control::BackEmfObserver> observer_;
     std::unique_ptr<control::DcBackEmfObserver> dc_observer_;
     std::unique_ptr<control::InductionMrsObserver> induction_observer_;
+    std::unique_ptr<control::WoundFieldSmoObserver> wfsm_observer_;
     bool sensorless_authorized_ = false;
 
     std::size_t recorded_transitions_ = 0;

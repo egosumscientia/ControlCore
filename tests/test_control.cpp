@@ -766,6 +766,98 @@ TEST(induction_mras_observer_tracks_speed_and_detects_unobservability) {
     CHECK(!estimate.observable);
 }
 
+TEST(wound_field_smo_observer_tracks_position_and_speed) {
+    control::WoundFieldSmoConfig config;
+    control::WoundFieldSmoObserver observer(config);
+    const double resistance = 0.5;
+    const double inductance = 0.02;
+    const double current = 2.0;
+    const double emf = 5.0;
+    const auto run = [&](double speed, double& angle_error,
+                         double& speed_error) {
+        control::WoundFieldSmoObserver local(config);
+        double theta = 0.3;
+        control::ObserverEstimate estimate;
+        for (int n = 0; n < 1000; ++n) {
+            const double ia = current * std::cos(theta + 0.5);
+            const double ib = current * std::sin(theta + 0.5);
+            const double ea = -emf * std::sin(theta);
+            const double eb = emf * std::cos(theta);
+            const double dia = -current * std::sin(theta + 0.5) * speed;
+            const double dib = current * std::cos(theta + 0.5) * speed;
+            const double va = resistance * ia + inductance * dia + ea;
+            const double vb = resistance * ib + inductance * dib + eb;
+            estimate = local.update(va, vb, ia, ib, 1.0, 0.001, true);
+            theta = motors::wrap_angle(theta + speed * 0.001);
+        }
+        angle_error = std::abs(std::remainder(
+            estimate.position_rad - theta, motors::kTwoPi));
+        speed_error = std::abs(estimate.speed_rad_s - speed) /
+                      std::max(1.0, std::abs(speed));
+        CHECK(estimate.position_valid);
+    };
+    double angle_error = 1.0;
+    double speed_error = 1.0;
+    run(100.0, angle_error, speed_error);
+    CHECK(angle_error < 0.1);
+    CHECK(speed_error < 0.01);
+    run(-100.0, angle_error, speed_error);
+    CHECK(angle_error < 0.1);
+    CHECK(speed_error < 0.01);
+
+    control::WoundFieldSmoObserver standing(config);
+    control::ObserverEstimate estimate;
+    for (int n = 0; n < 100; ++n) {
+        estimate = standing.update(1.0, 0.0, 2.0, 0.0, 1.0, 0.001, true);
+    }
+    CHECK(!estimate.position_valid);
+    CHECK(!estimate.observable);
+}
+
+TEST(bench_wfsm_sensorless_holds_speed_after_encoder_loss) {
+    ControllerConfig controller =
+        base_config(MotorFamily::Synchronous, Variant::SynchronousCylindrical);
+    controller.pole_pairs = 2;
+    controller.phase_count = 3;
+    controller.maximum_speed_rpm = 600.0;
+    controller.speed = motion::PiConfig{0.02, 0.2, 0.005, -1.0, 1.0};
+    controller.maximum_current_a = 5.0;
+    controller.field_resistance_ohm = 2.0;
+    controller.field_current_reference_a = 1.0;
+    controller.speed_filter_time_s = 0.001;
+    controller.current_loop.stator_resistance_ohm = 0.5;
+    controller.current_loop.d_inductance_h = 0.02;
+    controller.current_loop.q_inductance_h = 0.02;
+    controller.current_loop.flux_linkage_wb = 0.018;
+    controller.current_loop.maximum_voltage_v = 20.0;
+    controller.current_loop.d_axis =
+        motion::PiConfig{4.0, 800.0, 0.002, -20.0, 20.0};
+    controller.current_loop.q_axis =
+        motion::PiConfig{4.0, 800.0, 0.002, -20.0, 20.0};
+    FamilyBenchConfig config = bench_config(synchronous_motor(), controller);
+    config.sensorless_observer = true;
+    FamilyBench bench(config);
+    bench.enable();
+    bench.advance_ms(10);
+    bench.start_speed(500.0);
+    bench.advance_ms(1500);
+    CHECK(bench.wfsm_observer_estimate().position_valid);
+    CHECK(std::abs(bench.wfsm_observer_estimate().speed_rad_s -
+                   control::rpm_to_rad_s(500.0) * 2.0) < 30.0);
+
+    bench.inject_encoder_loss(true);
+    CHECK(bench.authorize_sensorless());
+    bench.advance_ms(1000);
+    CHECK(bench.sensorless_active());
+    CHECK_NEAR(mean_speed(bench, 200), 500.0, 50.0);
+    CHECK(bench.snapshot().state == state::State::Running);
+
+    bench.stop();
+    bench.advance_ms(3000);
+    CHECK(!bench.sensorless_active());
+    CHECK(bench.snapshot().state != state::State::Running);
+}
+
 TEST(bench_scurve_position_profile_reaches_target) {
     ControllerConfig controller =
         base_config(MotorFamily::Dc, Variant::DcPermanentMagnet);

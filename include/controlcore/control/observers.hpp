@@ -346,6 +346,185 @@ private:
     DcObserverEstimate estimate_{};
 };
 
+// Sliding-mode back-EMF observer for the wound-field synchronous machine.
+// The current observer and the switching function follow EM-WRSM-SMO eqs.
+// (7)-(11); the EMF is extracted with eqs. (18)-(19), low-pass filtered, and
+// the rotor angle/speed follow from the same normalized PLL used for the PMSM.
+// The field current is measured: it sets the EMF amplitude and the confidence.
+// Standstill remains unobservable because e is proportional to speed; the
+// high-frequency field injection of CT-OBS-WRSM is not applied here.
+struct WoundFieldSmoConfig {
+    double stator_resistance_ohm = 0.5;
+    double q_inductance_h = 0.02;
+    double sliding_gain_v = 20.0;
+    double filter_cutoff_rad_s = 1000.0;
+    double pll_bandwidth_rad_s = 80.0;
+    double damping_ratio = 1.0;
+    double minimum_emf_v = 0.05;
+    double minimum_field_current_a = 0.02;
+    double maximum_speed_rad_s = 400.0;
+    double confidence_time_s = 0.002;
+
+    void validate() const {
+        if (!(stator_resistance_ohm >= 0.0) ||
+            !(q_inductance_h > 0.0) || !(sliding_gain_v > 0.0) ||
+            !(filter_cutoff_rad_s > 0.0) ||
+            !(pll_bandwidth_rad_s > 0.0) ||
+            !(damping_ratio > 0.0) || !(minimum_emf_v > 0.0) ||
+            !(minimum_field_current_a >= 0.0) ||
+            !(maximum_speed_rad_s > 0.0) ||
+            !(confidence_time_s >= 0.0)) {
+            throw std::invalid_argument("invalid wound-field SMO observer");
+        }
+    }
+};
+
+class WoundFieldSmoObserver {
+public:
+    explicit WoundFieldSmoObserver(WoundFieldSmoConfig config)
+        : config_(config) {
+        config_.validate();
+        pll_kp_ = 2.0 * config_.damping_ratio *
+                  config_.pll_bandwidth_rad_s;
+        pll_ki_ = config_.pll_bandwidth_rad_s *
+                  config_.pll_bandwidth_rad_s;
+    }
+
+    void reset() noexcept {
+        current_alpha_ = 0.0;
+        current_beta_ = 0.0;
+        filter_alpha_ = 0.0;
+        filter_beta_ = 0.0;
+        theta_ = 0.0;
+        speed_ = 0.0;
+        confident_time_s_ = 0.0;
+        initialized_ = false;
+        estimate_ = ObserverEstimate{};
+    }
+
+    ObserverEstimate update(double alpha_voltage_v, double beta_voltage_v,
+                            double alpha_current_a, double beta_current_a,
+                            double field_current_a, double dt_s,
+                            bool measurement_valid) {
+        if (!(dt_s > 0.0) || !std::isfinite(dt_s)) {
+            throw std::invalid_argument("invalid observer period");
+        }
+        if (!measurement_valid || !std::isfinite(alpha_voltage_v) ||
+            !std::isfinite(beta_voltage_v) ||
+            !std::isfinite(alpha_current_a) ||
+            !std::isfinite(beta_current_a) ||
+            !std::isfinite(field_current_a)) {
+            estimate_.observable = false;
+            estimate_.position_valid = false;
+            estimate_.speed_valid = false;
+            estimate_.confidence = 0.0;
+            confident_time_s_ = 0.0;
+            return estimate_;
+        }
+        if (!initialized_) {
+            current_alpha_ = alpha_current_a;
+            current_beta_ = beta_current_a;
+            initialized_ = true;
+            estimate_.observable = false;
+            estimate_.position_valid = false;
+            estimate_.speed_valid = false;
+            estimate_.confidence = 0.0;
+            return estimate_;
+        }
+        const double resistance = config_.stator_resistance_ohm;
+        const double inductance = config_.q_inductance_h;
+        const double error_alpha = current_alpha_ - alpha_current_a;
+        const double error_beta = current_beta_ - beta_current_a;
+        const double switching_alpha =
+            config_.sliding_gain_v * std::tanh(error_alpha);
+        const double switching_beta =
+            config_.sliding_gain_v * std::tanh(error_beta);
+        const double lambda = resistance / inductance;
+        const double decay = std::exp(-lambda * dt_s);
+        const double drive_alpha =
+            (alpha_voltage_v - switching_alpha) / resistance;
+        const double drive_beta =
+            (beta_voltage_v - switching_beta) / resistance;
+        current_alpha_ =
+            decay * current_alpha_ + (1.0 - decay) * drive_alpha;
+        current_beta_ =
+            decay * current_beta_ + (1.0 - decay) * drive_beta;
+        // First-order extraction filter; the PLL receives the filtered EMF.
+        const double filter_alpha = dt_s * config_.filter_cutoff_rad_s /
+                                    (1.0 + dt_s * config_.filter_cutoff_rad_s);
+        filter_alpha_ += filter_alpha * (switching_alpha - filter_alpha_);
+        filter_beta_ += filter_alpha * (switching_beta - filter_beta_);
+
+        const double magnitude = std::hypot(filter_alpha_, filter_beta_);
+        double normalized_error = 0.0;
+        if (magnitude > 1.0e-12) {
+            normalized_error =
+                (-filter_alpha_ * std::cos(theta_) -
+                 filter_beta_ * std::sin(theta_)) /
+                magnitude;
+            normalized_error = std::clamp(normalized_error, -1.0, 1.0);
+        }
+        speed_ += pll_ki_ * normalized_error * dt_s;
+        speed_ = std::clamp(speed_, -config_.maximum_speed_rad_s,
+                            config_.maximum_speed_rad_s);
+        theta_ = motors::wrap_angle(
+            theta_ + (speed_ + pll_kp_ * normalized_error) * dt_s);
+
+        const bool observable =
+            magnitude >= config_.minimum_emf_v &&
+            std::abs(field_current_a) >= config_.minimum_field_current_a &&
+            std::abs(speed_) <= config_.maximum_speed_rad_s;
+        if (!observable) speed_ = 0.0;
+        if (observable) {
+            confident_time_s_ += dt_s;
+        } else {
+            confident_time_s_ = 0.0;
+        }
+        const bool valid =
+            observable && confident_time_s_ >= config_.confidence_time_s;
+        // The extraction filter and the one-sample PLL advance add a
+        // speed-proportional phase lag; compensate it explicitly.
+        const double compensated_theta = motors::wrap_angle(
+            theta_ + speed_ * dt_s +
+            std::atan2(speed_, config_.filter_cutoff_rad_s));
+        const double rotor_angle = compensated_theta;
+        estimate_.position_rad = rotor_angle;
+        estimate_.speed_rad_s = speed_;
+        estimate_.emf_alpha_v = filter_alpha_;
+        estimate_.emf_beta_v = filter_beta_;
+        estimate_.confidence =
+            observable ? std::clamp(
+                             magnitude / (2.0 * config_.minimum_emf_v), 0.0,
+                             1.0)
+                       : 0.0;
+        estimate_.observable = observable;
+        estimate_.position_valid = valid;
+        estimate_.speed_valid = valid;
+        return estimate_;
+    }
+
+    [[nodiscard]] const WoundFieldSmoConfig& config() const noexcept {
+        return config_;
+    }
+    [[nodiscard]] const ObserverEstimate& estimate() const noexcept {
+        return estimate_;
+    }
+
+private:
+    WoundFieldSmoConfig config_;
+    double pll_kp_ = 0.0;
+    double pll_ki_ = 0.0;
+    double current_alpha_ = 0.0;
+    double current_beta_ = 0.0;
+    double filter_alpha_ = 0.0;
+    double filter_beta_ = 0.0;
+    double theta_ = 0.0;
+    double speed_ = 0.0;
+    double confident_time_s_ = 0.0;
+    bool initialized_ = false;
+    ObserverEstimate estimate_{};
+};
+
 // Model-reference adaptive observer for the induction machine. The reference
 // model integrates the stator voltage to obtain the rotor flux (EM-IM-SENSORLESS
 // eqs. (71)-(72)); the adaptive model is the rotor current/flux equation driven
