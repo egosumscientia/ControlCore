@@ -325,6 +325,53 @@ def test_runtime_anti_windup_and_zoh_sampling():
     assert math.isfinite(stiff["final"])
 
 
+def test_simulator_matches_runtime_antwindup_trajectory():
+    from decimal import Decimal
+    from tuning_engine import _simulate
+
+    kp, ki, gain, tau = 10.0, 5.0, 2.0, 0.2
+    dt, tracking, setpoint, limit = 0.001, 0.0033, 1.0, 1.0
+    duration = 0.2
+
+    def reference(correction):
+        a = math.exp(-dt / tau)
+        b = gain * (1.0 - a)
+        y = 0.0
+        integral = 0.0
+        iae = 0.0
+        sse = 0.0
+        for _ in range(int(round(duration / dt))):
+            error = setpoint - y
+            integral += ki * error * dt
+            unsaturated = kp * error + integral
+            command = max(-limit, min(limit, unsaturated))
+            if command != unsaturated:
+                integral += (command - unsaturated) * correction
+            iae += abs(error) * dt
+            sse += error * error * dt
+            y = a * y + b * command
+        return iae, sse, y
+
+    result = _simulate(
+        Decimal(str(kp)), Decimal(str(ki)), Decimal(0), Decimal(str(gain)),
+        Decimal(str(tau)), dt=Decimal(str(dt)), duration=Decimal(str(duration)),
+        setpoint=Decimal(str(setpoint)), actuator_max=Decimal(str(limit)),
+        tracking_time_s=Decimal(str(tracking)),
+    )
+    # Independent reference of the runtime recurrence in motion/pi.hpp:
+    # I += ki*e*dt; u = kp*e + I; on saturation I += (u_sat-u)*dt/Tt.
+    iae, sse, final = reference(dt / tracking)
+    assert abs(result["iae"] - iae) < 1e-9
+    assert abs(result["sse"] - sse) < 1e-9
+    assert abs(result["final"] - final) < 1e-9
+
+    # The previous continuous-time ZOH correction 1-exp(-dt/Tt) is 13.9 %
+    # smaller at these settings and changes the trajectory measurably; the
+    # aligned rule must not reproduce it.
+    zoh_iae, _, _ = reference(1.0 - math.exp(-dt / tracking))
+    assert abs(zoh_iae - iae) / iae > 0.005
+
+
 def test_tuning_reports_discrete_stability(client):
     technician = seed_project(client)
     payload = {"study": study(), "plant_model": plant(), "experiment": experiment(), "algorithm": algorithm()}

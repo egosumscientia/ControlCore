@@ -206,11 +206,10 @@ def _simulate(kp: Decimal, ki: Decimal, kd: Decimal, gain: Decimal, tau: Decimal
         unsaturated = kp * error + kd * derivative + integral
         command = max(-actuator_max, min(actuator_max, unsaturated))
         if command != unsaturated:
-            # Exact ZOH of the back-calculation dI/dt = (u_sat-u)/Tt. For
-            # dt << Tt this equals the runtime rule (u_sat-u)*dt/Tt; unlike
-            # the raw Euler factor it stays bounded for any sampling period.
-            correction = Decimal(1) - Decimal(str(math.exp(-float(dt / tracking_time_s))))
-            integral += (command - unsaturated) * correction
+            # Same explicit back-calculation as motion/pi.hpp:
+            # I += (u_sat - u_unsat) * dt / Tt. The simulation must reproduce
+            # the runtime discretisation, not a continuous-time equivalent.
+            integral += (command - unsaturated) * dt / tracking_time_s
         if delay:
             delayed_command = command_history[0]
             command_history = command_history[1:] + [command]

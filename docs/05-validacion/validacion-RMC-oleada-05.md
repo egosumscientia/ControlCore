@@ -28,3 +28,11 @@
 **Referencias:** `AGENTS.md` §8 (pérdida de realimentación) y §10.9 (errores explícitos); contrato `hal::AnalogInput` de `hal/hardware.hpp`.
 **Evidencia:** `tests/test_protection.cpp`, caso `multichannel_acquisition_starts_each_channel_and_rejects_missing`: con cuatro canales únicos, cinco ciclos producen exactamente cinco inicios por canal; al forzar el fallo de inicio del canal 2, el ciclo siguiente no invoca `read(2)` y `motor_temperature_valid=false`, mientras bus y corriente siguen válidos. Resultado: protection **22 casos/347 comprobaciones, 0 fallos**.
 **Limitaciones:** el modelo HAL es inicio→lectura diferida de un ciclo; no hay IRQ de fin de conversión, ni DMA, ni validación de sobreescritura en hardware real. No se ejecutó HIL.
+
+## RMC-R18 — Coherencia entre sintonización y ejecución
+
+**Causa:** la simulación de `api/tuning_engine.py` corregía el anti-windup con el factor ZOH `1−exp(−dt/Tt)`, mientras `motion/pi.hpp` usa la corrección explícita `(u_sat−u)·dt/Tt`. Con `dt=1 ms` y `Tt=3,3 ms` la simulación corregía un 13,9 % menos y su trayectoria no reproducía el runtime.
+**Corrección:** la simulación usa exactamente la recurrencia del runtime: integrador en unidades de salida, `I += ki·e·dt`, saturación a `[−u_max,u_max]` y, si satura, `I += (u_sat−u)·dt/Tt`. Se retiró la equivalencia ZOH continua, que no corresponde a la ley ejecutada.
+**Referencias:** `CT-ASTROM-MURRAY` §10.3 y ecs. (11.16)–(11.18) (anti-windup por back-calculation); fila T02 de `TRACEABILITY.md`.
+**Evidencia:** `api/tests/test_engineering_tuning.py::test_simulator_matches_runtime_antwindup_trajectory` compara con una referencia independiente que implementa la recurrencia documentada de `motion/pi.hpp` sobre la misma planta ZOH, con estímulo idéntico (`kp=10`, `ki=5`, `dt=1 ms`, `Tt=3,3 ms`, saturación 1). IAE 0,1593355, SSE 0,1273759 y salida final 0,2511141 coinciden dentro de 10⁻⁹. La corrección ZOH anterior produce un IAE 1,29 % distinto, por lo que la prueba distingue ambas leyes. Resultado: **14 pruebas aprobadas, 0 fallos**.
+**Limitaciones:** la referencia es una reimplementación en Python de la ley del runtime, no una ejecución del binario C++; el modelo sigue siendo FOPDT identificado, sin no linealidades, fricción ni cuantización de ADC/PWM. No se ejecutó hardware.
