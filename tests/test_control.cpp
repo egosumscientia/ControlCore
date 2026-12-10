@@ -334,6 +334,167 @@ TEST(position_profile_reaches_target_without_overshoot) {
     CHECK(maximum <= 5.0 + 1.0e-9);
 }
 
+TEST(scurve_profile_complete_reduced_and_short_moves) {
+    const auto run = [](double distance, double jerk, double& duration,
+                        double& peak_velocity, double& peak_acceleration) {
+        control::PositionProfileConfig config;
+        config.maximum_speed_rad_s = 10.0;
+        config.acceleration_rad_s2 = 20.0;
+        config.deceleration_rad_s2 = 20.0;
+        config.tolerance_rad = 1.0e-6;
+        config.jerk_rad_s3 = jerk;
+        control::PositionProfile profile(config);
+        profile.set_target(distance);
+        duration = 0.0;
+        peak_velocity = 0.0;
+        peak_acceleration = 0.0;
+        double previous_velocity = 0.0;
+        double previous_acceleration = 0.0;
+        for (int i = 0; i < 200000 && !profile.state().at_target; ++i) {
+            const auto state = profile.update(0.001);
+            duration += 0.001;
+            peak_velocity = std::max(peak_velocity, std::abs(state.velocity_rad_s));
+            peak_acceleration =
+                std::max(peak_acceleration, std::abs(state.acceleration_rad_s2));
+            CHECK(std::abs(state.jerk_rad_s3) <= jerk * (1.0 + 1.0e-9));
+            CHECK(std::abs(state.acceleration_rad_s2 - previous_acceleration) <=
+                  jerk * 0.001 + 1.0e-9);
+            CHECK(std::abs(state.velocity_rad_s - previous_velocity) <=
+                  20.0 * 0.001 + 1.0e-9);
+            previous_velocity = state.velocity_rad_s;
+            previous_acceleration = state.acceleration_rad_s2;
+        }
+        CHECK(profile.state().at_target);
+        CHECK_NEAR(profile.state().position_rad, distance, 1.0e-6);
+        CHECK_NEAR(profile.state().velocity_rad_s, 0.0, 1.0e-12);
+        CHECK_NEAR(profile.state().acceleration_rad_s2, 0.0, 1.0e-12);
+    };
+
+    double duration = 0.0;
+    double peak_velocity = 0.0;
+    double peak_acceleration = 0.0;
+    // Complete profile: reaches 10 rad/s and cruises.
+    run(50.0, 100.0, duration, peak_velocity, peak_acceleration);
+    const double tj = 20.0 / 100.0;
+    const double ta = 10.0 / 20.0 - tj;
+    const double acceleration_distance =
+        10.0 * 10.0 / (2.0 * 20.0) + 10.0 * 20.0 / (2.0 * 100.0);
+    const double expected_complete =
+        2.0 * (2.0 * tj + ta) + (50.0 - 2.0 * acceleration_distance) / 10.0;
+    CHECK_NEAR(duration, expected_complete, 0.003);
+    CHECK_NEAR(peak_velocity, 10.0, 1.0e-9);
+    CHECK(peak_acceleration <= 20.0 + 1.0e-9);
+
+    // Reduced profile: peak below the speed limit, no cruise.
+    run(6.0, 100.0, duration, peak_velocity, peak_acceleration);
+    const double ratio = 20.0 / 100.0;
+    const double expected_peak =
+        0.5 * 20.0 * (-ratio + std::sqrt(ratio * ratio + 4.0 * 6.0 / 20.0));
+    CHECK_NEAR(peak_velocity, expected_peak, 1.0e-5);
+    CHECK_NEAR(duration, 2.0 * (20.0 / 100.0 + expected_peak / 20.0), 0.003);
+
+    // Short move: triangular acceleration, peak acceleration below 20.
+    run(1.0, 100.0, duration, peak_velocity, peak_acceleration);
+    const double expected_triangular =
+        std::pow(0.5 * 1.0 * std::sqrt(100.0), 2.0 / 3.0);
+    CHECK_NEAR(peak_velocity, expected_triangular, 1.0e-5);
+    CHECK_NEAR(duration, 4.0 * std::sqrt(expected_triangular / 100.0), 0.003);
+    CHECK(peak_acceleration < 20.0);
+
+    // Degenerate moves snap to the target without motion.
+    control::PositionProfileConfig config;
+    config.jerk_rad_s3 = 100.0;
+    control::PositionProfile stationary(config, 1.5);
+    stationary.set_target(1.5);
+    const auto state = stationary.update(0.001);
+    CHECK(state.at_target);
+    CHECK_NEAR(state.position_rad, 1.5, 1.0e-15);
+    CHECK_NEAR(state.velocity_rad_s, 0.0, 1.0e-15);
+}
+
+TEST(scurve_profile_interruption_reversal_and_continuity) {
+    control::PositionProfileConfig config;
+    config.maximum_speed_rad_s = 10.0;
+    config.acceleration_rad_s2 = 20.0;
+    config.deceleration_rad_s2 = 20.0;
+    config.tolerance_rad = 1.0e-6;
+    config.jerk_rad_s3 = 100.0;
+    control::PositionProfile profile(config);
+    profile.set_target(10.0);
+    double previous_position = 0.0;
+    double previous_velocity = 0.0;
+    double previous_acceleration = 0.0;
+    double minimum_velocity = 0.0;
+    for (int i = 0; i < 300; ++i) {
+        const auto state = profile.update(0.001);
+        CHECK(std::abs(state.velocity_rad_s - previous_velocity) <=
+              20.0 * 0.001 + 1.0e-9);
+        CHECK(std::abs(state.acceleration_rad_s2 - previous_acceleration) <=
+              100.0 * 0.001 + 1.0e-9);
+        CHECK(std::abs(state.position_rad - previous_position) <=
+              10.0 * 0.001 + 1.0e-9);
+        previous_position = state.position_rad;
+        previous_velocity = state.velocity_rad_s;
+        previous_acceleration = state.acceleration_rad_s2;
+    }
+    CHECK(profile.state().velocity_rad_s > 0.0);
+
+    // A new target in the opposite direction first brings the axis to rest.
+    profile.set_target(-5.0);
+    // Repeating the same target must not restart or stop the move.
+    profile.set_target(-5.0);
+    int steps = 0;
+    while (!profile.state().at_target && steps < 200000) {
+        const auto state = profile.update(0.001);
+        ++steps;
+        minimum_velocity = std::min(minimum_velocity, state.velocity_rad_s);
+        CHECK(std::abs(state.acceleration_rad_s2 - previous_acceleration) <=
+              100.0 * 0.001 + 1.0e-9);
+        CHECK(std::abs(state.jerk_rad_s3) <= 100.0 * (1.0 + 1.0e-9));
+        previous_acceleration = state.acceleration_rad_s2;
+    }
+    CHECK(profile.state().at_target);
+    CHECK_NEAR(profile.state().position_rad, -5.0, 1.0e-6);
+    CHECK(minimum_velocity < 0.0);
+    CHECK(profile.state().velocity_rad_s == 0.0);
+
+    // Initial conditions: a non-zero state is stopped before the new move.
+    control::PositionProfile moving(config);
+    moving.reset(0.0, 1.0, 0.5);
+    moving.set_target(2.0);
+    steps = 0;
+    while (!moving.state().at_target && steps < 200000) {
+        const auto state = moving.update(0.001);
+        ++steps;
+        CHECK(std::abs(state.jerk_rad_s3) <= 100.0 * (1.0 + 1.0e-9));
+        CHECK(std::abs(state.acceleration_rad_s2) <= 20.0 + 1.0e-9);
+    }
+    CHECK(moving.state().at_target);
+    CHECK_NEAR(moving.state().position_rad, 2.0, 1.0e-6);
+}
+
+TEST(bench_scurve_position_profile_reaches_target) {
+    ControllerConfig controller =
+        base_config(MotorFamily::Dc, Variant::DcPermanentMagnet);
+    controller.mode = ControlMode::Position;
+    controller.position_profile.maximum_speed_rad_s = 4.0;
+    controller.position_profile.acceleration_rad_s2 = 10.0;
+    controller.position_profile.deceleration_rad_s2 = 10.0;
+    controller.position_profile.jerk_rad_s3 = 40.0;
+    controller.position_profile.tolerance_rad = 1.0e-3;
+    controller.position_gain_rad_s_per_rad = 8.0;
+    FamilyBench bench(bench_config(dc_motor(0.0), controller));
+    bench.enable();
+    bench.advance_ms(10);
+    bench.set_position_target(1.0);
+    bench.advance_ms(3000);
+    CHECK(bench.snapshot().state != state::State::Fault);
+    CHECK(bench.snapshot().enabled);
+    CHECK(!bench.snapshot().protection_latched);
+    CHECK_NEAR(bench.snapshot().position_rad, 1.0, 0.01);
+    CHECK_NEAR(bench.snapshot().position_reference_rad, 1.0, 1.0e-3);
+}
+
 TEST(six_step_commutation_sequence_is_120_degrees) {
     const auto sector0 = control::six_step_duties(0.0, 1.0);
     CHECK_NEAR(sector0[0], 1.0, 1.0e-12);
