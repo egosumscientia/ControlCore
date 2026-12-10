@@ -209,8 +209,19 @@ def validate_sizing(document: dict[str, Any], *, project: dict[str, Any] | None 
                 _error("SIZING_CATALOG_MISSING", "Componente B22 inexistente", f"/selection/components/{index}/catalog_ref")
 
 
-def _motor_torque(load_torque: Decimal, ratio: Decimal, efficiency: Decimal) -> Decimal:
-    return load_torque / (ratio * efficiency)
+def _motor_torque(load_torque: Decimal, ratio: Decimal, efficiency: Decimal,
+                  load_speed: Decimal) -> Decimal:
+    """Reflect load torque to the motor shaft by energy-flow quadrant.
+
+    Motoring (load power positive): the motor delivers load/eta, so the
+    reflected torque is T_load/(ratio*eta). Regenerating (load power
+    negative): the transmission returns eta of the load power, so the
+    reflected torque is T_load*eta/ratio. At zero speed the static branch is
+    used; no energy is created either way.
+    """
+    if load_torque * load_speed >= 0:
+        return load_torque / (ratio * efficiency)
+    return load_torque * efficiency / ratio
 
 
 def _thermal_value(thermal: dict[str, Any], name: str, unit: str,
@@ -401,7 +412,7 @@ def _calculate(inputs: dict[str, Any]) -> dict[str, Any]:
     inertia_reflected = motor_inertia + load_inertia / (ratio * ratio)
     acceleration_motor = (final - initial) * ratio / acceleration_time
     torque_acceleration = inertia_reflected * acceleration_motor
-    load_motor = _motor_torque(static + friction, ratio, efficiency)
+    load_motor = _motor_torque(static + friction, ratio, efficiency, final)
     torque_total = torque_acceleration + load_motor
     motor_speed = final * ratio
     power = torque_total * motor_speed
@@ -432,7 +443,7 @@ def _calculate(inputs: dict[str, Any]) -> dict[str, Any]:
         duration = _value_object(segment["duration_s"], "/inputs/cycle/segments/duration_s")
         speed = _value_object(segment["speed_rad_s"], "/inputs/cycle/segments/speed_rad_s")
         torque = _value_object(segment["torque_nm"], "/inputs/cycle/segments/torque_nm")
-        motor_segment_torque = _motor_torque(torque, ratio, efficiency)
+        motor_segment_torque = _motor_torque(torque, ratio, efficiency, speed)
         motor_segment_speed = speed * ratio
         weighted += motor_segment_torque * motor_segment_torque * duration
         weighted_speed += motor_segment_speed * duration

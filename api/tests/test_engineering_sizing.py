@@ -605,3 +605,40 @@ def test_sensitivity_unknown_is_indeterminate_not_zero():
     assert coverage["status"] == "indeterminada"
     assert coverage["quantified_inputs"] == []
     assert len(coverage["unknown_inputs"]) == 9
+
+
+def test_mechanical_transmission_quadrants_conserve_energy():
+    from sizing_engine import calculate
+
+    motoring = inputs()
+    motoring["load"]["static_torque_nm"] = val("0.5", "N*m")
+    motoring["load"]["friction_torque_nm"] = val("0", "N*m")
+    motoring["motion"]["initial_speed_rad_s"] = val("10", "rad/s")
+    motoring["motion"]["final_speed_rad_s"] = val("10", "rad/s")
+    motoring["transmission"] = {"ratio": val("1", "1"), "efficiency": val("0.8", "1")}
+    motoring["cycle"]["segments"] = [
+        {"duration_s": val("1", "s"), "speed_rad_s": val("10", "rad/s"),
+         "torque_nm": val("0", "N*m")}]
+    motor_result = calculate(motoring, include_selection=False)
+    assert float(motor_result["results"]["required_torque_nm"]["value"]) == pytest.approx(0.625)
+    loss = float(next(item["value"] for item in motor_result["calculations"]
+                      if item["calc_id"] == "transmission_loss"))
+    assert loss == pytest.approx(1.25)
+
+    regenerating = inputs()
+    regenerating["load"]["static_torque_nm"] = val("-0.5", "N*m")
+    regenerating["load"]["friction_torque_nm"] = val("0", "N*m")
+    regenerating["motion"]["initial_speed_rad_s"] = val("10", "rad/s")
+    regenerating["motion"]["final_speed_rad_s"] = val("10", "rad/s")
+    regenerating["transmission"] = {"ratio": val("1", "1"), "efficiency": val("0.8", "1")}
+    regenerating["cycle"]["segments"] = [
+        {"duration_s": val("1", "s"), "speed_rad_s": val("10", "rad/s"),
+         "torque_nm": val("0", "N*m")}]
+    regen_result = calculate(regenerating, include_selection=False)
+    torque = float(regen_result["results"]["required_torque_nm"]["value"])
+    loss = float(next(item["value"] for item in regen_result["calculations"]
+                      if item["calc_id"] == "transmission_loss"))
+    assert torque == pytest.approx(-0.4)
+    assert loss == pytest.approx(1.0)
+    # Motor power = load power + loss: -0.4*10 = -0.5*10 + 1.0.
+    assert torque * 10.0 == pytest.approx(-0.5 * 10.0 + loss)

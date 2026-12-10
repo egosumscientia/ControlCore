@@ -23,6 +23,22 @@
 
 ## RMC-R11 — Dimensionamiento bidireccional
 
+**Causa:** `_motor_torque` aplicaba siempre `T_load/(ratio·η)`, lo que sobreestimaba el par motor cuando la carga entregaba energía (cuadrante regenerativo) y contradecía la pérdida de transmisión ya calculada por signo de potencia.
+**Corrección:** el par reflejado se selecciona por flujo energético `P_load=T_load·ω_load`: si `P_load≥0` (motriz) usa `T_load/(ratio·η)`; si `P_load<0` (regenerativo) usa `T_load·η/ratio`. A velocidad cero se conserva la rama estática. Se aplica a la carga principal y a cada segmento del ciclo, con la misma convención de potencia.
+**Referencias:** `ME-LYNCH-PARK` §8.9.1 (inercia reflejada, relación de engranaje y potencia); `TRACEABILITY` F07/F21.
+**Evidencia:** `api/tests/test_engineering_sizing.py::test_mechanical_transmission_quadrants_conserve_energy`: con ratio 1 y η=0,8, carga 0,5 N·m a 10 rad/s exige 0,625 N·m y pérdida 1,25 W; carga −0,5 N·m exige −0,4 N·m y pérdida 1,0 W, cumpliendo `P_motor=P_load+P_loss` (−4=−5+1). Resultado: **19 pruebas aprobadas, 0 fallos**.
+**Limitaciones:** la eficiencia es un parámetro agregado; no se modelan pérdidas dependientes de par/velocidad, inercia de engranajes ni fricción interna de la transmisión. No se ejecutó hardware.
+
+## RMC-R12 — Control SRM
+
+Pendiente de cierre en esta oleada.
+
+## RMC-R13 — Pérdida de alimentación
+
+Pendiente de cierre en esta oleada.
+
+## RMC-R14 — Integridad de realimentación
+
 Pendiente de cierre en esta oleada.
 
 ## RMC-R12 — Control SRM
@@ -38,6 +54,22 @@ Pendiente de cierre en esta oleada.
 Pendiente de cierre en esta oleada.
 
 ## RMC-R11 — Dimensionamiento bidireccional
+
+**Causa:** `_motor_torque` aplicaba siempre `T_load/(ratio·η)`, lo que sobreestimaba el par motor cuando la carga entregaba energía (cuadrante regenerativo) y contradecía la pérdida de transmisión ya calculada por signo de potencia.
+**Corrección:** el par reflejado se selecciona por flujo energético `P_load=T_load·ω_load`: si `P_load≥0` (motriz) usa `T_load/(ratio·η)`; si `P_load<0` (regenerativo) usa `T_load·η/ratio`. A velocidad cero se conserva la rama estática. Se aplica a la carga principal y a cada segmento del ciclo, con la misma convención de potencia.
+**Referencias:** `ME-LYNCH-PARK` §8.9.1 (inercia reflejada, relación de engranaje y potencia); `TRACEABILITY` F07/F21.
+**Evidencia:** `api/tests/test_engineering_sizing.py::test_mechanical_transmission_quadrants_conserve_energy`: con ratio 1 y η=0,8, carga 0,5 N·m a 10 rad/s exige 0,625 N·m y pérdida 1,25 W; carga −0,5 N·m exige −0,4 N·m y pérdida 1,0 W, cumpliendo `P_motor=P_load+P_loss` (−4=−5+1). Resultado: **19 pruebas aprobadas, 0 fallos**.
+**Limitaciones:** la eficiencia es un parámetro agregado; no se modelan pérdidas dependientes de par/velocidad, inercia de engranajes ni fricción interna de la transmisión. No se ejecutó hardware.
+
+## RMC-R12 — Control SRM
+
+Pendiente de cierre en esta oleada.
+
+## RMC-R13 — Pérdida de alimentación
+
+Pendiente de cierre en esta oleada.
+
+## RMC-R14 — Integridad de realimentación
 
 Pendiente de cierre en esta oleada.
 
