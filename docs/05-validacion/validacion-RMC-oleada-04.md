@@ -31,6 +31,18 @@
 
 ## RMC-R12 — Control SRM
 
+**Causa:** la histéresis SRM era unilateral (`medida < Iref+Δ` encendía y solo se apagaba por encima de ese valor), de modo que la corriente media quedaba por encima de la referencia y con demanda nula la fase podía excitarse alrededor de `Δ`.
+**Corrección:** se añadió estado de histéresis por fase. La banda es simétrica `[max(0,Iref−Δ/2), Iref+Δ/2]`: la fase se enciende en el borde inferior y se apaga en el superior. Con `Iref≤1e−9` ninguna fase se excita y el estado se limpia; al salir de la ventana de inductancia creciente también se apaga. Se conserva el convertidor de medio puente y la conmutación por ángulo.
+**Referencias:** `EM-SRM-AUTOMATIKA` ecs. (3)–(5) (flujo, coenergía y par); `CONSOLIDATION` §4; fila C11.
+**Evidencia:** `tests/test_control.cpp`, caso `srm_hysteresis_zero_demand_and_current_chopping`: demanda nula sin excitar, encendido con corriente baja, apagado por encima de la banda, reencendido por debajo y limpieza al volver a cero. Resultado: **47 casos, 5 835 comprobaciones, 0 fallos**.
+**Limitaciones:** la prueba es de controlador con corrientes sintéticas; no simula el modelo SRM completo ni el balance térmico; la ventana de conmutación sigue fija. No se ejecutó hardware.
+
+## RMC-R13 — Pérdida de alimentación
+
+Pendiente de cierre en esta oleada.
+
+## RMC-R14 — Integridad de realimentación
+
 Pendiente de cierre en esta oleada.
 
 ## RMC-R13 — Pérdida de alimentación
@@ -42,6 +54,18 @@ Pendiente de cierre en esta oleada.
 Pendiente de cierre en esta oleada.
 
 ## RMC-R12 — Control SRM
+
+**Causa:** la histéresis SRM era unilateral (`medida < Iref+Δ` encendía y solo se apagaba por encima de ese valor), de modo que la corriente media quedaba por encima de la referencia y con demanda nula la fase podía excitarse alrededor de `Δ`.
+**Corrección:** se añadió estado de histéresis por fase. La banda es simétrica `[max(0,Iref−Δ/2), Iref+Δ/2]`: la fase se enciende en el borde inferior y se apaga en el superior. Con `Iref≤1e−9` ninguna fase se excita y el estado se limpia; al salir de la ventana de inductancia creciente también se apaga. Se conserva el convertidor de medio puente y la conmutación por ángulo.
+**Referencias:** `EM-SRM-AUTOMATIKA` ecs. (3)–(5) (flujo, coenergía y par); `CONSOLIDATION` §4; fila C11.
+**Evidencia:** `tests/test_control.cpp`, caso `srm_hysteresis_zero_demand_and_current_chopping`: demanda nula sin excitar, encendido con corriente baja, apagado por encima de la banda, reencendido por debajo y limpieza al volver a cero. Resultado: **47 casos, 5 835 comprobaciones, 0 fallos**.
+**Limitaciones:** la prueba es de controlador con corrientes sintéticas; no simula el modelo SRM completo ni el balance térmico; la ventana de conmutación sigue fija. No se ejecutó hardware.
+
+## RMC-R13 — Pérdida de alimentación
+
+Pendiente de cierre en esta oleada.
+
+## RMC-R14 — Integridad de realimentación
 
 Pendiente de cierre en esta oleada.
 
@@ -63,6 +87,18 @@ Pendiente de cierre en esta oleada.
 
 ## RMC-R12 — Control SRM
 
+**Causa:** la histéresis SRM era unilateral (`medida < Iref+Δ` encendía y solo se apagaba por encima de ese valor), de modo que la corriente media quedaba por encima de la referencia y con demanda nula la fase podía excitarse alrededor de `Δ`.
+**Corrección:** se añadió estado de histéresis por fase. La banda es simétrica `[max(0,Iref−Δ/2), Iref+Δ/2]`: la fase se enciende en el borde inferior y se apaga en el superior. Con `Iref≤1e−9` ninguna fase se excita y el estado se limpia; al salir de la ventana de inductancia creciente también se apaga. Se conserva el convertidor de medio puente y la conmutación por ángulo.
+**Referencias:** `EM-SRM-AUTOMATIKA` ecs. (3)–(5) (flujo, coenergía y par); `CONSOLIDATION` §4; fila C11.
+**Evidencia:** `tests/test_control.cpp`, caso `srm_hysteresis_zero_demand_and_current_chopping`: demanda nula sin excitar, encendido con corriente baja, apagado por encima de la banda, reencendido por debajo y limpieza al volver a cero. Resultado: **47 casos, 5 835 comprobaciones, 0 fallos**.
+**Limitaciones:** la prueba es de controlador con corrientes sintéticas; no simula el modelo SRM completo ni el balance térmico; la ventana de conmutación sigue fija. No se ejecutó hardware.
+
+## RMC-R13 — Pérdida de alimentación
+
+Pendiente de cierre en esta oleada.
+
+## RMC-R14 — Integridad de realimentación
+
 Pendiente de cierre en esta oleada.
 
 ## RMC-R13 — Pérdida de alimentación
@@ -74,6 +110,18 @@ Pendiente de cierre en esta oleada.
 Pendiente de cierre en esta oleada.
 
 ## RMC-R12 — Control SRM
+
+**Causa:** la histéresis SRM era unilateral (`medida < Iref+Δ` encendía y solo se apagaba por encima de ese valor), de modo que la corriente media quedaba por encima de la referencia y con demanda nula la fase podía excitarse alrededor de `Δ`.
+**Corrección:** se añadió estado de histéresis por fase. La banda es simétrica `[max(0,Iref−Δ/2), Iref+Δ/2]`: la fase se enciende en el borde inferior y se apaga en el superior. Con `Iref≤1e−9` ninguna fase se excita y el estado se limpia; al salir de la ventana de inductancia creciente también se apaga. Se conserva el convertidor de medio puente y la conmutación por ángulo.
+**Referencias:** `EM-SRM-AUTOMATIKA` ecs. (3)–(5) (flujo, coenergía y par); `CONSOLIDATION` §4; fila C11.
+**Evidencia:** `tests/test_control.cpp`, caso `srm_hysteresis_zero_demand_and_current_chopping`: demanda nula sin excitar, encendido con corriente baja, apagado por encima de la banda, reencendido por debajo y limpieza al volver a cero. Resultado: **47 casos, 5 835 comprobaciones, 0 fallos**.
+**Limitaciones:** la prueba es de controlador con corrientes sintéticas; no simula el modelo SRM completo ni el balance térmico; la ventana de conmutación sigue fija. No se ejecutó hardware.
+
+## RMC-R13 — Pérdida de alimentación
+
+Pendiente de cierre en esta oleada.
+
+## RMC-R14 — Integridad de realimentación
 
 Pendiente de cierre en esta oleada.
 

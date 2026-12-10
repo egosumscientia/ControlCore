@@ -1515,6 +1515,71 @@ TEST(synchronous_field_dynamics_step_antwindup_and_energy) {
     }
 }
 
+TEST(srm_hysteresis_zero_demand_and_current_chopping) {
+    ControllerConfig config =
+        base_config(MotorFamily::Srm, Variant::SrmAnalyticMap);
+    config.mode = ControlMode::Torque;
+    config.phase_count = 3;
+    config.rotor_teeth = 6;
+    config.maximum_current_a = 0.7;
+    config.srm_turn_on_rad = motors::kPi;
+    config.srm_turn_off_rad = 1.95 * motors::kPi;
+    config.srm_current_hysteresis_a = 0.20;
+    MotorController controller(config);
+    controller.set_enabled(true);
+    controller.set_mode(ControlMode::Torque);
+
+    FamilyFeedback feedback = basic_feedback(MotorFamily::Srm);
+    feedback.speed_valid = true;
+    feedback.speed_rpm = 0.0;
+    feedback.mechanical_angle_valid = true;
+    feedback.mechanical_angle_rad = 1.0;
+    feedback.electrical_angle_valid = true;
+    feedback.electrical_angle_rad = 6.0;
+    feedback.phase_count = 3;
+    feedback.phase_current_a = {0.0, 0.0, 0.0};
+
+    controller.set_torque_reference_nm(0.0);
+    DriveOutput output = controller.update(feedback, 0.001);
+    CHECK(output.valid);
+    for (std::uint8_t k = 0; k < 3; ++k) {
+        CHECK_NEAR(output.phase_duty[k], 0.0, 1e-12);
+    }
+
+    controller.set_torque_reference_nm(0.1);
+    feedback.phase_current_a = {0.0, 0.0, 0.0};
+    output = controller.update(feedback, 0.001);
+    bool excited = false;
+    for (std::uint8_t k = 0; k < 3; ++k) {
+        if (output.phase_duty[k] > 0.5) excited = true;
+    }
+    CHECK(excited);
+
+    // Above the upper band edge the phase turns off.
+    feedback.phase_current_a = {0.9, 0.9, 0.9};
+    output = controller.update(feedback, 0.001);
+    for (std::uint8_t k = 0; k < 3; ++k) {
+        CHECK_NEAR(output.phase_duty[k], 0.0, 1e-12);
+    }
+
+    // Below the lower band edge it turns on again.
+    feedback.phase_current_a = {0.4, 0.4, 0.4};
+    output = controller.update(feedback, 0.001);
+    excited = false;
+    for (std::uint8_t k = 0; k < 3; ++k) {
+        if (output.phase_duty[k] > 0.5) excited = true;
+    }
+    CHECK(excited);
+
+    // Zero demand clears the hysteresis state.
+    controller.set_torque_reference_nm(0.0);
+    feedback.phase_current_a = {0.9, 0.9, 0.9};
+    output = controller.update(feedback, 0.001);
+    for (std::uint8_t k = 0; k < 3; ++k) {
+        CHECK_NEAR(output.phase_duty[k], 0.0, 1e-12);
+    }
+}
+
 TEST(dc_bench_tracks_speed_with_protections_clear) {
     FamilyBenchConfig config = bench_config(
         dc_motor(), base_config(MotorFamily::Dc, Variant::DcPermanentMagnet));

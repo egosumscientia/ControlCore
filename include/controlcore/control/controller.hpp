@@ -507,6 +507,7 @@ private:
 
     void reset_stepper_loops() {
         for (auto& loop : stepper_loops_) loop.reset(0.0);
+        srm_phase_on_.fill(false);
     }
 
     [[nodiscard]] DriveOutput neutral_base() const {
@@ -1986,6 +1987,9 @@ private:
             angle = srm_angle_;
         }
         const bool reverse = demand < 0.0;
+        const bool zero_demand = current_reference <= 1.0e-9;
+        const double half_band =
+            0.5 * config_.srm_current_hysteresis_a;
         for (std::uint8_t phase = 0; phase < config_.phase_count; ++phase) {
             const std::uint8_t effective_phase =
                 reverse ? static_cast<std::uint8_t>(
@@ -1995,7 +1999,8 @@ private:
                 angle, effective_phase, config_.phase_count,
                 config_.rotor_teeth, config_.srm_turn_on_rad,
                 config_.srm_turn_off_rad);
-            if (!active) {
+            if (!active || zero_demand) {
+                srm_phase_on_[phase] = false;
                 output.phase_duty[phase] = 0.0;
                 continue;
             }
@@ -2003,13 +2008,20 @@ private:
                 phase < feedback.phase_current_a.size()
                     ? std::abs(feedback.phase_current_a[phase])
                     : 0.0;
-            // Current chopping with hysteresis. The duty is either full on or
-            // off; averaged bridge models integrate it over the switching
-            // period.
-            output.phase_duty[phase] =
-                measured < current_reference + config_.srm_current_hysteresis_a
-                    ? 1.0
-                    : 0.0;
+            // Symmetric current chopping. The phase is switched on at the
+            // lower band edge and off at the upper edge; the lower edge is
+            // clipped at zero so a very small reference still excites the
+            // phase. Zero demand never excites a phase.
+            const double lower =
+                std::max(0.0, current_reference - half_band);
+            const double upper = current_reference + half_band;
+            bool& on = srm_phase_on_[phase];
+            if (on) {
+                if (measured >= upper) on = false;
+            } else if (measured <= lower) {
+                on = true;
+            }
+            output.phase_duty[phase] = on ? 1.0 : 0.0;
         }
         output.phase_count = config_.phase_count;
         output.current_reference_a = current_reference;
@@ -2041,6 +2053,7 @@ private:
     motion::PiController field_current_pi_;
     motion::PiController induction_trim_;
     std::vector<motion::PiController> stepper_loops_;
+    std::array<bool, 8> srm_phase_on_{};
     PositionProfile position_;
     bool position_seed_pending_ = false;
     bool position_resume_inhibited_ = false;
