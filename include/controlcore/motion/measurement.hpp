@@ -105,7 +105,9 @@ public:
             }
             last_edge_ns_ = now_ns;
             last_count_ = count;
-            ++edge_events_;
+            // Only the distinction 0, 1 or at least 2 edges is used; capping
+            // the counter keeps it meaningful over multi-hour runs.
+            if (edge_events_ < 2) ++edge_events_;
             last_observed_edge_ns_ = now_ns;
         }
         previous_count_ = count;
@@ -118,7 +120,21 @@ public:
                 const double delta_seconds =
                     static_cast<double>(last_edge_ns_ - first_edge_ns_) *
                     1.0e-9;
-                const std::int32_t delta_count = last_count_ - first_count_;
+                // The hardware counter is a 32-bit quantity that wraps modulo
+                // 2^32. Subtracting in 64 bits would overflow at the signed
+                // boundary, so the modular difference is formed in uint32 and
+                // mapped to the signed range [-2^31, 2^31-1]. The envelope is
+                // |delta| < 2^31 counts: at the declared 3300 rpm and 4000
+                // counts/rev that takes about 2.7 h, far beyond the 5 ms
+                // window. The 1.2*omega_max rejection remains the physical
+                // guard.
+                const std::uint32_t delta_bits =
+                    static_cast<std::uint32_t>(last_count_) -
+                    static_cast<std::uint32_t>(first_count_);
+                const std::int64_t delta_count =
+                    delta_bits <= 0x7FFFFFFFu
+                        ? static_cast<std::int64_t>(delta_bits)
+                        : static_cast<std::int64_t>(delta_bits) - 0x100000000LL;
                 const double speed =
                     static_cast<double>(delta_count) * 60.0 /
                     (static_cast<double>(config_.counts_per_revolution) *
@@ -128,7 +144,9 @@ public:
                     rejected = true;
                 } else {
                     result.speed_rpm = speed;
-                    result.direction = delta_count > 0 ? 1 : -1;
+                    result.direction = delta_count > 0
+                                           ? 1
+                                           : (delta_count < 0 ? -1 : 0);
                     result.resolution_rpm =
                         60.0 /
                         (static_cast<double>(config_.counts_per_revolution) *

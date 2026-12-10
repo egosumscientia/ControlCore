@@ -16,6 +16,7 @@
 #include <cstdlib>
 #include <functional>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -533,6 +534,89 @@ TEST(mt_measurement_validity_and_obsolescence) {
     measurement = seeded.update(0, 0);
     CHECK(measurement.valid);
     CHECK_NEAR(measurement.speed_rpm, 1000.0, 1e-12);
+}
+
+TEST(mt_measurement_wraps_signed_counter_over_three_hours) {
+    MtConfig config;
+    config.counts_per_revolution = 4000;
+    config.window_ns = 5'000'000;
+    config.timeout_ns = 20'000'000;
+    config.maximum_speed_rpm = 3300.0;
+    MtSpeedEstimator estimator(config);
+    estimator.reset();
+
+    constexpr double rpm = 3000.0;
+    constexpr hal::TimeNs step_ns = 1'000'000;
+    constexpr hal::TimeNs duration_ns = 3LL * 3600LL * 1'000'000'000LL;
+    const double counts_per_ns = rpm / 60.0 * 4000.0 * 1.0e-9;
+    const std::int32_t start =
+        std::numeric_limits<std::int32_t>::max() - 200'000;
+    bool crossed = false;
+    SpeedMeasurement measurement;
+    for (hal::TimeNs now = 0; now <= duration_ns; now += step_ns) {
+        const auto advanced = static_cast<std::int64_t>(
+            std::llround(counts_per_ns * static_cast<double>(now)));
+        const std::int32_t count = static_cast<std::int32_t>(
+            static_cast<std::uint32_t>(start) +
+            static_cast<std::uint32_t>(advanced));
+        if (count < 0) crossed = true;
+        measurement = estimator.update(now, count);
+    }
+    CHECK(crossed);
+    CHECK(measurement.valid);
+    CHECK(measurement.direction == 1);
+    CHECK_NEAR(measurement.speed_rpm, rpm, 0.02 * rpm);
+}
+
+TEST(mt_measurement_reversal_and_zero_net_window) {
+    MtConfig config;
+    config.counts_per_revolution = 4000;
+    config.window_ns = 5'000'000;
+    config.timeout_ns = 20'000'000;
+    config.maximum_speed_rpm = 3300.0;
+
+    MtSpeedEstimator estimator(config);
+    estimator.reset();
+    SpeedMeasurement measurement;
+    for (int i = 0; i <= 20; ++i) {
+        measurement = estimator.update(
+            static_cast<hal::TimeNs>(i) * 1'000'000, i * 200);
+    }
+    CHECK(measurement.valid);
+    CHECK(measurement.direction == 1);
+    CHECK(measurement.speed_rpm > 0.0);
+    for (int i = 21; i <= 40; ++i) {
+        measurement = estimator.update(
+            static_cast<hal::TimeNs>(i) * 1'000'000,
+            (20 - (i - 20)) * 200);
+    }
+    CHECK(measurement.valid);
+    CHECK(measurement.direction == -1);
+    CHECK(measurement.speed_rpm < 0.0);
+
+    // Reversal inside one window: the net delta is still positive.
+    MtSpeedEstimator partial(config);
+    partial.reset();
+    const int partial_counts[] = {0, 100, 200, 300, 250, 200};
+    for (int i = 0; i <= 5; ++i) {
+        measurement = partial.update(
+            static_cast<hal::TimeNs>(i) * 1'000'000, partial_counts[i]);
+    }
+    CHECK(measurement.valid);
+    CHECK(measurement.direction == 1);
+    CHECK(measurement.speed_rpm > 0.0);
+
+    // A window whose net delta is zero reports zero speed and no direction.
+    MtSpeedEstimator zero_net(config);
+    zero_net.reset();
+    const int zero_counts[] = {0, 100, 200, 100, 0, 100};
+    for (int i = 0; i <= 5; ++i) {
+        measurement = zero_net.update(
+            static_cast<hal::TimeNs>(i) * 1'000'000, zero_counts[i]);
+    }
+    CHECK(measurement.valid);
+    CHECK(measurement.direction == 0);
+    CHECK_NEAR(measurement.speed_rpm, 0.0, 1.0e-12);
 }
 
 TEST(braking_policy_respects_absorber_and_power_flow) {
