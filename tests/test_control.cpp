@@ -953,14 +953,114 @@ TEST(position_mode_requires_valid_mechanical_angle) {
         CHECK(output.neutral());
         CHECK_NEAR(controller.current_speed_reference_rpm(), 0.0, 1e-12);
 
-        // Recovery reseeds the profile from the measured position and
-        // preserves the pending target 1.0 rad; it must not jump to it.
+        // Feedback recovery alone does not authorize motion. A maintained
+        // enable cycle must not clear the inhibition.
         feedback.mechanical_angle_valid = true;
         feedback.mechanical_angle_rad = 0.2;
         output = controller.update(feedback, 0.001);
+        CHECK(!output.valid);
+        CHECK(output.neutral());
+        CHECK(controller.snapshot().position_resume_inhibited);
+        CHECK_NEAR(controller.current_speed_reference_rpm(), 0.0, 1e-12);
+        CHECK_NEAR(controller.snapshot().position_reference_rad, 0.0, 1e-12);
+
+        controller.set_enabled(false);
+        controller.set_enabled(true);
+        output = controller.update(feedback, 0.001);
+        CHECK(!output.valid);
+        CHECK(controller.snapshot().position_resume_inhibited);
+
+        // An explicit resume authorization reseeds from the measured
+        // position and preserves the pending target 1.0 rad.
+        controller.authorize_position_resume();
+        output = controller.update(feedback, 0.001);
         CHECK(output.valid);
+        CHECK(!controller.snapshot().position_resume_inhibited);
         CHECK_NEAR(controller.snapshot().position_reference_rad, 0.2, 0.01);
         CHECK(std::abs(controller.current_speed_reference_rpm()) < 100.0);
+    }
+}
+
+TEST(position_feedback_loss_requires_explicit_authorization) {
+    const struct {
+        MotorFamily family;
+        Variant variant;
+    } cases[] = {{MotorFamily::Dc, Variant::DcPermanentMagnet},
+                 {MotorFamily::Pmsm, Variant::PmsmSurfaceMounted}};
+
+    for (const auto& item : cases) {
+        ControllerConfig config = base_config(item.family, item.variant);
+        config.maximum_current_a = 4.0;
+        MotorController controller(config);
+        controller.set_enabled(true);
+        controller.set_position_reference_rad(1.0);
+
+        FamilyFeedback feedback = basic_feedback(item.family);
+        feedback.speed_rpm = 0.0;
+        feedback.speed_valid = true;
+        feedback.mechanical_angle_valid = true;
+        feedback.mechanical_angle_rad = 0.1;
+        feedback.electrical_angle_valid = true;
+        feedback.electrical_angle_rad = 0.0;
+        feedback.dq_valid = true;
+        feedback.d_current_a = 0.0;
+        feedback.q_current_a = 0.0;
+        feedback.field_current_a = 1.0;
+        feedback.field_valid = true;
+
+        for (int k = 0; k < 20; ++k) {
+            (void)controller.update(feedback, 0.001);
+        }
+        CHECK(!controller.snapshot().position_resume_inhibited);
+        const double before_loss =
+            controller.snapshot().position_reference_rad;
+
+        // Position feedback loss latches the inhibition.
+        feedback.mechanical_angle_valid = false;
+        DriveOutput output = controller.update(feedback, 0.001);
+        CHECK(!output.valid);
+        CHECK(output.neutral());
+        CHECK(controller.snapshot().position_resume_inhibited);
+
+        // Premature authorization while feedback is still invalid must not
+        // create a resume window.
+        controller.authorize_position_resume();
+        output = controller.update(feedback, 0.001);
+        CHECK(!output.valid);
+        CHECK(controller.snapshot().position_resume_inhibited);
+
+        // Valid feedback alone, with the old target stored, does not resume.
+        feedback.mechanical_angle_valid = true;
+        feedback.mechanical_angle_rad = 0.3;
+        for (int k = 0; k < 5; ++k) {
+            output = controller.update(feedback, 0.001);
+            CHECK(!output.valid);
+            CHECK(controller.snapshot().position_resume_inhibited);
+        }
+        CHECK_NEAR(controller.snapshot().position_reference_rad,
+                   before_loss, 1e-12);
+        CHECK_NEAR(controller.current_speed_reference_rpm(), 0.0, 1e-12);
+
+        // A new position order is an explicit authorization.
+        controller.set_position_reference_rad(1.0);
+        output = controller.update(feedback, 0.001);
+        CHECK(output.valid);
+        CHECK(!controller.snapshot().position_resume_inhibited);
+        CHECK_NEAR(controller.snapshot().position_reference_rad, 0.3, 0.01);
+
+        // Repeated loss latches again; only an explicit resume authorizes.
+        feedback.mechanical_angle_valid = false;
+        (void)controller.update(feedback, 0.001);
+        feedback.mechanical_angle_valid = true;
+        feedback.mechanical_angle_rad = 0.35;
+        output = controller.update(feedback, 0.001);
+        CHECK(!output.valid);
+        CHECK(controller.snapshot().position_resume_inhibited);
+        controller.authorize_position_resume();
+        output = controller.update(feedback, 0.001);
+        CHECK(output.valid);
+        CHECK(!controller.snapshot().position_resume_inhibited);
+        CHECK_NEAR(controller.snapshot().position_reference_rad, 0.35, 0.01);
     }
 }
 

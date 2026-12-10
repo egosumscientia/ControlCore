@@ -151,6 +151,9 @@ struct ControllerSnapshot {
     // Mechanical following error reported for position-controlled steppers.
     bool following_error_valid = false;
     double following_error_rad = 0.0;
+    // True after position feedback was lost and until an explicit resume
+    // authorization is issued. A maintained enable does not clear it.
+    bool position_resume_inhibited = false;
 };
 
 // One controller for the seven families. Family-specific algorithms are
@@ -229,6 +232,9 @@ public:
     }
 
     void set_position_reference_rad(double position_rad) {
+        // A new position order is an explicit motion authorization. It does
+        // not reuse a target stored before a feedback loss.
+        position_resume_inhibited_ = false;
         // Seed the profile from the measured axis position on entry so a
         // position command after a speed run does not command a huge error
         // against a profile that still starts at zero.
@@ -240,6 +246,17 @@ public:
             position_.set_target(position_rad);
         }
         config_.mode = ControlMode::Position;
+    }
+
+    // Explicit authorization required after position feedback was lost. It
+    // does not enable power, clear protections or restart motion by itself;
+    // the next update reseeds the profile from a valid measured position.
+    void authorize_position_resume() noexcept {
+        position_resume_inhibited_ = false;
+    }
+
+    [[nodiscard]] bool position_resume_inhibited() const noexcept {
+        return position_resume_inhibited_;
     }
 
     void set_torque_reference_nm(double torque_nm) {
@@ -323,24 +340,29 @@ public:
         const bool position_angle_valid =
             feedback.mechanical_angle_valid &&
             std::isfinite(feedback.mechanical_angle_rad);
-        if (position_seed_pending_ && position_angle_valid) {
+        if (position_seed_pending_ && position_angle_valid &&
+            !position_resume_inhibited_) {
             position_.reset(feedback.mechanical_angle_rad);
             position_.set_target(pending_position_rad_);
             position_seed_pending_ = false;
         }
         if (!update_speed_reference(feedback, dt_s)) {
-            // Position mode without a valid mechanical angle must not use a
-            // synthetic position. Apply neutral output, keep the profile and
-            // its target, and mark the output invalid. On recovery the profile
-            // is reseeded from the measured position before it advances.
+            // Position mode without valid feedback, or with motion inhibited
+            // after a feedback loss, must not use a synthetic position. Apply
+            // neutral output, keep the profile and its target, and mark the
+            // output invalid. The profile is reseeded only after an explicit
+            // resume authorization with valid measured position.
             output_ = neutral_base();
             output_.valid = false;
             snapshot_.valid = false;
             snapshot_.enabled = enabled_;
             snapshot_.saturated = false;
+            snapshot_.position_resume_inhibited =
+                position_resume_inhibited_;
             reset_integrators();
             return output_;
         }
+        snapshot_.position_resume_inhibited = position_resume_inhibited_;
         switch (config_.family) {
             case MotorFamily::Dc: return update_dc(feedback, dt_s);
             case MotorFamily::Bldc: return update_bldc(feedback, dt_s);
@@ -428,13 +450,19 @@ private:
             if (!angle_valid) {
                 current_speed_reference_rad_s_ = 0.0;
                 current_speed_reference_rpm_ = 0.0;
+                position_resume_inhibited_ = true;
                 // Preserve the commanded target and force a reseed from the
-                // measured position when valid feedback returns. Do not
-                // overwrite a target that has not yet been applied.
+                // measured position after an explicit resume authorization.
+                // Do not overwrite a target that has not yet been applied.
                 if (!position_seed_pending_) {
                     pending_position_rad_ = position_.target_rad();
                 }
                 position_seed_pending_ = true;
+                return false;
+            }
+            if (position_resume_inhibited_) {
+                current_speed_reference_rad_s_ = 0.0;
+                current_speed_reference_rpm_ = 0.0;
                 return false;
             }
             const PositionProfileState profile = position_.update(dt_s);
@@ -444,6 +472,7 @@ private:
                 !std::isfinite(position_error)) {
                 current_speed_reference_rad_s_ = 0.0;
                 current_speed_reference_rpm_ = 0.0;
+                position_resume_inhibited_ = true;
                 if (!position_seed_pending_) {
                     pending_position_rad_ = position_.target_rad();
                 }
@@ -1048,6 +1077,7 @@ private:
     std::vector<motion::PiController> stepper_loops_;
     PositionProfile position_;
     bool position_seed_pending_ = false;
+    bool position_resume_inhibited_ = false;
     double pending_position_rad_ = 0.0;
     CurrentLoop current_loop_;
     DriveOutput output_{};
