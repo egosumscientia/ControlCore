@@ -435,6 +435,40 @@ TEST(envelope_and_supervisor_limits_correct_speed_integrator) {
     CHECK(loop.pi().integrator() < before);
 }
 
+TEST(braking_coordinator_requires_sink_and_bus_management) {
+    BrakingCoordinator coordinator;
+    BrakingOptions options;
+    options.dynamic_available = true;
+    auto decision = coordinator.decide(true, false, options);
+    CHECK(decision.mode == BrakingMode::Dynamic);
+    CHECK(decision.enable_brake);
+    CHECK(decision.allow_regeneration);
+
+    options.regenerative_requested = true;
+    options.dynamic_available = false;
+    decision = coordinator.decide(true, false, options);
+    CHECK(decision.mode == BrakingMode::Freewheel);
+    CHECK(!decision.enable_brake);
+    CHECK(!decision.allow_regeneration);
+    CHECK(decision.status == drivers::DriverError::Unsupported);
+
+    options.absorber_available = true;
+    decision = coordinator.decide(true, false, options);
+    CHECK(decision.mode == BrakingMode::Regenerative);
+    CHECK(decision.enable_brake);
+    CHECK(decision.allow_regeneration);
+
+    options = BrakingOptions{};
+    decision = coordinator.decide(false, false, options);
+    CHECK(decision.mode == BrakingMode::None);
+    CHECK(decision.allow_regeneration);
+
+    options.dynamic_available = false;
+    decision = coordinator.decide(false, true, options);
+    CHECK(decision.mode == BrakingMode::Freewheel);
+    CHECK(!decision.allow_regeneration);
+}
+
 TEST(mt_measurement_validity_and_obsolescence) {
     MtConfig config;
     config.window_ns = 5'000'000;

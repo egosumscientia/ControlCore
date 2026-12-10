@@ -46,6 +46,12 @@ struct FamilyBenchConfig {
     double initial_bus_voltage_v = 24.0;
     double load_torque_nm = 0.0;
     double overcurrent_threshold_a = 20.0;
+    // Optional braking actuator and energy sink. The coordinator decides
+    // whether the converter may return energy and whether the brake is on.
+    bool braking_available = false;
+    bool regenerative_requested = false;
+    bool absorber_available = false;
+    power::BrakingParameters braking;
 
     sim::TimeNs simulation_step_ns = 5'000;
     sim::TimeNs control_period_ns = 1'000'000;
@@ -91,6 +97,7 @@ struct FamilyBenchSnapshot {
     double motor_temperature_c = 0.0;
     double torque_reference_nm = 0.0;
     double torque_estimate_nm = 0.0;
+    double brake_power_w = 0.0;
     bool valid = false;
     bool saturated = false;
 };
@@ -216,6 +223,7 @@ public:
         result.motor_temperature_c = last_feedback_.motor_temperature_c;
         result.torque_reference_nm = controller_.snapshot().torque_reference_nm;
         result.torque_estimate_nm = controller_.snapshot().torque_estimate_nm;
+        result.brake_power_w = output_value(brake_power_output_);
         result.valid = controller_.snapshot().valid;
         result.saturated = controller_.snapshot().saturated;
         return result;
@@ -350,6 +358,8 @@ private:
                 config.bridge.switch_device = power::reference_ideal_switch();
                 config.bridge.diode_device = power::reference_ideal_switch();
                 config.overcurrent_threshold = config_.overcurrent_threshold_a;
+                config.has_braking = config_.braking_available;
+                config.braking = config_.braking;
                 config.simulation_step_s =
                     static_cast<double>(config_.simulation_step_ns) * 1.0e-9;
                 drive_ = std::make_shared<power::DcMotorDriveModel>(config);
@@ -374,6 +384,8 @@ private:
                 config.inverter.diode_device = power::reference_ideal_switch();
                 config.motor_pole_pairs = config_.controller.pole_pairs;
                 config.overcurrent_threshold = config_.overcurrent_threshold_a;
+                config.has_braking = config_.braking_available;
+                config.braking = config_.braking;
                 config.simulation_step_s =
                     static_cast<double>(config_.simulation_step_ns) * 1.0e-9;
                 drive_ =
@@ -396,6 +408,8 @@ private:
                     power::reference_ideal_switch();
                 config.bridge.diode_device = power::reference_ideal_switch();
                 config.overcurrent_threshold = config_.overcurrent_threshold_a;
+                config.has_braking = config_.braking_available;
+                config.braking = config_.braking;
                 config.simulation_step_s =
                     static_cast<double>(config_.simulation_step_ns) * 1.0e-9;
                 drive_ =
@@ -482,6 +496,7 @@ private:
         stator_q_current_output_ =
             find_output(schema_, "motor_stator_q_current");
         armature_current_state_ = find_state(schema_, "armature_current");
+        brake_power_output_ = find_output(schema_, "brake_power");
         if (speed_state_ == kMissing ||
             bus_state_ == kMissing) {
             throw std::logic_error(
@@ -527,6 +542,41 @@ private:
 
     [[nodiscard]] std::size_t port_if_valid(InputPort item) const {
         return input_ports_[item];
+    }
+
+    void update_braking(const control::DriveOutput& output) {
+        const double omega =
+            control::rpm_to_rad_s(last_feedback_.speed_rpm);
+        const double torque =
+            controller_.snapshot().torque_estimate_nm != 0.0
+                ? controller_.snapshot().torque_estimate_nm
+                : output.torque_reference_nm;
+        const bool braking = omega != 0.0 && torque * omega < 0.0;
+        const bool bus_over =
+            last_feedback_.bus_voltage_v >
+            config_.thresholds.overvoltage_v * 0.95;
+        const bool dynamic_available =
+            config_.braking_available &&
+            (config_.braking.mode == power::BrakeMode::Chopper ||
+             config_.braking.mode == power::BrakeMode::DynamicResistor);
+        const motion::BrakingOptions options{
+            config_.absorber_available, dynamic_available,
+            config_.regenerative_requested};
+        const motion::BrakingActuation actuation =
+            braking_coordinator_.decide(braking, bus_over, options);
+        if (input_ports_[BrakeEnable] != kMissing) {
+            engine_->set_input(
+                port(BrakeEnable),
+                (config_.braking_available && actuation.enable_brake) ? 1.0
+                                                                      : 0.0);
+        }
+        if (input_ports_[RegenAllowed] != kMissing) {
+            engine_->set_input(
+                port(RegenAllowed),
+                (config_.braking_available || bus_over)
+                    ? (actuation.allow_regeneration ? 1.0 : 0.0)
+                    : 1.0);
+        }
     }
 
     void write_drive_output(const control::DriveOutput& output,
@@ -826,6 +876,7 @@ private:
             !guard.trip;
         controller_.set_enabled(run_permitted);
         const control::DriveOutput output = controller_.update(feedback, dt_s);
+        update_braking(output);
         write_drive_output(output, run_permitted);
 
         // The external stop request must remain asserted while the supervisor
@@ -1026,6 +1077,7 @@ private:
     control::MotorController controller_;
     protection::ProtectionSupervisor supervisor_;
     protection::FamilyGuard guard_;
+    motion::BrakingCoordinator braking_coordinator_;
     state::StateMachine state_;
     state::CommandArbiter commands_;
     std::shared_ptr<sim::PhysicalModel> drive_;
@@ -1047,6 +1099,7 @@ private:
     std::size_t stator_d_current_output_ = kMissing;
     std::size_t stator_q_current_output_ = kMissing;
     std::size_t armature_current_state_ = kMissing;
+    std::size_t brake_power_output_ = kMissing;
 
     protection::ProtectionOutput status_{};
     control::FamilyFeedback last_feedback_{};

@@ -68,4 +68,55 @@ private:
     MotionEnvelope envelope_;
 };
 
+// Topology-level coordination between a braking request, the DC-bus state
+// and the available energy sink. It does not replace B15 protection: it only
+// decides whether the converter may return energy and whether the brake
+// actuator must be enabled.
+struct BrakingActuation {
+    BrakingMode mode = BrakingMode::None;
+    bool enable_brake = false;
+    bool allow_regeneration = true;
+    drivers::DriverError status = drivers::DriverError::None;
+};
+
+class BrakingCoordinator {
+public:
+    // `braking` is true when the commanded electromagnetic torque opposes the
+    // measured speed (mechanical power negative). `bus_over_limit` is the
+    // protection/actuation threshold, not the trip threshold.
+    [[nodiscard]] BrakingActuation decide(bool braking, bool bus_over_limit,
+                                          BrakingOptions options) const {
+        BrakingActuation result;
+        if (!braking && !bus_over_limit) return result;
+
+        if (options.regenerative_requested) {
+            if (options.absorber_available) {
+                result.mode = BrakingMode::Regenerative;
+                result.enable_brake = true;
+                result.allow_regeneration = true;
+                return result;
+            }
+            result.mode = BrakingMode::Freewheel;
+            result.allow_regeneration = false;
+            result.status = drivers::DriverError::Unsupported;
+            // A dynamic sink can still dissipate the energy even if the
+            // requested regenerative path is unavailable.
+            if (options.dynamic_available) {
+                result.enable_brake = true;
+                result.allow_regeneration = true;
+            }
+            return result;
+        }
+        if (options.dynamic_available) {
+            result.mode = BrakingMode::Dynamic;
+            result.enable_brake = true;
+            result.allow_regeneration = true;
+            return result;
+        }
+        result.mode = BrakingMode::Freewheel;
+        result.allow_regeneration = false;
+        return result;
+    }
+};
+
 }  // namespace controlcore::motion

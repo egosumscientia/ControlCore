@@ -1953,6 +1953,35 @@ TEST(bench_phase_loss_reset_requires_verified_clearance) {
     CHECK(snapshot.family_latched);
 }
 
+TEST(bench_regenerative_braking_enables_chopper) {
+    ControllerConfig controller =
+        base_config(MotorFamily::Dc, Variant::DcPermanentMagnet);
+    controller.torque_constant_nm_per_a = 0.055;
+    controller.maximum_current_a = 10.0;
+    FamilyBenchConfig config =
+        bench_config(dc_motor(0.0), controller);
+    config.braking_available = true;
+    config.braking.mode = power::BrakeMode::Chopper;
+    config.braking.resistance = 5.0;
+    config.braking.chopper_on_voltage = 23.0;
+    config.braking.chopper_full_on_voltage = 25.0;
+    config.braking.max_absorption_current = 10.0;
+    config.braking.max_bus_voltage = 30.0;
+    FamilyBench bench(config);
+    bench.enable();
+    bench.advance_ms(10);
+    bench.start_speed(1500.0);
+    bench.advance_ms(800);
+    bench.set_mode(ControlMode::Torque);
+    bench.set_torque_reference(-0.5);
+    bench.advance_ms(100);
+    const auto snapshot = bench.snapshot();
+    CHECK(!snapshot.protection_latched);
+    CHECK(snapshot.state == state::State::Running);
+    CHECK(snapshot.brake_power_w > 0.0);
+    CHECK(snapshot.bus_voltage_v <= 30.0);
+}
+
 TEST(bench_fault_injection_stops_and_latches) {
     FamilyBenchConfig config = bench_config(
         dc_motor(), base_config(MotorFamily::Dc, Variant::DcPermanentMagnet));
