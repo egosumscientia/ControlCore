@@ -649,9 +649,13 @@ private:
 
     control::FamilyFeedback read_feedback() {
         control::FamilyFeedback feedback;
+        // Losing the encoder removes both the speed and the position/angle
+        // information. The plant keeps running, but no angle may be reported
+        // as valid from a signal that is no longer available.
+        const bool encoder_valid = !bench_encoder_loss_;
         feedback.speed_rpm = control::rad_s_to_rpm(
             state_value(speed_state_));
-        feedback.speed_valid = !bench_encoder_loss_;
+        feedback.speed_valid = encoder_valid;
         feedback.bus_voltage_v = bench_bus_override_
                                      ? bench_bus_voltage_
                                      : state_value(bus_state_, 24.0);
@@ -677,9 +681,9 @@ private:
             feedback.field_valid = field_current_state_ != kMissing;
             const double angle = state_value(rotor_angle_state_);
             feedback.mechanical_angle_rad = angle;
-            feedback.mechanical_angle_valid = true;
+            feedback.mechanical_angle_valid = encoder_valid;
             feedback.electrical_angle_rad = angle;
-            feedback.electrical_angle_valid = true;
+            feedback.electrical_angle_valid = encoder_valid;
             return feedback;
         }
 
@@ -688,32 +692,32 @@ private:
         if (family == control::MotorFamily::Pmsm ||
             family == control::MotorFamily::Bldc) {
             feedback.mechanical_angle_rad = rotor_angle;
-            feedback.mechanical_angle_valid = true;
+            feedback.mechanical_angle_valid = encoder_valid;
             feedback.electrical_angle_rad =
                 static_cast<double>(pole_pairs) * rotor_angle;
-            feedback.electrical_angle_valid = true;
+            feedback.electrical_angle_valid = encoder_valid;
         } else if (family == control::MotorFamily::Induction) {
             // The induction model is expressed in the stator frame, so the
             // dq currents are recovered with the stator angle.
             feedback.mechanical_angle_rad = rotor_angle;
-            feedback.mechanical_angle_valid = true;
+            feedback.mechanical_angle_valid = encoder_valid;
             feedback.electrical_angle_rad = stator_angle;
-            feedback.electrical_angle_valid = true;
+            feedback.electrical_angle_valid = encoder_valid;
         } else if (family == control::MotorFamily::Synchronous) {
             // The synchronous model is rotor-referenced (field on the rotor);
             // field-oriented control needs the rotor electrical angle.
             feedback.mechanical_angle_rad = rotor_angle;
-            feedback.mechanical_angle_valid = true;
+            feedback.mechanical_angle_valid = encoder_valid;
             feedback.electrical_angle_rad =
                 static_cast<double>(pole_pairs) * rotor_angle;
-            feedback.electrical_angle_valid = true;
+            feedback.electrical_angle_valid = encoder_valid;
         } else {
             feedback.mechanical_angle_rad = rotor_angle;
-            feedback.mechanical_angle_valid = true;
+            feedback.mechanical_angle_valid = encoder_valid;
             feedback.electrical_angle_rad =
                 static_cast<double>(config_.controller.rotor_teeth) *
                 rotor_angle;
-            feedback.electrical_angle_valid = true;
+            feedback.electrical_angle_valid = encoder_valid;
         }
 
         if (family == control::MotorFamily::Pmsm) {
