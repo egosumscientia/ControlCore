@@ -117,25 +117,42 @@ inline constexpr double kSvmLinearLimit = 1.1547005383792515;
 struct SvmResult {
     double modulation_index = 0.0;
     double angle_rad = 0.0;
+    // limited=true means the modulation was clamped to the linear limit
+    // (physical saturation) or the input was numerically invalid. valid
+    // distinguishes the two: an invalid input yields zero modulation and a
+    // zero angle with valid=false, while clamping keeps valid=true.
     bool limited = false;
+    bool valid = true;
 };
 
 [[nodiscard]] inline SvmResult voltage_to_svm(
     double alpha_v, double beta_v, double bus_voltage_v,
     double limit = kSvmLinearLimit) {
     SvmResult result;
+    if (!std::isfinite(alpha_v) || !std::isfinite(beta_v) ||
+        !std::isfinite(bus_voltage_v) || !std::isfinite(limit)) {
+        result.modulation_index = 0.0;
+        result.angle_rad = 0.0;
+        result.limited = true;
+        result.valid = false;
+        return result;
+    }
     result.angle_rad = std::atan2(beta_v, alpha_v);
     const double magnitude = std::hypot(alpha_v, beta_v);
     // The consumer (power inverters, family bench) interprets the index as
     // peak phase voltage / (Vdc/2), matching sine-phase duties.
-    const double maximum = 0.5 * bus_voltage_v;
-    if (maximum > 0.0 && std::isfinite(magnitude)) {
-        result.modulation_index = magnitude / maximum;
-    }
-    if (!std::isfinite(result.modulation_index)) {
+    if (!std::isfinite(magnitude)) {
+        // Finite operands can still overflow hypot; treat the result as
+        // numerically invalid instead of propagating an infinite index.
         result.modulation_index = 0.0;
         result.angle_rad = 0.0;
         result.limited = true;
+        result.valid = false;
+        return result;
+    }
+    const double maximum = 0.5 * bus_voltage_v;
+    if (maximum > 0.0) {
+        result.modulation_index = magnitude / maximum;
     }
     const double linear_limit = std::clamp(limit, 0.0, kSvmLinearLimit);
     if (result.modulation_index > linear_limit * (1.0 + 1.0e-12)) {

@@ -1594,6 +1594,19 @@ private:
                             voltages.q_voltage_v * std::cos(angle);
         const SvmResult svm = voltage_to_svm(
             alpha, beta, bus_voltage_v_, config_.maximum_modulation);
+        if (!svm.valid) {
+            // Numerical invalidity is not physical saturation: apply a
+            // neutral vector and mark the output invalid so the caller
+            // disables power instead of treating it as a limit event.
+            output.voltage_mode = true;
+            output.modulation_index = 0.0;
+            output.electrical_angle_rad = 0.0;
+            output.saturated = false;
+            output.valid = false;
+            snapshot_.valid = false;
+            output_ = output;
+            return output;
+        }
         output.voltage_mode = true;
         output.modulation_index = svm.modulation_index;
         output.electrical_angle_rad = svm.angle_rad;
@@ -1771,6 +1784,16 @@ private:
                             voltages.q_voltage_v * std::cos(angle);
         const SvmResult svm = voltage_to_svm(
             alpha, beta, bus_voltage_v_, config_.maximum_modulation);
+        if (!svm.valid) {
+            output.voltage_mode = true;
+            output.modulation_index = 0.0;
+            output.electrical_angle_rad = 0.0;
+            output.saturated = false;
+            output.valid = false;
+            snapshot_.valid = false;
+            output_ = output;
+            return output;
+        }
 
         const double field_error =
             field_reference - feedback.field_current_a;

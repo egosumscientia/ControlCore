@@ -2900,6 +2900,39 @@ TEST(svm_index_uses_peak_phase_over_half_bus) {
     CHECK(limited.limited);
 }
 
+TEST(svm_rejects_non_finite_inputs_and_separates_saturation) {
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const double inf = std::numeric_limits<double>::infinity();
+    const struct {
+        double alpha;
+        double beta;
+        double bus;
+        double limit;
+    } cases[] = {
+        {nan, 0.0, 24.0, control::kSvmLinearLimit},
+        {0.0, inf, 24.0, control::kSvmLinearLimit},
+        {10.0, 0.0, nan, control::kSvmLinearLimit},
+        {10.0, 0.0, 24.0, nan},
+        {1.7e308, 1.7e308, 24.0, control::kSvmLinearLimit},
+    };
+    for (const auto& item : cases) {
+        const auto result = control::voltage_to_svm(
+            item.alpha, item.beta, item.bus, item.limit);
+        CHECK(result.modulation_index == 0.0);
+        CHECK(result.angle_rad == 0.0);
+        CHECK(result.limited);
+        CHECK(!result.valid);
+    }
+
+    const auto finite = control::voltage_to_svm(10.0, 0.0, 24.0);
+    CHECK(finite.valid);
+    CHECK(!finite.limited);
+    const auto saturated = control::voltage_to_svm(20.0, 0.0, 24.0);
+    CHECK(saturated.valid);
+    CHECK(saturated.limited);
+    CHECK_NEAR(saturated.modulation_index, control::kSvmLinearLimit, 1e-12);
+}
+
 TEST(dq_current_loop_vector_limit_corrects_both_integrators) {
     control::CurrentLoopConfig config;
     config.maximum_voltage_v = 20.0;
