@@ -10,6 +10,7 @@
 #include "controlcore/scenarios/runner.hpp"
 #include "controlcore/sim/simulation_engine.hpp"
 
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -192,10 +193,17 @@ public:
 
 class FakeAnalog final : public hal::AnalogInput {
 public:
-    drivers::DriverError start_conversion(int) override {
-        return drivers::DriverError::None;
+    drivers::DriverError start_conversion(int channel) override {
+        if (channel >= 0 && channel < static_cast<int>(starts.size())) {
+            ++starts[static_cast<std::size_t>(channel)];
+        }
+        return channel == fail_start_channel ? drivers::DriverError::IoError
+                                             : drivers::DriverError::None;
     }
     drivers::DriverError read(int channel, hal::AnalogSample& sample) override {
+        if (channel >= 0 && channel < static_cast<int>(reads.size())) {
+            ++reads[static_cast<std::size_t>(channel)];
+        }
         sample = hal::AnalogSample{};
         if (channel == stale_channel) {
             return drivers::DriverError::NotReady;
@@ -217,6 +225,9 @@ public:
     double motor_temperature = 25.0;
     double power_temperature = 25.0;
     int stale_channel = -1;
+    int fail_start_channel = -1;
+    std::array<std::uint32_t, 4> starts{};
+    std::array<std::uint32_t, 4> reads{};
 };
 
 class FakeEncoder final : public hal::EncoderInput {
@@ -1122,6 +1133,44 @@ TEST(supervised_motion_task_disables_and_resets) {
     CHECK(!actuation.pwm_output.enabled);
     CHECK(!actuation.enable.value);
     CHECK(task.set_target_rpm(1000.0) == drivers::DriverError::None);
+}
+
+TEST(multichannel_acquisition_starts_each_channel_and_rejects_missing) {
+    FakeEncoder encoder;
+    FakeActuation actuation;
+    FakeAnalog analog;
+    integration::SupervisionSensorConfig sensors;
+    sensors.bus_voltage_channel = 0;
+    sensors.current_channel = 1;
+    sensors.motor_temperature_channel = 2;
+    sensors.power_temperature_channel = 3;
+
+    integration::SupervisedMotionTask task(
+        encoder, actuation, analog, motion::SpeedLoopConfig{},
+        motion::MtConfig{}, protection::ProtectionThresholds{}, sensors);
+
+    protection::TimeNs now = 0;
+    for (int i = 0; i < 5; ++i) {
+        (void)task.update(now);
+        now += 1'000'000;
+    }
+    for (std::size_t channel = 0; channel < analog.starts.size(); ++channel) {
+        CHECK(analog.starts[channel] == 5);
+    }
+
+    // A start failure leaves the channel without a completed conversion. Its
+    // older adapter value must not be read as fresh.
+    analog.fail_start_channel = 2;
+    (void)task.update(now);  // reads the previous completed conversion
+    now += 1'000'000;
+    const std::uint32_t reads_after_completed = analog.reads[2];
+    (void)task.update(now);  // the failed start is not read as fresh
+    now += 1'000'000;
+    CHECK(analog.starts[2] == 7);
+    CHECK(analog.reads[2] == reads_after_completed);
+    CHECK(!task.measurements().motor_temperature_valid);
+    CHECK(task.measurements().bus_valid);
+    CHECK(task.measurements().current_valid);
 }
 
 TEST(disable_readback_verification_detects_stuck_enable) {

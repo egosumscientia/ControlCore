@@ -7,6 +7,7 @@
 #include "controlcore/protection/supervisor.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <stdexcept>
@@ -229,9 +230,12 @@ private:
         hal::AnalogSample sample{};
     };
 
-    [[nodiscard]] ChannelRead read_sample(int channel) {
+    [[nodiscard]] ChannelRead read_sample(int channel, bool started) {
         ChannelRead result;
-        if (channel < 0) return result;
+        // A channel that was not started in the previous cycle has no
+        // completed conversion. It is reported as not-ok instead of reading
+        // whatever stale value the adapter still holds.
+        if (channel < 0 || !started) return result;
         result.read_ok =
             analog_.read(channel, result.sample) == drivers::DriverError::None;
         return result;
@@ -248,21 +252,48 @@ private:
         return view;
     }
 
-    // The B10 ADC adapter starts a channel sequence; a new start is issued once
-    // per 1 ms cycle and the completed sequence is read on the next cycle. This
-    // avoids overrun and gives a deterministic one-cycle acquisition pipeline.
+    // Each configured channel is started explicitly once per 1 ms cycle and
+    // its completed conversion is read on the next cycle. A channel shared by
+    // two sensors is converted once and both consumers use that sample. The
+    // start result is kept per channel so a failed or absent conversion is
+    // reported invalid instead of reusing an older sample.
     void start_sampling() {
-        int channel = sensors_.bus_voltage_channel;
-        if (channel < 0) channel = sensors_.current_channel;
-        if (channel < 0) channel = sensors_.motor_temperature_channel;
-        if (channel < 0) channel = sensors_.power_temperature_channel;
-        if (channel < 0) {
-            sampling_started_ = false;
-            return;
+        const std::array<int, kSensorCount> channels{
+            sensors_.bus_voltage_channel, sensors_.current_channel,
+            sensors_.motor_temperature_channel,
+            sensors_.power_temperature_channel};
+        for (std::size_t i = 0; i < kSensorCount; ++i) {
+            sampling_started_[i] = false;
+            const int channel = channels[i];
+            if (channel < 0) continue;
+            bool shared = false;
+            for (std::size_t j = 0; j < i; ++j) {
+                if (channels[j] == channel) {
+                    sampling_started_[i] = sampling_started_[j];
+                    shared = true;
+                    break;
+                }
+            }
+            if (shared) continue;
+            sampling_started_[i] =
+                analog_.start_conversion(channel) == drivers::DriverError::None;
         }
-        sampling_started_ =
-            analog_.start_conversion(channel) == drivers::DriverError::None;
     }
+
+    [[nodiscard]] bool any_sampling_started() const noexcept {
+        for (bool started : sampling_started_) {
+            if (started) return true;
+        }
+        return false;
+    }
+
+    enum SensorSlot : std::size_t {
+        kBus = 0,
+        kCurrent,
+        kMotorTemperature,
+        kPowerTemperature,
+        kSensorCount
+    };
 
     [[nodiscard]] protection::SupervisionInputs build_inputs(
         hal::TimeNs now_ns, double dt_s,
@@ -278,8 +309,9 @@ private:
             motion_.output().saturated || motion_.output().envelope_limited ||
             status_.current_limited;
 
-        if (sampling_started_) {
-            const ChannelRead bus = read_sample(sensors_.bus_voltage_channel);
+        if (any_sampling_started()) {
+            const ChannelRead bus = read_sample(
+                sensors_.bus_voltage_channel, sampling_started_[kBus]);
             const protection::SampleView bus_view = sample_view(
                 bus.sample, sensors_.bus_voltage_scale, 0.0);
             inputs.bus_valid =
@@ -287,8 +319,8 @@ private:
                 protection::SampleStatus::Fresh;
             inputs.bus_voltage_v = bus_view.value;
 
-            const ChannelRead current =
-                read_sample(sensors_.current_channel);
+            const ChannelRead current = read_sample(
+                sensors_.current_channel, sampling_started_[kCurrent]);
             const protection::SampleView current_view = sample_view(
                 current.sample, sensors_.current_scale, 0.0);
             inputs.current_valid =
@@ -299,8 +331,9 @@ private:
                 protection::SampleStatus::Fresh;
             inputs.current_a = current_view.value;
 
-            const ChannelRead motor =
-                read_sample(sensors_.motor_temperature_channel);
+            const ChannelRead motor = read_sample(
+                sensors_.motor_temperature_channel,
+                sampling_started_[kMotorTemperature]);
             const protection::SampleView motor_view = sample_view(
                 motor.sample, sensors_.motor_temperature_scale,
                 sensors_.motor_temperature_offset_c);
@@ -310,8 +343,9 @@ private:
                 protection::SampleStatus::Fresh;
             inputs.motor_temperature_c = motor_view.value;
 
-            const ChannelRead power =
-                read_sample(sensors_.power_temperature_channel);
+            const ChannelRead power = read_sample(
+                sensors_.power_temperature_channel,
+                sampling_started_[kPowerTemperature]);
             const protection::SampleView power_view = sample_view(
                 power.sample, sensors_.power_temperature_scale,
                 sensors_.power_temperature_offset_c);
@@ -441,7 +475,7 @@ private:
     double last_speed_rpm_ = 0.0;
     bool external_stop_request_ = false;
     bool disable_verified_ = true;
-    bool sampling_started_ = false;
+    std::array<bool, kSensorCount> sampling_started_{};
 };
 
 }  // namespace controlcore::integration
