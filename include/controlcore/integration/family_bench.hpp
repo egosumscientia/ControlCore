@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../control/controller.hpp"
+#include "../control/observers.hpp"
 #include "../diagnostics/alarm.hpp"
 #include "../diagnostics/task.hpp"
 #include "../power/common/semiconductor.hpp"
@@ -53,6 +54,17 @@ struct FamilyBenchConfig {
     bool absorber_available = false;
     power::BrakingParameters braking;
 
+    // Sensorless back-EMF observer for PMSM. It runs continuously while the
+    // encoder is available and can only replace it after an explicit
+    // authorization (see authorize_sensorless). Induction, SRM, BLDC and
+    // wound-field machines need other observability models and are rejected.
+    bool sensorless_observer = false;
+    double observer_bandwidth_rad_s = 400.0;
+    double observer_pll_bandwidth_rad_s = 150.0;
+    double observer_minimum_emf_v = 0.05;
+    double observer_confidence_time_s = 0.005;
+    double dc_observer_inductance_h = 0.004;
+
     sim::TimeNs simulation_step_ns = 5'000;
     sim::TimeNs control_period_ns = 1'000'000;
     std::uint64_t seed = 1000;
@@ -72,6 +84,12 @@ struct FamilyBenchConfig {
         }
         controller.validate();
         guard.validate();
+        if (sensorless_observer &&
+            controller.family != control::MotorFamily::Pmsm &&
+            controller.family != control::MotorFamily::Dc) {
+            throw std::invalid_argument(
+                "the back-EMF observer supports PMSM and DC only");
+        }
     }
 };
 
@@ -116,6 +134,46 @@ public:
           guard_(config_.guard),
           commands_(config_.commands) {
         config_.validate();
+        if (config_.sensorless_observer) {
+            if (config_.controller.family == control::MotorFamily::Pmsm) {
+                control::BackEmfObserverConfig observer;
+                observer.resistance_ohm =
+                    config_.controller.current_loop.stator_resistance_ohm;
+                observer.inductance_h =
+                    0.5 * (config_.controller.current_loop.d_inductance_h +
+                           config_.controller.current_loop.q_inductance_h);
+                observer.flux_linkage_wb =
+                    config_.controller.current_loop.flux_linkage_wb;
+                observer.bandwidth_rad_s = config_.observer_bandwidth_rad_s;
+                observer.pll_bandwidth_rad_s =
+                    config_.observer_pll_bandwidth_rad_s;
+                observer.minimum_emf_v = config_.observer_minimum_emf_v;
+                observer.maximum_speed_rad_s =
+                    control::rpm_to_rad_s(
+                        config_.controller.maximum_speed_rpm) *
+                    static_cast<double>(config_.controller.pole_pairs);
+                observer.confidence_time_s =
+                    config_.observer_confidence_time_s;
+                observer_ =
+                    std::make_unique<control::BackEmfObserver>(observer);
+            } else {
+                control::DcBackEmfObserverConfig observer;
+                observer.resistance_ohm =
+                    config_.controller.armature_resistance_ohm;
+                observer.inductance_h = config_.dc_observer_inductance_h;
+                observer.back_emf_constant_v_per_rad_s =
+                    config_.controller.back_emf_constant_v_per_rad_s;
+                observer.bandwidth_rad_s = config_.observer_bandwidth_rad_s;
+                observer.minimum_emf_v = config_.observer_minimum_emf_v;
+                observer.maximum_speed_rad_s =
+                    control::rpm_to_rad_s(
+                        config_.controller.maximum_speed_rpm);
+                observer.confidence_time_s =
+                    config_.observer_confidence_time_s;
+                dc_observer_ =
+                    std::make_unique<control::DcBackEmfObserver>(observer);
+            }
+        }
         build_drive();
         bind_ports();
         engine_ = std::make_unique<sim::SimulationEngine>(
@@ -190,12 +248,51 @@ public:
     void inject_phase_loss(int phase) {
         bench_phase_loss_ = phase;
     }
-    void inject_encoder_loss(bool active) { bench_encoder_loss_ = active; }
+    void inject_encoder_loss(bool active) {
+        bench_encoder_loss_ = active;
+        if (!active) sensorless_authorized_ = false;
+    }
     void clear_bench_faults() {
         bench_bus_override_ = false;
         bench_motor_temperature_override_ = false;
         bench_phase_loss_ = -1;
         bench_encoder_loss_ = false;
+        sensorless_authorized_ = false;
+    }
+
+    // Explicit authorization to keep running on the estimated feedback after
+    // the encoder is lost. It requires a currently valid observer estimate and
+    // is refused in position mode, where an absolute multi-turn position is
+    // not observable from the back-EMF. A later loss of observability clears
+    // the authorization and requires a new one, mirroring R05.2.
+    bool authorize_sensorless() {
+        if ((!observer_ && !dc_observer_) || !bench_encoder_loss_) {
+            return false;
+        }
+        if (controller_.config().mode == control::ControlMode::Position) {
+            return false;
+        }
+        if (observer_) {
+            if (!observer_->estimate().position_valid) return false;
+        } else if (!dc_observer_->estimate().speed_valid) {
+            return false;
+        }
+        sensorless_authorized_ = true;
+        return true;
+    }
+
+    [[nodiscard]] bool sensorless_active() const noexcept {
+        return sensorless_authorized_ && bench_encoder_loss_;
+    }
+    [[nodiscard]] const control::ObserverEstimate& observer_estimate()
+        const noexcept {
+        static const control::ObserverEstimate empty{};
+        return observer_ ? observer_->estimate() : empty;
+    }
+    [[nodiscard]] const control::DcObserverEstimate& dc_observer_estimate()
+        const noexcept {
+        static const control::DcObserverEstimate empty{};
+        return dc_observer_ ? dc_observer_->estimate() : empty;
     }
 
     [[nodiscard]] FamilyBenchSnapshot snapshot() const {
@@ -647,7 +744,7 @@ private:
         return engine_->outputs().at(index);
     }
 
-    control::FamilyFeedback read_feedback() {
+    control::FamilyFeedback read_feedback(double dt_s) {
         control::FamilyFeedback feedback;
         // Losing the encoder removes both the speed and the position/angle
         // information. The plant keeps running, but no angle may be reported
@@ -684,6 +781,31 @@ private:
             feedback.mechanical_angle_valid = encoder_valid;
             feedback.electrical_angle_rad = angle;
             feedback.electrical_angle_valid = encoder_valid;
+            if (dc_observer_) {
+                const control::DriveOutput& applied = controller_.output();
+                double voltage = 0.0;
+                if (stage_enabled_ && feedback.bus_valid) {
+                    voltage = applied.duty * feedback.bus_voltage_v;
+                }
+                const double current = feedback.phase_current_a[0];
+                const bool measurement_valid =
+                    feedback.bus_valid && std::isfinite(voltage) &&
+                    std::isfinite(current);
+                (void)dc_observer_->update(voltage, current, dt_s,
+                                           measurement_valid);
+            }
+            if (bench_encoder_loss_ && sensorless_authorized_ &&
+                dc_observer_) {
+                const control::DcObserverEstimate& estimate =
+                    dc_observer_->estimate();
+                if (estimate.speed_valid) {
+                    feedback.speed_rpm =
+                        control::rad_s_to_rpm(estimate.speed_rad_s);
+                    feedback.speed_valid = true;
+                } else {
+                    sensorless_authorized_ = false;
+                }
+            }
             return feedback;
         }
 
@@ -769,14 +891,66 @@ private:
             feedback.phase_current_a[static_cast<std::size_t>(
                 bench_phase_loss_)] = 0.0;
         }
+
+        // The observer runs continuously from the applied voltage and the
+        // measured phase currents. It never reads the plant angle or speed.
+        if (observer_) {
+            const control::DriveOutput& applied = controller_.output();
+            double alpha_voltage = 0.0;
+            double beta_voltage = 0.0;
+            // With the power stage disabled the plant sees zero volts, not
+            // the last commanded vector still held by the controller.
+            if (stage_enabled_ && applied.voltage_mode && feedback.bus_valid) {
+                const double magnitude =
+                    0.5 * feedback.bus_voltage_v * applied.modulation_index;
+                alpha_voltage = magnitude * std::cos(applied.electrical_angle_rad);
+                beta_voltage = magnitude * std::sin(applied.electrical_angle_rad);
+            }
+            double alpha_current = 0.0;
+            double beta_current = 0.0;
+            const bool current_ok = feedback.phase_count >= 3;
+            if (current_ok) {
+                control::abc_to_alpha_beta(
+                    feedback.phase_current_a[0],
+                    feedback.phase_current_a[1],
+                    feedback.phase_current_a[2], alpha_current, beta_current);
+            }
+            const bool measurement_valid =
+                feedback.bus_valid && current_ok &&
+                std::isfinite(alpha_voltage) && std::isfinite(beta_voltage) &&
+                std::isfinite(alpha_current) && std::isfinite(beta_current);
+            (void)observer_->update(alpha_voltage, beta_voltage, alpha_current,
+                                    beta_current, dt_s, measurement_valid);
+        }
+
+        if (bench_encoder_loss_ && sensorless_authorized_) {
+            if (observer_) {
+                const control::ObserverEstimate& estimate =
+                    observer_->estimate();
+                if (estimate.position_valid && estimate.speed_valid) {
+                    const double pole_pairs =
+                        static_cast<double>(config_.controller.pole_pairs);
+                    feedback.electrical_angle_rad = estimate.position_rad;
+                    feedback.electrical_angle_valid = true;
+                    feedback.mechanical_angle_rad =
+                        estimate.position_rad / pole_pairs;
+                    feedback.mechanical_angle_valid = true;
+                    feedback.speed_rpm = control::rad_s_to_rpm(
+                        estimate.speed_rad_s / pole_pairs);
+                    feedback.speed_valid = true;
+                    // Force the dq currents to be reconstructed from the
+                    // phase currents with the estimated angle.
+                    feedback.dq_valid = false;
+                } else {
+                    sensorless_authorized_ = false;
+                }
+            }
+        }
         return feedback;
     }
 
     void control_step(sim::SimulationEngine& engine) {
         const sim::TimeNs now_ns = engine.time_ns();
-        const control::FamilyFeedback feedback = read_feedback();
-        last_feedback_ = feedback;
-
         // The first callback has no previous sample; use the declared control
         // period instead of a hard-coded 1 ms, which is wrong for 50 us
         // stepper/SRM benches. Afterwards use the actual elapsed time.
@@ -786,6 +960,8 @@ private:
         }
         last_control_ns_ = now_ns;
         control_initialized_ = true;
+        const control::FamilyFeedback feedback = read_feedback(dt_s);
+        last_feedback_ = feedback;
 
         protection::SupervisionInputs inputs;
         inputs.now_ns = now_ns;
@@ -799,7 +975,7 @@ private:
         inputs.power_temperature_c = feedback.power_temperature_c;
         inputs.speed_valid = feedback.speed_valid;
         inputs.speed_rpm = feedback.speed_rpm;
-        inputs.encoder_error = bench_encoder_loss_;
+        inputs.encoder_error = bench_encoder_loss_ && !sensorless_active();
         // Torque mode has no speed profile to compare against; acceleration
         // is the commanded outcome, not an unexpected deviation. The generic
         // overcurrent, overspeed and thermal protections remain active.
@@ -861,11 +1037,13 @@ private:
             outcome);
 
         if (status_.trip || status_.latched) {
+            sensorless_authorized_ = false;
             record_protection(now_ns);
             state_.force_fault(now_ns,
                                state::TransitionCause::ProtectionFault);
         }
         if (guard.trip) {
+            sensorless_authorized_ = false;
             record_family_fault(now_ns, guard);
             state_.force_fault(now_ns,
                                state::TransitionCause::ProtectionFault);
@@ -1125,6 +1303,9 @@ private:
     double bench_motor_temperature_c_ = 25.0;
     int bench_phase_loss_ = -1;
     bool bench_encoder_loss_ = false;
+    std::unique_ptr<control::BackEmfObserver> observer_;
+    std::unique_ptr<control::DcBackEmfObserver> dc_observer_;
+    bool sensorless_authorized_ = false;
 
     std::size_t recorded_transitions_ = 0;
     std::string last_protection_code_;

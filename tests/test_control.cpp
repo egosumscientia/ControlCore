@@ -1,5 +1,6 @@
 #include "controlcore/control/controller.hpp"
 #include "controlcore/control/modulation.hpp"
+#include "controlcore/control/observers.hpp"
 #include "controlcore/control/position_profile.hpp"
 #include "controlcore/integration/family_bench.hpp"
 #include "controlcore/integration/multi_axis.hpp"
@@ -471,6 +472,231 @@ TEST(scurve_profile_interruption_reversal_and_continuity) {
     }
     CHECK(moving.state().at_target);
     CHECK_NEAR(moving.state().position_rad, 2.0, 1.0e-6);
+}
+
+TEST(pmsm_back_emf_observer_converges_and_detects_observability) {
+    const double resistance = 0.5;
+    const double inductance = 0.002;
+    const double flux = 0.05;
+    const double current = 2.0;
+    control::BackEmfObserverConfig config;
+    config.resistance_ohm = resistance;
+    config.inductance_h = inductance;
+    config.flux_linkage_wb = flux;
+    config.bandwidth_rad_s = 150.0;
+    config.pll_bandwidth_rad_s = 80.0;
+    config.minimum_emf_v = 0.05;
+    config.maximum_speed_rad_s = 400.0;
+    config.confidence_time_s = 0.002;
+
+    const auto run = [&](double speed, double& angle_error,
+                         double& speed_error, bool& valid,
+                         double& convergence_s, double noise) {
+        control::BackEmfObserver observer(config);
+        double theta = 0.3;
+        double valid_since = -1.0;
+        std::uint32_t noise_state = 12345;
+        const auto uniform = [&]() {
+            noise_state = noise_state * 1664525u + 1013904223u;
+            return (static_cast<double>(noise_state >> 8) / 16777216.0) -
+                   0.5;
+        };
+        for (int n = 0; n < 500; ++n) {
+            const double omega = speed;
+            const double ia = current * std::cos(theta);
+            const double ib = current * std::sin(theta);
+            const double ea = -omega * flux * std::sin(theta);
+            const double eb = omega * flux * std::cos(theta);
+            const double va = resistance * ia -
+                              inductance * current * omega * std::sin(theta) +
+                              ea;
+            const double vb = resistance * ib +
+                              inductance * current * omega * std::cos(theta) +
+                              eb;
+            const double dt = 0.001;
+            const double estimated = observer.update(
+                va + noise * uniform(), vb + noise * uniform(),
+                ia + noise * 0.1 * uniform(), ib + noise * 0.1 * uniform(),
+                dt, true).position_rad;
+            (void)estimated;
+            const auto estimate = observer.estimate();
+            if (estimate.position_valid && valid_since < 0.0) {
+                valid_since = n * dt;
+            }
+            theta = motors::wrap_angle(theta + omega * dt);
+            if (n == 499) {
+                const double actual = motors::wrap_angle(theta);
+                const double difference = std::remainder(
+                    estimate.position_rad - actual, motors::kTwoPi);
+                angle_error = std::abs(difference);
+                speed_error = std::abs(estimate.speed_rad_s - omega) /
+                              std::max(1.0, std::abs(omega));
+                valid = estimate.position_valid;
+                convergence_s = valid_since;
+            }
+        }
+    };
+
+    double angle_error = 1.0;
+    double speed_error = 1.0;
+    bool valid = false;
+    double convergence = -1.0;
+    run(100.0, angle_error, speed_error, valid, convergence, 0.0);
+    CHECK(valid);
+    CHECK(angle_error < 0.02);
+    CHECK(speed_error < 0.01);
+    CHECK(convergence >= 0.0 && convergence < 0.2);
+
+    run(-100.0, angle_error, speed_error, valid, convergence, 0.0);
+    CHECK(valid);
+    CHECK(angle_error < 0.02);
+    CHECK(speed_error < 0.01);
+
+    // Standstill: the EMF vanishes and no angle is declared valid.
+    control::BackEmfObserver standing(config);
+    for (int n = 0; n < 100; ++n) {
+        const double ia = current;
+        const double ib = 0.0;
+        (void)standing.update(resistance * ia, resistance * ib, ia, ib,
+                              0.001, true);
+    }
+    CHECK(!standing.estimate().position_valid);
+    CHECK(!standing.estimate().speed_valid);
+    CHECK(!standing.estimate().observable);
+    CHECK(standing.estimate().confidence == 0.0);
+
+    // Measurement noise and a 20 % parameter mismatch stay bounded.
+    run(100.0, angle_error, speed_error, valid, convergence, 0.02);
+    CHECK(angle_error < 0.15);
+    CHECK(valid);
+    control::BackEmfObserverConfig mismatched = config;
+    mismatched.resistance_ohm = 0.6;
+    mismatched.inductance_h = 0.0024;
+    mismatched.flux_linkage_wb = 0.06;
+    control::BackEmfObserver observer(mismatched);
+    double theta = 0.0;
+    for (int n = 0; n < 500; ++n) {
+        const double omega = 100.0;
+        const double ia = current * std::cos(theta);
+        const double ib = current * std::sin(theta);
+        const double va = resistance * ia -
+                          inductance * current * omega * std::sin(theta) -
+                          omega * flux * std::sin(theta);
+        const double vb = resistance * ib +
+                          inductance * current * omega * std::cos(theta) +
+                          omega * flux * std::cos(theta);
+        (void)observer.update(va, vb, ia, ib, 0.001, true);
+        theta = motors::wrap_angle(theta + omega * 0.001);
+    }
+    const double difference = std::remainder(
+        observer.estimate().position_rad - theta, motors::kTwoPi);
+    CHECK(std::abs(difference) < 0.20);
+    CHECK(std::abs(observer.estimate().speed_rad_s - 100.0) < 5.0);
+}
+
+TEST(dc_back_emf_observer_estimates_speed_and_invalidates_at_standstill) {
+    control::DcBackEmfObserverConfig config;
+    config.resistance_ohm = 1.2;
+    config.inductance_h = 0.004;
+    config.back_emf_constant_v_per_rad_s = 0.055;
+    config.bandwidth_rad_s = 200.0;
+    config.minimum_emf_v = 0.02;
+    control::DcBackEmfObserver observer(config);
+    const double current = 1.0;
+    for (int n = 0; n < 300; ++n) {
+        const double voltage = 1.2 * current + 0.055 * 100.0;
+        (void)observer.update(voltage, current, 0.001, true);
+    }
+    CHECK(observer.estimate().speed_valid);
+    CHECK_NEAR(observer.estimate().speed_rad_s, 100.0, 1.0);
+
+    control::DcBackEmfObserver standing(config);
+    for (int n = 0; n < 100; ++n) {
+        (void)standing.update(1.2 * current, current, 0.001, true);
+    }
+    CHECK(!standing.estimate().speed_valid);
+    CHECK(standing.estimate().confidence == 0.0);
+}
+
+TEST(bench_dc_sensorless_holds_speed_after_encoder_loss) {
+    FamilyBenchConfig config = bench_config(
+        dc_motor(0.1), base_config(MotorFamily::Dc, Variant::DcPermanentMagnet));
+    config.controller.speed = motion::PiConfig{0.015, 0.0785, 0.0033, -1.0, 1.0};
+    config.controller.maximum_current_a = 10.0;
+    config.sensorless_observer = true;
+    FamilyBench bench(config);
+    bench.enable();
+    bench.advance_ms(10);
+    bench.start_speed(800.0);
+    bench.advance_ms(600);
+    CHECK(bench.dc_observer_estimate().speed_valid);
+    CHECK_NEAR(bench.dc_observer_estimate().speed_rad_s,
+               control::rpm_to_rad_s(800.0), 20.0);
+
+    bench.inject_encoder_loss(true);
+    CHECK(bench.authorize_sensorless());
+    bench.advance_ms(1000);
+    CHECK(bench.sensorless_active());
+    CHECK_NEAR(mean_speed(bench, 200), 800.0, 40.0);
+    CHECK(bench.snapshot().state == state::State::Running);
+    CHECK(!bench.snapshot().protection_latched);
+}
+
+TEST(bench_pmsm_sensorless_takes_over_after_encoder_loss) {
+    ControllerConfig controller =
+        base_config(MotorFamily::Pmsm, Variant::PmsmSurfaceMounted);
+    controller.pole_pairs = 2;
+    controller.phase_count = 3;
+    controller.maximum_speed_rpm = 3000.0;
+    controller.speed = motion::PiConfig{0.02, 0.2, 0.005, -1.0, 1.0};
+    controller.maximum_current_a = 4.0;
+    controller.torque_constant_nm_per_a = 0.15;
+    controller.current_loop.stator_resistance_ohm = 0.5;
+    controller.current_loop.d_inductance_h = 0.002;
+    controller.current_loop.q_inductance_h = 0.002;
+    controller.current_loop.flux_linkage_wb = 0.05;
+    controller.current_loop.maximum_voltage_v = 20.0;
+    controller.current_loop.d_axis =
+        motion::PiConfig{0.4, 200.0, 0.002, -20.0, 20.0};
+    controller.current_loop.q_axis =
+        motion::PiConfig{0.4, 200.0, 0.002, -20.0, 20.0};
+    FamilyBenchConfig config = bench_config(
+        pmsm_motor(PmsmVariant::SurfaceMounted), controller);
+    config.sensorless_observer = true;
+    config.control_period_ns = 1'000'000;
+    FamilyBench bench(config);
+    bench.enable();
+    bench.advance_ms(10);
+    bench.start_speed(800.0);
+    bench.advance_ms(800);
+    CHECK(bench.observer_estimate().position_valid);
+    CHECK(bench.observer_estimate().confidence > 0.5);
+    CHECK(bench.feedback().speed_valid);
+    CHECK(!bench.authorize_sensorless());  // encoder still available
+
+    bench.inject_encoder_loss(true);
+    CHECK(!bench.sensorless_active());
+    CHECK(bench.authorize_sensorless());
+    CHECK(bench.sensorless_active());
+    bench.advance_ms(1000);
+    CHECK(bench.sensorless_active());
+    CHECK_NEAR(mean_speed(bench, 200), 800.0, 60.0);
+    CHECK(!bench.snapshot().protection_latched);
+    CHECK(bench.snapshot().state == state::State::Running);
+
+    // At standstill the back-EMF is unobservable. The authorization is
+    // withdrawn, the encoder loss is visible again, and the drive stops.
+    bench.set_speed_reference(0.0);
+    bench.advance_ms(3000);
+    CHECK(!bench.sensorless_active());
+    CHECK(bench.snapshot().state != state::State::Running);
+    CHECK(!bench.feedback().speed_valid);
+    CHECK(!bench.authorize_sensorless());  // no valid estimate at standstill
+
+    bench.inject_encoder_loss(false);
+    bench.advance_ms(5);
+    CHECK(!bench.sensorless_active());
+    CHECK(bench.feedback().speed_valid);
 }
 
 TEST(bench_scurve_position_profile_reaches_target) {
