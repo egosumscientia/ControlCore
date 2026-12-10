@@ -849,6 +849,106 @@ TEST(bldc_bench_spins_with_six_step_commutation) {
     CHECK(snapshot.valid);
 }
 
+TEST(dc_current_loop_tracks_torque_and_reverses) {
+    ControllerConfig controller =
+        base_config(MotorFamily::Dc, Variant::DcPermanentMagnet);
+    controller.torque_constant_nm_per_a = 0.055;
+    controller.maximum_current_a = 10.0;
+    controller.dc_current = motion::PiConfig{0.08, 30.0, 0.002, -1.0, 1.0};
+    FamilyBench bench(
+        bench_config(dc_motor(0.0), controller));
+    bench.enable();
+    bench.advance_ms(10);
+    bench.set_mode(ControlMode::Torque);
+    bench.set_torque_reference(0.3);
+    bench.advance_ms(400);
+    auto snapshot = bench.snapshot();
+    CHECK(snapshot.valid);
+    CHECK_NEAR(snapshot.current_a, 0.3 / 0.055, 0.35);
+    CHECK_NEAR(snapshot.torque_estimate_nm, 0.3, 0.025);
+    CHECK_NEAR(snapshot.torque_reference_nm, 0.3, 1e-9);
+
+    bench.set_torque_reference(-0.2);
+    bench.advance_ms(400);
+    snapshot = bench.snapshot();
+    CHECK_NEAR(bench.controller().snapshot().current_reference_a,
+               -0.2 / 0.055, 0.2);
+    CHECK_NEAR(snapshot.torque_estimate_nm, -0.2, 0.03);
+    CHECK_NEAR(snapshot.torque_reference_nm, -0.2, 1e-9);
+
+    bench.set_load_torque(0.2);
+    bench.set_torque_reference(0.3);
+    bench.advance_ms(400);
+    snapshot = bench.snapshot();
+    CHECK_NEAR(snapshot.torque_estimate_nm, 0.3, 0.03);
+    CHECK_NEAR(bench.controller().snapshot().current_reference_a,
+               0.3 / 0.055, 0.25);
+}
+
+TEST(bldc_current_loop_tracks_torque_in_six_step) {
+    ControllerConfig controller =
+        base_config(MotorFamily::Bldc, Variant::BldcTrapezoidal);
+    controller.pole_pairs = 2;
+    controller.phase_count = 3;
+    controller.maximum_current_a = 5.0;
+    controller.torque_constant_nm_per_a = 0.05;
+    controller.bldc_current =
+        motion::PiConfig{0.08, 30.0, 0.002, 0.0, 1.0};
+    FamilyBench bench(bench_config(bldc_motor(), controller));
+    bench.enable();
+    bench.advance_ms(10);
+    bench.set_mode(ControlMode::Torque);
+    bench.set_torque_reference(0.1);
+    bench.advance_ms(250);
+    auto snapshot = bench.snapshot();
+    CHECK(snapshot.valid);
+    CHECK(std::isfinite(snapshot.current_a));
+    CHECK(snapshot.current_a > 0.2);
+    CHECK_NEAR(snapshot.torque_reference_nm, 0.1, 1e-9);
+    CHECK_NEAR(bench.controller().snapshot().current_reference_a, 1.0, 0.1);
+    CHECK_NEAR(snapshot.torque_estimate_nm, 0.1, 0.03);
+
+    // Reverse torque is exercised from standstill on a fresh plant; a
+    // reversal at high speed would require the braking/regeneration path.
+    FamilyBench reverse_bench(
+        bench_config(bldc_motor(), controller));
+    reverse_bench.enable();
+    reverse_bench.advance_ms(10);
+    reverse_bench.set_mode(ControlMode::Torque);
+    reverse_bench.set_torque_reference(-0.1);
+    reverse_bench.advance_ms(250);
+    snapshot = reverse_bench.snapshot();
+    CHECK_NEAR(snapshot.torque_reference_nm, -0.1, 1e-9);
+    CHECK_NEAR(reverse_bench.controller().snapshot().current_reference_a,
+               -1.0, 0.1);
+    CHECK_NEAR(snapshot.torque_estimate_nm, -0.1, 0.03);
+}
+
+TEST(dc_and_bldc_reject_missing_current_feedback) {
+    {
+        ControllerConfig config =
+            base_config(MotorFamily::Dc, Variant::DcPermanentMagnet);
+        MotorController controller(config);
+        controller.set_enabled(true);
+        FamilyFeedback feedback = basic_feedback(MotorFamily::Dc);
+        feedback.phase_count = 0;
+        const DriveOutput output = controller.update(feedback, 0.001);
+        CHECK(!output.valid);
+        CHECK(output.neutral());
+    }
+    {
+        ControllerConfig config =
+            base_config(MotorFamily::Bldc, Variant::BldcTrapezoidal);
+        MotorController controller(config);
+        controller.set_enabled(true);
+        FamilyFeedback feedback = basic_feedback(MotorFamily::Bldc);
+        feedback.phase_count = 2;
+        const DriveOutput output = controller.update(feedback, 0.001);
+        CHECK(!output.valid);
+        CHECK(output.neutral());
+    }
+}
+
 TEST(pmsm_bench_tracks_speed_with_field_oriented_control) {
     ControllerConfig controller =
         base_config(MotorFamily::Pmsm, Variant::PmsmSurfaceMounted);
@@ -1799,8 +1899,10 @@ TEST(dq_current_loop_uses_dynamic_svm_limit_for_pmsm_and_synchronous) {
     const struct {
         MotorFamily family;
         Variant variant;
-    } cases[] = {{MotorFamily::Pmsm, Variant::PmsmSurfaceMounted},
-                 {MotorFamily::Synchronous, Variant::SynchronousCylindrical}};
+        double speed_rpm;
+    } cases[] = {{MotorFamily::Pmsm, Variant::PmsmSurfaceMounted, 800.0},
+                 {MotorFamily::Synchronous, Variant::SynchronousCylindrical,
+                  3000.0}};
     for (const auto& item : cases) {
         ControllerConfig config = base_config(item.family, item.variant);
         config.pole_pairs = 2;
@@ -1818,7 +1920,7 @@ TEST(dq_current_loop_uses_dynamic_svm_limit_for_pmsm_and_synchronous) {
         MotorController controller(config);
         controller.set_enabled(true);
         FamilyFeedback feedback = basic_feedback(item.family);
-        feedback.speed_rpm = 3000.0;
+        feedback.speed_rpm = item.speed_rpm;
         feedback.speed_valid = true;
         feedback.dq_valid = true;
         feedback.d_current_a = 0.0;
@@ -1857,12 +1959,22 @@ TEST(dc_speed_mode_respects_current_reference_limit) {
     FamilyFeedback feedback = basic_feedback(MotorFamily::Dc);
     feedback.speed_valid = true;
     feedback.speed_rpm = 0.0;
+    feedback.phase_count = 1;
+    feedback.phase_current_a[0] = 0.0;
     DriveOutput output{};
     for (int i = 0; i < 2000; ++i) {
         output = controller.update(feedback, 0.001);
+        // Simple armature plant: L di/dt = duty*Vbus - R*i (omega=0).
+        const double di = (output.duty * config.nominal_bus_voltage_v -
+                           config.armature_resistance_ohm *
+                               feedback.phase_current_a[0]) /
+                          0.004;
+        feedback.phase_current_a[0] += di * 0.001;
     }
     CHECK(output.current_reference_a <= config.maximum_current_a + 1e-9);
+    CHECK(feedback.phase_current_a[0] <=
+          config.maximum_current_a + 0.05);
     CHECK(output.duty <= config.maximum_current_a *
                               config.armature_resistance_ohm /
-                              config.nominal_bus_voltage_v + 1e-6);
+                              config.nominal_bus_voltage_v + 0.01);
 }

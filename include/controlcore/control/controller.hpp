@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../motion/pi.hpp"
+#include "../motors/common/transforms.hpp"
 #include "current_loop.hpp"
 #include "modulation.hpp"
 #include "position_profile.hpp"
@@ -69,6 +70,13 @@ struct ControllerConfig {
 
     // Speed loop output is normalized torque/current demand in [-1,1].
     motion::PiConfig speed{0.05, 0.5, 0.01, -1.0, 1.0};
+    // Inner current loops for DC (duty per ampere) and BLDC (amplitude per
+    // ampere). Their output limits are normalized actuation, not current.
+    motion::PiConfig dc_current{0.05, 10.0, 0.002, -1.0, 1.0};
+    motion::PiConfig bldc_current{0.10, 20.0, 0.002, 0.0, 1.0};
+    // Field-flux normalization for wound-field DC variants. PM uses flux=1.
+    double field_flux_reference_current_a = 1.0;
+    double field_flux_saturation_current_a = 100.0;
     double position_gain_rad_s_per_rad = 5.0;
     PositionProfileConfig position_profile;
     CurrentLoopConfig current_loop;
@@ -140,6 +148,14 @@ struct ControllerConfig {
             }
         }
         speed.validate();
+        dc_current.validate();
+        bldc_current.validate();
+        if (!(field_flux_reference_current_a > 0.0) ||
+            !(field_flux_saturation_current_a > 0.0) ||
+            !std::isfinite(field_flux_reference_current_a) ||
+            !std::isfinite(field_flux_saturation_current_a)) {
+            throw std::invalid_argument("invalid DC field flux parameters");
+        }
         position_profile.validate();
         current_loop.validate();
     }
@@ -174,6 +190,8 @@ public:
     explicit MotorController(ControllerConfig config)
         : config_(std::move(config)),
           speed_pi_(config_.speed),
+          dc_current_pi_(config_.dc_current),
+          bldc_current_pi_(config_.bldc_current),
           induction_trim_(vf_trim_config(config_)),
           position_(config_.position_profile),
           current_loop_(config_.current_loop) {
@@ -190,6 +208,8 @@ public:
         if (mode == config_.mode) return;
         config_.mode = mode;
         speed_pi_.reset(0.0);
+        dc_current_pi_.reset(0.0);
+        bldc_current_pi_.reset(0.0);
         current_loop_.reset();
         induction_trim_.reset(0.0);
         speed_filter_ready_ = false;
@@ -221,6 +241,8 @@ public:
         config_.mode = mode;
         refresh_pmsm_torque_limit();
         speed_pi_ = motion::PiController(config_.speed);
+        dc_current_pi_ = motion::PiController(config_.dc_current);
+        bldc_current_pi_ = motion::PiController(config_.bldc_current);
         induction_trim_ = motion::PiController(vf_trim_config(config_));
         position_.set_config(config_.position_profile);
         current_loop_ = CurrentLoop(config_.current_loop);
@@ -289,6 +311,8 @@ public:
         if (enabled == enabled_) return;
         enabled_ = enabled;
         speed_pi_.reset(0.0);
+        dc_current_pi_.reset(0.0);
+        bldc_current_pi_.reset(0.0);
         current_loop_.reset();
         induction_trim_.reset(0.0);
         speed_filter_ready_ = false;
@@ -433,6 +457,8 @@ private:
 
     void reset_integrators() {
         speed_pi_.reset(0.0);
+        dc_current_pi_.reset(0.0);
+        bldc_current_pi_.reset(0.0);
         current_loop_.reset();
         induction_trim_.reset(0.0);
         speed_filter_ready_ = false;
@@ -544,8 +570,14 @@ private:
                 snapshot_.saturated = std::abs(raw) > 1.0;
                 return std::clamp(raw, -1.0, 1.0);
             }
+            // In six-step BLDC operation two phases conduct, so the
+            // electromagnetic torque for a phase current i is 2*Kt*i.
+            const double torque_per_ampere =
+                config_.family == MotorFamily::Bldc
+                    ? 2.0 * config_.torque_constant_nm_per_a
+                    : config_.torque_constant_nm_per_a;
             const double raw = torque_reference_nm_ /
-                               config_.torque_constant_nm_per_a /
+                               torque_per_ampere /
                                config_.maximum_current_a;
             snapshot_.saturated = std::abs(raw) > 1.0;
             return std::clamp(raw, -1.0, 1.0);
@@ -580,27 +612,75 @@ private:
         return NAN;
     }
 
+    [[nodiscard]] double normalized_dc_flux(double current_a) const noexcept {
+        const double isat = config_.field_flux_saturation_current_a;
+        const double iref = config_.field_flux_reference_current_a;
+        const double numerator =
+            current_a / std::sqrt(1.0 + (current_a / isat) *
+                                            (current_a / isat));
+        const double reference =
+            iref / std::sqrt(1.0 + (iref / isat) * (iref / isat));
+        return numerator / reference;
+    }
+
+    [[nodiscard]] double dc_flux(const FamilyFeedback& feedback) const
+        noexcept {
+        if (config_.variant == Variant::DcPermanentMagnet) return 1.0;
+        if (config_.variant == Variant::DcSeries) {
+            return normalized_dc_flux(feedback.phase_current_a[0]);
+        }
+        return normalized_dc_flux(feedback.field_current_a);
+    }
+
     DriveOutput update_dc(const FamilyFeedback& feedback, double dt_s) {
         DriveOutput output = neutral_base();
         output.mode = config_.mode;
+        const bool field_required =
+            config_.variant == Variant::DcSeparatelyExcited ||
+            config_.variant == Variant::DcShunt;
+        const bool current_valid =
+            feedback.phase_count >= 1 &&
+            std::isfinite(feedback.phase_current_a[0]);
+        const bool field_valid =
+            !field_required ||
+            (feedback.field_valid && std::isfinite(feedback.field_current_a));
+        if (!current_valid || !field_valid) {
+            output.valid = false;
+            snapshot_.valid = false;
+            snapshot_.enabled = enabled_;
+            reset_integrators();
+            output_ = output;
+            return output;
+        }
+
         const double demand = speed_demand(feedback, dt_s);
-        double duty = 0.0;
-        // In both speed and torque modes the PI output is a normalized
-        // current/torque demand. Convert it to the voltage that realizes that
-        // current at the measured back-emf; using duty=demand would allow
-        // Vbus/R current (2x the limit in the reference bench) and contradict
-        // the reported current_reference_a.
-        const double current = current_from_demand(demand);
-        duty = (current * config_.armature_resistance_ohm +
-                config_.back_emf_constant_v_per_rad_s *
-                    rpm_to_rad_s(feedback.speed_rpm)) /
-               bus_voltage_v_;
-        output.duty = std::clamp(duty, -1.0, 1.0);
-        output.saturated = snapshot_.saturated || std::abs(duty) > 1.0;
+        const double current_reference = current_from_demand(demand);
+        const double measured_current = feedback.phase_current_a[0];
+        const double flux = dc_flux(feedback);
+        const double flux_reference =
+            config_.variant == Variant::DcSeries
+                ? normalized_dc_flux(current_reference)
+                : flux;
+        const double omega = rpm_to_rad_s(feedback.speed_rpm);
+        const motion::PiOutput current_pi =
+            dc_current_pi_.update(current_reference - measured_current, dt_s);
+        const double requested_duty =
+            current_pi.value +
+            config_.back_emf_constant_v_per_rad_s * flux * omega /
+                bus_voltage_v_;
+        const double duty = std::clamp(requested_duty, -1.0, 1.0);
+        if (duty != requested_duty) {
+            dc_current_pi_.apply_external_limit(duty, requested_duty, dt_s);
+        }
+        output.duty = duty;
+        output.saturated = snapshot_.saturated || current_pi.saturated ||
+                           duty != requested_duty;
         output.torque_reference_nm =
-            demand * config_.maximum_current_a *
-            config_.torque_constant_nm_per_a;
-        output.current_reference_a = current_from_demand(demand);
+            config_.torque_constant_nm_per_a * flux_reference *
+            current_reference;
+        output.torque_estimate_nm =
+            config_.torque_constant_nm_per_a * flux * measured_current;
+        output.current_reference_a = current_reference;
         output.speed_reference_rpm = current_speed_reference_rpm_;
         if (config_.variant == Variant::DcSeparatelyExcited) {
             output.field_voltage_v =
@@ -611,7 +691,9 @@ private:
         }
         snapshot_.current_reference_a = output.current_reference_a;
         snapshot_.torque_reference_nm = output.torque_reference_nm;
+        snapshot_.torque_estimate_nm = output.torque_estimate_nm;
         snapshot_.speed_reference_rpm = output.speed_reference_rpm;
+        snapshot_.saturated = output.saturated;
         snapshot_.enabled = true;
         snapshot_.valid = true;
         output.valid = true;
@@ -622,17 +704,54 @@ private:
     DriveOutput update_bldc(const FamilyFeedback& feedback, double dt_s) {
         DriveOutput output = neutral_base();
         double stator_angle = 0.0;
-        double angle = electrical_angle(feedback, stator_angle);
+        const double angle = electrical_angle(feedback, stator_angle);
         if (!std::isfinite(angle)) {
             output.valid = false;
             output_ = output;
             snapshot_.valid = false;
             return output;
         }
+        const bool current_valid =
+            feedback.phase_count >= 3 &&
+            std::isfinite(feedback.phase_current_a[0]) &&
+            std::isfinite(feedback.phase_current_a[1]) &&
+            std::isfinite(feedback.phase_current_a[2]);
+        if (!current_valid) {
+            output.valid = false;
+            snapshot_.valid = false;
+            snapshot_.enabled = enabled_;
+            reset_integrators();
+            output_ = output;
+            return output;
+        }
+
         const double demand = speed_demand(feedback, dt_s);
-        const std::array<double, 3> duties = six_step_duties(
-            angle, std::clamp(std::abs(demand), 0.0, 1.0));
-        const double sign = demand < 0.0 ? -1.0 : 1.0;
+        const double current_reference = current_from_demand(demand);
+
+        // Project the measured phase currents on the trapezoidal back-emf
+        // waveforms. In six-step operation two phases conduct, so this
+        // equivalent current has the same sign and magnitude as the torque-
+        // producing phase current, including during sector transitions.
+        double fa = 0.0;
+        double fb = 0.0;
+        double fc = 0.0;
+        motors::bldc_waveforms(angle, fa, fb, fc);
+        const double equivalent_current =
+            0.5 * (fa * feedback.phase_current_a[0] +
+                   fb * feedback.phase_current_a[1] +
+                   fc * feedback.phase_current_a[2]);
+        const motion::PiOutput current_pi = bldc_current_pi_.update(
+            std::abs(current_reference) - std::abs(equivalent_current),
+            dt_s);
+        const double amplitude = std::clamp(current_pi.value, 0.0, 1.0);
+        if (amplitude != current_pi.value) {
+            bldc_current_pi_.apply_external_limit(
+                amplitude, current_pi.value, dt_s);
+        }
+
+        const std::array<double, 3> duties =
+            six_step_duties(angle, amplitude);
+        const double sign = current_reference < 0.0 ? -1.0 : 1.0;
         for (std::uint8_t k = 0; k < 3; ++k) {
             // Reversing the applied voltage reverses torque without changing
             // the measured commutation angle.
@@ -641,14 +760,22 @@ private:
         }
         output.phase_count = 3;
         output.electrical_angle_rad = angle;
+
+        const double torque_estimate =
+            2.0 * config_.torque_constant_nm_per_a * equivalent_current;
         output.torque_reference_nm =
-            demand * config_.maximum_current_a *
-            config_.torque_constant_nm_per_a;
-        output.current_reference_a = current_from_demand(demand);
+            2.0 * config_.torque_constant_nm_per_a * current_reference;
+        output.torque_estimate_nm = torque_estimate;
+        output.current_reference_a = current_reference;
         output.speed_reference_rpm = current_speed_reference_rpm_;
+        output.saturated = snapshot_.saturated || current_pi.saturated ||
+                           amplitude != current_pi.value ||
+                           amplitude >= 1.0;
         snapshot_.current_reference_a = output.current_reference_a;
         snapshot_.torque_reference_nm = output.torque_reference_nm;
+        snapshot_.torque_estimate_nm = output.torque_estimate_nm;
         snapshot_.speed_reference_rpm = output.speed_reference_rpm;
+        snapshot_.saturated = output.saturated;
         snapshot_.enabled = true;
         snapshot_.valid = true;
         output.valid = true;
@@ -1189,6 +1316,8 @@ private:
     CurrentAllocation pmsm_positive_boundary_{};
     double pmsm_maximum_torque_ = 0.0;
     motion::PiController speed_pi_;
+    motion::PiController dc_current_pi_;
+    motion::PiController bldc_current_pi_;
     motion::PiController induction_trim_;
     std::vector<motion::PiController> stepper_loops_;
     PositionProfile position_;

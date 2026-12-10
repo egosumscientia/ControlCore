@@ -746,7 +746,11 @@ private:
         inputs.speed_valid = feedback.speed_valid;
         inputs.speed_rpm = feedback.speed_rpm;
         inputs.encoder_error = bench_encoder_loss_;
-        if (inputs.speed_valid && speed_history_valid_ && dt_s > 0.0) {
+        // Torque mode has no speed profile to compare against; acceleration
+        // is the commanded outcome, not an unexpected deviation. The generic
+        // overcurrent, overspeed and thermal protections remain active.
+        if (controller_.config().mode != control::ControlMode::Torque &&
+            inputs.speed_valid && speed_history_valid_ && dt_s > 0.0) {
             inputs.measured_acceleration_rpm_s =
                 (feedback.speed_rpm - last_speed_rpm_) / dt_s;
             inputs.acceleration_valid = true;
