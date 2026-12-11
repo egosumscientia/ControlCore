@@ -213,3 +213,12 @@ Una fila `A` tiene referencia específica y derivación concordante. Una fila `B
 | Coste de los estimadores frente al periodo de control | Medición en host (no fuente científica) | `BldcSensorlessObserver`, `WoundFieldInjectionObserver`, `SrmInjectionObserver`, `SrmFluxObserver`, `InductionMrsObserver`, `SrmPulseSequencer` | `observers_meet_the_control_period_budget` | 0,01/0,05/2,32/1,66/0,07/0,01 µs por actualización; 144–296 bytes por instancia |
 
 **Límites registrados:** el arranque sensorless SRM desde reposo no se valida: el traspaso inyección→flujo requiere un estimador de gradiente de corriente de baja velocidad que excede el alcance autorizado; la inyección SRM se retira al mandar par y el control normal usa la realimentación disponible. El SMO WFSM subestima la velocidad (≈8 % a 500 rpm, ≈23 % a 300 rpm) y el lazo sensorless sostiene 500 ±60 rpm, sin que se declare exactitud a 300 rpm. El rizo de par de seis pasos BLDC limita la velocidad instantánea a ±20 rpm. El coste se midió en host, no en el procesador objetivo. Sin hardware ni HIL.
+
+## R24.7 — Resolución residual SRM y WFSM (2026-12-10)
+
+| Formulación | Fuente y ecuación | Símbolo de implementación | Prueba | Resultado |
+| --- | --- | --- | --- | --- |
+| Velocidad del SMO WFSM: media del PLL y riego armónico del control equivalente | `EM-WRSM-SMO` ecs. (7)–(26); filtrado de medida como medida de implementación | `WoundFieldSmoObserver` (`reported_speed_`, `speed_filter_time_s`) | `bench_wfsm_injection_holds_low_speed_and_hands_over`; `wound_field_smo_observer_tracks_position_and_speed` | Media 62,83 vs 62,81 rad/s eléctricos (0,03 %); rizo ±4,5 % a 300 rpm; sostenimiento 300 ±20 rpm sin encoder |
+| Arranque sensorless SRM desde reposo | `EM-SRM-SENSORLESS` §3.2 | Bloqueo: no se retiene implementación; se conserva `SrmPulseSequencer`/`SrmInjectionObserver` | Diagnóstico focalizado sobre `FamilyBench` y planta independiente | La conmutación forzada en lazo abierto pierde sincronismo (el rotor adelanta o retrasa el campo) y la supervisión detiene el accionamiento; se requiere un estimador de gradiente de corriente con sondeo continuo de fases inactivas |
+
+**Límites registrados:** la velocidad instantánea del SMO oscila ±10–29 %; el valor reportado se filtra 50 ms y su media es exacta. El arranque SRM desde reposo queda bloqueado por falta de un estimador de baja velocidad con excitación intercalada, que excede la corrección mínima autorizada. Sin hardware/HIL.
