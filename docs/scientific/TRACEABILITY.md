@@ -258,3 +258,14 @@ Una fila `A` tiene referencia específica y derivación concordante. Una fila `B
 | Causa demostrada de la intermitencia | Medición focalizada a 6 rad/s | — | Diagnóstico R24.10 (9 s) | 8 traspasos y 8 reversiones; flujo inválido 35 % (rachas de 260 ms); error angular 0,16–0,20 rad; inversiones de signo de velocidad |
 
 **Límites registrados:** en 6 rad/s, con excitación intercalada, el observador de flujo no alcanza coherencia angular y de velocidad durante la permanencia exigida; por ello el sistema permanece en el modo de sondeo validado (error angular medio 12–15 mrad, máximo 46 mrad; tolerancia 0,1 rad). El traspaso bidireccional a 6 rad/s requiere rediseñar el observador de flujo bajo excitación intercalada (ampliación de alcance); se detuvo conforme a la restricción. La comprobación de coherencia es O(1) por ciclo; sin asignaciones. Sin hardware/HIL.
+
+## R24.11 — Rediseño del observador de flujo SRM: causas y bloqueo (2026-12-11)
+
+| Hallazgo | Causa demostrada | Corrección prototipada | Evidencia | Estado |
+| --- | --- | --- | --- | --- |
+| Flujo congelado en el troceado | El observador solo integraba la ligadura de fase con `duty>0.5`; en el freewheel la corriente decae y el flujo queda congelado | Integración de `v−Ri` siempre que la fase conduce, con `v = duty·Vbus`; el flujo se anula al desmagnetizar | Error de flujo por fase 0,0027 → 0,0006 Wb | Prototipo validado; no publicado |
+| Offset por umbral de desmagnetización | El flujo se anulaba en el umbral de medida (`minimum_current_a`), no a corriente nula, inyectando `L(θ)·i` como offset | Umbral separado `demagnetized_current_a` | Error de medida 0,32 → 0,073 rad | Prototipo validado; no publicado |
+| Flujo no integrado durante el sondeo | Con `measurement_valid=false` se retornaba sin integrar; la excitación de sonda quedaba fuera del estado | Integrar siempre, omitir solo la medida angular | Error de medida 0,073 rad; velocidad 0,026 rad/s tras traspaso | Prototipo validado; no publicado |
+| Ambigüedad de fase única | Un solo flujo de fase es simétrico respecto de su posición alineada; la rejilla elegía la rama espejo | Selección por predicción entre candidatos casi empatados | Mejora parcial; regresión en el sostenimiento sensorless | Rechazado |
+
+**Bloqueo demostrado:** el rediseño completo redujo el error de medida de 0,32 a 0,073 rad y el de flujo a 0,0006 Wb, pero degradó el sostenimiento sensorless validado (90 rpm → 1,5 rpm tras pérdida de encoder). No se publica una regresión; el árbol queda en R24.10 (7562c05) con 87/61 486 comprobaciones y 0 fallos. Superar el bloqueo exige revalidar la integración de flujo, el tratamiento del troceado y la ambigüedad de fase única de forma conjunta, con un presupuesto de diagnóstico y validación mayor que el de esta intervención.

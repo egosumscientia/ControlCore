@@ -125,3 +125,13 @@ R24.1–R24.4 se ejecutaron con pruebas focalizadas: control 66 casos/61 149 com
 **Resultado de pruebas.** Control 87 casos/61 486 comprobaciones; protección 23/359; family-runtime 6/134; integration-link 9/114; escenarios 272; robustez 6/49; diagnósticos 4/85; 0 fallos.
 
 **Limitaciones residuales.** El traspaso bidireccional a 6 rad/s no se realiza porque el observador de flujo no alcanza coherencia sostenida bajo excitación intercalada; se mantiene el modo de sondeo (≤12 rad/s). Superar este bloqueo exige rediseñar el observador de flujo SRM (ampliación de alcance), no una corrección mínima; se detuvo conforme a la restricción. Coste medido en host. Sin hardware/HIL; mando físico, energización y perfil de producción siguen bloqueados.
+
+## RMC-R24.11 — Rediseño del observador de flujo SRM: causas y bloqueo
+
+**Causas demostradas.** (1) El observador solo integraba la ligadura de fase mientras el interruptor estaba activo (`duty>0.5`); durante el freewheel la corriente decae y el flujo quedaba congelado, arrastrando un offset al siguiente pulso. (2) El flujo se anulaba en el umbral de medida (0,05 A), no en corriente nula, inyectando `L(θ)·i` como offset. (3) Con `measurement_valid=false` (sondeo) se retornaba sin integrar el flujo, perdiendo la excitación de sonda. (4) Un flujo de una sola fase es simétrico respecto de su posición alineada: la rejilla elegía la rama espejo y el EKF invertía la velocidad.
+
+**Corrección prototipada.** Integración continua de `v−Ri` con `v = duty·Vbus` (incluido freewheel y sondas), umbral de desmagnetización separado (5 mA) y desambiguación por predicción. Resultados del prototipo: error de flujo por fase 0,0006 Wb (antes 0,0027), error de medida angular 0,073 rad (antes 0,32) y traspaso directo estable con error de velocidad 0,026 rad/s y 0 reversiones.
+
+**Bloqueo y decisión.** El prototipo degradó el sostenimiento sensorless validado (90 rpm → 1,5 rpm tras pérdida de encoder) y el traspaso inverso seguía siendo inestable. Publicar ese estado violaría los criterios de aceptación; se revierte al estado R24.10 (commit 7562c05), con la línea base verde (control 87/61 486, protección 23/359, family-runtime 6/134, enlace 9/114, escenarios 272, robustez 6/49, diagnósticos 4/85; 0 fallos). El rediseño conjunto de la integración de flujo, el troceado y la ambigüedad de fase única requiere una intervención con mayor presupuesto de diagnóstico y validación; se detiene conforme a la regla de bloqueo demostrado.
+
+**Limitaciones residuales.** El traspaso bidireccional SRM a 6 rad/s y el cierre CC-RMC 25/25 no se alcanzan en esta intervención. Sin hardware/HIL; mando físico, energización y perfil de producción siguen bloqueados.
