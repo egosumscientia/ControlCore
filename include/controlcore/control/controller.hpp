@@ -107,6 +107,9 @@ struct ControllerConfig {
     // and low speed. Zero disables it.
     double field_injection_amplitude_a = 0.0;
     double field_injection_frequency_rad_s = 0.0;
+    // Injection is a low-speed aid; above this mechanical speed the back-EMF
+    // observer is available and the field ripple would only disturb it.
+    double field_injection_maximum_speed_rad_s = 1.0e9;
 
     double commutation_offset_rad = 0.0;
     // Six-step sector alignment for the trapezoidal BLDC. The plant EMF is
@@ -188,7 +191,9 @@ struct ControllerConfig {
             !(field_inductance_h > 0.0) ||
             !std::isfinite(minimum_field_current_a) ||
             minimum_field_current_a < 0.0 ||
-            minimum_field_current_a > field_current_reference_a) {
+            minimum_field_current_a > field_current_reference_a ||
+            !std::isfinite(field_injection_maximum_speed_rad_s) ||
+            !(field_injection_maximum_speed_rad_s > 0.0)) {
             throw std::invalid_argument("invalid synchronous field parameters");
         }
         position_profile.validate();
@@ -817,9 +822,16 @@ private:
             0.5 * (fa * feedback.phase_current_a[0] +
                    fb * feedback.phase_current_a[1] +
                    fc * feedback.phase_current_a[2]);
+        // The applied voltage polarity is fixed by the sign of the current
+        // reference, but the measured current can momentarily oppose it
+        // (regeneration during a commutation or after a speed overshoot).
+        // Regulating the absolute magnitude would then reduce the voltage
+        // exactly when it must rise, which produced a sustained limit cycle.
+        // The error is projected on the commanded polarity instead, so the
+        // amplitude always moves the current toward the reference.
+        const double current_sign = current_reference < 0.0 ? -1.0 : 1.0;
         const motion::PiOutput current_pi = bldc_current_pi_.update(
-            std::abs(current_reference) - std::abs(equivalent_current),
-            dt_s);
+            current_sign * (current_reference - equivalent_current), dt_s);
         double amplitude = std::clamp(current_pi.value, 0.0, 1.0);
         if (amplitude != current_pi.value) {
             bldc_current_pi_.apply_external_limit(
@@ -1798,7 +1810,9 @@ private:
         const double q_reference = operating.q;
         double field_reference = operating.field_current;
         if (config_.field_injection_amplitude_a > 0.0 &&
-            config_.field_injection_frequency_rad_s > 0.0) {
+            config_.field_injection_frequency_rad_s > 0.0 &&
+            std::abs(filtered_speed_rad_s_) <=
+                config_.field_injection_maximum_speed_rad_s) {
             field_injection_phase_ = motors::wrap_angle(
                 field_injection_phase_ +
                 config_.field_injection_frequency_rad_s * dt_s);

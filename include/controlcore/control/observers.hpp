@@ -682,7 +682,13 @@ public:
         }
         const bool valid =
             observable && confident_time_s_ >= config_.confidence_time_s;
-        estimate_.position_rad = angle_;
+        // The demodulator and the angle filter delay the estimate by a fixed
+        // time at constant speed. Adding the speed-proportional lead removes
+        // that lag, which otherwise dominates the angle error above a few
+        // rad/s (measured 0.87 rad at 30 rad/s with tau = 25 ms).
+        estimate_.position_rad = motors::wrap_angle(
+            angle_ + speed_ * (config_.angle_filter_time_s +
+                               config_.demodulator_time_s));
         estimate_.speed_rad_s = speed_;
         estimate_.signature_a2 = signature;
         estimate_.observable = observable;

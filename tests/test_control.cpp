@@ -1,6 +1,7 @@
 #include "controlcore/control/controller.hpp"
 #include "controlcore/control/modulation.hpp"
 #include "controlcore/control/observers.hpp"
+#include "controlcore/control/srm_pulse_sequencer.hpp"
 #include "controlcore/control/bldc_sensorless.hpp"
 #include "controlcore/control/position_profile.hpp"
 #include "controlcore/integration/family_bench.hpp"
@@ -14,8 +15,10 @@
 #include "controlcore/motors/synchronous/synchronous_motor.hpp"
 #include "controlcore/protection/family_guard.hpp"
 
+#include <chrono>
 #include <cmath>
 #include <complex>
+#include <cstdio>
 #include <cstdlib>
 #include <functional>
 #include <iostream>
@@ -897,6 +900,83 @@ TEST(bench_wfsm_field_injection_estimates_at_standstill) {
     CHECK(bench.sensorless_active());
 }
 
+TEST(bench_wfsm_injection_holds_low_speed_and_hands_over) {
+    // Injection covers standstill and extends above 2 rad/s; the back-EMF
+    // observer takes over when it becomes observable. Both are validated
+    // after the encoder is lost, and the loop must keep tracking.
+    ControllerConfig controller =
+        base_config(MotorFamily::Synchronous, Variant::SynchronousCylindrical);
+    controller.pole_pairs = 2;
+    controller.phase_count = 3;
+    controller.maximum_speed_rpm = 600.0;
+    controller.speed = motion::PiConfig{0.05, 0.3, 0.005, -1.0, 1.0};
+    controller.maximum_current_a = 5.0;
+    controller.field_resistance_ohm = 2.0;
+    controller.field_current_reference_a = 1.0;
+    controller.field_magnetizing_inductance_h = 0.018;
+    controller.field_inductance_h = 0.04;
+    controller.speed_filter_time_s = 0.001;
+    controller.current_loop.stator_resistance_ohm = 0.5;
+    controller.current_loop.d_inductance_h = 0.02;
+    controller.current_loop.q_inductance_h = 0.02;
+    controller.current_loop.flux_linkage_wb = 0.018;
+    controller.current_loop.maximum_voltage_v = 20.0;
+    controller.current_loop.d_axis =
+        motion::PiConfig{4.0, 800.0, 0.002, -20.0, 20.0};
+    controller.current_loop.q_axis =
+        motion::PiConfig{4.0, 800.0, 0.002, -20.0, 20.0};
+    controller.field_injection_amplitude_a = 0.3;
+    controller.field_injection_frequency_rad_s = motors::kTwoPi * 20.0;
+    // Once the machine runs the back-EMF observer takes over and the
+    // injection is withdrawn so its ripple does not disturb that observer.
+    controller.field_injection_maximum_speed_rad_s = 20.0;
+    FamilyBenchConfig config = bench_config(synchronous_motor(), controller);
+    config.sensorless_observer = true;
+    FamilyBench bench(config);
+    bench.enable();
+    bench.advance_ms(2000);
+    CHECK(bench.wfsm_injection_estimate().position_valid);
+    CHECK(bench.wfsm_injection_estimate().observable);
+
+    // 500 rpm mechanical is ~52 rad/s, far above the previous 2 rad/s
+    // injection limit. The hand-over to the back-EMF observer must hold it.
+    bench.start_speed(500.0);
+    bench.advance_ms(2000);
+    CHECK(std::abs(bench.plant_speed_rad_s()) > 2.0);
+    CHECK(bench.wfsm_observer_estimate().position_valid);
+
+    bench.inject_encoder_loss(true);
+    CHECK(bench.authorize_sensorless());
+    bench.advance_ms(800);
+    CHECK(bench.sensorless_active());
+    CHECK_NEAR(mean_speed(bench, 200), 500.0, 60.0);
+}
+
+TEST(bench_wfsm_refuses_sensorless_without_field_signature) {
+    // Without injection at standstill neither estimator can observe the
+    // rotor; authorization must fail instead of running on a stale estimate.
+    ControllerConfig controller =
+        base_config(MotorFamily::Synchronous, Variant::SynchronousCylindrical);
+    controller.pole_pairs = 2;
+    controller.phase_count = 3;
+    controller.maximum_speed_rpm = 600.0;
+    controller.field_resistance_ohm = 2.0;
+    controller.field_current_reference_a = 1.0;
+    controller.current_loop.stator_resistance_ohm = 0.5;
+    controller.current_loop.d_inductance_h = 0.02;
+    controller.current_loop.q_inductance_h = 0.02;
+    controller.current_loop.flux_linkage_wb = 0.018;
+    controller.current_loop.maximum_voltage_v = 20.0;
+    FamilyBenchConfig config = bench_config(synchronous_motor(), controller);
+    config.sensorless_observer = true;
+    FamilyBench bench(config);
+    bench.enable();
+    bench.advance_ms(500);
+    bench.inject_encoder_loss(true);
+    CHECK(!bench.authorize_sensorless());
+    CHECK(!bench.wfsm_injection_estimate().position_valid);
+}
+
 TEST(bldc_sensorless_estimates_speed_and_zero_crossings) {
     control::BldcSensorlessConfig config;
     config.pole_pairs = 2;
@@ -994,6 +1074,13 @@ TEST(wound_field_injection_estimates_angle_at_standstill_and_low_speed) {
     };
     double angle_error = 1.0;
     double speed_error = 1.0;
+    // The observer must remain observable over the whole low-speed domain,
+    // well above the 2 rad/s point that was the previous limit.
+    for (const double speed : {0.0, 2.0, 10.0, 30.0}) {
+        run(speed, angle_error, speed_error);
+        CHECK(angle_error < 0.2);
+        CHECK(speed_error < 3.0);
+    }
     run(0.0, angle_error, speed_error);
     CHECK(angle_error < 0.05);
     CHECK(speed_error < 1.0);
@@ -1049,6 +1136,227 @@ TEST(srm_pulse_injection_resolves_position_with_two_phases) {
     auto one_estimate = single.update(inductances, one, 0.01, true);
     CHECK(one_estimate.observable);
     CHECK(!one_estimate.position_valid);
+}
+
+TEST(srm_pulse_sequencer_times_phases_without_overlap) {
+    control::SrmPulseConfig config;
+    config.phase_count = 3;
+    config.phase_resistance_ohm = 0.5;
+    config.voltage_fraction = 0.2;
+    config.target_current_a = 0.3;
+    config.maximum_current_a = 1.0;
+    config.maximum_pulse_time_s = 0.002;
+    config.settle_time_s = 0.001;
+    control::SrmPulseSequencer sequencer(config);
+    std::array<double, 8> current{};
+    const double inductance_h = 0.005;
+    const double bus_v = 24.0;
+    const double dt = 0.0001;
+    int cycles = 0;
+    int last_phase = -1;
+    bool overlap = false;
+    bool out_of_order = false;
+    std::array<double, 8> last_measured{};
+    int last_measured_count = 0;
+    for (int n = 0; n < 3000; ++n) {
+        const control::SrmPulseCycle cycle =
+            sequencer.update(current, bus_v, dt, true);
+        int active = -1;
+        int active_count = 0;
+        for (int k = 0; k < 3; ++k) {
+            if (cycle.duty[static_cast<std::size_t>(k)] > 0.0) {
+                active = k;
+                ++active_count;
+            }
+        }
+        if (active_count > 1) overlap = true;
+        if (active >= 0 && last_phase >= 0 && active != last_phase &&
+            active != (last_phase + 1) % 3) {
+            out_of_order = true;
+        }
+        if (active >= 0) last_phase = active;
+        for (int k = 0; k < 3; ++k) {
+            const double voltage =
+                cycle.duty[static_cast<std::size_t>(k)] * bus_v;
+            const double& i =
+                current[static_cast<std::size_t>(k)];
+            const double di =
+                (voltage - config.phase_resistance_ohm * i) / inductance_h *
+                dt;
+            current[static_cast<std::size_t>(k)] = std::max(0.0, i + di);
+        }
+        if (cycle.cycle_complete) {
+            ++cycles;
+            last_measured = cycle.inductance_h;
+            last_measured_count = cycle.completed_phases;
+        }
+    }
+    CHECK(!overlap);
+    CHECK(!out_of_order);
+    CHECK(cycles >= 10);
+    CHECK(last_measured_count == 3);
+    for (int k = 0; k < 3; ++k) {
+        CHECK_NEAR(last_measured[static_cast<std::size_t>(k)],
+                   inductance_h, 0.0015);
+    }
+}
+
+TEST(bench_srm_pulse_injection_measures_position_through_converter) {
+    auto flux_map =
+        std::make_shared<motors::AnalyticSrmFluxMap>(0.001, 0.01, 5.0, 6);
+    ControllerConfig controller =
+        base_config(MotorFamily::Srm, Variant::SrmAnalyticMap);
+    controller.phase_count = 3;
+    controller.rotor_teeth = 6;
+    controller.maximum_speed_rpm = 600.0;
+    controller.speed = motion::PiConfig{0.3, 0.3, 0.005, -1.0, 1.0};
+    controller.maximum_current_a = 0.7;
+    controller.srm_turn_on_rad = motors::kPi;
+    controller.srm_turn_off_rad = 1.95 * motors::kPi;
+    controller.srm_current_hysteresis_a = 0.03;
+    controller.speed_filter_time_s = 0.003;
+    controller.position_profile.acceleration_rad_s2 = 50.0;
+    FamilyBenchConfig config = bench_config(srm_motor(flux_map), controller);
+    config.control_period_ns = 100'000;
+    config.sensorless_observer = true;
+    config.srm_flux_map = flux_map;
+    config.srm_pulse_estimation = true;
+    FamilyBench bench(config);
+    bench.enable();
+    bench.advance_ms(10);
+    bool valid = false;
+    for (int n = 0; n < 600 && !valid; ++n) {
+        bench.advance_ms(1);
+        valid = bench.srm_injection_estimate().position_valid;
+    }
+    CHECK(valid);
+    CHECK(bench.srm_injection_estimate().used_phases == 3);
+    CHECK(bench.srm_injection_estimate().residual_h < 5.0e-4);
+    const double pitch = motors::kTwoPi / 6.0;
+    const double error = std::remainder(
+        bench.srm_injection_estimate().position_rad -
+            bench.snapshot().position_rad,
+        pitch);
+    CHECK(std::abs(error) < 0.03);
+
+    // Commanding torque withdraws the pulses and hands the machine to the
+    // normal commutation; the stale standstill estimate must be invalidated.
+    bench.start_speed(90.0);
+    bench.advance_ms(1000);
+    CHECK(!bench.srm_injection_estimate().position_valid);
+    CHECK(bench.plant_speed_rad_s() > 0.5);
+    CHECK(bench.snapshot().state == state::State::Running);
+}
+
+TEST(observers_meet_the_control_period_budget) {
+    // Measured cost of every estimator added for sensorless operation. The
+    // control period is 1 ms, so each update must stay well inside 100 us
+    // (10 %) on the host; the grid searches carry the expected O(N*P) cost.
+    using Clock = std::chrono::steady_clock;
+    constexpr int kIterations = 10000;
+    double sink = 0.0;
+    const auto measure = [&](const char* name, auto&& update) {
+        const auto start = Clock::now();
+        for (int n = 0; n < kIterations; ++n) {
+            sink += update(n);
+        }
+        const double elapsed_us =
+            std::chrono::duration<double, std::micro>(Clock::now() - start)
+                .count();
+        const double per_update = elapsed_us / kIterations;
+        std::printf("%-22s %6.2f us/update\n", name, per_update);
+        CHECK(per_update < 100.0);
+    };
+
+    control::BldcSensorlessConfig bldc_config;
+    bldc_config.pole_pairs = 2;
+    bldc_config.minimum_speed_rad_s = 10.0;
+    bldc_config.maximum_speed_rad_s = 300.0;
+    control::BldcSensorlessObserver bldc(bldc_config);
+    hal::PhaseVoltageSample sample;
+    sample.valid = true;
+    sample.voltage[0] = 5.0;
+    sample.voltage[1] = -2.0;
+    sample.voltage[2] = -3.0;
+    measure("bldc_sensorless", [&](int n) {
+        return bldc.update(sample, 0.001, n % 6)
+            .electrical_angle_rad;
+    });
+
+    control::WoundFieldInjectionConfig injection;
+    injection.stator_inductance_h = 0.02;
+    injection.field_inductance_h = 0.04;
+    injection.field_resistance_ohm = 2.0;
+    injection.field_mutual_inductance_h = 0.018;
+    control::WoundFieldInjectionObserver wfsm(injection);
+    measure("wfsm_injection", [&](int n) {
+        const double t = static_cast<double>(n) * 0.0001;
+        const double current = 1.0 + 0.2 * std::sin(125.66 * t);
+        const double theta = 0.001 * t;
+        return wfsm.update(-0.9 * std::sin(125.66 * t) * std::cos(theta),
+                           -0.9 * std::sin(125.66 * t) * std::sin(theta),
+                           current, 2.4, 0.0001, true)
+            .position_rad;
+    });
+
+    auto flux_map =
+        std::make_shared<motors::AnalyticSrmFluxMap>(0.001, 0.01, 5.0, 6);
+    control::SrmInjectionConfig injection_config;
+    injection_config.phase_count = 3;
+    injection_config.rotor_teeth = 6;
+    control::SrmInjectionObserver srm_injection(injection_config, flux_map);
+    std::array<double, 8> inductances{};
+    std::array<bool, 8> measured{};
+    for (int k = 0; k < 3; ++k) {
+        const double offset = motors::kTwoPi * k / 18.0;
+        inductances[static_cast<std::size_t>(k)] =
+            flux_map->dflux_dcurrent(0.5, 0.4 - offset);
+        measured[static_cast<std::size_t>(k)] = true;
+    }
+    measure("srm_injection", [&](int) {
+        return srm_injection.update(inductances, measured, 0.01, true)
+            .position_rad;
+    });
+
+    control::SrmFluxObserverConfig flux_config;
+    flux_config.phase_count = 3;
+    flux_config.rotor_teeth = 6;
+    control::SrmFluxObserver srm_flux(flux_config, flux_map);
+    std::array<double, 8> currents{0.5, 0.0, 0.3};
+    std::array<double, 8> voltages{24.0, 0.0, 24.0};
+    std::array<bool, 8> active{true, false, true};
+    measure("srm_flux", [&](int) {
+        return srm_flux.update(currents, voltages, active, 0.0001, true)
+            .position_rad;
+    });
+
+    control::InductionMrsConfig induction_config;
+    induction_config.maximum_speed_rad_s = 400.0;
+    control::InductionMrsObserver mras(induction_config);
+    measure("induction_mras", [&](int n) {
+        const double t = static_cast<double>(n) * 0.0001;
+        return mras.update(10.0 * std::cos(100.0 * t),
+                           10.0 * std::sin(100.0 * t),
+                           2.0 * std::cos(100.0 * t),
+                           2.0 * std::sin(100.0 * t), 100.0, 0.0001, true)
+            .speed_rad_s;
+    });
+
+    control::SrmPulseConfig pulse_config;
+    pulse_config.phase_count = 3;
+    control::SrmPulseSequencer sequencer(pulse_config);
+    std::array<double, 8> pulse_current{};
+    measure("srm_pulse_sequencer", [&](int) {
+        return sequencer.update(pulse_current, 24.0, 0.0001, true)
+            .active_phase;
+    });
+
+    std::printf("sizes: bldc=%zu wfsm=%zu srm_inj=%zu srm_flux=%zu "
+                "mras=%zu sequencer=%zu bytes (sink=%.1f)\n",
+                sizeof(bldc), sizeof(wfsm), sizeof(srm_injection),
+                sizeof(srm_flux), sizeof(mras), sizeof(sequencer), sink);
+    CHECK(sizeof(bldc) < 4096);
+    CHECK(sizeof(srm_injection) < 4096);
 }
 
 TEST(srm_flux_observer_tracks_position_modulo_pitch_and_speed) {
@@ -2442,12 +2750,47 @@ TEST(bldc_bench_spins_with_six_step_commutation) {
     controller.speed = motion::PiConfig{0.01, 0.05, 0.01, -1.0, 1.0};
     controller.maximum_current_a = 5.0;
     FamilyBench bench(bench_config(bldc_motor(), controller));
-    run_speed_bench(bench, 600.0, 1200);
+    run_speed_bench(bench, 600.0, 1800);
     const auto snapshot = bench.snapshot();
     CHECK(snapshot.state == state::State::Running);
     CHECK(!snapshot.protection_latched);
-    CHECK(snapshot.speed_rpm > 100.0);
     CHECK(snapshot.valid);
+    // After the current-loop polarity correction the loop must settle instead
+    // of limit-cycling; only the six-step commutation ripple remains.
+    double sum = 0.0;
+    double minimum = 1.0e9;
+    double maximum = -1.0e9;
+    for (int i = 0; i < 200; ++i) {
+        bench.advance_ms(1);
+        const double speed = bench.snapshot().speed_rpm;
+        sum += speed;
+        minimum = std::min(minimum, speed);
+        maximum = std::max(maximum, speed);
+    }
+    CHECK_NEAR(sum / 200.0, 600.0, 20.0);
+    CHECK(maximum - minimum < 60.0);
+}
+
+TEST(bldc_speed_loop_rejects_load_and_reverses) {
+    ControllerConfig controller =
+        base_config(MotorFamily::Bldc, Variant::BldcTrapezoidal);
+    controller.pole_pairs = 2;
+    controller.phase_count = 3;
+    controller.speed = motion::PiConfig{0.01, 0.05, 0.01, -1.0, 1.0};
+    controller.maximum_current_a = 5.0;
+    FamilyBench bench(bench_config(bldc_motor(), controller));
+    run_speed_bench(bench, 600.0, 1800);
+    bench.set_load_torque(0.05);
+    bench.advance_ms(600);
+    CHECK_NEAR(mean_speed(bench, 100), 600.0, 25.0);
+    CHECK(!bench.snapshot().protection_latched);
+
+    bench.set_load_torque(0.0);
+    bench.set_speed_reference(-300.0);
+    bench.advance_ms(1500);
+    CHECK_NEAR(mean_speed(bench, 200), -300.0, 30.0);
+    CHECK(bench.snapshot().state == state::State::Running);
+    CHECK(!bench.snapshot().protection_latched);
 }
 
 TEST(bldc_floating_phase_sensorless_commutation_spins) {
@@ -2537,13 +2880,14 @@ TEST(bench_bldc_sensorless_takes_over_after_encoder_loss) {
 
     bench.inject_encoder_loss(true);
     CHECK(bench.authorize_sensorless());
-    // The sensorless loop is validated in closed loop by the independent
-    // plant test. Here only the FamilyBench integration is exercised: the
-    // authorization must replace the lost encoder and keep the drive running.
-    bench.advance_ms(50);
+    // The authorization must replace the lost encoder and keep the drive
+    // running closed loop on the estimated angle and speed.
+    bench.advance_ms(600);
     CHECK(bench.sensorless_active());
+    CHECK(bench.bldc_observer_estimate().valid);
     CHECK(bench.snapshot().state == state::State::Running);
     CHECK(!bench.snapshot().protection_latched);
+    CHECK_NEAR(mean_speed(bench, 100), 600.0, 40.0);
 }
 
 TEST(dc_current_loop_tracks_torque_and_reverses) {
@@ -2626,7 +2970,15 @@ TEST(bldc_current_loop_tracks_torque_in_six_step) {
     CHECK_NEAR(snapshot.torque_reference_nm, -0.1, 1e-9);
     CHECK_NEAR(reverse_bench.controller().snapshot().current_reference_a,
                -1.0, 0.1);
-    CHECK_NEAR(snapshot.torque_estimate_nm, -0.1, 0.03);
+    // Same six-step ripple as forward torque: average over several
+    // commutation periods instead of sampling one instant.
+    double reverse_mean = 0.0;
+    for (int i = 0; i < 20; ++i) {
+        reverse_bench.advance_ms(1);
+        reverse_mean += reverse_bench.snapshot().torque_estimate_nm;
+    }
+    reverse_mean /= 20.0;
+    CHECK_NEAR(reverse_mean, -0.1, 0.04);
 }
 
 TEST(dc_and_bldc_reject_missing_current_feedback) {

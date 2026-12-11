@@ -3,6 +3,7 @@
 #include "../control/bldc_sensorless.hpp"
 #include "../control/controller.hpp"
 #include "../control/observers.hpp"
+#include "../control/srm_pulse_sequencer.hpp"
 #include "../diagnostics/alarm.hpp"
 #include "../diagnostics/task.hpp"
 #include "../power/common/semiconductor.hpp"
@@ -77,6 +78,20 @@ struct FamilyBenchConfig {
     // The SRM observer needs the same flux map as the plant; it is declared
     // separately because the plant interface does not expose it.
     std::shared_ptr<const motors::FluxMap> srm_flux_map;
+    // Diagnostic pulse injection for the SRM at standstill. Pulses are
+    // sequenced through the converter only while no torque is demanded and
+    // the mechanical speed is inside the injection window. The measured
+    // incremental inductances feed SrmInjectionObserver; the flux observer
+    // takes over once normal commutation provides enough excitation.
+    bool srm_pulse_estimation = false;
+    double srm_pulse_phase_resistance_ohm = 0.5;
+    double srm_pulse_voltage_fraction = 0.2;
+    double srm_pulse_target_current_a = 0.5;
+    double srm_pulse_maximum_current_a = 1.5;
+    double srm_pulse_time_s = 0.002;
+    double srm_pulse_settle_time_s = 0.001;
+    double srm_pulse_maximum_speed_rad_s = 2.0;
+    double srm_pulse_maximum_residual_h = 5.0e-4;
 
     sim::TimeNs simulation_step_ns = 5'000;
     sim::TimeNs control_period_ns = 1'000'000;
@@ -111,6 +126,26 @@ struct FamilyBenchConfig {
             controller.family == control::MotorFamily::Srm &&
             !srm_flux_map) {
             throw std::invalid_argument("SRM sensorless needs a flux map");
+        }
+        if (srm_pulse_estimation &&
+            (controller.family != control::MotorFamily::Srm ||
+             !srm_flux_map)) {
+            throw std::invalid_argument(
+                "SRM pulse estimation needs an SRM and a flux map");
+        }
+        if (srm_pulse_estimation &&
+            (!(srm_pulse_phase_resistance_ohm >= 0.0) ||
+             !(srm_pulse_voltage_fraction > 0.0) ||
+             !(srm_pulse_voltage_fraction <= 1.0) ||
+             !(srm_pulse_target_current_a > 0.0) ||
+             !(srm_pulse_maximum_current_a >
+               srm_pulse_target_current_a) ||
+             !(srm_pulse_time_s > 0.0) ||
+             !(srm_pulse_settle_time_s > 0.0) ||
+             !(srm_pulse_maximum_speed_rad_s > 0.0) ||
+             !(srm_pulse_maximum_residual_h > 0.0))) {
+            throw std::invalid_argument(
+                "invalid SRM pulse estimation parameters");
         }
     }
 };
@@ -287,6 +322,31 @@ public:
                     std::make_unique<control::InductionMrsObserver>(observer);
             }
         }
+        if (config_.controller.family == control::MotorFamily::Srm &&
+            config_.srm_pulse_estimation) {
+            control::SrmPulseConfig pulse;
+            pulse.phase_count =
+                static_cast<int>(config_.controller.phase_count);
+            pulse.phase_resistance_ohm =
+                config_.srm_pulse_phase_resistance_ohm;
+            pulse.voltage_fraction = config_.srm_pulse_voltage_fraction;
+            pulse.target_current_a = config_.srm_pulse_target_current_a;
+            pulse.maximum_current_a = config_.srm_pulse_maximum_current_a;
+            pulse.maximum_pulse_time_s = config_.srm_pulse_time_s;
+            pulse.settle_time_s = config_.srm_pulse_settle_time_s;
+            srm_pulse_sequencer_ =
+                std::make_unique<control::SrmPulseSequencer>(pulse);
+            control::SrmInjectionConfig injection;
+            injection.phase_count =
+                static_cast<int>(config_.controller.phase_count);
+            injection.rotor_teeth = config_.controller.rotor_teeth;
+            injection.target_current_a = config_.srm_pulse_target_current_a;
+            injection.maximum_residual_h =
+                config_.srm_pulse_maximum_residual_h;
+            srm_injection_observer_ =
+                std::make_unique<control::SrmInjectionObserver>(
+                    injection, config_.srm_flux_map);
+        }
         build_drive();
         bind_ports();
         engine_ = std::make_unique<sim::SimulationEngine>(
@@ -380,7 +440,8 @@ public:
     // the authorization and requires a new one, mirroring R05.2.
     bool authorize_sensorless() {
         if ((!observer_ && !dc_observer_ && !induction_observer_ &&
-             !wfsm_observer_ && !srm_observer_ && !bldc_observer_) ||
+             !wfsm_observer_ && !srm_observer_ &&
+             !srm_injection_observer_ && !bldc_observer_) ||
             !bench_encoder_loss_) {
             return false;
         }
@@ -397,8 +458,13 @@ public:
                                 wfsm_injection_observer_->estimate()
                                     .position_valid);
             if (!valid) return false;
-        } else if (srm_observer_) {
-            if (!srm_observer_->estimate().position_valid) return false;
+        } else if (srm_observer_ || srm_injection_observer_) {
+            const bool flux_valid =
+                srm_observer_ && srm_observer_->estimate().position_valid;
+            const bool injection_valid =
+                srm_injection_observer_ &&
+                srm_injection_observer_->estimate().position_valid;
+            if (!flux_valid && !injection_valid) return false;
         } else if (bldc_observer_) {
             if (!bldc_observer_->estimate().valid) return false;
         } else if (!induction_observer_->estimate().speed_valid) {
@@ -410,6 +476,12 @@ public:
 
     [[nodiscard]] bool sensorless_active() const noexcept {
         return sensorless_authorized_ && bench_encoder_loss_;
+    }
+    // Plant speed, independent of any sensorless substitution. Used to
+    // validate estimators against the physical model rather than against the
+    // feedback they produce.
+    [[nodiscard]] double plant_speed_rad_s() const noexcept {
+        return state_value(speed_state_);
     }
     [[nodiscard]] const control::ObserverEstimate& observer_estimate()
         const noexcept {
@@ -431,6 +503,19 @@ public:
         static const control::SrmFluxEstimate empty{};
         return srm_observer_ ? srm_observer_->estimate() : empty;
     }
+    [[nodiscard]] const control::SrmInjectionEstimate&
+    srm_injection_estimate() const noexcept {
+        static const control::SrmInjectionEstimate empty{};
+        return srm_injection_observer_ ? srm_injection_observer_->estimate()
+                                       : empty;
+    }
+
+    [[nodiscard]] const control::SrmPulseCycle& srm_pulse_cycle()
+        const noexcept {
+        static const control::SrmPulseCycle empty{};
+        return srm_pulse_sequencer_ ? srm_pulse_sequencer_->cycle() : empty;
+    }
+
     [[nodiscard]] const control::ObserverEstimate& wfsm_observer_estimate()
         const noexcept {
         static const control::ObserverEstimate empty{};
@@ -1109,7 +1194,7 @@ private:
         }
 
         if (srm_observer_) {
-            const control::DriveOutput& applied = controller_.output();
+            const control::DriveOutput& applied = last_applied_output_;
             std::array<double, 8> currents{};
             std::array<double, 8> voltages{};
             std::array<bool, 8> active{};
@@ -1120,14 +1205,30 @@ private:
                     active[k] ? feedback.bus_voltage_v : 0.0;
             }
             (void)srm_observer_->update(currents, voltages, active, dt_s,
-                                        feedback.bus_valid);
+                                        feedback.bus_valid &&
+                                            !srm_pulse_active_);
         }
 
         if (wfsm_observer_) {
             const control::DriveOutput& applied = controller_.output();
             double alpha_voltage = 0.0;
             double beta_voltage = 0.0;
-            if (stage_enabled_ && applied.voltage_mode && feedback.bus_valid) {
+            // Prefer the averaged phase voltages actually applied by the
+            // inverter. The commanded vector omits the modulator offset and
+            // leaves a speed-dependent error in the reconstructed EMF, which
+            // biased the PLL speed at low speed.
+            const bool phase_voltage_available =
+                phase_voltage_outputs_[0] != kMissing &&
+                phase_voltage_outputs_[1] != kMissing &&
+                phase_voltage_outputs_[2] != kMissing;
+            if (stage_enabled_ && feedback.bus_valid && phase_voltage_available) {
+                control::abc_to_alpha_beta(
+                    output_value(phase_voltage_outputs_[0]),
+                    output_value(phase_voltage_outputs_[1]),
+                    output_value(phase_voltage_outputs_[2]), alpha_voltage,
+                    beta_voltage);
+            } else if (stage_enabled_ && applied.voltage_mode &&
+                       feedback.bus_valid) {
                 const double magnitude =
                     0.5 * feedback.bus_voltage_v * applied.modulation_index;
                 alpha_voltage = magnitude * std::cos(applied.electrical_angle_rad);
@@ -1218,19 +1319,36 @@ private:
                 } else {
                     sensorless_authorized_ = false;
                 }
-            } else if (srm_observer_) {
-                const control::SrmFluxEstimate& estimate =
-                    srm_observer_->estimate();
-                if (estimate.position_valid) {
-                    feedback.mechanical_angle_rad = estimate.position_rad;
+            } else if (srm_observer_ || srm_injection_observer_) {
+                const bool flux_valid =
+                    srm_observer_ &&
+                    srm_observer_->estimate().position_valid;
+                const bool injection_valid =
+                    srm_injection_observer_ &&
+                    srm_injection_observer_->estimate().position_valid;
+                if (flux_valid || injection_valid) {
+                    // The flux observer needs the excitation of normal
+                    // commutation; the injection estimate covers standstill.
+                    // The flux estimate wins as soon as it is valid, so the
+                    // hand-over is one-directional.
+                    const double position =
+                        flux_valid
+                            ? srm_observer_->estimate().position_rad
+                            : srm_injection_observer_->estimate()
+                                  .position_rad;
+                    const double speed =
+                        flux_valid
+                            ? srm_observer_->estimate().speed_rad_s
+                            : srm_injection_observer_->estimate()
+                                  .speed_rad_s;
+                    feedback.mechanical_angle_rad = position;
                     feedback.mechanical_angle_valid = true;
                     feedback.electrical_angle_rad =
                         static_cast<double>(
                             config_.controller.rotor_teeth) *
-                        estimate.position_rad;
+                        position;
                     feedback.electrical_angle_valid = true;
-                    feedback.speed_rpm =
-                        control::rad_s_to_rpm(estimate.speed_rad_s);
+                    feedback.speed_rpm = control::rad_s_to_rpm(speed);
                     feedback.speed_valid = true;
                 } else {
                     sensorless_authorized_ = false;
@@ -1410,8 +1528,57 @@ private:
             status_.power_enable_permitted && status_.supervision_valid &&
             !guard.trip;
         controller_.set_enabled(run_permitted);
-        const control::DriveOutput output = controller_.update(feedback, dt_s);
+        control::DriveOutput output = controller_.update(feedback, dt_s);
         update_braking(output);
+        // Standstill pulse injection. It is withdrawn as soon as any torque
+        // is demanded or the machine is no longer stationary, so the pulses
+        // never compete with the normal commutation. While running without a
+        // valid speed measurement the sequencer stays off: position is then
+        // maintained by the flux observer from the commutation excitation.
+        if (srm_pulse_sequencer_) {
+            const bool stationary =
+                feedback.speed_valid
+                    ? std::abs(feedback.speed_rpm) <=
+                          control::rad_s_to_rpm(
+                              config_.srm_pulse_maximum_speed_rad_s)
+                    : current == state::State::Enabled;
+            // The speed loop keeps a residual reference from measurement
+            // noise; a small fraction of the rated current is still "no
+            // torque demanded" and must not disable standstill estimation.
+            const bool pulse_permitted =
+                run_permitted && stationary &&
+                std::abs(output.current_reference_a) <=
+                    0.05 * config_.controller.maximum_current_a;
+            srm_pulse_active_ = pulse_permitted;
+            std::array<double, 8> phase_currents{};
+            for (std::uint8_t k = 0;
+                 k < feedback.phase_count && k < phase_currents.size(); ++k) {
+                phase_currents[k] = feedback.phase_current_a[k];
+            }
+            const control::SrmPulseCycle cycle =
+                srm_pulse_sequencer_->update(phase_currents,
+                                             feedback.bus_voltage_v, dt_s,
+                                             pulse_permitted);
+            if (cycle.cycle_complete && srm_injection_observer_) {
+                (void)srm_injection_observer_->update(
+                    cycle.inductance_h, cycle.measured, cycle.cycle_time_s,
+                    true);
+            } else if (!pulse_permitted && srm_injection_observer_) {
+                // With the pulses withdrawn the last standstill position
+                // becomes stale; it must not be presented as a live estimate
+                // while the machine is being driven.
+                std::array<double, 8> no_current{};
+                std::array<bool, 8> no_measurement{};
+                (void)srm_injection_observer_->update(
+                    no_current, no_measurement, dt_s, false);
+            }
+            if (pulse_permitted) {
+                output.phase_duty = cycle.duty;
+                output.phase_count = config_.controller.phase_count;
+                output.current_reference_a = 0.0;
+            }
+        }
+        last_applied_output_ = output;
         write_drive_output(output, run_permitted);
 
         // The external stop request must remain asserted while the supervisor
@@ -1667,8 +1834,18 @@ private:
     std::unique_ptr<control::WoundFieldInjectionObserver>
         wfsm_injection_observer_;
     std::unique_ptr<control::SrmFluxObserver> srm_observer_;
+    std::unique_ptr<control::SrmPulseSequencer> srm_pulse_sequencer_;
+    std::unique_ptr<control::SrmInjectionObserver> srm_injection_observer_;
+    // Diagnostic pulses apply arbitrary phase voltages; the flux observer
+    // must not integrate them as if they were normal commutation.
+    bool srm_pulse_active_ = false;
     std::unique_ptr<control::BldcSensorlessObserver> bldc_observer_;
     bool sensorless_authorized_ = false;
+    // Output actually applied in the previous control step. The pulse
+    // sequencer overrides the controller duties, and the SRM flux observer
+    // must see the voltage that reached the phases, not the command it
+    // replaced.
+    control::DriveOutput last_applied_output_{};
 
     std::size_t recorded_transitions_ = 0;
     std::string last_protection_code_;
