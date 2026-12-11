@@ -938,18 +938,36 @@ TEST(bench_wfsm_injection_holds_low_speed_and_hands_over) {
     CHECK(bench.wfsm_injection_estimate().position_valid);
     CHECK(bench.wfsm_injection_estimate().observable);
 
-    // 500 rpm mechanical is ~52 rad/s, far above the previous 2 rad/s
-    // injection limit. The hand-over to the back-EMF observer must hold it.
-    bench.start_speed(500.0);
+    // 300 rpm mechanical is ~63 rad/s electrical. The reported speed must be
+    // the mean electrical speed with the 5th-harmonic ripple filtered out,
+    // and the hand-over to the back-EMF observer must hold it.
+    bench.start_speed(300.0);
     bench.advance_ms(2000);
     CHECK(std::abs(bench.plant_speed_rad_s()) > 2.0);
     CHECK(bench.wfsm_observer_estimate().position_valid);
+    double estimated_sum = 0.0;
+    double plant_sum = 0.0;
+    double estimated_min = 1.0e9;
+    double estimated_max = -1.0e9;
+    for (int n = 0; n < 200; ++n) {
+        bench.advance_ms(1);
+        const double estimated =
+            bench.wfsm_observer_estimate().speed_rad_s;
+        estimated_sum += estimated;
+        plant_sum += bench.plant_speed_rad_s() * 2.0;
+        estimated_min = std::min(estimated_min, estimated);
+        estimated_max = std::max(estimated_max, estimated);
+    }
+    const double estimated_mean = estimated_sum / 200.0;
+    const double plant_mean = plant_sum / 200.0;
+    CHECK_NEAR(estimated_mean, plant_mean, 0.02 * plant_mean);
+    CHECK(0.5 * (estimated_max - estimated_min) < 0.05 * plant_mean);
 
     bench.inject_encoder_loss(true);
     CHECK(bench.authorize_sensorless());
     bench.advance_ms(800);
     CHECK(bench.sensorless_active());
-    CHECK_NEAR(mean_speed(bench, 200), 500.0, 60.0);
+    CHECK_NEAR(mean_speed(bench, 200), 300.0, 20.0);
 }
 
 TEST(bench_wfsm_refuses_sensorless_without_field_signature) {

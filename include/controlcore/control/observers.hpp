@@ -86,6 +86,7 @@ public:
         emf_beta_ = 0.0;
         theta_ = 0.0;
         speed_ = 0.0;
+        reported_speed_ = 0.0;
         confident_time_s_ = 0.0;
         initialized_ = false;
         estimate_ = ObserverEstimate{};
@@ -226,6 +227,7 @@ private:
     double emf_beta_ = 0.0;
     double theta_ = 0.0;
     double speed_ = 0.0;
+    double reported_speed_ = 0.0;
     double confident_time_s_ = 0.0;
     bool initialized_ = false;
     ObserverEstimate estimate_{};
@@ -361,6 +363,12 @@ struct WoundFieldSmoConfig {
     double filter_cutoff_rad_s = 1000.0;
     double pll_bandwidth_rad_s = 80.0;
     double damping_ratio = 1.0;
+    // The sliding-mode equivalent control carries a periodic error at a
+    // multiple of the electrical frequency. The PLL mean is exact, but its
+    // instantaneous speed oscillates by tens of percent and the speed loop
+    // consumes that ripple. A first-order filter on the reported speed keeps
+    // the mean while presenting a stable value to the regulator.
+    double speed_filter_time_s = 0.05;
     double minimum_emf_v = 0.05;
     double minimum_field_current_a = 0.02;
     double maximum_speed_rad_s = 400.0;
@@ -371,7 +379,8 @@ struct WoundFieldSmoConfig {
             !(q_inductance_h > 0.0) || !(sliding_gain_v > 0.0) ||
             !(filter_cutoff_rad_s > 0.0) ||
             !(pll_bandwidth_rad_s > 0.0) ||
-            !(damping_ratio > 0.0) || !(minimum_emf_v > 0.0) ||
+            !(damping_ratio > 0.0) ||
+            !(speed_filter_time_s > 0.0) || !(minimum_emf_v > 0.0) ||
             !(minimum_field_current_a >= 0.0) ||
             !(maximum_speed_rad_s > 0.0) ||
             !(confidence_time_s >= 0.0)) {
@@ -398,6 +407,7 @@ public:
         filter_beta_ = 0.0;
         theta_ = 0.0;
         speed_ = 0.0;
+        reported_speed_ = 0.0;
         confident_time_s_ = 0.0;
         initialized_ = false;
         estimate_ = ObserverEstimate{};
@@ -475,7 +485,14 @@ public:
             magnitude >= config_.minimum_emf_v &&
             std::abs(field_current_a) >= config_.minimum_field_current_a &&
             std::abs(speed_) <= config_.maximum_speed_rad_s;
-        if (!observable) speed_ = 0.0;
+        if (!observable) {
+            speed_ = 0.0;
+            reported_speed_ = 0.0;
+        } else {
+            const double speed_alpha =
+                dt_s / (config_.speed_filter_time_s + dt_s);
+            reported_speed_ += speed_alpha * (speed_ - reported_speed_);
+        }
         if (observable) {
             confident_time_s_ += dt_s;
         } else {
@@ -490,7 +507,7 @@ public:
             std::atan2(speed_, config_.filter_cutoff_rad_s));
         const double rotor_angle = compensated_theta;
         estimate_.position_rad = rotor_angle;
-        estimate_.speed_rad_s = speed_;
+        estimate_.speed_rad_s = reported_speed_;
         estimate_.emf_alpha_v = filter_alpha_;
         estimate_.emf_beta_v = filter_beta_;
         estimate_.confidence =
@@ -521,6 +538,7 @@ private:
     double filter_beta_ = 0.0;
     double theta_ = 0.0;
     double speed_ = 0.0;
+    double reported_speed_ = 0.0;
     double confident_time_s_ = 0.0;
     bool initialized_ = false;
     ObserverEstimate estimate_{};
