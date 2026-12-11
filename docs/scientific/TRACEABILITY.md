@@ -247,3 +247,14 @@ Una fila `A` tiene referencia específica y derivación concordante. Una fila `B
 | Traspaso al observador de flujo y reversión al sondeo | `EM-SRM-EKF` ecs. (1)–(25) | `FamilyBench` (`srm_startup_handover_speed_rad_s`, `srm_startup_reversion_time_s`) | `bench_srm_sensorless_start_hands_over_to_flux` | Traspaso a 6 rad/s, estado `Running`, sin disparos; revierte al perder validez el flujo |
 
 **Límites registrados:** los valores del sobre (12 rad/s, 100 rad/s², 125 rad, 0,5 rad/s, 0,6 s) son cotas del banco virtual, no límites industriales. La predicción de orden cero usa tolerancia de un cuarto de paso polar; el error angular máximo de 46 mrad queda por debajo del semiancho de la ventana de conducción (≈249 mrad). El traspaso al flujo sigue siendo intermitente en la vecindad de 6 rad/s y revierte al sondeo, sin pérdida de sincronismo. Coste del arranque 0,01 µs/actualización y 296 bytes en host. Sin hardware/HIL.
+
+## R24.10 — Traspaso entre observadores SRM (2026-12-10)
+
+| Formulación | Fuente y ecuación | Símbolo de implementación | Prueba | Resultado |
+| --- | --- | --- | --- | --- |
+| Criterio de confianza y coherencia del traspaso | `EM-SRM-EKF` ecs. (1)–(25); `EM-SRM-SENSORLESS` §3.2 | `FamilyBench::update_srm_handover` (ángulo ≤0,1 rad; velocidad 25 % + 0,5 rad/s; permanencia 0,3 s; tolerancia de huecos 40 ms) | `bench_srm_sensorless_start_keeps_probing_when_flux_is_incoherent` | Sin traspaso a estimaciones incoherentes; 0 transiciones y 0 disparos |
+| Histéresis y permanencia temporal | Política de enclavamientos; `EM-SRM-EKF` | `srm_startup_minimum_handover_time_s` (0,5 s); `srm_startup_reversion_time_s` (0,4 s); retención acotada | `bench_srm_sensorless_start_keeps_probing_when_flux_is_incoherent` | Sin oscilación entre observadores |
+| Continuidad del estado al conmutar | `EM-SRM-EKF` ecs. (1)–(25) | `SrmFluxObserver::synchronize`; `SrmLowSpeedStartup` (re-siembra sin velocidad) | `srm_flux_observer_synchronize_reseats_state_and_revalidates` | Estado re-asentado; validez re-adquirida con medidas frescas; ángulo/velocidad continuos |
+| Causa demostrada de la intermitencia | Medición focalizada a 6 rad/s | — | Diagnóstico R24.10 (9 s) | 8 traspasos y 8 reversiones; flujo inválido 35 % (rachas de 260 ms); error angular 0,16–0,20 rad; inversiones de signo de velocidad |
+
+**Límites registrados:** en 6 rad/s, con excitación intercalada, el observador de flujo no alcanza coherencia angular y de velocidad durante la permanencia exigida; por ello el sistema permanece en el modo de sondeo validado (error angular medio 12–15 mrad, máximo 46 mrad; tolerancia 0,1 rad). El traspaso bidireccional a 6 rad/s requiere rediseñar el observador de flujo bajo excitación intercalada (ampliación de alcance); se detuvo conforme a la restricción. La comprobación de coherencia es O(1) por ciclo; sin asignaciones. Sin hardware/HIL.

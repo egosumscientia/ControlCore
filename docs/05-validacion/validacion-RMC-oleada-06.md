@@ -111,3 +111,17 @@ R24.1–R24.4 se ejecutaron con pruebas focalizadas: control 66 casos/61 149 com
 **Resultado de pruebas.** Control 86 casos/61 470 comprobaciones; protección 23/359; family-runtime 6/134; integration-link 9/114; escenarios 272; robustez 6/49; diagnósticos 4/85; 0 fallos.
 
 **Limitaciones residuales.** Las cotas del sobre son del banco virtual, no límites industriales. El traspaso al observador de flujo es intermitente en la vecindad de 6 rad/s (revierte al sondeo). El bloqueo mecánico se emula con una restricción de planta del banco virtual. Coste medido en host. Sin hardware/HIL; mando físico, energización y perfil de producción siguen bloqueados.
+
+## RMC-R24.10 — Traspaso entre observadores SRM
+
+**Causa demostrada.** A 6 rad/s el observador de flujo queda inválido el 35 % del tiempo (rachas de hasta 260 ms, superiores a la reversión de 150 ms), con error angular medio 0,16–0,20 rad y velocidad errática con inversiones de signo (±10 rad/s) bajo la excitación intercalada de sondeo/ráfaga. En 9 s se produjeron 8 traspasos y 8 reversiones: cada pérdida superaba el umbral de reversión y el siguiente periodo válido volvía a traspasar.
+
+**Corrección.** `FamilyBench::update_srm_handover` decide el traspaso antes de la sustitución de realimentación con criterios de confianza y coherencia: ángulo de flujo dentro de 0,1 rad del ángulo de sondeo compensado, velocidad dentro del 25 % + 0,5 rad/s de la velocidad de sondeo, ambos con el mismo sentido, durante una permanencia de 0,3 s; los huecos de excitación ≤40 ms pausan, no reinician, la permanencia. Si el traspaso ocurre, `SrmFluxObserver::synchronize` re-asienta posición y velocidad en la estimación de sondeo (continuidad de ángulo, velocidad y par) y la validez se re-adquiere con medidas frescas. Durante una pérdida posterior, la última estimación válida se retiene solo dentro de la ventana de reversión (0,4 s) y, tras un mínimo de 0,5 s en modo flujo, se vuelve al sondeo. Si el flujo no cumple la coherencia, no se traspasa y se mantiene el modo de sondeo validado, sin oscilación.
+
+**Validación.** Bidireccional a 6 rad/s: 0 traspasos, 0 reversiones y 0 disparos en 8 s, alcanzando ±9,4 rad/s (`bench_srm_sensorless_start_keeps_probing_when_flux_is_incoherent`). La prueba unitaria `srm_flux_observer_synchronize_reseats_state_and_revalidates` demuestra que el re-asentamiento conserva el estado y re-adquiere validez (ángulo <0,05 rad, velocidad <0,5 rad/s). La precisión del estimador de sondeo compensado se mantiene en 12–15 mrad de media y 46 mrad de máximo (tolerancia 0,1 rad). Protecciones, enclavamientos y F01–F04 de R24.9 se conservan.
+
+**Coste.** La comprobación de coherencia es O(1) por ciclo de control, sin asignaciones; el observador de flujo no cambia su coste (1,64 µs/actualización en host). El arranque sigue en 0,01 µs/actualización.
+
+**Resultado de pruebas.** Control 87 casos/61 486 comprobaciones; protección 23/359; family-runtime 6/134; integration-link 9/114; escenarios 272; robustez 6/49; diagnósticos 4/85; 0 fallos.
+
+**Limitaciones residuales.** El traspaso bidireccional a 6 rad/s no se realiza porque el observador de flujo no alcanza coherencia sostenida bajo excitación intercalada; se mantiene el modo de sondeo (≤12 rad/s). Superar este bloqueo exige rediseñar el observador de flujo SRM (ampliación de alcance), no una corrección mínima; se detuvo conforme a la restricción. Coste medido en host. Sin hardware/HIL; mando físico, energización y perfil de producción siguen bloqueados.

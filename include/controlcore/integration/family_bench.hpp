@@ -106,7 +106,17 @@ struct FamilyBenchConfig {
     double srm_startup_handover_speed_rad_s = 50.0;
     double srm_startup_flux_confidence_time_s = 0.005;
     double srm_startup_grace_time_s = 0.5;
-    double srm_startup_reversion_time_s = 0.15;
+    // Hand-over: the flux angle and speed must agree with the trusted probing
+    // estimate for a sustained dwell; short interleaved-excitation gaps pause
+    // (not reset) the dwell. After the switch a sustained loss, beyond the
+    // chopping gaps and after a minimum time in flux mode, returns to probing.
+    double srm_startup_handover_dwell_s = 0.3;
+    double srm_startup_handover_angle_coherence_rad = 0.1;
+    double srm_startup_handover_speed_coherence_fraction = 0.25;
+    double srm_startup_handover_speed_coherence_margin_rad_s = 0.5;
+    double srm_startup_flux_gap_tolerance_s = 0.04;
+    double srm_startup_minimum_handover_time_s = 0.5;
+    double srm_startup_reversion_time_s = 0.4;
     double srm_startup_maximum_time_s = 20.0;
     // Start envelope supervised while probing: estimator resolution,
     // acceleration, travel, blocked rotor and wrong direction. They are
@@ -184,6 +194,12 @@ struct FamilyBenchConfig {
              !(srm_startup_handover_speed_rad_s > 0.0) ||
              !(srm_startup_flux_confidence_time_s > 0.0) ||
              !(srm_startup_grace_time_s > 0.0) ||
+             !(srm_startup_handover_dwell_s > 0.0) ||
+             !(srm_startup_handover_angle_coherence_rad > 0.0) ||
+             !(srm_startup_handover_speed_coherence_fraction > 0.0) ||
+             !(srm_startup_handover_speed_coherence_margin_rad_s >= 0.0) ||
+             !(srm_startup_flux_gap_tolerance_s > 0.0) ||
+             !(srm_startup_minimum_handover_time_s > 0.0) ||
              !(srm_startup_reversion_time_s > 0.0) ||
              !(srm_startup_maximum_time_s > 0.0) ||
              !(srm_startup_maximum_speed_rad_s > 0.0) ||
@@ -1100,6 +1116,86 @@ private:
         return engine_->outputs().at(index);
     }
 
+    // Hand-over state machine between the probing estimator and the flux
+    // observer. It runs before the feedback substitution so a switch or a
+    // reversion re-seats the active estimate in the same control step.
+    void update_srm_handover(double dt_s) {
+        if (!srm_startup_ || !srm_observer_) return;
+        if (srm_grace_remaining_s_ > 0.0) {
+            srm_grace_remaining_s_ -= dt_s;
+        }
+        const double pitch =
+            controlcore::motors::kTwoPi /
+            static_cast<double>(config_.controller.rotor_teeth);
+        const control::SrmFluxEstimate& estimate = srm_observer_->estimate();
+        const bool flux_valid = estimate.position_valid;
+        if (flux_valid) {
+            srm_last_flux_position_rad_ = estimate.position_rad;
+            srm_last_flux_speed_rad_s_ = estimate.speed_rad_s;
+            srm_last_flux_valid_ = true;
+        }
+        const bool angle_coherent =
+            flux_valid && srm_startup_output_.position_valid &&
+            std::abs(std::remainder(
+                estimate.position_rad - srm_startup_output_.position_rad,
+                pitch)) <= config_.srm_startup_handover_angle_coherence_rad;
+        const bool speed_coherent =
+            flux_valid && srm_startup_speed_valid_ &&
+            estimate.speed_rad_s * srm_startup_speed_rad_s_ > 0.0 &&
+            std::abs(estimate.speed_rad_s - srm_startup_speed_rad_s_) <=
+                config_.srm_startup_handover_speed_coherence_fraction *
+                        std::abs(srm_startup_speed_rad_s_) +
+                    config_.srm_startup_handover_speed_coherence_margin_rad_s;
+        if (angle_coherent && speed_coherent) {
+            srm_flux_gap_s_ = 0.0;
+            srm_flux_coherent_time_s_ += dt_s;
+        } else {
+            srm_flux_gap_s_ += dt_s;
+            if (srm_flux_gap_s_ > config_.srm_startup_flux_gap_tolerance_s) {
+                srm_flux_coherent_time_s_ = 0.0;
+            }
+        }
+        if (!srm_startup_done_ && sensorless_active() &&
+            srm_startup_running_ && srm_startup_speed_valid_ &&
+            std::abs(srm_startup_speed_rad_s_) >=
+                config_.srm_startup_handover_speed_rad_s &&
+            srm_flux_coherent_time_s_ >=
+                config_.srm_startup_handover_dwell_s) {
+            double position =
+                std::fmod(srm_startup_output_.position_rad, pitch);
+            if (position < 0.0) position += pitch;
+            srm_observer_->synchronize(position, srm_startup_speed_rad_s_);
+            srm_last_flux_position_rad_ = position;
+            srm_last_flux_speed_rad_s_ = srm_startup_speed_rad_s_;
+            srm_last_flux_valid_ = true;
+            srm_startup_done_ = true;
+            srm_handover_elapsed_s_ = 0.0;
+            srm_flux_invalid_after_handover_s_ = 0.0;
+            srm_flux_gap_s_ = 0.0;
+            srm_grace_remaining_s_ = config_.srm_startup_grace_time_s;
+        }
+        if (srm_startup_done_) {
+            srm_handover_elapsed_s_ += dt_s;
+            if (flux_valid) {
+                srm_flux_invalid_after_handover_s_ = 0.0;
+            } else {
+                srm_flux_invalid_after_handover_s_ += dt_s;
+            }
+            if (srm_handover_elapsed_s_ >=
+                    config_.srm_startup_minimum_handover_time_s &&
+                srm_flux_invalid_after_handover_s_ >
+                    config_.srm_startup_reversion_time_s) {
+                srm_startup_done_ = false;
+                srm_handover_elapsed_s_ = 0.0;
+                srm_flux_invalid_after_handover_s_ = 0.0;
+                srm_flux_coherent_time_s_ = 0.0;
+                srm_flux_gap_s_ = 0.0;
+                srm_grace_remaining_s_ = config_.srm_startup_grace_time_s;
+                srm_startup_running_ = true;
+            }
+        }
+    }
+
     control::FamilyFeedback read_feedback(double dt_s) {
         control::FamilyFeedback feedback;
         // Losing the encoder removes both the speed and the position/angle
@@ -1444,13 +1540,25 @@ private:
                 // produced its own angle yet; the injection estimate that
                 // authorized the sensorless operation is still fresh and
                 // valid and is used for that interval only.
+                // After the hand-over a chopping gap can make the flux
+                // observer momentarily unobservable. The last valid flux
+                // state is held only within the bounded reversion window.
+                const bool flux_hold =
+                    !starting && !flux_valid && srm_startup_done_ &&
+                    srm_last_flux_valid_ &&
+                    srm_flux_invalid_after_handover_s_ <=
+                        config_.srm_startup_reversion_time_s;
+                const bool start_bridge =
+                    starting && !srm_startup_output_.position_valid &&
+                    srm_last_flux_valid_;
                 const bool start_valid =
                     starting &&
-                    (srm_startup_output_.position_valid ||
+                    (srm_startup_output_.position_valid || start_bridge ||
                      (srm_startup_output_.fault ==
                           control::SrmStartupFault::None &&
                       injection_valid));
-                if (starting ? start_valid : (flux_valid || injection_valid)) {
+                if (starting ? start_valid
+                             : (flux_valid || flux_hold || injection_valid)) {
                     // The flux observer needs the excitation of normal
                     // commutation; the injection estimate covers standstill.
                     // The flux estimate wins as soon as it is valid, so the
@@ -1458,13 +1566,17 @@ private:
                     double position =
                         flux_valid
                             ? srm_observer_->estimate().position_rad
-                            : srm_injection_observer_->estimate()
-                                  .position_rad;
+                            : (flux_hold
+                                   ? srm_last_flux_position_rad_
+                                   : srm_injection_observer_->estimate()
+                                         .position_rad);
                     double speed =
                         flux_valid
                             ? srm_observer_->estimate().speed_rad_s
-                            : srm_injection_observer_->estimate()
-                                  .speed_rad_s;
+                            : (flux_hold
+                                   ? srm_last_flux_speed_rad_s_
+                                   : srm_injection_observer_->estimate()
+                                         .speed_rad_s);
                     if (starting) {
                         // Low-speed probing is the only reliable source:
                         // the angle is the latency-compensated estimate and
@@ -1474,8 +1586,10 @@ private:
                         position =
                             srm_startup_output_.position_valid
                                 ? srm_startup_output_.position_rad
-                                : srm_injection_observer_->estimate()
-                                      .position_rad;
+                                : (start_bridge
+                                       ? srm_last_flux_position_rad_
+                                       : srm_injection_observer_->estimate()
+                                             .position_rad);
                         speed = srm_startup_output_.speed_valid
                                     ? srm_startup_output_.speed_rad_s
                                     : 0.0;
@@ -1582,6 +1696,7 @@ private:
                 engine.state()[rotor_angle_state_] = locked_rotor_angle_;
             }
         }
+        update_srm_handover(dt_s);
         const control::FamilyFeedback feedback = read_feedback(dt_s);
         last_feedback_ = feedback;
 
@@ -1734,12 +1849,7 @@ private:
         double commanded = 0.0;
         srm_startup_running_ = false;
         std::array<double, 8> startup_duty{};
-        if (srm_grace_remaining_s_ > 0.0) {
-            srm_grace_remaining_s_ -= dt_s;
-        }
         if (srm_startup_) {
-            const bool flux_valid =
-                srm_observer_ && srm_observer_->estimate().position_valid;
             commanded = control::rpm_to_rad_s(
                 controller_.current_speed_reference_rpm());
             // The start sequencer owns the estimation while sensorless
@@ -1790,53 +1900,7 @@ private:
                 // cleared for the next explicit start.
                 srm_startup_fault_ = control::SrmStartupFault::None;
             }
-            // Hand over only once the flux observer has been continuously
-            // valid and the machine has reached the speed where it can
-            // sustain itself; an earlier hand-over runs on a flux estimate
-            // that is not yet reliable at near-zero speed.
-            if (flux_valid) {
-                srm_flux_valid_time_s_ += dt_s;
-            } else {
-                srm_flux_valid_time_s_ = 0.0;
-            }
-            (void)0;
-            const double flux_speed =
-                srm_observer_ ? srm_observer_->estimate().speed_rad_s : 0.0;
-            const bool flux_speed_consistent =
-                !flux_valid ||
-                (flux_speed * commanded > 0.0 &&
-                 std::abs(flux_speed) >=
-                     0.5 * std::abs(srm_startup_speed_rad_s_));
-            if (startup.speed_valid &&
-                std::abs(srm_startup_speed_rad_s_) >=
-                    config_.srm_startup_handover_speed_rad_s &&
-                srm_flux_valid_time_s_ >=
-                    config_.srm_startup_flux_confidence_time_s &&
-                flux_speed_consistent) {
-                srm_startup_done_ = true;
-                srm_grace_remaining_s_ = config_.srm_startup_grace_time_s;
-            }
-            if (srm_grace_remaining_s_ > 0.0) {
-                srm_startup_running_ = true;
-            }
-            // If the flux estimate is lost after the hand-over, return to
-            // probing rather than freezing the angle on a stale estimate.
-            if (srm_startup_done_) {
-                if (flux_valid) {
-                    srm_flux_invalid_after_handover_s_ = 0.0;
-                } else {
-                    srm_flux_invalid_after_handover_s_ += dt_s;
-                    if (srm_flux_invalid_after_handover_s_ >
-                        config_.srm_startup_reversion_time_s) {
-                        srm_startup_done_ = false;
-                        srm_flux_invalid_after_handover_s_ = 0.0;
-                        srm_flux_valid_time_s_ = 0.0;
-                        srm_grace_remaining_s_ =
-                            config_.srm_startup_grace_time_s;
-                        srm_startup_running_ = true;
-                    }
-                }
-            }
+
         }
         if (srm_pulse_sequencer_) {
             const bool stationary =
@@ -2022,6 +2086,11 @@ private:
                 srm_startup_speed_rad_s_ = 0.0;
                 srm_startup_output_ = control::SrmStartupOutput{};
                 srm_startup_was_wanted_ = false;
+                srm_flux_coherent_time_s_ = 0.0;
+                srm_flux_gap_s_ = 0.0;
+                srm_handover_elapsed_s_ = 0.0;
+                srm_flux_invalid_after_handover_s_ = 0.0;
+                srm_last_flux_valid_ = false;
                 result.executed = true;
                 result.verified = true;
                 diagnostics::Event event;
@@ -2186,7 +2255,12 @@ private:
     bool srm_startup_running_ = false;
     double srm_startup_elapsed_s_ = 0.0;
     bool srm_position_fresh_ = false;
-    double srm_flux_valid_time_s_ = 0.0;
+    double srm_flux_coherent_time_s_ = 0.0;
+    double srm_flux_gap_s_ = 0.0;
+    double srm_handover_elapsed_s_ = 0.0;
+    double srm_last_flux_position_rad_ = 0.0;
+    double srm_last_flux_speed_rad_s_ = 0.0;
+    bool srm_last_flux_valid_ = false;
     double srm_grace_remaining_s_ = 0.0;
     double srm_startup_speed_rad_s_ = 0.0;
     bool srm_startup_speed_valid_ = false;

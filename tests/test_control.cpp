@@ -1530,26 +1530,38 @@ TEST(bench_srm_sensorless_start_stops_on_mechanical_jam) {
           bench.snapshot().state == state::State::Disabled);
 }
 
-TEST(bench_srm_sensorless_start_hands_over_to_flux) {
+TEST(bench_srm_sensorless_start_keeps_probing_when_flux_is_incoherent) {
+    // The flux observer is not coherent with the validated probing estimate
+    // for a sustained window at 6 rad/s (its angle does not stay within
+    // 0,1 rad and its speed sign is not stable), so the start must not hand
+    // over to it. It remains in the validated hybrid mode without oscillating
+    // between observers and without spurious protections.
     auto flux_map =
         std::make_shared<motors::AnalyticSrmFluxMap>(0.001, 0.01, 5.0, 6);
-    FamilyBenchConfig config = srm_startup_bench_config(flux_map);
-    // Hand over as soon as the flux observer is reliable; the low-speed
-    // reversion path returns to probing if it loses validity.
-    config.srm_startup_handover_speed_rad_s = 6.0;
-    FamilyBench bench(config);
-    bench.inject_rotor_angle(0.3);
-    wait_for_srm_standstill_estimate(bench);
-    bench.start_speed(90.0);
-    bool handed_over = false;
-    for (int n = 0; n < 8000; ++n) {
-        bench.advance_ms(1);
-        handed_over = handed_over || bench.srm_startup_finished();
+    for (const double command : {90.0, -90.0}) {
+        FamilyBenchConfig config = srm_startup_bench_config(flux_map);
+        config.srm_startup_handover_speed_rad_s = 6.0;
+        FamilyBench bench(config);
+        bench.inject_rotor_angle(0.3);
+        wait_for_srm_standstill_estimate(bench);
+        bench.start_speed(command);
+        bool handed_over = false;
+        int transitions = 0;
+        bool last = false;
+        for (int n = 0; n < 8000; ++n) {
+            bench.advance_ms(1);
+            const bool done = bench.srm_startup_finished();
+            if (done != last) ++transitions;
+            last = done;
+            handed_over = handed_over || done;
+        }
+        CHECK(!handed_over);
+        CHECK(transitions == 0);
+        CHECK(bench.snapshot().state == state::State::Running);
+        CHECK(!bench.snapshot().protection_latched);
+        CHECK(bench.plant_speed_rad_s() * command > 0.0);
+        CHECK(std::abs(bench.plant_speed_rad_s()) > 8.5);
     }
-    CHECK(handed_over);
-    CHECK(bench.snapshot().state == state::State::Running);
-    CHECK(!bench.snapshot().protection_latched);
-    CHECK(bench.plant_speed_rad_s() > 4.0);
 }
 
 TEST(srm_startup_stops_without_a_fresh_valid_estimate) {
@@ -1670,6 +1682,53 @@ TEST(srm_startup_sequencer_alternates_bursts_and_measurement) {
     CHECK(saw_drive);
     CHECK(saw_settle);
     CHECK(drives > 3);
+}
+
+TEST(srm_flux_observer_synchronize_reseats_state_and_revalidates) {
+    auto flux_map =
+        std::make_shared<motors::AnalyticSrmFluxMap>(0.001, 0.01, 5.0, 6);
+    control::SrmFluxObserverConfig config;
+    config.phase_count = 3;
+    config.rotor_teeth = 6;
+    config.phase_resistance_ohm = 0.5;
+    config.flux_leak_rad_s = 0.001;
+    control::SrmFluxObserver observer(config, flux_map);
+    const double pitch = motors::kTwoPi / 6.0;
+    const double speed = 10.0;
+    double theta = 0.2;
+    std::array<double, 8> currents{};
+    std::array<double, 8> voltages{};
+    std::array<bool, 8> active{};
+    const auto step = [&](int n) {
+        const double t = static_cast<double>(n) * 0.0001;
+        const double current = 1.0 - std::exp(-t / 0.002);
+        const double current_rate = 500.0 * std::exp(-t / 0.002);
+        for (int k = 0; k < 3; ++k) {
+            const double offset = motors::kTwoPi * k / 18.0;
+            const double angle = theta - offset;
+            currents[static_cast<std::size_t>(k)] = current;
+            active[static_cast<std::size_t>(k)] = true;
+            voltages[static_cast<std::size_t>(k)] =
+                0.5 * current +
+                flux_map->dflux_dcurrent(current, angle) * current_rate +
+                flux_map->dflux_dtheta(current, angle) * speed;
+        }
+        theta = motors::wrap_angle(theta + speed * 0.0001);
+        return observer.update(currents, voltages, active, 0.0001, true);
+    };
+    for (int n = 0; n < 10000; ++n) (void)step(n);
+    // Re-seat on a trusted external estimate: the state is continuous, but
+    // validity is re-earned with fresh measurements.
+    observer.synchronize(0.0, 0.0);
+    CHECK(!observer.estimate().position_valid);
+    CHECK_NEAR(observer.estimate().position_rad, 0.0, 1.0e-9);
+    CHECK_NEAR(observer.estimate().speed_rad_s, 0.0, 1.0e-9);
+    control::SrmFluxEstimate estimate;
+    for (int n = 10000; n < 40000; ++n) estimate = step(n);
+    CHECK(estimate.position_valid);
+    CHECK(std::abs(std::remainder(estimate.position_rad - theta, pitch)) <
+          0.05);
+    CHECK(std::abs(estimate.speed_rad_s - speed) < 0.5);
 }
 
 TEST(srm_flux_observer_tracks_position_modulo_pitch_and_speed) {

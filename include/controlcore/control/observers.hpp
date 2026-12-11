@@ -826,6 +826,32 @@ public:
         }
     }
 
+    // Re-seat the filter state on a trusted external estimate (the validated
+    // probing angle at a hand-over). It does not make the estimate valid: the
+    // next measurements must still pass the residual and confidence checks,
+    // so a wrong seed is rejected instead of propagated.
+    void synchronize(double position_rad, double speed_rad_s) noexcept {
+        const double pitch =
+            motors::kTwoPi / static_cast<double>(config_.rotor_teeth);
+        position_ = std::fmod(position_rad, pitch);
+        if (position_ < 0.0) position_ += pitch;
+        speed_ = std::clamp(speed_rad_s, -config_.maximum_speed_rad_s,
+                            config_.maximum_speed_rad_s);
+        covariance_[0][0] =
+            config_.measurement_sigma_rad * config_.measurement_sigma_rad;
+        covariance_[0][1] = 0.0;
+        covariance_[1][0] = 0.0;
+        covariance_[1][1] = config_.process_speed_variance;
+        confident_time_s_ = 0.0;
+        no_current_time_s_ = 0.0;
+        initialized_ = true;
+        valid_ = false;
+        estimate_.position_rad = position_;
+        estimate_.speed_rad_s = speed_;
+        estimate_.position_valid = false;
+        estimate_.confidence = 0.0;
+    }
+
     SrmFluxEstimate update(const std::array<double, 8>& currents,
                            const std::array<double, 8>& voltages,
                            const std::array<bool, 8>& active, double dt_s,
