@@ -132,18 +132,22 @@ public:
         const double torque =
             parameters_.torque_constant *
             (electrical.fa * ia + electrical.fb * ib + electrical.fc * ic);
+        const double iron_torque = iron_loss_torque(
+            parameters_.iron_loss_hysteresis, parameters_.iron_loss_eddy,
+            parameters_.pole_pairs * omega, omega,
+            parameters_.mechanical.stiction_epsilon);
+        const double windage_torque = mechanical_loss_torque(
+            parameters_.mechanical_loss_coefficient, omega);
         double domega = 0.0;
         double dtheta = 0.0;
-        parameters_.mechanical.derivative(torque - inputs[3], omega, state[3],
-                                          domega, dtheta);
+        parameters_.mechanical.derivative(
+            torque - iron_torque - windage_torque - inputs[3], omega, state[3],
+            domega, dtheta);
         derivative[2] = domega;
         derivative[3] = dtheta;
 
         const double copper = resistance * (ia * ia + ib * ib + ic * ic);
-        const double frame_losses =
-            iron_loss(parameters_.iron_loss_hysteresis,
-                      parameters_.iron_loss_eddy, parameters_.pole_pairs * omega) +
-            mechanical_loss(parameters_.mechanical_loss_coefficient, omega);
+        const double frame_losses = (iron_torque + windage_torque) * omega;
         const double thermal_losses[2] = {copper, frame_losses};
         parameters_.thermal.derivative(&state[4], thermal_losses, &derivative[4]);
     }

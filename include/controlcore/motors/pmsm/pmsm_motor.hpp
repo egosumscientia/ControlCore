@@ -153,20 +153,23 @@ public:
         const double torque = 1.5 * parameters_.pole_pairs *
             (magnet_flux * iq +
              (parameters_.d_inductance - parameters_.q_inductance) * id * iq);
+        const double iron_torque = iron_loss_torque(
+            parameters_.iron_loss_hysteresis, parameters_.iron_loss_eddy,
+            omega_e, omega, parameters_.mechanical.stiction_epsilon);
+        const double windage_torque = mechanical_loss_torque(
+            parameters_.mechanical_loss_coefficient, omega);
         double domega = 0.0;
         double dtheta = 0.0;
-        parameters_.mechanical.derivative(torque - inputs[3], omega, theta,
-                                          domega, dtheta);
+        parameters_.mechanical.derivative(
+            torque - iron_torque - windage_torque - inputs[3], omega, theta,
+            domega, dtheta);
         derivative[2] = domega;
         derivative[3] = dtheta;
 
         const double copper =
             1.5 * resistance * (id * id + iq * iq);
-        const double rotor_losses =
-            iron_loss(parameters_.iron_loss_hysteresis,
-                      parameters_.iron_loss_eddy, omega_e);
-        const double frame_losses =
-            mechanical_loss(parameters_.mechanical_loss_coefficient, omega);
+        const double rotor_losses = iron_torque * omega;
+        const double frame_losses = windage_torque * omega;
         const double thermal_losses[3] = {copper, rotor_losses, frame_losses};
         parameters_.thermal.derivative(&state[4], thermal_losses, &derivative[4]);
     }

@@ -214,20 +214,23 @@ public:
             }
         }
 
+        const double iron_torque = iron_loss_torque(
+            parameters_.iron_loss_hysteresis, parameters_.iron_loss_eddy,
+            electrical_omega, omega, parameters_.mechanical.stiction_epsilon);
+        const double windage_torque = mechanical_loss_torque(
+            parameters_.mechanical_loss_coefficient, omega);
         double domega = 0.0;
         double dtheta = 0.0;
-        parameters_.mechanical.derivative(torque - inputs[2], omega, theta,
-                                          domega, dtheta);
+        parameters_.mechanical.derivative(
+            torque - iron_torque - windage_torque - inputs[2], omega, theta,
+            domega, dtheta);
         derivative[omega_index] = domega;
         derivative[omega_index + 1] = dtheta;
 
         const double series_loss =
             parameters_.variant == DcVariant::Series ? rs * ia * ia : 0.0;
         const double copper = ra * ia * ia + series_loss + field_loss;
-        const double frame_losses =
-            iron_loss(parameters_.iron_loss_hysteresis,
-                      parameters_.iron_loss_eddy, electrical_omega) +
-            mechanical_loss(parameters_.mechanical_loss_coefficient, omega);
+        const double frame_losses = (iron_torque + windage_torque) * omega;
         const double thermal_losses[2] = {copper, frame_losses};
         parameters_.thermal.derivative(&state[thermal_index()], thermal_losses,
                                        &derivative[thermal_index()]);

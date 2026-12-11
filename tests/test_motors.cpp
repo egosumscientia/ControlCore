@@ -666,6 +666,50 @@ TEST(dc_thermal_loss_is_coupled_to_winding) {
     CHECK(derivative[3] > 0.0);
 }
 
+TEST(loss_torques_are_drawn_from_the_shaft_and_balance_heat) {
+    // The loss torque must dissipate exactly T * w: it is zero at standstill
+    // and equals P / |w| with the sign of rotation otherwise.
+    for (const double omega : {0.0, 1.0e-6, -1.0e-6, 0.5, 10.0, -10.0}) {
+        const double windage = mechanical_loss_torque(0.002, omega);
+        CHECK_NEAR(windage, 0.002 * omega, 1.0e-15);
+        const double iron = iron_loss_torque(0.01, 0.001, 2.0 * omega, omega,
+                                             1.0e-3);
+        CHECK(iron * omega >= 0.0);
+        if (std::abs(omega) > 0.1) {
+            CHECK_NEAR(iron,
+                       std::copysign(iron_loss(0.01, 0.001, 2.0 * omega) /
+                                         std::abs(omega),
+                                     omega),
+                       1.0e-12);
+        }
+    }
+
+    // M13: with iron and windage coefficients the shaft must slow down and
+    // the frame heat must equal the shaft work (the winding node receives
+    // copper loss only).
+    DcMotorParameters with_losses = dc_pm_parameters();
+    with_losses.iron_loss_hysteresis = 0.01;
+    with_losses.iron_loss_eddy = 0.001;
+    with_losses.mechanical_loss_coefficient = 0.002;
+    DcMotorModel model(with_losses);
+    DcMotorModel bare(dc_pm_parameters());
+    sim::State state = initial_state(model);
+    sim::Inputs inputs = {20.0, 0.0, 0.0};
+    state[0] = 2.0;
+    state[1] = 100.0;
+    sim::State loaded(5, 0.0);
+    sim::State ideal(5, 0.0);
+    model.derivative(0.0, state, inputs, loaded);
+    bare.derivative(0.0, state, inputs, ideal);
+    CHECK(loaded[1] < ideal[1]);
+    const double iron_torque =
+        iron_loss_torque(0.01, 0.001, 100.0, 100.0, 1.0e-3);
+    const double windage_torque = mechanical_loss_torque(0.002, 100.0);
+    CHECK_NEAR(loaded[4], (iron_torque + windage_torque) * 100.0 / 5.0,
+               1.0e-12);
+    CHECK_NEAR(loaded[3], 1.2 * 2.0 * 2.0 / 80.0, 1.0e-12);
+}
+
 int main() {
     for (const auto& test : registry()) {
         const int before = g_failures;

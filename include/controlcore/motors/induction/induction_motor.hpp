@@ -172,10 +172,16 @@ public:
 
         const double torque = -1.5 * parameters_.pole_pairs *
             (psidr * iqr - psiqr * idr);
+        const double iron_torque = iron_loss_torque(
+            parameters_.iron_loss_hysteresis, parameters_.iron_loss_eddy,
+            omega_s, omega, parameters_.mechanical.stiction_epsilon);
+        const double windage_torque = mechanical_loss_torque(
+            parameters_.mechanical_loss_coefficient, omega);
         double domega = 0.0;
         double dtheta = 0.0;
-        parameters_.mechanical.derivative(torque - inputs[6], omega, theta,
-                                          domega, dtheta);
+        parameters_.mechanical.derivative(
+            torque - iron_torque - windage_torque - inputs[6], omega, theta,
+            domega, dtheta);
         derivative[4] = domega;
         derivative[5] = dtheta;
         derivative[6] = omega_s;
@@ -186,10 +192,7 @@ public:
         // and resistance use the same referral as the flux-current matrix.
         const double stator_copper = 1.5 * rs * (ids * ids + iqs * iqs);
         const double rotor_copper = 1.5 * rr * (idr * idr + iqr * iqr);
-        const double frame_losses =
-            iron_loss(parameters_.iron_loss_hysteresis,
-                      parameters_.iron_loss_eddy, omega_s) +
-            mechanical_loss(parameters_.mechanical_loss_coefficient, omega);
+        const double frame_losses = (iron_torque + windage_torque) * omega;
         const double thermal_losses[3] = {stator_copper, rotor_copper,
                                           frame_losses};
         parameters_.thermal.derivative(&state[7], thermal_losses, &derivative[7]);

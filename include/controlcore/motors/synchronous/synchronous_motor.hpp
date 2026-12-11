@@ -166,10 +166,16 @@ public:
 
         const double torque = 1.5 * parameters_.pole_pairs *
             (psid * iq - psiq * id);
+        const double iron_torque = iron_loss_torque(
+            parameters_.iron_loss_hysteresis, parameters_.iron_loss_eddy,
+            omega_s, omega, parameters_.mechanical.stiction_epsilon);
+        const double windage_torque = mechanical_loss_torque(
+            parameters_.mechanical_loss_coefficient, omega);
         double domega = 0.0;
         double dtheta = 0.0;
-        parameters_.mechanical.derivative(torque - inputs[5], omega, theta,
-                                          domega, dtheta);
+        parameters_.mechanical.derivative(
+            torque - iron_torque - windage_torque - inputs[5], omega, theta,
+            domega, dtheta);
         derivative[3] = domega;
         derivative[4] = dtheta;
 
@@ -178,10 +184,7 @@ public:
         // single DC winding: Rf * if^2.
         const double stator_copper = 1.5 * rs * (id * id + iq * iq);
         const double rotor_copper = rf * ifield * ifield;
-        const double frame_losses =
-            iron_loss(parameters_.iron_loss_hysteresis,
-                      parameters_.iron_loss_eddy, omega_s) +
-            mechanical_loss(parameters_.mechanical_loss_coefficient, omega);
+        const double frame_losses = (iron_torque + windage_torque) * omega;
         const double thermal_losses[3] = {stator_copper, rotor_copper,
                                           frame_losses};
         parameters_.thermal.derivative(&state[6], thermal_losses, &derivative[6]);
