@@ -230,7 +230,8 @@ public:
         const double series_loss =
             parameters_.variant == DcVariant::Series ? rs * ia * ia : 0.0;
         const double copper = ra * ia * ia + series_loss + field_loss;
-        const double frame_losses = (iron_torque + windage_torque) * omega;
+        const double frame_losses = (iron_torque + windage_torque) * omega +
+                                    parameters_.mechanical.friction_power(omega);
         const double thermal_losses[2] = {copper, frame_losses};
         parameters_.thermal.derivative(&state[thermal_index()], thermal_losses,
                                        &derivative[thermal_index()]);

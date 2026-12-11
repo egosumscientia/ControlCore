@@ -169,7 +169,8 @@ public:
         const double copper =
             1.5 * resistance * (id * id + iq * iq);
         const double rotor_losses = iron_torque * omega;
-        const double frame_losses = windage_torque * omega;
+        const double frame_losses = windage_torque * omega +
+                                    parameters_.mechanical.friction_power(omega);
         const double thermal_losses[3] = {copper, rotor_losses, frame_losses};
         parameters_.thermal.derivative(&state[4], thermal_losses, &derivative[4]);
     }

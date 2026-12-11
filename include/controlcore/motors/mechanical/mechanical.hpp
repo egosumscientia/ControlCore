@@ -74,11 +74,25 @@ struct MechanicalParameters {
         return reflected_load + external_torque;
     }
 
+    // Friction torque opposing motion at the motor shaft. Viscous and dry
+    // terms are the same ones used by derivative(); models that inject the
+    // dissipated heat into a thermal node must use this helper so the heat is
+    // counted once and equals friction_torque * omega.
+    [[nodiscard]] double friction_torque(double omega_rotor) const {
+        return viscous_friction * omega_rotor +
+               dry_friction * std::tanh(omega_rotor / stiction_epsilon);
+    }
+
+    // Dissipated friction power at the shaft. The torque opposes motion, so
+    // the product is non-negative and continuous through standstill and
+    // reversal; at rest it is exactly zero.
+    [[nodiscard]] double friction_power(double omega_rotor) const {
+        return friction_torque(omega_rotor) * omega_rotor;
+    }
+
     void derivative(double torque_electromagnetic, double omega_rotor,
                     double theta_rotor, double& domega, double& dtheta) const {
-        const double friction =
-            viscous_friction * omega_rotor +
-            dry_friction * std::tanh(omega_rotor / stiction_epsilon);
+        const double friction = friction_torque(omega_rotor);
         const double load = resisting_torque(omega_rotor, theta_rotor);
         domega = (torque_electromagnetic - load - friction) /
                  equivalent_inertia();

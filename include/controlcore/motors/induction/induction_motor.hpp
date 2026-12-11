@@ -192,7 +192,8 @@ public:
         // and resistance use the same referral as the flux-current matrix.
         const double stator_copper = 1.5 * rs * (ids * ids + iqs * iqs);
         const double rotor_copper = 1.5 * rr * (idr * idr + iqr * iqr);
-        const double frame_losses = (iron_torque + windage_torque) * omega;
+        const double frame_losses = (iron_torque + windage_torque) * omega +
+                                    parameters_.mechanical.friction_power(omega);
         const double thermal_losses[3] = {stator_copper, rotor_copper,
                                           frame_losses};
         parameters_.thermal.derivative(&state[7], thermal_losses, &derivative[7]);

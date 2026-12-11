@@ -147,7 +147,8 @@ public:
         derivative[3] = dtheta;
 
         const double copper = resistance * (ia * ia + ib * ib + ic * ic);
-        const double frame_losses = (iron_torque + windage_torque) * omega;
+        const double frame_losses = (iron_torque + windage_torque) * omega +
+                                    parameters_.mechanical.friction_power(omega);
         const double thermal_losses[2] = {copper, frame_losses};
         parameters_.thermal.derivative(&state[4], thermal_losses, &derivative[4]);
     }

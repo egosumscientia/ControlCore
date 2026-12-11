@@ -184,7 +184,8 @@ public:
         // single DC winding: Rf * if^2.
         const double stator_copper = 1.5 * rs * (id * id + iq * iq);
         const double rotor_copper = rf * ifield * ifield;
-        const double frame_losses = (iron_torque + windage_torque) * omega;
+        const double frame_losses = (iron_torque + windage_torque) * omega +
+                                    parameters_.mechanical.friction_power(omega);
         const double thermal_losses[3] = {stator_copper, rotor_copper,
                                           frame_losses};
         parameters_.thermal.derivative(&state[6], thermal_losses, &derivative[6]);

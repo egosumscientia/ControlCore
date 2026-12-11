@@ -44,6 +44,24 @@ En `motors/common/losses.hpp` se añaden `mechanical_loss_torque` (`T = c·ω`) 
 
 ## 6. Limitaciones residuales
 
-- El calor de la fricción viscosa/seca de `MechanicalParameters` sigue sin inyectarse en la red térmica; es una omisión de calor, no una creación de energía. Se registra como mejora pendiente.
-- Las pérdidas de hierro se suprimen en el estacionamiento mediante la regularización; es una aproximación declarada del modelo concentrado.
+- La fricción viscosa/seca ya se inyecta en el nodo de frame (sección 7); queda resuelta.
+- Las pérdidas de hierro bajo excitación eléctrica con rotor detenido no se representan: no existe rama de pérdidas en el modelo (sección 7.2). Con los coeficientes declarados a identificar (D-11) el dominio validado usa `h = e = 0`; la limitación se conserva justificada.
 - Sin validación física, HIL ni conformidad normativa. Mando físico, energización y perfil de producción permanecen bloqueados.
+
+## 7. Resolución residual (base `f4d38aa`)
+
+### 7.1 Fricción mecánica — viable, corregida
+
+La fricción ya frenaba el eje mediante una fórmula interna de `MechanicalParameters`. Se expone `friction_torque(ω)` y `friction_power(ω) = friction_torque(ω)·ω`, y `derivative()` usa la misma función: una sola formulación, sin doble contabilización. Los siete modelos suman `friction_power` al nodo de frame, única ubicación mecánica de la red térmica (rodamientos, retenes y tapas). El calor es no negativo, nulo y continuo en reposo, y par en la inversión. Coste: un `tanh` adicional por derivada cuando `dry_friction ≠ 0`; 0 bytes de estado.
+
+### 7.2 Pérdidas de hierro con rotor detenido — no viable, conservada
+
+Los coeficientes `h` y `e` son pérdidas concentradas dependientes de la frecuencia. En inducción y síncrona la frecuencia de estator `ω_s` es una entrada independiente y sigue existiendo con `ω = 0`. La pérdida sería real y la suministraría el estator, pero el modelo no tiene rama de pérdidas en el núcleo ni estado de flujo del entrehierro con el que debitarla: el reparto por una resistencia equivalente exigiría un parámetro o una hipótesis de dependencia con la corriente, y referirla al eje daría `P/ω` sin trabajo mecánico disponible. Por tanto, no se corrige: se conserva el modelo, el calor es `T·ω = 0` en reposo y la pérdida queda fuera del dominio validado (`h = e = 0`, D-11). Aplicabilidad efectiva: la ec. (2-6) de DOE vol. 2 describe el balance nodal RC empleado; la ec. (8-6) de DOE motor sitúa fricción y ventilación como pérdidas que calientan la máquina; Kirtley CN6/CN9 y Lynch-Park §8.9.1 sostienen `T = P/ω` en el eje. Ninguna fuente permite atribuir la pérdida de núcleo a un estado inexistente.
+
+### 7.3 Validación
+
+- Conservación: calor de fricción = par de fricción × ω, idéntico al usado en la ecuación mecánica; prueba `mechanical_friction_heat_is_injected_once` (identidad a `1e-12`, aceleración `-6,5/0,0005`).
+- Disipación no negativa y continuidad: `friction_power(±3) = 19,5 W`, `friction_power(0) = 0`; pérdida de hierro impar, continua y `T·ω ≥ 0` (`iron_loss_torque_is_odd_continuous_and_dissipative`).
+- Respuesta térmica: nodo de frame `3,9 K/s` con `19,5 W` y `C = 5 J/K`; nodo de devanado sin pérdida de cobre en el caso de prueba.
+- `test_motors`: **202 comprobaciones, 0 fallos** (antes 174). Resto de suites sin regresiones: control 61 486; protección 359; family 134; emulación 118; simulación 53; potencia 190; escenarios 272; total 0 fallos.
+- Sin cambios de interfaz, estados, memoria ni dependencias.

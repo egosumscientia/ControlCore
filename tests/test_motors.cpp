@@ -691,6 +691,9 @@ TEST(loss_torques_are_drawn_from_the_shaft_and_balance_heat) {
     with_losses.iron_loss_hysteresis = 0.01;
     with_losses.iron_loss_eddy = 0.001;
     with_losses.mechanical_loss_coefficient = 0.002;
+    // Friction heat has its own test; isolate iron and windage here.
+    with_losses.mechanical.viscous_friction = 0.0;
+    with_losses.mechanical.dry_friction = 0.0;
     DcMotorModel model(with_losses);
     DcMotorModel bare(dc_pm_parameters());
     sim::State state = initial_state(model);
@@ -708,6 +711,47 @@ TEST(loss_torques_are_drawn_from_the_shaft_and_balance_heat) {
     CHECK_NEAR(loaded[4], (iron_torque + windage_torque) * 100.0 / 5.0,
                1.0e-12);
     CHECK_NEAR(loaded[3], 1.2 * 2.0 * 2.0 / 80.0, 1.0e-12);
+}
+
+TEST(mechanical_friction_heat_is_injected_once) {
+    MechanicalParameters m = mechanical(1.0, 2.0, 0.5, 0.0);
+    CHECK_NEAR(m.friction_torque(3.0), 6.5, 1.0e-12);
+    CHECK_NEAR(m.friction_torque(-3.0), -6.5, 1.0e-12);
+    CHECK_NEAR(m.friction_power(3.0), 19.5, 1.0e-12);
+    CHECK_NEAR(m.friction_power(-3.0), 19.5, 1.0e-12);
+    CHECK_NEAR(m.friction_power(0.0), 0.0, 1.0e-15);
+
+    // The same friction torque that brakes the shaft is the heat source of
+    // the frame node: no second calculation and no double counting.
+    DcMotorParameters p = dc_pm_parameters();
+    p.mechanical = mechanical(0.0005, 2.0, 0.5, 0.0);
+    DcMotorModel model(p);
+    sim::State state = initial_state(model);
+    sim::Inputs inputs = {0.0, 0.0, 0.0};
+    state[0] = 0.0;
+    state[1] = 3.0;
+    sim::State loaded(5, 0.0);
+    model.derivative(0.0, state, inputs, loaded);
+    CHECK_NEAR(loaded[4], 19.5 / 5.0, 1.0e-12);
+    CHECK_NEAR(loaded[3], 0.0, 1.0e-12);
+    CHECK_NEAR(loaded[1], -6.5 / 0.0005, 1.0e-9);
+}
+
+TEST(iron_loss_torque_is_odd_continuous_and_dissipative) {
+    const double epsilon = 1.0e-3;
+    CHECK_NEAR(iron_loss_torque(0.01, 0.001, 100.0, 0.0, epsilon), 0.0,
+               1.0e-15);
+    for (const double omega :
+         {1.0e-12, 1.0e-9, 1.0e-6, 1.0e-3, 1.0, -1.0, -1.0e-3, -1.0e-9,
+          -1.0e-12}) {
+        const double torque =
+            iron_loss_torque(0.01, 0.001, 100.0, omega, epsilon);
+        CHECK(torque * omega >= 0.0);
+        CHECK_NEAR(iron_loss_torque(0.01, 0.001, 100.0, -omega, epsilon),
+                   -torque, 1.0e-15);
+    }
+    CHECK(std::abs(iron_loss_torque(0.01, 0.001, 100.0, 1.0e-12, epsilon)) <
+          1.0e-4);
 }
 
 int main() {
