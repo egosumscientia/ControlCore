@@ -51,6 +51,23 @@ export async function ensureReady(
   throw new Error("bench did not reach READY");
 }
 
+export async function ensurePortfolioInstalled(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Portafolio" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Portafolio industrial permanente" }),
+  ).toBeVisible();
+  // Install is idempotent and preserves existing projects. Tests must not
+  // depend on another spec having installed the library first.
+  await page.getByRole("button", { name: "Instalar / reparar biblioteca" }).click();
+  await expect(page.getByText(/Biblioteca instalada/)).toBeVisible({
+    timeout: 120_000,
+  });
+  await expect(page.locator(".portfolio-card")).toHaveCount(8);
+  await expect(page.getByText("instalado", { exact: true })).toHaveCount(8, {
+    timeout: 30_000,
+  });
+}
+
 export async function uiLogin(page: Page, username: string): Promise<void> {
   await page.goto("/");
   await page.getByLabel("Usuario").fill(username);

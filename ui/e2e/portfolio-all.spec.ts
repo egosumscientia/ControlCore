@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { uiLogin } from "./helpers";
+import { ensurePortfolioInstalled, uiLogin } from "./helpers";
 
 test.setTimeout(240_000);
 
@@ -9,7 +9,7 @@ test("operator opens, simulates and faults all eight portfolio projects", async 
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(String(error)));
   await uiLogin(page, "technician");
-  await page.getByRole("button", { name: "Portafolio" }).click();
+  await ensurePortfolioInstalled(page);
   const cards = page.locator(".portfolio-card");
   await expect(cards).toHaveCount(8);
   for (const code of CODES) {

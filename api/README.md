@@ -56,6 +56,15 @@ Variables:
 - `CONTROLCORE_TOKEN_TTL`: duración del token en segundos (1800 por defecto).
 - `CONTROLCORE_API_AUTOSTEP`: `0` desactiva el avance automático del banco
   virtual; útil en pruebas.
+- `CONTROLCORE_MAX_RPS` y `CONTROLCORE_LOGIN_RPS`: límites por cliente y
+  segundo (200 y 10 por defecto).
+- `CONTROLCORE_METRICS_TOKEN`: token dedicado para `GET /api/v1/metrics`; sin
+  él se exige sesión de administrador.
+- `CONTROLCORE_LOG_LEVEL`: nivel de los logs JSON (`INFO` por defecto).
+- `CONTROLCORE_HSTS`: `0` desactiva `Strict-Transport-Security`; se emite solo
+  cuando la petición es HTTPS o llega con `X-Forwarded-Proto: https`.
+- `CONTROLCORE_STATE_DIR` y `CONTROLCORE_HISTORY_ARCHIVE_DIR`: rutas de estado
+  y archivo histórico para contenedores de solo lectura.
 
 La API ya no crea contraseñas fijas ni cuentas sin secreto del operador. Si
 la base no contiene usuarios y falta `CONTROLCORE_ADMIN_PASSWORD`, la API no
@@ -82,6 +91,7 @@ instancia temporal aislada.
 ## Endpoints
 
 `POST /api/v1/auth/login|logout`, `GET /api/v1/auth/me`, `GET /api/v1/health`,
+`GET /api/v1/health/details`, `GET /api/v1/ready`, `GET /api/v1/metrics`,
 `GET /api/v1/state`, `POST /api/v1/commands`, `GET /api/v1/config`,
 `POST /api/v1/config/validate`, `PUT /api/v1/config`, `GET /api/v1/config/versions`,
 `GET /api/v1/events`, `GET /api/v1/alarms`, `POST /api/v1/alarms/{id}/ack`,

@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { uiLogin } from "./helpers";
+import { ensurePortfolioInstalled, uiLogin } from "./helpers";
 
 test.setTimeout(120_000);
 
 async function openSpatialReport(page: import("@playwright/test").Page) {
-  await page.getByRole("button", { name: "Portafolio" }).click();
+  await ensurePortfolioInstalled(page);
   const card = page.locator(".portfolio-card").filter({ hasText: "CC-P01" });
   await card.getByRole("button", { name: "Informes" }).click();
   await page.getByRole("combobox", { name: "Informe", exact: true }).selectOption({ label: "Evidencia espacial 2D de máquina" });

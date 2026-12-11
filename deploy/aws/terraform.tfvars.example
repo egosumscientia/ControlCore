@@ -1,0 +1,8 @@
+aws_region    = "us-east-1"
+project       = "controlcore"
+domain_name   = "controlcore.example.com" # A record must point to the Elastic IP.
+alarm_email   = "operations@example.com"
+deletion_protection = true
+db_allocated_storage_gb = 20
+instance_type = "t4g.small"
+db_instance_class = "db.t4g.micro"

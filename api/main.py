@@ -8,6 +8,7 @@ logic remains in the B13-B19 core exposed by the pybind11 runtime.
 from __future__ import annotations
 
 import asyncio
+import hmac
 import json
 import os
 import threading
@@ -42,6 +43,7 @@ from security import (
     user_directory,
 )
 from engineering_contract import EngineeringError
+from observability import RequestMetrics, log_event
 from report_contract import ReportValidationError, validate_report
 from service import RuntimeService
 from spatial_contract import SpatialConflict, SpatialValidationError
@@ -369,7 +371,7 @@ class EngineeringPermissionRequest(BaseModel):
 SECURITY_HEADERS = {
     "Content-Security-Policy": (
         "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-        "img-src 'self' data: blob:; connect-src 'self' ws: wss:; "
+        "img-src 'self' data: blob:; connect-src 'self'; "
         "font-src 'self' data:; object-src 'none'; base-uri 'none'; "
         "frame-ancestors 'none'; form-action 'self'"
     ),
@@ -377,6 +379,9 @@ SECURITY_HEADERS = {
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "X-Permitted-Cross-Domain-Policies": "none",
 }
 
 
@@ -420,15 +425,22 @@ def _websocket_credentials(websocket: WebSocket) -> tuple[str, str | None]:
 @asynccontextmanager
 async def _lifespan(app: FastAPI):
     app.state.service.history_start()
+    log_event(
+        "api.start",
+        version=app.version,
+        postgres=app.state.service.db_available,
+    )
     try:
         yield
     finally:
         app.state.service.history_stop()
+        log_event("api.stop")
 
 
 def create_app(service: RuntimeService | None = None) -> FastAPI:
     app = FastAPI(title="ControlCore API", version="0.40.0", lifespan=_lifespan)
     app.state.service = service or RuntimeService()
+    app.state.metrics = RequestMetrics()
     app.state.auth_store = PostgresAuthStore()
     app.state.auth_store.initialize()
     user_directory.attach_store(app.state.auth_store)
@@ -439,8 +451,12 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
     app.state.login_window = {}  # (second, client) -> login count
     app.state.login_lock = threading.Lock()
     max_body_bytes = max(1, int(os.environ.get("CONTROLCORE_MAX_BODY_BYTES", "80000000")))
-    max_requests_per_second = 200
-    max_login_requests_per_second = 10
+    max_requests_per_second = max(
+        1, int(os.environ.get("CONTROLCORE_MAX_RPS", "200"))
+    )
+    max_login_requests_per_second = max(
+        1, int(os.environ.get("CONTROLCORE_LOGIN_RPS", "10"))
+    )
     if not user_directory.list():
         raise RuntimeError(
             "No hay usuarios configurados. Defina CONTROLCORE_ADMIN_PASSWORD "
@@ -522,6 +538,7 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
             if not message.get("more_body", False):
                 break
         replayed = 0
+        original_receive = request._receive
 
         async def replay_receive():
             nonlocal replayed
@@ -529,12 +546,50 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
                 message = messages[replayed]
                 replayed += 1
                 return message
-            return {"type": "http.disconnect"}
+            # Do not fabricate a disconnect: FileResponse listens for
+            # ``http.disconnect`` while streaming and would truncate the body
+            # (including the compiled UI) if one were reported early.
+            return await original_receive()
 
         request._receive = replay_receive
         response = await call_next(request)
         response.headers["X-Correlation-ID"] = request.state.correlation_id
         return _apply_security_headers(response)
+
+    # Registered after the correlation middleware so it is the outermost
+    # layer: it times the whole request and sees the resolved route template.
+    @app.middleware("http")
+    async def observability_middleware(request: Request, call_next):
+        started = time.perf_counter()
+        try:
+            response = await call_next(request)
+        except Exception:
+            route = request.scope.get("route")
+            app.state.metrics.observe(
+                request.method,
+                getattr(route, "path", "unmatched"),
+                500,
+                time.perf_counter() - started,
+            )
+            raise
+        route = request.scope.get("route")
+        app.state.metrics.observe(
+            request.method,
+            getattr(route, "path", "unmatched"),
+            response.status_code,
+            time.perf_counter() - started,
+        )
+        if request.url.path.startswith("/api/"):
+            response.headers.setdefault("Cache-Control", "no-store")
+        forwarded = request.headers.get("x-forwarded-proto", "")
+        forwarded = forwarded.split(",")[0].strip().lower()
+        if os.environ.get("CONTROLCORE_HSTS", "1") != "0" and (
+            request.url.scheme == "https" or forwarded == "https"
+        ):
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=31536000"
+            )
+        return response
 
     @app.exception_handler(ReportValidationError)
     async def report_error(request: Request, exc: ReportValidationError):
@@ -619,9 +674,21 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
                     correlation,
                 )
             )
+            log_event(
+                "auth.login.rejected",
+                username=payload.username,
+                client=client,
+                reason=str(error),
+                correlation_id=correlation,
+            )
+            # One generic message for every failure: distinguishing an unknown
+            # user, a wrong password or a temporary lock leaks account state.
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail={"code": "INVALID_CREDENTIALS", "message": str(error)},
+                detail={
+                    "code": "INVALID_CREDENTIALS",
+                    "message": "invalid credentials",
+                },
             ) from error
         try:
             session = session_store.create(user)
@@ -635,6 +702,13 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
             ) from error
         access_log.append(
             AccessEntry(time.time(), user.username, "login", "accepted", correlation)
+        )
+        log_event(
+            "auth.login.accepted",
+            username=user.username,
+            role=user.role,
+            client=client,
+            correlation_id=correlation,
         )
         return {
             "token": session.token,
@@ -669,6 +743,45 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         session: dict[str, Any] = Depends(require_role("technician")),
     ) -> dict[str, Any]:
         return current_service(request).health_details()
+
+    @app.get("/api/v1/ready")
+    def ready(request: Request) -> JSONResponse:
+        health_now = current_service(request).health()
+        is_ready = health_now["status"] == "ok"
+        return JSONResponse(
+            status_code=(
+                status.HTTP_200_OK if is_ready else status.HTTP_503_SERVICE_UNAVAILABLE
+            ),
+            content={
+                "ready": is_ready,
+                "api": "online",
+                "postgres": health_now["postgres"],
+            },
+        )
+
+    @app.get("/api/v1/metrics")
+    def metrics(request: Request) -> Response:
+        header = request.headers.get("authorization", "")
+        token = header[7:].strip() if header.startswith("Bearer ") else ""
+        expected = os.environ.get("CONTROLCORE_METRICS_TOKEN", "")
+        authorized = bool(expected) and hmac.compare_digest(token, expected)
+        if not authorized and token:
+            try:
+                session = session_store.resolve(token)
+                authorized = ROLE_LEVEL[session.role] >= ROLE_LEVEL["admin"]
+            except PermissionError:
+                authorized = False
+        if not authorized:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail={"code": "UNAUTHENTICATED", "message": "metrics token required"},
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        postgres_up = current_service(request).db_available
+        return Response(
+            app.state.metrics.render(postgres_up),
+            media_type="text/plain; version=0.0.4; charset=utf-8",
+        )
 
     @app.get("/api/v1/state")
     def state(

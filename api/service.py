@@ -483,6 +483,7 @@ class RuntimeService:
         document = self.spatial_report(spatial_id, options, actor)
         if document is None:
             return None
+        self.history_store.save_report(document, actor=actor, reason="export")
         data, media, filename, manifest = export_bytes(document, fmt)
         self.history_store.save_export(manifest, actor=actor)
         return data, media, filename, manifest
@@ -709,11 +710,13 @@ class RuntimeService:
 
     def report_export(self, request: dict[str, Any], fmt: str, actor: str) -> tuple[bytes, str, str, dict[str, Any]]:
         document = self.report_preview(request, actor)
-        data, media, filename, manifest = export_bytes(document, fmt)
-        self.history_store.save_export(manifest, actor=actor)
-        return data, media, filename, manifest
+        return self.report_export_document(document, fmt, actor)
 
     def report_export_document(self, document: dict[str, Any], fmt: str, actor: str) -> tuple[bytes, str, str, dict[str, Any]]:
+        # Every export references a persisted report revision (report_export
+        # has a foreign key to report_document). Archiving is idempotent, so a
+        # preview exported twice does not create duplicate revisions.
+        self.history_store.save_report(document, actor=actor, reason="export")
         data, media, filename, manifest = export_bytes(document, fmt)
         self.history_store.save_export(manifest, actor=actor)
         return data, media, filename, manifest
@@ -974,6 +977,9 @@ class RuntimeService:
         with self.lock:
             self.pump()
             self.runtime.set_communication_available(available)
+            # The communication alarm/event is raised or cleared here; persist
+            # it immediately so a healthy database never lags the live state.
+            self.sync_persistence()
 
     def inject_fault(self, fault: str, active: bool) -> dict[str, Any]:
         with self.lock:

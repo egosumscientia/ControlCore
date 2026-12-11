@@ -1,0 +1,99 @@
+#!/bin/bash
+set -euo pipefail
+exec > >(tee /var/log/controlcore-bootstrap.log | logger -t controlcore-bootstrap) 2>&1
+
+dnf install -y docker jq || true
+dnf install -y awscli-2 || dnf install -y awscli || true
+systemctl enable --now docker
+
+REGION="${region}"
+IMAGE="${image_uri}"
+ECR_HOST="$${IMAGE%%/*}"
+aws ecr get-login-password --region "$REGION" \
+  | docker login --username AWS --password-stdin "$ECR_HOST"
+
+DB_SECRET=$(aws secretsmanager get-secret-value --secret-id "${db_secret_arn}" \
+  --query SecretString --output text)
+DB_PASSWORD=$(printf '%s' "$DB_SECRET" | jq -r .password)
+ADMIN_PASSWORD=$(aws secretsmanager get-secret-value --secret-id "${admin_secret}" \
+  --query SecretString --output text)
+METRICS_TOKEN=$(aws secretsmanager get-secret-value --secret-id "${metrics_secret}" \
+  --query SecretString --output text)
+
+docker network create controlcore >/dev/null 2>&1 || true
+docker pull "$IMAGE"
+
+docker run -d --name controlcore --restart unless-stopped \
+  --network controlcore -p 127.0.0.1:8000:8000 \
+  --read-only --tmpfs /tmp --tmpfs /app/.controlcore \
+  --security-opt no-new-privileges:true --cap-drop ALL \
+  --log-driver awslogs \
+  --log-opt awslogs-region="$REGION" \
+  --log-opt awslogs-group="${log_group}" \
+  --log-opt awslogs-stream=api \
+  -e CONTROLCORE_PG_URI="postgresql://controlcore:$${DB_PASSWORD}@${db_host}:${db_port}/controlcore?sslmode=require" \
+  -e CONTROLCORE_ADMIN_PASSWORD="$${ADMIN_PASSWORD}" \
+  -e CONTROLCORE_METRICS_TOKEN="$${METRICS_TOKEN}" \
+  -e CONTROLCORE_STATE_DIR=/app/.controlcore \
+  -e CONTROLCORE_HISTORY_ARCHIVE_DIR=/app/.controlcore/archive \
+  -e CONTROLCORE_MAX_RPS=200 \
+  -e CONTROLCORE_LOG_LEVEL=INFO \
+  -e CONTROLCORE_HSTS=1 \
+  "$IMAGE"
+
+# TLS termination. With a DNS name Caddy obtains and renews a certificate;
+# without one the site is served on port 80 and must not be exposed publicly.
+install -d -m 755 /etc/caddy
+cat > /etc/caddy/Caddyfile <<'CADDY'
+{$CONTROLCORE_SITE} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+	reverse_proxy controlcore:8000
+	log {
+		output stdout
+		format json
+	}
+}
+CADDY
+
+docker run -d --name controlcore-proxy --restart unless-stopped \
+  --network controlcore -p 80:80 -p 443:443 \
+  -e CONTROLCORE_SITE="${domain_name != "" ? domain_name : ":80"}" \
+  -v /etc/caddy/Caddyfile:/etc/caddy/Caddyfile:ro \
+  -v controlcore-caddy-data:/data -v controlcore-caddy-config:/config \
+  --security-opt no-new-privileges:true \
+  --log-driver awslogs \
+  --log-opt awslogs-region="$REGION" \
+  --log-opt awslogs-group="${log_group}" \
+  --log-opt awslogs-stream=proxy \
+  caddy:2.9-alpine
+
+# Nightly logical backup to S3. RDS automated backups provide PITR; this
+# export protects against accidental schema or account-level mistakes.
+install -d -m 700 /etc/controlcore
+cat > /etc/controlcore/backup.env <<ENV
+DB_HOST=${db_host}
+DB_PASSWORD=$${DB_PASSWORD}
+BACKUP_BUCKET=${backup_bucket}
+ENV
+chmod 600 /etc/controlcore/backup.env
+
+cat > /usr/local/bin/controlcore-backup <<'SCRIPT'
+#!/bin/sh
+set -eu
+. /etc/controlcore/backup.env
+STAMP=$(date -u +%Y%m%dT%H%M%SZ)
+docker run --rm --network controlcore -e PGPASSWORD="$DB_PASSWORD" \
+  postgres:18.7-alpine pg_dump -h "$DB_HOST" -U controlcore -d controlcore -Fc \
+  | aws s3 cp - "s3://$BACKUP_BUCKET/postgres/$STAMP.dump" --sse AES256
+SCRIPT
+chmod 700 /usr/local/bin/controlcore-backup
+echo '17 2 * * * root /usr/local/bin/controlcore-backup >> /var/log/controlcore-backup.log 2>&1' \
+  > /etc/cron.d/controlcore-backup
+chmod 644 /etc/cron.d/controlcore-backup

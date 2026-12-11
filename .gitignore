@@ -19,3 +19,9 @@ firmware/esp32s3/sdkconfig
 firmware/esp32s3/sdkconfig.old
 firmware/esp32s3/managed_components/
 firmware/esp32s3/.idf/
+
+# Terraform local state and plans
+deploy/aws/.terraform/
+deploy/aws/*.tfstate
+deploy/aws/*.tfstate.*
+deploy/aws/*.tfplan

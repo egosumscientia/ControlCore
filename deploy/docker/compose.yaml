@@ -1,0 +1,74 @@
+# Production-parity stack for a single host. It is not a substitute for the
+# AWS design in deploy/aws; it validates the same image and environment.
+#   docker compose -f deploy/docker/compose.yaml --env-file .env up -d --build
+name: controlcore
+
+services:
+  db:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: controlcore
+      POSTGRES_USER: controlcore
+      POSTGRES_PASSWORD: ${CONTROLCORE_DB_PASSWORD:?set CONTROLCORE_DB_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U controlcore -d controlcore"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    cap_add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]
+
+  api:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    image: controlcore-api:local
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      CONTROLCORE_PG_URI: postgresql://controlcore:${CONTROLCORE_DB_PASSWORD}@db:5432/controlcore
+      CONTROLCORE_ADMIN_PASSWORD: ${CONTROLCORE_ADMIN_PASSWORD:?set CONTROLCORE_ADMIN_PASSWORD}
+      CONTROLCORE_TECHNICIAN_PASSWORD: ${CONTROLCORE_TECHNICIAN_PASSWORD:-}
+      CONTROLCORE_OPERATOR_PASSWORD: ${CONTROLCORE_OPERATOR_PASSWORD:-}
+      CONTROLCORE_METRICS_TOKEN: ${CONTROLCORE_METRICS_TOKEN:-}
+      CONTROLCORE_MAX_RPS: ${CONTROLCORE_MAX_RPS:-200}
+      CONTROLCORE_LOG_LEVEL: ${CONTROLCORE_LOG_LEVEL:-INFO}
+      CONTROLCORE_HSTS: "1"
+      CONTROLCORE_STATE_DIR: /app/.controlcore
+      CONTROLCORE_HISTORY_ARCHIVE_DIR: /app/.controlcore/archive
+    expose: ["8000"]
+    read_only: true
+    tmpfs: ["/tmp", "/app/.controlcore"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/ready', timeout=2)"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+
+  proxy:
+    image: caddy:2.9-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      CONTROLCORE_SITE: ${CONTROLCORE_SITE:-:80}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:
