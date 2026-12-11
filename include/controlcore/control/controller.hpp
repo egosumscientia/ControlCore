@@ -103,8 +103,18 @@ struct ControllerConfig {
     double field_magnetizing_inductance_h = 0.018;
     double field_inductance_h = 0.04;
     double minimum_field_current_a = 0.05;
+    // Optional field-current injection for sensorless estimation at standstill
+    // and low speed. Zero disables it.
+    double field_injection_amplitude_a = 0.0;
+    double field_injection_frequency_rad_s = 0.0;
 
     double commutation_offset_rad = 0.0;
+    // Six-step sector alignment for the trapezoidal BLDC. The plant EMF is
+    // zero at the electrical angle multiples of pi, so the sector that applies
+    // +V/-V to the two conducting phases is centred half a sector later. This
+    // is separate from commutation_offset_rad, which shifts the Park frame of
+    // the field-oriented families.
+    double bldc_commutation_offset_rad = -motors::kPi / 6.0;
     double vf_boost = 0.05;
     double vf_nominal_frequency_hz = 50.0;
     double slip_gain_rad_s_per_a = 1.0;
@@ -497,8 +507,10 @@ private:
         speed_pi_.reset(0.0);
         dc_current_pi_.reset(0.0);
         bldc_current_pi_.reset(0.0);
+        bldc_open_loop_angle_ = 0.0;
         field_current_pi_.reset(0.0);
         field_feedforward_ready_ = false;
+        field_injection_phase_ = 0.0;
         current_loop_.reset();
         induction_trim_.reset(0.0);
         speed_filter_ready_ = false;
@@ -754,8 +766,22 @@ private:
 
     DriveOutput update_bldc(const FamilyFeedback& feedback, double dt_s) {
         DriveOutput output = neutral_base();
-        double stator_angle = 0.0;
-        const double angle = electrical_angle(feedback, stator_angle);
+        // The trapezoidal EMF projection uses the true rotor electrical angle;
+        // commutation_offset_rad only shifts the six-step sectors. Applying the
+        // offset to both would make the torque estimate inconsistent with the
+        // flux linkage that produces it.
+        double angle = NAN;
+        if (feedback.electrical_angle_valid) {
+            angle = feedback.electrical_angle_rad;
+        } else if (feedback.mechanical_angle_valid) {
+            angle = static_cast<double>(config_.pole_pairs) *
+                    feedback.mechanical_angle_rad;
+        } else if (config_.allow_open_loop_angle && feedback.speed_valid) {
+            bldc_open_loop_angle_ +=
+                static_cast<double>(config_.pole_pairs) *
+                rpm_to_rad_s(feedback.speed_rpm) * last_dt_s_;
+            angle = bldc_open_loop_angle_;
+        }
         if (!std::isfinite(angle)) {
             output.valid = false;
             output_ = output;
@@ -794,14 +820,24 @@ private:
         const motion::PiOutput current_pi = bldc_current_pi_.update(
             std::abs(current_reference) - std::abs(equivalent_current),
             dt_s);
-        const double amplitude = std::clamp(current_pi.value, 0.0, 1.0);
+        double amplitude = std::clamp(current_pi.value, 0.0, 1.0);
         if (amplitude != current_pi.value) {
             bldc_current_pi_.apply_external_limit(
                 amplitude, current_pi.value, dt_s);
         }
 
+        // Keep a small modulation while torque is demanded. With zero applied
+        // voltage the driven phases no longer expose the back-EMF at their
+        // terminals, so a sensorless observer would lose the zero crossings
+        // precisely when the current loop is trying to reduce the error.
+        const double applied_amplitude =
+            std::abs(current_reference) > 1.0e-6
+                ? std::max(amplitude, 0.04)
+                : amplitude;
+        const double commutation_angle =
+            angle + config_.bldc_commutation_offset_rad;
         const std::array<double, 3> duties =
-            six_step_duties(angle, amplitude);
+            six_step_duties(commutation_angle, applied_amplitude);
         const double sign = current_reference < 0.0 ? -1.0 : 1.0;
         for (std::uint8_t k = 0; k < 3; ++k) {
             // Reversing the applied voltage reverses torque without changing
@@ -810,7 +846,7 @@ private:
                 sign < 0.0 ? 1.0 - duties[k] : duties[k];
         }
         output.phase_count = 3;
-        output.electrical_angle_rad = angle;
+        output.electrical_angle_rad = commutation_angle;
 
         const double torque_estimate =
             2.0 * config_.torque_constant_nm_per_a * equivalent_current;
@@ -1760,7 +1796,16 @@ private:
 
         const double d_reference = operating.d;
         const double q_reference = operating.q;
-        const double field_reference = operating.field_current;
+        double field_reference = operating.field_current;
+        if (config_.field_injection_amplitude_a > 0.0 &&
+            config_.field_injection_frequency_rad_s > 0.0) {
+            field_injection_phase_ = motors::wrap_angle(
+                field_injection_phase_ +
+                config_.field_injection_frequency_rad_s * dt_s);
+            field_reference +=
+                config_.field_injection_amplitude_a *
+                std::sin(field_injection_phase_);
+        }
         field_current_reference_a_ = field_reference;
         double d_current = feedback.d_current_a;
         double q_current = feedback.q_current_a;
@@ -2067,6 +2112,7 @@ private:
     double pmsm_maximum_torque_ = 0.0;
     double synchronous_maximum_torque_ = 0.0;
     double field_current_reference_a_ = 0.0;
+    double field_injection_phase_ = 0.0;
     double last_field_reference_a_ = 0.0;
     double last_d_reference_a_ = 0.0;
     bool field_feedforward_ready_ = false;
@@ -2095,6 +2141,7 @@ private:
     bool speed_filter_ready_ = false;
     double bus_voltage_v_ = 24.0;
     double stator_angle_ = 0.0;
+    double bldc_open_loop_angle_ = 0.0;
     double step_angle_ = 0.0;
     double srm_angle_ = 0.0;
     double last_dt_s_ = 0.001;

@@ -861,6 +861,42 @@ TEST(bench_wfsm_sensorless_holds_speed_after_encoder_loss) {
     CHECK(bench.snapshot().state != state::State::Running);
 }
 
+TEST(bench_wfsm_field_injection_estimates_at_standstill) {
+    ControllerConfig controller =
+        base_config(MotorFamily::Synchronous, Variant::SynchronousCylindrical);
+    controller.pole_pairs = 2;
+    controller.phase_count = 3;
+    controller.maximum_speed_rpm = 600.0;
+    controller.speed = motion::PiConfig{0.02, 0.2, 0.005, -1.0, 1.0};
+    controller.maximum_current_a = 5.0;
+    controller.field_resistance_ohm = 2.0;
+    controller.field_current_reference_a = 1.0;
+    controller.field_magnetizing_inductance_h = 0.018;
+    controller.field_inductance_h = 0.04;
+    controller.current_loop.stator_resistance_ohm = 0.5;
+    controller.current_loop.d_inductance_h = 0.02;
+    controller.current_loop.q_inductance_h = 0.02;
+    controller.current_loop.flux_linkage_wb = 0.018;
+    controller.current_loop.maximum_voltage_v = 20.0;
+    controller.current_loop.d_axis =
+        motion::PiConfig{4.0, 800.0, 0.002, -20.0, 20.0};
+    controller.current_loop.q_axis =
+        motion::PiConfig{4.0, 800.0, 0.002, -20.0, 20.0};
+    controller.field_injection_amplitude_a = 0.3;
+    controller.field_injection_frequency_rad_s =
+        motors::kTwoPi * 10.0;
+    FamilyBenchConfig config = bench_config(synchronous_motor(), controller);
+    config.sensorless_observer = true;
+    FamilyBench bench(config);
+    bench.enable();
+    bench.advance_ms(2000);
+    CHECK(bench.wfsm_injection_estimate().position_valid);
+    bench.inject_encoder_loss(true);
+    CHECK(bench.authorize_sensorless());
+    bench.advance_ms(100);
+    CHECK(bench.sensorless_active());
+}
+
 TEST(bldc_sensorless_estimates_speed_and_zero_crossings) {
     control::BldcSensorlessConfig config;
     config.pole_pairs = 2;
@@ -882,8 +918,10 @@ TEST(bldc_sensorless_estimates_speed_and_zero_crossings) {
             sample.voltage[0] = 12.0 + 5.0 * fa;
             sample.voltage[1] = 12.0 + 5.0 * fb;
             sample.voltage[2] = 12.0 + 5.0 * fc;
+            // The six-step sectors are centred half a sector after the EMF
+            // zero crossings (bldc_commutation_offset_rad).
             const int sector = static_cast<int>(
-                std::fmod(theta, motors::kTwoPi) /
+                motors::wrap_angle(theta - motors::kPi / 6.0) /
                 (motors::kPi / 3.0)) % 6;
             estimate = observer.update(sample, 0.0001, sector);
             theta = motors::wrap_angle(theta + speed * 0.0001);
@@ -917,6 +955,100 @@ TEST(bldc_sensorless_estimates_speed_and_zero_crossings) {
         estimate = standing.update(sample, 0.001, 0);
     }
     CHECK(!estimate.valid);
+}
+
+TEST(wound_field_injection_estimates_angle_at_standstill_and_low_speed) {
+    control::WoundFieldInjectionConfig config;
+    config.stator_inductance_h = 0.02;
+    config.field_inductance_h = 0.04;
+    config.field_resistance_ohm = 2.0;
+    config.field_mutual_inductance_h = 0.018;
+    config.pole_pairs = 2;
+    config.angle_filter_time_s = 0.02;
+    config.speed_filter_time_s = 0.05;
+    const auto run = [&](double speed, double& angle_error,
+                         double& speed_error) {
+        control::WoundFieldInjectionObserver observer(config);
+        const double injection = motors::kTwoPi * 20.0;
+        double theta = 0.5;
+        control::WoundFieldInjectionEstimate estimate;
+        for (int n = 0; n < 30000; ++n) {
+            const double t = static_cast<double>(n) * 0.0001;
+            const double current =
+                1.0 + 0.2 * std::sin(injection * t);
+            const double rate = 0.2 * injection * std::cos(injection * t);
+            const double alpha = -(0.018 / 0.02) * 0.2 *
+                                 std::sin(injection * t) * std::cos(theta);
+            const double beta = -(0.018 / 0.02) * 0.2 *
+                                std::sin(injection * t) * std::sin(theta);
+            const double field_voltage =
+                2.0 * current + 0.04 * rate;
+            estimate = observer.update(alpha, beta, current, field_voltage,
+                                       0.0001, true);
+            theta = motors::wrap_angle(theta + speed * 0.0001);
+        }
+        angle_error = std::abs(std::remainder(
+            estimate.position_rad - theta, motors::kTwoPi));
+        speed_error = std::abs(estimate.speed_rad_s - speed);
+        CHECK(estimate.position_valid);
+    };
+    double angle_error = 1.0;
+    double speed_error = 1.0;
+    run(0.0, angle_error, speed_error);
+    CHECK(angle_error < 0.05);
+    CHECK(speed_error < 1.0);
+    run(2.0, angle_error, speed_error);
+    CHECK(angle_error < 0.1);
+    CHECK(speed_error < 0.3);
+
+    // Without field excitation there is no signature.
+    control::WoundFieldInjectionObserver idle(config);
+    control::WoundFieldInjectionEstimate estimate;
+    for (int n = 0; n < 200; ++n) {
+        estimate = idle.update(0.0, 0.0, 1.0, 2.0, 0.001, true);
+    }
+    CHECK(!estimate.position_valid);
+    CHECK(!estimate.observable);
+}
+
+TEST(srm_pulse_injection_resolves_position_with_two_phases) {
+    auto flux_map =
+        std::make_shared<motors::AnalyticSrmFluxMap>(0.001, 0.01, 5.0, 6);
+    control::SrmInjectionConfig config;
+    config.phase_count = 3;
+    config.rotor_teeth = 6;
+    config.target_current_a = 0.5;
+    config.maximum_residual_h = 5.0e-4;
+    control::SrmInjectionObserver observer(config, flux_map);
+    const double pitch = motors::kTwoPi / 6.0;
+    const double theta = 0.4;
+    std::array<double, 8> inductances{};
+    std::array<bool, 8> measured{};
+    for (int k = 0; k < 3; ++k) {
+        const double offset =
+            motors::kTwoPi * static_cast<double>(k) / (3.0 * 6.0);
+        inductances[static_cast<std::size_t>(k)] =
+            flux_map->dflux_dcurrent(0.5, theta - offset);
+    }
+    measured[0] = true;
+    measured[1] = true;
+    control::SrmInjectionEstimate estimate;
+    for (int n = 0; n < 10; ++n) {
+        estimate = observer.update(inductances, measured, 0.01, true);
+    }
+    CHECK(estimate.position_valid);
+    CHECK(estimate.used_phases == 2);
+    CHECK(std::abs(std::remainder(estimate.position_rad - theta, pitch)) <
+          0.03);
+
+    // A single phase has a symmetric inductance profile: the angle is
+    // observable as a candidate set but not uniquely valid.
+    control::SrmInjectionObserver single(config, flux_map);
+    std::array<bool, 8> one{};
+    one[0] = true;
+    auto one_estimate = single.update(inductances, one, 0.01, true);
+    CHECK(one_estimate.observable);
+    CHECK(!one_estimate.position_valid);
 }
 
 TEST(srm_flux_observer_tracks_position_modulo_pitch_and_speed) {
@@ -2318,6 +2450,102 @@ TEST(bldc_bench_spins_with_six_step_commutation) {
     CHECK(snapshot.valid);
 }
 
+TEST(bldc_floating_phase_sensorless_commutation_spins) {
+    // Independent plant: the observer drives the six-step commutation through
+    // the same terminal-voltage contract used by the HAL. The existing
+    // speed-loop bench is intentionally not used here because its six-step
+    // speed loop has a pre-existing oscillation unrelated to the observer.
+    const auto motor = bldc_motor();
+    sim::SimulationEngine engine(sim::EngineConfig{0, 5000, 7}, motor);
+    control::BldcSensorlessConfig config;
+    config.pole_pairs = 2;
+    config.minimum_speed_rad_s = 10.0;
+    config.maximum_speed_rad_s = 300.0;
+    config.zero_crossing_hysteresis_v = 0.05;
+    control::BldcSensorlessObserver observer(config);
+    engine.set_input(0, 0.0);
+    engine.set_input(1, 0.0);
+    engine.set_input(2, 0.0);
+    engine.set_input(3, 0.0);
+    engine.set_input(4, -1.0);
+    engine.start();
+
+    const double amplitude = 3.0;
+    const double dt = 0.0001;
+    bool sensorless = false;
+    int crossings = 0;
+    double peak_speed = 0.0;
+    for (int n = 0; n < 20000; ++n) {
+        engine.advance(100'000);
+        const auto& out = engine.outputs();
+        hal::PhaseVoltageSample sample;
+        sample.valid = true;
+        sample.voltage[0] = out[11];
+        sample.voltage[1] = out[12];
+        sample.voltage[2] = out[13];
+        const double angle =
+            sensorless ? observer.estimate().electrical_angle_rad
+                       : 2.0 * engine.state()[3];
+        const double commutation =
+            angle - motors::kPi / 6.0;
+        const int sector = static_cast<int>(
+            motors::wrap_angle(commutation) / (motors::kPi / 3.0)) % 6;
+        const auto estimate = observer.update(sample, dt, sector);
+        if (estimate.zero_crossing) ++crossings;
+        if (!sensorless && estimate.valid) sensorless = true;
+
+        static constexpr int kHigh[6] = {0, 0, 1, 1, 2, 2};
+        static constexpr int kLow[6] = {1, 2, 2, 0, 0, 1};
+        const int high = kHigh[sector];
+        const int low = kLow[sector];
+        int floating = 0;
+        for (int phase = 0; phase < 3; ++phase) {
+            if (phase != high && phase != low) floating = phase;
+        }
+        engine.set_input(0, high == 0 ? amplitude : (low == 0 ? -amplitude : 0.0));
+        engine.set_input(1, high == 1 ? amplitude : (low == 1 ? -amplitude : 0.0));
+        engine.set_input(2, high == 2 ? amplitude : (low == 2 ? -amplitude : 0.0));
+        engine.set_input(4, static_cast<double>(floating));
+        peak_speed = std::max(peak_speed, engine.state()[2]);
+    }
+    CHECK(sensorless);
+    CHECK(crossings > 10);
+    CHECK(observer.estimate().valid);
+    CHECK(peak_speed > 30.0);
+    CHECK(engine.state()[2] > 20.0);
+}
+
+TEST(bench_bldc_sensorless_takes_over_after_encoder_loss) {
+    ControllerConfig controller =
+        base_config(MotorFamily::Bldc, Variant::BldcTrapezoidal);
+    controller.pole_pairs = 2;
+    controller.phase_count = 3;
+    controller.maximum_speed_rpm = 1000.0;
+    controller.speed = motion::PiConfig{0.01, 0.05, 0.01, -1.0, 1.0};
+    controller.maximum_current_a = 5.0;
+    FamilyBenchConfig config = bench_config(bldc_motor(), controller);
+    config.sensorless_observer = true;
+    FamilyBench bench(config);
+    bench.enable();
+    bench.advance_ms(10);
+    bench.start_speed(600.0);
+    bench.advance_ms(800);
+    CHECK(bench.bldc_observer_estimate().valid);
+    CHECK_NEAR(bench.bldc_observer_estimate().electrical_speed_rad_s,
+               control::rpm_to_rad_s(600.0) * 2.0, 25.0);
+    CHECK(!bench.authorize_sensorless());  // encoder still available
+
+    bench.inject_encoder_loss(true);
+    CHECK(bench.authorize_sensorless());
+    // The sensorless loop is validated in closed loop by the independent
+    // plant test. Here only the FamilyBench integration is exercised: the
+    // authorization must replace the lost encoder and keep the drive running.
+    bench.advance_ms(50);
+    CHECK(bench.sensorless_active());
+    CHECK(bench.snapshot().state == state::State::Running);
+    CHECK(!bench.snapshot().protection_latched);
+}
+
 TEST(dc_current_loop_tracks_torque_and_reverses) {
     ControllerConfig controller =
         base_config(MotorFamily::Dc, Variant::DcPermanentMagnet);
@@ -2375,7 +2603,15 @@ TEST(bldc_current_loop_tracks_torque_in_six_step) {
     CHECK(snapshot.current_a > 0.2);
     CHECK_NEAR(snapshot.torque_reference_nm, 0.1, 1e-9);
     CHECK_NEAR(bench.controller().snapshot().current_reference_a, 1.0, 0.1);
-    CHECK_NEAR(snapshot.torque_estimate_nm, 0.1, 0.03);
+    // The floating-phase model exposes the six-step torque ripple; average
+    // over several commutation periods instead of sampling one instant.
+    double torque_mean = 0.0;
+    for (int i = 0; i < 20; ++i) {
+        bench.advance_ms(1);
+        torque_mean += bench.snapshot().torque_estimate_nm;
+    }
+    torque_mean /= 20.0;
+    CHECK_NEAR(torque_mean, 0.1, 0.03);
 
     // Reverse torque is exercised from standstill on a fresh plant; a
     // reversal at high speed would require the braking/regeneration path.
@@ -2506,6 +2742,51 @@ TEST(induction_bench_runs_with_vf_and_slip_compensation) {
     CHECK(snapshot.state == state::State::Running);
     CHECK(!snapshot.protection_latched);
     CHECK(snapshot.speed_rpm > 100.0);
+}
+
+TEST(bench_induction_sensorless_holds_speed_after_encoder_loss) {
+    ControllerConfig controller =
+        base_config(MotorFamily::Induction, Variant::InductionSquirrelCage);
+    controller.pole_pairs = 2;
+    controller.phase_count = 3;
+    controller.maximum_speed_rpm = 700.0;
+    controller.speed = motion::PiConfig{0.02, 0.2, 0.005, -1.0, 1.0};
+    controller.maximum_current_a = 5.0;
+    controller.vf_boost = 0.08;
+    controller.vf_nominal_frequency_hz = 50.0;
+    controller.slip_gain_rad_s_per_a = 2.0;
+    controller.speed_filter_time_s = 0.002;
+    FamilyBenchConfig config = bench_config(
+        induction_motor(InductionRotor::SquirrelCage), controller);
+    config.sensorless_observer = true;
+    // The default adaptation gains are deliberately conservative (the
+    // convergence takes about four seconds after the V/f ramp). The simulated
+    // signals are noise-free, so the bench uses the faster tuning to keep the
+    // test bounded; the stability limit of the same PI law is unchanged.
+    config.induction_observer_kp = 20.0;
+    config.induction_observer_ki = 500.0;
+    FamilyBench bench(config);
+    bench.enable();
+    bench.advance_ms(10);
+    bench.start_speed(600.0);
+    bench.advance_ms(2500);
+    CHECK(bench.induction_observer_estimate().speed_valid);
+    CHECK_NEAR(bench.induction_observer_estimate().speed_rad_s,
+               control::rpm_to_rad_s(600.0), 20.0);
+
+    bench.inject_encoder_loss(true);
+    CHECK(bench.authorize_sensorless());
+    bench.advance_ms(1000);
+    CHECK(bench.sensorless_active());
+    CHECK_NEAR(mean_speed(bench, 200), 600.0, 45.0);
+    CHECK(bench.snapshot().state == state::State::Running);
+
+    // Zero stator frequency is not observable: the authorization must be
+    // withdrawn when the machine is stopped instead of holding a frozen value.
+    bench.stop();
+    bench.advance_ms(3000);
+    CHECK(!bench.sensorless_active());
+    CHECK(bench.snapshot().state != state::State::Running);
 }
 
 TEST(synchronous_bench_regulates_field_and_spins) {

@@ -22,17 +22,18 @@ struct BldcSensorlessConfig {
     double maximum_speed_rad_s = 1000.0;    // electrical
     double zero_crossing_hysteresis_v = 0.05;
     double filter_time_s = 0.0002;
+    // Filter applied to the speed obtained from the interval between zero
+    // crossings. Each interval spans 60 electrical degrees.
+    double speed_filter_time_s = 0.002;
     double zero_crossing_timeout_s = 0.05;
-    double pll_bandwidth_rad_s = 100.0;
-    double damping_ratio = 1.0;
     double confidence_time_s = 0.002;
 
     void validate() const {
         if (pole_pairs <= 0 || !(minimum_speed_rad_s > 0.0) ||
             !(maximum_speed_rad_s > minimum_speed_rad_s) ||
             !(zero_crossing_hysteresis_v > 0.0) ||
-            !(filter_time_s > 0.0) || !(zero_crossing_timeout_s > 0.0) ||
-            !(pll_bandwidth_rad_s > 0.0) || !(damping_ratio > 0.0) ||
+            !(filter_time_s > 0.0) || !(speed_filter_time_s > 0.0) ||
+            !(zero_crossing_timeout_s > 0.0) ||
             !(confidence_time_s >= 0.0)) {
             throw std::invalid_argument("invalid BLDC sensorless observer");
         }
@@ -54,22 +55,22 @@ public:
     explicit BldcSensorlessObserver(BldcSensorlessConfig config = {})
         : config_(config) {
         config_.validate();
-        pll_kp_ = 2.0 * config_.damping_ratio *
-                  config_.pll_bandwidth_rad_s;
-        pll_ki_ = config_.pll_bandwidth_rad_s *
-                  config_.pll_bandwidth_rad_s;
     }
 
     void reset() noexcept {
         filtered_bemf_ = 0.0;
-        previous_bemf_ = 0.0;
         time_since_crossing_s_ = 0.0;
         theta_ = 0.0;
         speed_ = 0.0;
         confident_time_s_ = 0.0;
-        has_previous_ = false;
+        previous_sector_ = -1;
+        previous_commanded_sector_ = -1;
+        previous_crossing_angle_ = 0.0;
+        last_physical_crossing_ = 0.0;
+        direction_ = 1.0;
+        armed_positive_ = false;
+        armed_negative_ = false;
         has_crossing_ = false;
-        initialized_ = false;
         estimate_ = BldcSensorlessEstimate{};
     }
 
@@ -87,6 +88,20 @@ public:
             return estimate_;
         }
         const int sector = ((commanded_sector % 6) + 6) % 6;
+        // Direction of rotation from the commanded sector sequence. For
+        // negative speed the measured EMF is inverted with respect to the
+        // phase waveform, so a measured rising crossing corresponds to a
+        // falling crossing of the flux waveform.
+        if (previous_commanded_sector_ >= 0) {
+            const int delta =
+                ((sector - previous_commanded_sector_ + 9) % 6) - 3;
+            if (delta > 0) {
+                direction_ = 1.0;
+            } else if (delta < 0) {
+                direction_ = -1.0;
+            }
+        }
+        previous_commanded_sector_ = sector;
         const double neutral =
             (sample.voltage[0] + sample.voltage[1] + sample.voltage[2]) / 3.0;
         const double bemf_a = sample.voltage[0] - neutral;
@@ -97,54 +112,91 @@ public:
                              (bemf_a - 0.5 * bemf_b - 0.5 * bemf_c);
         const double beta = (bemf_b - bemf_c) / std::sqrt(3.0);
         const double magnitude = std::hypot(alpha, beta);
-        if (!initialized_) {
-            previous_angle_ = std::atan2(-alpha, beta);
-            initialized_ = true;
-            estimate_.valid = false;
-            estimate_.confidence = 0.0;
-            return estimate_;
-        }
-        const double raw_angle = std::atan2(-alpha, beta);
-        const double raw_speed =
-            std::remainder(raw_angle - previous_angle_,
-                           motors::kTwoPi) /
-            dt_s;
-        previous_angle_ = raw_angle;
-        const double speed_alpha =
-            dt_s / (0.002 + dt_s);
-        speed_ += speed_alpha * (raw_speed - speed_);
-        speed_ = std::clamp(speed_, -config_.maximum_speed_rad_s,
-                            config_.maximum_speed_rad_s);
-        theta_ = motors::wrap_angle(raw_angle - motors::kPi);
-
-        // Independent zero-crossing detection on the floating phase.
+        // The zero crossing of the floating phase is the fundamental timing
+        // signal (EM-BLDC-SENSORLESS §3.1). The electrical angle is known at
+        // each crossing; the speed comes from the interval between crossings
+        // (60 electrical degrees) and the angle is integrated in between. This
+        // avoids a full-angle PLL on a waveform whose flat tops carry no
+        // position information.
         const int floating = floating_phase(sector);
         const double floating_bemf =
             floating == 0 ? bemf_a : (floating == 1 ? bemf_b : bemf_c);
+        if (sector != previous_sector_) {
+            // The filtered signal belongs to another phase now; restart it so
+            // the phase change is not mistaken for a crossing. The new phase
+            // starts far from zero, which arms the corresponding band.
+            filtered_bemf_ = floating_bemf;
+            const double hysteresis = config_.zero_crossing_hysteresis_v;
+            armed_positive_ = filtered_bemf_ >= hysteresis;
+            armed_negative_ = filtered_bemf_ <= -hysteresis;
+            previous_sector_ = sector;
+        }
         const double alpha_filter =
             dt_s / (config_.filter_time_s + dt_s);
         filtered_bemf_ += alpha_filter * (floating_bemf - filtered_bemf_);
         time_since_crossing_s_ += dt_s;
-        if (has_previous_) {
-            const double hysteresis = config_.zero_crossing_hysteresis_v;
-            const bool crossed =
-                (previous_bemf_ < -hysteresis &&
-                 filtered_bemf_ >= hysteresis) ||
-                (previous_bemf_ > hysteresis &&
-                 filtered_bemf_ <= -hysteresis);
-            if (crossed) {
-                estimate_.zero_crossing = true;
-                time_since_crossing_s_ = 0.0;
-                has_crossing_ = true;
+        // Schmitt trigger on the filtered floating-phase EMF. A crossing is
+        // confirmed only after the signal has been armed in the opposite band,
+        // so a slow sweep through zero is not missed and noise inside one band
+        // does not retrigger.
+        const double hysteresis = config_.zero_crossing_hysteresis_v;
+        bool rising = false;
+        bool falling = false;
+        if (armed_positive_ && filtered_bemf_ <= -hysteresis) {
+            falling = true;
+            armed_positive_ = false;
+            armed_negative_ = true;
+        } else if (armed_negative_ && filtered_bemf_ >= hysteresis) {
+            rising = true;
+            armed_negative_ = false;
+            armed_positive_ = true;
+        } else if (filtered_bemf_ >= hysteresis) {
+            armed_positive_ = true;
+            armed_negative_ = false;
+        } else if (filtered_bemf_ <= -hysteresis) {
+            armed_negative_ = true;
+            armed_positive_ = false;
+        }
+        if (rising || falling) {
+            estimate_.zero_crossing = true;
+            const bool physical_rising =
+                direction_ >= 0.0 ? rising : !rising;
+            const double crossing =
+                crossing_angle(floating, physical_rising);
+            if (has_crossing_ && time_since_crossing_s_ > 0.0) {
+                const double travelled = std::remainder(
+                    crossing - last_physical_crossing_, motors::kTwoPi);
+                const double raw_speed =
+                    travelled / time_since_crossing_s_;
+                // The filter is updated once per crossing, so its coefficient
+                // uses the crossing interval, not the control period.
+                const double speed_alpha =
+                    time_since_crossing_s_ /
+                    (config_.speed_filter_time_s + time_since_crossing_s_);
+                speed_ += speed_alpha * (raw_speed - speed_);
             }
-            previous_bemf_ = filtered_bemf_;
-        } else {
-            previous_bemf_ = filtered_bemf_;
-            has_previous_ = true;
+            theta_ = crossing;
+            speed_ = std::clamp(speed_, -config_.maximum_speed_rad_s,
+                                config_.maximum_speed_rad_s);
+            last_physical_crossing_ = crossing;
+            previous_crossing_angle_ = crossing;
+            time_since_crossing_s_ = 0.0;
+            has_crossing_ = true;
+        }
+        if (has_crossing_) {
+            theta_ = motors::wrap_angle(
+                previous_crossing_angle_ + speed_ * time_since_crossing_s_);
         }
 
+        // A short interval without a measurable EMF (for example while the
+        // current loop momentarily commands zero voltage) must not discard a
+        // valid estimate: the angle coasts from the last crossing. Only a gap
+        // longer than the declared timeout makes the position unobservable.
+        const bool recent_crossing =
+            has_crossing_ &&
+            time_since_crossing_s_ <= config_.zero_crossing_timeout_s;
         const bool observable =
-            magnitude >= 2.0 * config_.zero_crossing_hysteresis_v &&
+            recent_crossing &&
             std::abs(speed_) >= config_.minimum_speed_rad_s &&
             std::abs(speed_) <= config_.maximum_speed_rad_s;
         if (observable) {
@@ -188,19 +240,29 @@ private:
         return 0;
     }
 
+    // Electrical angle of the zero crossing of a phase EMF. The trapezoidal
+    // waveform crosses zero at 0 and pi for phase A, shifted by 120 degrees
+    // for B and C.
+    [[nodiscard]] static double crossing_angle(int phase,
+                                               bool rising) noexcept {
+        const double base = motors::kTwoPi * static_cast<double>(phase) / 3.0;
+        return motors::wrap_angle(base + (rising ? 0.0 : motors::kPi));
+    }
+
     BldcSensorlessConfig config_;
-    double pll_kp_ = 0.0;
-    double pll_ki_ = 0.0;
     double filtered_bemf_ = 0.0;
-    double previous_bemf_ = 0.0;
     double time_since_crossing_s_ = 0.0;
     double theta_ = 0.0;
-    double previous_angle_ = 0.0;
     double speed_ = 0.0;
     double confident_time_s_ = 0.0;
-    bool has_previous_ = false;
+    double previous_crossing_angle_ = 0.0;
+    double last_physical_crossing_ = 0.0;
+    int previous_sector_ = -1;
+    int previous_commanded_sector_ = -1;
+    double direction_ = 1.0;
+    bool armed_positive_ = false;
+    bool armed_negative_ = false;
     bool has_crossing_ = false;
-    bool initialized_ = false;
     BldcSensorlessEstimate estimate_{};
 };
 

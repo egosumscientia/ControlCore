@@ -260,6 +260,47 @@ TEST(bldc_waveforms_and_torque) {
     CHECK_NEAR(out[0] + out[1] + out[2], 0.0, 1e-12);
 }
 
+TEST(bldc_floating_phase_sets_neutral_and_terminal_voltage) {
+    BldcParameters p;
+    p.phase_resistance = 0.5;
+    p.phase_inductance = 0.005;
+    p.mutual_inductance = 0.001;
+    p.back_emf_constant = 0.05;
+    p.torque_constant = 0.05;
+    p.pole_pairs = 2;
+    p.mechanical = mechanical(0.0002, 1.0e-5, 0.0, 0.0);
+    p.thermal = two_node_thermal();
+    BldcMotorModel model(p);
+    sim::State state = initial_state(model);
+    sim::Inputs inputs = {6.0, -6.0, 0.0, 0.0, 2.0};
+    state[0] = 1.0;
+    state[1] = -1.0;
+    state[2] = 10.0;
+    state[3] = 0.1;  // electrical angle 0.2 rad
+    double fa, fb, fc;
+    bldc_waveforms(0.2, fa, fb, fc);
+    const double ea = p.back_emf_constant * fa * 10.0;
+    const double eb = p.back_emf_constant * fb * 10.0;
+    const double ec = p.back_emf_constant * fc * 10.0;
+    const double neutral = (6.0 - 6.0 - (ea + eb)) / 2.0;
+    const auto out = outputs_of(model, state, inputs);
+    CHECK_NEAR(out[10], neutral, 1e-12);
+    CHECK_NEAR(out[11], 6.0, 1e-12);
+    CHECK_NEAR(out[12], -6.0, 1e-12);
+    CHECK_NEAR(out[13], neutral + ec, 1e-12);
+
+    sim::State derivative(state.size(), 0.0);
+    model.derivative(0.0, state, inputs, derivative);
+    // The floating phase carries no current, so i_c = -i_a - i_b stays zero.
+    CHECK_NEAR(derivative[0] + derivative[1], 0.0, 1e-12);
+
+    // The legacy four-input interface keeps the fully driven neutral.
+    sim::Inputs driven = {6.0, -6.0, 0.0, 0.0};
+    const auto driven_out = outputs_of(model, state, driven);
+    const double driven_neutral = (0.0 - (ea + eb + ec)) / 3.0;
+    CHECK_NEAR(driven_out[10], driven_neutral, 1e-12);
+}
+
 TEST(pmsm_saliency_and_reluctance_torque) {
     PmsmParameters spm;
     spm.variant = PmsmVariant::SurfaceMounted;

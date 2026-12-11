@@ -526,6 +526,198 @@ private:
     ObserverEstimate estimate_{};
 };
 
+// Field-injection estimator for the wound-field synchronous machine at
+// standstill and low speed. The stator is driven with a zero or slowly varying
+// voltage while the field current carries a small AC component. The stator
+// flux produced by the field is M_f [cos(theta), sin(theta)] i_f (CT-OBS-WRSM
+// eq. (8)); the resulting stator current perturbation is aligned with the
+// rotor d-axis. Correlating the high-pass stator current with the high-pass
+// field current extracts that direction. The impedance phase shifts the
+// magnitude but not the spatial direction, so no phase compensation is needed
+// for the angle. The method is only valid while a field-injection signature is
+// present; it is disabled above the injection speed range.
+struct WoundFieldInjectionConfig {
+    double stator_inductance_h = 0.02;
+    double field_inductance_h = 0.04;
+    double field_resistance_ohm = 2.0;
+    double field_mutual_inductance_h = 0.018;
+    int pole_pairs = 2;
+    double current_filter_time_s = 0.02;
+    double demodulator_time_s = 0.005;
+    double angle_filter_time_s = 0.01;
+    double speed_filter_time_s = 0.01;
+    double minimum_signature_a2 = 1.0e-6;
+    double maximum_speed_rad_s = 40.0;
+    double confidence_time_s = 0.02;
+
+    void validate() const {
+        if (!(stator_inductance_h > 0.0) || !(field_inductance_h > 0.0) ||
+            !(field_resistance_ohm > 0.0) ||
+            !(field_mutual_inductance_h > 0.0) || pole_pairs <= 0 ||
+            !(current_filter_time_s > 0.0) ||
+            !(demodulator_time_s > 0.0) ||
+            !(angle_filter_time_s > 0.0) ||
+            !(speed_filter_time_s > 0.0) ||
+            !(minimum_signature_a2 > 0.0) ||
+            !(maximum_speed_rad_s > 0.0) ||
+            !(confidence_time_s >= 0.0)) {
+            throw std::invalid_argument(
+                "invalid wound-field injection observer");
+        }
+    }
+};
+
+struct WoundFieldInjectionEstimate {
+    double position_rad = 0.0;
+    double speed_rad_s = 0.0;
+    double signature_a2 = 0.0;
+    double confidence = 0.0;
+    bool observable = false;
+    bool position_valid = false;
+};
+
+class WoundFieldInjectionObserver {
+public:
+    explicit WoundFieldInjectionObserver(WoundFieldInjectionConfig config)
+        : config_(config) {
+        config_.validate();
+    }
+
+    void reset() noexcept {
+        current_alpha_ = 0.0;
+        current_beta_ = 0.0;
+        field_low_pass_ = 0.0;
+        demod_alpha_ = 0.0;
+        demod_beta_ = 0.0;
+        previous_demod_alpha_ = 0.0;
+        previous_demod_beta_ = 0.0;
+        angle_ = 0.0;
+        speed_ = 0.0;
+        confident_time_s_ = 0.0;
+        initialized_ = false;
+        estimate_ = WoundFieldInjectionEstimate{};
+    }
+
+    WoundFieldInjectionEstimate update(double alpha_current_a,
+                                       double beta_current_a,
+                                       double field_current_a,
+                                       double field_voltage_v, double dt_s,
+                                       bool measurement_valid) {
+        if (!(dt_s > 0.0) || !std::isfinite(dt_s)) {
+            throw std::invalid_argument("invalid observer period");
+        }
+        if (!measurement_valid || !std::isfinite(alpha_current_a) ||
+            !std::isfinite(beta_current_a) ||
+            !std::isfinite(field_current_a) ||
+            !std::isfinite(field_voltage_v)) {
+            estimate_.observable = false;
+            estimate_.position_valid = false;
+            estimate_.confidence = 0.0;
+            confident_time_s_ = 0.0;
+            return estimate_;
+        }
+        if (!initialized_) {
+            current_alpha_ = alpha_current_a;
+            current_beta_ = beta_current_a;
+            field_low_pass_ = field_current_a;
+            initialized_ = true;
+            estimate_.observable = false;
+            estimate_.position_valid = false;
+            estimate_.confidence = 0.0;
+            return estimate_;
+        }
+        const double current_alpha =
+            dt_s / (config_.current_filter_time_s + dt_s);
+        current_alpha_ += current_alpha * (alpha_current_a - current_alpha_);
+        current_beta_ += current_alpha * (beta_current_a - current_beta_);
+        field_low_pass_ += current_alpha * (field_current_a - field_low_pass_);
+        const double current_ripple_alpha = alpha_current_a - current_alpha_;
+        const double current_ripple_beta = beta_current_a - current_beta_;
+        const double field_ripple = field_current_a - field_low_pass_;
+        const double demod_alpha =
+            dt_s / (config_.demodulator_time_s + dt_s);
+        demod_alpha_ +=
+            demod_alpha * (current_ripple_alpha * field_ripple - demod_alpha_);
+        demod_beta_ +=
+            demod_alpha * (current_ripple_beta * field_ripple - demod_beta_);
+        const double signature = std::hypot(demod_alpha_, demod_beta_);
+        // The induced current is opposite to the field flux: i_s is
+        // proportional to -M_f/L_s [cos, sin] i_f.
+        const double raw_angle =
+            std::atan2(-demod_beta_, -demod_alpha_);
+        const double angle_alpha =
+            dt_s / (config_.angle_filter_time_s + dt_s);
+        const double speed_alpha =
+            dt_s / (config_.speed_filter_time_s + dt_s);
+        if (signature >= config_.minimum_signature_a2) {
+            const double delta =
+                std::remainder(raw_angle - angle_, motors::kTwoPi);
+            angle_ = motors::wrap_angle(angle_ + angle_alpha * delta);
+            // Normalized cross product of consecutive demodulated vectors:
+            // the amplitude modulation of the injection cancels, leaving the
+            // sine of the angle increment.
+            const double previous_norm =
+                std::hypot(previous_demod_alpha_, previous_demod_beta_);
+            if (previous_norm > 0.0) {
+                const double cross = previous_demod_alpha_ * demod_beta_ -
+                                     previous_demod_beta_ * demod_alpha_;
+                const double sine =
+                    cross / (previous_norm * signature);
+                const double raw_speed =
+                    std::asin(std::clamp(sine, -1.0, 1.0)) / dt_s;
+                speed_ += speed_alpha * (raw_speed - speed_);
+                speed_ = std::clamp(speed_, -config_.maximum_speed_rad_s,
+                                    config_.maximum_speed_rad_s);
+            }
+        }
+        previous_demod_alpha_ = demod_alpha_;
+        previous_demod_beta_ = demod_beta_;
+        const bool observable =
+            signature >= config_.minimum_signature_a2 &&
+            std::abs(speed_) <= config_.maximum_speed_rad_s;
+        if (observable) {
+            confident_time_s_ += dt_s;
+        } else {
+            confident_time_s_ = 0.0;
+        }
+        const bool valid =
+            observable && confident_time_s_ >= config_.confidence_time_s;
+        estimate_.position_rad = angle_;
+        estimate_.speed_rad_s = speed_;
+        estimate_.signature_a2 = signature;
+        estimate_.observable = observable;
+        estimate_.position_valid = valid;
+        estimate_.confidence =
+            observable
+                ? std::clamp(signature / (4.0 * config_.minimum_signature_a2),
+                             0.0, 1.0)
+                : 0.0;
+        return estimate_;
+    }
+
+    [[nodiscard]] const WoundFieldInjectionConfig& config() const noexcept {
+        return config_;
+    }
+    [[nodiscard]] const WoundFieldInjectionEstimate& estimate() const noexcept {
+        return estimate_;
+    }
+
+private:
+    WoundFieldInjectionConfig config_;
+    double current_alpha_ = 0.0;
+    double current_beta_ = 0.0;
+    double field_low_pass_ = 0.0;
+    double demod_alpha_ = 0.0;
+    double demod_beta_ = 0.0;
+    double previous_demod_alpha_ = 0.0;
+    double previous_demod_beta_ = 0.0;
+    double angle_ = 0.0;
+    double speed_ = 0.0;
+    double confident_time_s_ = 0.0;
+    bool initialized_ = false;
+    WoundFieldInjectionEstimate estimate_{};
+};
+
 // Flux-linkage position observer for the switched reluctance machine. The
 // phase flux is obtained by integrating v - R i while the phase is excited and
 // is reset when the phase is off (unipolar operation). The measured current
@@ -756,6 +948,161 @@ private:
     double confident_time_s_ = 0.0;
     bool initialized_ = false;
     SrmFluxEstimate estimate_{};
+};
+
+// Diagnostic pulse-injection estimator for the switched reluctance machine at
+// standstill and low speed. A short voltage pulse on an idle phase gives the
+// incremental inductance L = (v - R i) dt / di (EM-SRM-SENSORLESS §3.2). The
+// measured inductances of two or more phases are matched against the existing
+// flux map over one rotor-tooth pitch. One phase alone has a symmetric
+// inductance profile and therefore an angular ambiguity; the estimate is only
+// declared valid with at least two measured phases.
+struct SrmInjectionConfig {
+    int phase_count = 3;
+    int rotor_teeth = 6;
+    double target_current_a = 0.5;
+    double maximum_residual_h = 5.0e-4;
+    double speed_filter_time_s = 0.01;
+    double maximum_speed_rad_s = 200.0;
+    double confidence_time_s = 0.005;
+    int angle_grid_points = 72;
+
+    void validate() const {
+        if (phase_count <= 0 || phase_count > 8 || rotor_teeth <= 0 ||
+            !(target_current_a > 0.0) || !(maximum_residual_h > 0.0) ||
+            !(speed_filter_time_s > 0.0) ||
+            !(maximum_speed_rad_s > 0.0) ||
+            !(confidence_time_s >= 0.0) || angle_grid_points < 8) {
+            throw std::invalid_argument("invalid SRM injection observer");
+        }
+    }
+};
+
+struct SrmInjectionEstimate {
+    double position_rad = 0.0;
+    double speed_rad_s = 0.0;
+    double residual_h = 0.0;
+    int used_phases = 0;
+    bool observable = false;
+    bool position_valid = false;
+};
+
+class SrmInjectionObserver {
+public:
+    SrmInjectionObserver(SrmInjectionConfig config,
+                         std::shared_ptr<const motors::FluxMap> flux_map)
+        : config_(config), flux_map_(std::move(flux_map)) {
+        config_.validate();
+        if (!flux_map_) {
+            throw std::invalid_argument(
+                "SRM injection observer needs a flux map");
+        }
+    }
+
+    void reset() noexcept {
+        position_ = 0.0;
+        speed_ = 0.0;
+        previous_position_ = 0.0;
+        confident_time_s_ = 0.0;
+        initialized_ = false;
+        estimate_ = SrmInjectionEstimate{};
+    }
+
+    SrmInjectionEstimate update(const std::array<double, 8>& inductances,
+                                const std::array<bool, 8>& measured,
+                                double dt_since_previous_s, bool valid) {
+        if (!(dt_since_previous_s > 0.0) ||
+            !std::isfinite(dt_since_previous_s)) {
+            throw std::invalid_argument("invalid measurement interval");
+        }
+        if (!valid) {
+            estimate_.observable = false;
+            estimate_.position_valid = false;
+            confident_time_s_ = 0.0;
+            return estimate_;
+        }
+        const double pitch =
+            motors::kTwoPi / static_cast<double>(config_.rotor_teeth);
+        const double step =
+            pitch / static_cast<double>(config_.angle_grid_points);
+        double best_cost = 1.0e300;
+        double best_angle = position_;
+        int used = 0;
+        for (int j = 0; j < config_.angle_grid_points; ++j) {
+            const double candidate = j * step;
+            double cost = 0.0;
+            int count = 0;
+            for (int k = 0; k < config_.phase_count; ++k) {
+                if (!measured[static_cast<std::size_t>(k)]) continue;
+                const double offset =
+                    motors::kTwoPi * static_cast<double>(k) /
+                    (static_cast<double>(config_.phase_count) *
+                     static_cast<double>(config_.rotor_teeth));
+                const double predicted = flux_map_->dflux_dcurrent(
+                    config_.target_current_a, candidate - offset);
+                const double difference =
+                    predicted - inductances[static_cast<std::size_t>(k)];
+                cost += difference * difference;
+                ++count;
+            }
+            if (count > 0 && cost < best_cost) {
+                best_cost = cost;
+                best_angle = candidate;
+                used = count;
+            }
+        }
+        const bool observable = used > 0;
+        if (observable) {
+            if (initialized_) {
+                const double raw_speed =
+                    std::remainder(best_angle - previous_position_, pitch) /
+                    dt_since_previous_s;
+                const double speed_alpha =
+                    dt_since_previous_s /
+                    (config_.speed_filter_time_s + dt_since_previous_s);
+                speed_ += speed_alpha * (raw_speed - speed_);
+                speed_ = std::clamp(speed_, -config_.maximum_speed_rad_s,
+                                    config_.maximum_speed_rad_s);
+            }
+            position_ = best_angle;
+            previous_position_ = best_angle;
+            initialized_ = true;
+        }
+        const double residual = std::sqrt(best_cost);
+        const bool unambiguous = used >= 2;
+        const bool within_map = residual <= config_.maximum_residual_h;
+        if (observable && unambiguous && within_map) {
+            confident_time_s_ += dt_since_previous_s;
+        } else {
+            confident_time_s_ = 0.0;
+        }
+        estimate_.position_rad = position_;
+        estimate_.speed_rad_s = speed_;
+        estimate_.residual_h = residual;
+        estimate_.used_phases = used;
+        estimate_.observable = observable;
+        estimate_.position_valid =
+            observable && unambiguous && within_map &&
+            confident_time_s_ >= config_.confidence_time_s;
+        return estimate_;
+    }
+
+    [[nodiscard]] const SrmInjectionConfig& config() const noexcept {
+        return config_;
+    }
+    [[nodiscard]] const SrmInjectionEstimate& estimate() const noexcept {
+        return estimate_;
+    }
+
+private:
+    SrmInjectionConfig config_;
+    std::shared_ptr<const motors::FluxMap> flux_map_;
+    double position_ = 0.0;
+    double speed_ = 0.0;
+    double previous_position_ = 0.0;
+    double confident_time_s_ = 0.0;
+    bool initialized_ = false;
+    SrmInjectionEstimate estimate_{};
 };
 
 // Model-reference adaptive observer for the induction machine. The reference

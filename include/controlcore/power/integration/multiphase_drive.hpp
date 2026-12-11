@@ -263,6 +263,26 @@ private:
             motor_inputs[adapter_.voltage_inputs[k]] =
                 bridge.phase_voltage[k];
         }
+        if (adapter_.floating_input != MotorAdapter::kMissing) {
+            // Six-step operation leaves exactly one phase open; a full-bridge
+            // leg commanded to zero differential duty is that open phase. If
+            // the stage is off, or zero or more than one legs are neutral, no
+            // phase is declared open.
+            int floating = -1;
+            if (stage_enabled && config_.bridge.full_bridge) {
+                for (std::size_t k = 0; k < phase_count_; ++k) {
+                    if (std::abs(duties[k] - 0.5) <= 1.0e-9) {
+                        if (floating >= 0) {
+                            floating = -1;
+                            break;
+                        }
+                        floating = static_cast<int>(k);
+                    }
+                }
+            }
+            motor_inputs[adapter_.floating_input] =
+                static_cast<double>(floating);
+        }
         motor_inputs[adapter_.load_torque_input] = inputs[0];
         config_.motor->derivative(time_s, motor_state, motor_inputs,
                                   result.motor_derivative);

@@ -32,6 +32,8 @@ struct MotorAdapter {
     std::size_t load_torque_input = kMissing;
     std::vector<std::size_t> voltage_inputs;
     std::size_t field_voltage_input = kMissing;
+    // Optional open-phase selector used by the BLDC six-step model.
+    std::size_t floating_input = kMissing;
     std::size_t field_current_output = kMissing;
     std::size_t synchronous_speed_input = kMissing;
     std::size_t stator_frequency_input = kMissing;
@@ -123,6 +125,8 @@ struct MotorAdapter {
                     find_output(adapter.schema, "phase_a_current"),
                     find_output(adapter.schema, "phase_b_current"),
                     find_output(adapter.schema, "phase_c_current")};
+                adapter.floating_input =
+                    find_input(adapter.schema, "floating_phase");
                 return adapter;
             }
             bool has_d_current = false;

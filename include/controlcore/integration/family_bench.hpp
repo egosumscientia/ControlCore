@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../control/bldc_sensorless.hpp"
 #include "../control/controller.hpp"
 #include "../control/observers.hpp"
 #include "../diagnostics/alarm.hpp"
@@ -101,7 +102,8 @@ struct FamilyBenchConfig {
             controller.family != control::MotorFamily::Dc &&
             controller.family != control::MotorFamily::Induction &&
             controller.family != control::MotorFamily::Synchronous &&
-            controller.family != control::MotorFamily::Srm) {
+            controller.family != control::MotorFamily::Srm &&
+            controller.family != control::MotorFamily::Bldc) {
             throw std::invalid_argument(
                 "unsupported sensorless observer family");
         }
@@ -226,6 +228,40 @@ public:
                     config_.observer_confidence_time_s;
                 wfsm_observer_ =
                     std::make_unique<control::WoundFieldSmoObserver>(observer);
+                control::WoundFieldInjectionConfig injection;
+                injection.stator_inductance_h =
+                    config_.controller.current_loop.d_inductance_h;
+                injection.field_inductance_h =
+                    config_.controller.field_inductance_h;
+                injection.field_resistance_ohm =
+                    config_.controller.field_resistance_ohm;
+                injection.field_mutual_inductance_h =
+                    config_.controller.field_magnetizing_inductance_h;
+                injection.pole_pairs = config_.controller.pole_pairs;
+                injection.maximum_speed_rad_s =
+                    control::rpm_to_rad_s(
+                        config_.controller.maximum_speed_rpm) *
+                    static_cast<double>(config_.controller.pole_pairs);
+                injection.confidence_time_s =
+                    config_.observer_confidence_time_s;
+                wfsm_injection_observer_ =
+                    std::make_unique<control::WoundFieldInjectionObserver>(
+                        injection);
+            } else if (config_.controller.family ==
+                       control::MotorFamily::Bldc) {
+                control::BldcSensorlessConfig observer;
+                observer.pole_pairs = config_.controller.pole_pairs;
+                observer.maximum_speed_rad_s =
+                    control::rpm_to_rad_s(
+                        config_.controller.maximum_speed_rpm) *
+                    static_cast<double>(config_.controller.pole_pairs);
+                observer.minimum_speed_rad_s =
+                    std::min(10.0, 0.05 * observer.maximum_speed_rad_s);
+                observer.confidence_time_s =
+                    config_.observer_confidence_time_s;
+                bldc_observer_ =
+                    std::make_unique<control::BldcSensorlessObserver>(
+                        observer);
             } else {
                 control::InductionMrsConfig observer;
                 observer.stator_resistance_ohm =
@@ -344,7 +380,8 @@ public:
     // the authorization and requires a new one, mirroring R05.2.
     bool authorize_sensorless() {
         if ((!observer_ && !dc_observer_ && !induction_observer_ &&
-             !wfsm_observer_ && !srm_observer_) || !bench_encoder_loss_) {
+             !wfsm_observer_ && !srm_observer_ && !bldc_observer_) ||
+            !bench_encoder_loss_) {
             return false;
         }
         if (controller_.config().mode == control::ControlMode::Position) {
@@ -355,9 +392,15 @@ public:
         } else if (dc_observer_) {
             if (!dc_observer_->estimate().speed_valid) return false;
         } else if (wfsm_observer_) {
-            if (!wfsm_observer_->estimate().position_valid) return false;
+            const bool valid = wfsm_observer_->estimate().position_valid ||
+                               (wfsm_injection_observer_ &&
+                                wfsm_injection_observer_->estimate()
+                                    .position_valid);
+            if (!valid) return false;
         } else if (srm_observer_) {
             if (!srm_observer_->estimate().position_valid) return false;
+        } else if (bldc_observer_) {
+            if (!bldc_observer_->estimate().valid) return false;
         } else if (!induction_observer_->estimate().speed_valid) {
             return false;
         }
@@ -392,6 +435,18 @@ public:
         const noexcept {
         static const control::ObserverEstimate empty{};
         return wfsm_observer_ ? wfsm_observer_->estimate() : empty;
+    }
+    [[nodiscard]] const control::WoundFieldInjectionEstimate&
+    wfsm_injection_estimate() const noexcept {
+        static const control::WoundFieldInjectionEstimate empty{};
+        return wfsm_injection_observer_
+                   ? wfsm_injection_observer_->estimate()
+                   : empty;
+    }
+    [[nodiscard]] const control::BldcSensorlessEstimate&
+    bldc_observer_estimate() const noexcept {
+        static const control::BldcSensorlessEstimate empty{};
+        return bldc_observer_ ? bldc_observer_->estimate() : empty;
     }
 
     [[nodiscard]] FamilyBenchSnapshot snapshot() const {
@@ -693,6 +748,16 @@ private:
             find_output(schema_, "motor_stator_q_current");
         armature_current_state_ = find_state(schema_, "armature_current");
         brake_power_output_ = find_output(schema_, "brake_power");
+        for (std::size_t k = 0; k < phase_voltage_outputs_.size(); ++k) {
+            phase_voltage_outputs_[k] = find_output(
+                schema_, "phase_" +
+                             std::string(1, static_cast<char>('a' + k)) +
+                             "_voltage");
+            bldc_terminal_outputs_[k] = find_output(
+                schema_, "motor_phase_" +
+                             std::string(1, static_cast<char>('a' + k)) +
+                             "_terminal_voltage");
+        }
         if (speed_state_ == kMissing ||
             bus_state_ == kMissing) {
             throw std::logic_error(
@@ -991,6 +1056,27 @@ private:
                 bench_phase_loss_)] = 0.0;
         }
 
+        if (bldc_observer_) {
+            const control::DriveOutput& applied = controller_.output();
+            hal::PhaseVoltageSample sample;
+            bool mapped = true;
+            for (std::size_t k = 0; k < bldc_terminal_outputs_.size(); ++k) {
+                if (bldc_terminal_outputs_[k] == kMissing) {
+                    mapped = false;
+                    sample.voltage[k] = 0.0;
+                } else {
+                    sample.voltage[k] =
+                        output_value(bldc_terminal_outputs_[k]);
+                }
+            }
+            sample.valid = mapped && stage_enabled_ && feedback.bus_valid;
+            const double wrapped =
+                motors::wrap_angle(applied.electrical_angle_rad);
+            const int sector =
+                static_cast<int>(wrapped / (motors::kPi / 3.0)) % 6;
+            (void)bldc_observer_->update(sample, dt_s, sector);
+        }
+
         // The observer runs continuously from the applied voltage and the
         // measured phase currents. It never reads the plant angle or speed.
         if (observer_) {
@@ -1064,20 +1150,34 @@ private:
             (void)wfsm_observer_->update(
                 alpha_voltage, beta_voltage, alpha_current, beta_current,
                 feedback.field_current_a, dt_s, measurement_valid);
+            if (wfsm_injection_observer_) {
+                const double field_voltage =
+                    stage_enabled_ ? applied.field_voltage_v : 0.0;
+                (void)wfsm_injection_observer_->update(
+                    alpha_current, beta_current, feedback.field_current_a,
+                    field_voltage, dt_s, measurement_valid);
+            }
         }
 
         if (induction_observer_) {
             const control::DriveOutput& applied = controller_.output();
             double alpha_voltage = 0.0;
             double beta_voltage = 0.0;
-            if (stage_enabled_ && feedback.bus_valid) {
-                // Use the phase voltages actually applied to the plant, not
-                // the commanded modulation vector. This removes the modulator
-                // offset from the MRAS voltage model.
-                const sim::Inputs& plant_inputs = engine_->inputs();
-                control::abc_to_alpha_beta(plant_inputs[0], plant_inputs[1],
-                                           plant_inputs[2], alpha_voltage,
-                                           beta_voltage);
+            // Use the fundamental-period average of the phase voltages that
+            // the inverter applies to the motor terminals. The instantaneous
+            // PWM waveform is not resolvable at the control period, and the
+            // commanded vector omits the modulator common-mode offset, so the
+            // voltage model would integrate a non-physical voltage.
+            const bool phase_voltage_available =
+                phase_voltage_outputs_[0] != kMissing &&
+                phase_voltage_outputs_[1] != kMissing &&
+                phase_voltage_outputs_[2] != kMissing;
+            if (stage_enabled_ && feedback.bus_valid && phase_voltage_available) {
+                control::abc_to_alpha_beta(
+                    output_value(phase_voltage_outputs_[0]),
+                    output_value(phase_voltage_outputs_[1]),
+                    output_value(phase_voltage_outputs_[2]), alpha_voltage,
+                    beta_voltage);
             }
             double alpha_current = 0.0;
             double beta_current = 0.0;
@@ -1150,6 +1250,40 @@ private:
                         estimate.speed_rad_s / pole_pairs);
                     feedback.speed_valid = true;
                     feedback.dq_valid = false;
+                } else if (wfsm_injection_observer_ &&
+                           wfsm_injection_observer_->estimate()
+                               .position_valid) {
+                    const double pole_pairs =
+                        static_cast<double>(config_.controller.pole_pairs);
+                    const auto& injection =
+                        wfsm_injection_observer_->estimate();
+                    feedback.electrical_angle_rad = injection.position_rad;
+                    feedback.electrical_angle_valid = true;
+                    feedback.mechanical_angle_rad =
+                        injection.position_rad / pole_pairs;
+                    feedback.mechanical_angle_valid = true;
+                    feedback.speed_rpm = control::rad_s_to_rpm(
+                        injection.speed_rad_s / pole_pairs);
+                    feedback.speed_valid = true;
+                    feedback.dq_valid = false;
+                } else {
+                    sensorless_authorized_ = false;
+                }
+            } else if (bldc_observer_) {
+                const control::BldcSensorlessEstimate& estimate =
+                    bldc_observer_->estimate();
+                if (estimate.valid) {
+                    const double pole_pairs =
+                        static_cast<double>(config_.controller.pole_pairs);
+                    feedback.electrical_angle_rad =
+                        estimate.electrical_angle_rad;
+                    feedback.electrical_angle_valid = true;
+                    feedback.mechanical_angle_rad =
+                        estimate.electrical_angle_rad / pole_pairs;
+                    feedback.mechanical_angle_valid = true;
+                    feedback.speed_rpm = control::rad_s_to_rpm(
+                        estimate.mechanical_speed_rad_s);
+                    feedback.speed_valid = true;
                 } else {
                     sensorless_authorized_ = false;
                 }
@@ -1495,6 +1629,10 @@ private:
     std::size_t winding_temperature_state_ = kMissing;
     std::size_t frame_temperature_state_ = kMissing;
     std::array<std::size_t, 8> phase_current_states_{};
+    std::array<std::size_t, 3> phase_voltage_outputs_{
+        kMissing, kMissing, kMissing};
+    std::array<std::size_t, 3> bldc_terminal_outputs_{
+        kMissing, kMissing, kMissing};
     std::size_t d_current_state_ = kMissing;
     std::size_t q_current_state_ = kMissing;
     std::size_t stator_d_current_output_ = kMissing;
@@ -1526,7 +1664,10 @@ private:
     std::unique_ptr<control::DcBackEmfObserver> dc_observer_;
     std::unique_ptr<control::InductionMrsObserver> induction_observer_;
     std::unique_ptr<control::WoundFieldSmoObserver> wfsm_observer_;
+    std::unique_ptr<control::WoundFieldInjectionObserver>
+        wfsm_injection_observer_;
     std::unique_ptr<control::SrmFluxObserver> srm_observer_;
+    std::unique_ptr<control::BldcSensorlessObserver> bldc_observer_;
     bool sensorless_authorized_ = false;
 
     std::size_t recorded_transitions_ = 0;

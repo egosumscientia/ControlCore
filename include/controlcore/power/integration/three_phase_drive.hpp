@@ -161,6 +161,14 @@ public:
         for (const auto& output : adapter_.schema.outputs) {
             result.outputs.push_back({"motor_" + output.name, output.unit});
         }
+        // Averaged phase voltages actually applied to the motor terminals. The
+        // voltage-model observer needs the fundamental period average, not the
+        // instantaneous PWM waveform, which is not resolvable at the control
+        // period. They are appended after the motor outputs so no existing
+        // index changes.
+        result.outputs.push_back({"phase_a_voltage", "V"});
+        result.outputs.push_back({"phase_b_voltage", "V"});
+        result.outputs.push_back({"phase_c_voltage", "V"});
         return result;
     }
 
@@ -231,6 +239,12 @@ public:
         outputs[20] = computation.regenerative_path ? 1.0 : 0.0;
         for (std::size_t i = 0; i < computation.motor_outputs.size(); ++i) {
             outputs[21 + i] = computation.motor_outputs[i];
+        }
+        const std::size_t phase_voltage_first =
+            21 + computation.motor_outputs.size();
+        for (std::size_t k = 0; k < 3; ++k) {
+            outputs[phase_voltage_first + k] =
+                computation.inverter.phase_voltage[k];
         }
     }
 
@@ -447,6 +461,11 @@ private:
             motor_inputs[adapter_.rotor_q_voltage_input] = inputs[12];
         }
         motor_inputs[adapter_.load_torque_input] = inputs[0];
+        if (adapter_.floating_input != MotorAdapter::kMissing) {
+            // This drive applies three terminal voltages; it does not model a
+            // six-step open phase, so no phase is declared floating.
+            motor_inputs[adapter_.floating_input] = -1.0;
+        }
         for (std::size_t k = 0; k < adapter_.voltage_inputs.size() &&
                                 k < 3;
              ++k) {
