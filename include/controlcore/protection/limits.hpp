@@ -50,6 +50,10 @@ enum class ProtectionId : std::uint8_t {
     InternalFault,
     EnableReadback,
     StopNotConfirmed,
+    // Low-speed sensorless start envelope: time, travel, speed, acceleration
+    // and loss of a valid fresh estimate. It does not replace stall, reversal,
+    // overcurrent, thermal or bus protections.
+    StartupFault,
     Count
 };
 

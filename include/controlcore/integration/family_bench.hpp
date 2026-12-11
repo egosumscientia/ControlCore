@@ -108,6 +108,16 @@ struct FamilyBenchConfig {
     double srm_startup_grace_time_s = 0.5;
     double srm_startup_reversion_time_s = 0.15;
     double srm_startup_maximum_time_s = 20.0;
+    // Start envelope supervised while probing: estimator resolution,
+    // acceleration, travel, blocked rotor and wrong direction. They are
+    // virtual-bench values, not industrial safety limits.
+    double srm_startup_maximum_speed_rad_s = 12.0;
+    double srm_startup_maximum_acceleration_rad_s2 = 100.0;
+    double srm_startup_maximum_displacement_rad = 125.0;
+    double srm_startup_stall_speed_rad_s = 0.5;
+    double srm_startup_acquisition_time_s = 0.6;
+    double srm_startup_reversal_speed_rad_s = 0.5;
+    double srm_startup_maximum_position_age_s = 0.2;
 
     sim::TimeNs simulation_step_ns = 5'000;
     sim::TimeNs control_period_ns = 1'000'000;
@@ -175,7 +185,15 @@ struct FamilyBenchConfig {
              !(srm_startup_flux_confidence_time_s > 0.0) ||
              !(srm_startup_grace_time_s > 0.0) ||
              !(srm_startup_reversion_time_s > 0.0) ||
-             !(srm_startup_maximum_time_s > 0.0))) {
+             !(srm_startup_maximum_time_s > 0.0) ||
+             !(srm_startup_maximum_speed_rad_s > 0.0) ||
+             !(srm_startup_maximum_acceleration_rad_s2 > 0.0) ||
+             !(srm_startup_maximum_displacement_rad > 0.0) ||
+             !(srm_startup_stall_speed_rad_s > 0.0) ||
+             !(srm_startup_acquisition_time_s > 0.0) ||
+             !(srm_startup_reversal_speed_rad_s > 0.0) ||
+             !(srm_startup_maximum_position_age_s >
+               srm_startup_measure_time_s))) {
             throw std::invalid_argument(
                 "SRM low-speed start needs pulse estimation and valid "
                 "parameters");
@@ -393,6 +411,10 @@ public:
             startup.drive_time_s = config_.srm_startup_drive_time_s;
             startup.settle_time_s = config_.srm_startup_settle_time_s;
             startup.measure_time_s = config_.srm_startup_measure_time_s;
+            startup.maximum_speed_rad_s =
+                config_.srm_startup_maximum_speed_rad_s;
+            startup.maximum_position_age_s =
+                config_.srm_startup_maximum_position_age_s;
             srm_startup_ =
                 std::make_unique<control::SrmLowSpeedStartup>(startup);
         }
@@ -474,6 +496,13 @@ public:
         bench_encoder_loss_ = active;
         if (!active) sensorless_authorized_ = false;
     }
+    // Virtual-bench mechanical jam: hold the shaft at its current angle.
+    void inject_rotor_lock(bool locked) {
+        if (locked && !bench_rotor_locked_) {
+            locked_rotor_angle_ = state_value(rotor_angle_state_);
+        }
+        bench_rotor_locked_ = locked;
+    }
     void clear_bench_faults() {
         bench_bus_override_ = false;
         bench_motor_temperature_override_ = false;
@@ -531,6 +560,15 @@ public:
     }
     [[nodiscard]] double srm_startup_speed_rad_s() const noexcept {
         return srm_startup_speed_rad_s_;
+    }
+    // Commutation angle the start sequencer is presenting to the controller,
+    // with the measurement-latency compensation applied.
+    [[nodiscard]] double srm_startup_position_rad() const noexcept {
+        return srm_startup_output_.position_rad;
+    }
+    [[nodiscard]] const control::SrmStartupOutput& srm_startup_state()
+        const noexcept {
+        return srm_startup_output_;
     }
     // Virtual-bench condition: place the rotor at a known mechanical angle
     // before an encoderless start. It is a plant state, never fed to the
@@ -1389,16 +1427,30 @@ private:
                     sensorless_authorized_ = false;
                 }
             } else if (srm_observer_ || srm_injection_observer_) {
-                const bool starting =
-                    srm_startup_ && !srm_startup_done_;
-                (void)0;
+                // While the start sequencer is in charge, only its own
+                // validated evidence may drive the commutation angle or the
+                // reported speed. Once it hands over, the flux observer takes
+                // precedence.
+                const bool starting = srm_startup_running_ ||
+                                      srm_startup_fault_ !=
+                                          control::SrmStartupFault::None;
                 const bool flux_valid =
                     !starting && srm_observer_ &&
                     srm_observer_->estimate().position_valid;
                 const bool injection_valid =
                     srm_injection_observer_ &&
                     srm_injection_observer_->estimate().position_valid;
-                if (flux_valid || injection_valid) {
+                // During the first measurement cycle the sequencer has not
+                // produced its own angle yet; the injection estimate that
+                // authorized the sensorless operation is still fresh and
+                // valid and is used for that interval only.
+                const bool start_valid =
+                    starting &&
+                    (srm_startup_output_.position_valid ||
+                     (srm_startup_output_.fault ==
+                          control::SrmStartupFault::None &&
+                      injection_valid));
+                if (starting ? start_valid : (flux_valid || injection_valid)) {
                     // The flux observer needs the excitation of normal
                     // commutation; the injection estimate covers standstill.
                     // The flux estimate wins as soon as it is valid, so the
@@ -1414,14 +1466,19 @@ private:
                             : srm_injection_observer_->estimate()
                                   .speed_rad_s;
                     if (starting) {
-                        // Low-speed probing is the only reliable speed
-                        // source; the normal controller drives with it while
-                        // the injection refreshes the commutation angle.
-                        position = srm_injection_observer_->estimate()
-                                       .position_rad;
-                        if (srm_startup_speed_valid_) {
-                            speed = srm_startup_speed_rad_s_;
-                        }
+                        // Low-speed probing is the only reliable source:
+                        // the angle is the latency-compensated estimate and
+                        // the speed is zero until two accepted measurements
+                        // support it. A stale or rejected estimate never
+                        // enables motion.
+                        position =
+                            srm_startup_output_.position_valid
+                                ? srm_startup_output_.position_rad
+                                : srm_injection_observer_->estimate()
+                                      .position_rad;
+                        speed = srm_startup_output_.speed_valid
+                                    ? srm_startup_output_.speed_rad_s
+                                    : 0.0;
                         feedback.dq_valid = false;
                     }
                     feedback.mechanical_angle_rad = position;
@@ -1514,6 +1571,17 @@ private:
         }
         last_control_ns_ = now_ns;
         control_initialized_ = true;
+        if (bench_rotor_locked_) {
+            // Virtual-bench mechanical jam: the shaft is held, a physical
+            // constraint that no motor torque can overcome. It is a plant
+            // condition, never a controller input.
+            if (speed_state_ != kMissing) {
+                engine.state()[speed_state_] = 0.0;
+            }
+            if (rotor_angle_state_ != kMissing) {
+                engine.state()[rotor_angle_state_] = locked_rotor_angle_;
+            }
+        }
         const control::FamilyFeedback feedback = read_feedback(dt_s);
         last_feedback_ = feedback;
 
@@ -1548,7 +1616,45 @@ private:
         inputs.enable_readback_ok = true;
         inputs.internal_fault = false;
         inputs.external_stop_request = external_stop_;
-        inputs.startup_active = srm_startup_running_;
+        // Low-speed start envelope. Speeds and travel come only from the
+        // probing estimator; a rejected, expired or incoherent estimate is
+        // already presented as invalid here, never as a stale value.
+        inputs.startup.active = srm_startup_running_;
+        inputs.startup.fault =
+            srm_startup_fault_ == control::SrmStartupFault::EstimateLost
+                ? protection::StartupFaultReason::EstimateLost
+                : (srm_startup_fault_ ==
+                           control::SrmStartupFault::Incoherent
+                       ? protection::StartupFaultReason::Incoherent
+                       : protection::StartupFaultReason::None);
+        inputs.startup.elapsed_s = srm_startup_elapsed_s_;
+        inputs.startup.maximum_time_s =
+            config_.srm_startup_maximum_time_s;
+        inputs.startup.displacement_valid =
+            srm_startup_output_.displacement_valid;
+        inputs.startup.displacement_rad =
+            srm_startup_output_.displacement_rad;
+        inputs.startup.maximum_displacement_rad =
+            config_.srm_startup_maximum_displacement_rad;
+        inputs.startup.speed_valid = srm_startup_output_.speed_valid;
+        inputs.startup.speed_rad_s = srm_startup_output_.speed_rad_s;
+        inputs.startup.commanded_speed_rad_s = control::rpm_to_rad_s(
+            controller_.current_speed_reference_rpm());
+        inputs.startup.maximum_speed_rad_s =
+            config_.srm_startup_maximum_speed_rad_s;
+        inputs.startup.acceleration_valid =
+            srm_startup_output_.acceleration_valid;
+        inputs.startup.acceleration_rad_s2 =
+            srm_startup_output_.acceleration_rad_s2;
+        inputs.startup.maximum_acceleration_rad_s2 =
+            config_.srm_startup_maximum_acceleration_rad_s2;
+        inputs.startup.acquisition_time_s =
+            config_.srm_startup_acquisition_time_s;
+        inputs.startup.stall_speed_rad_s =
+            config_.srm_startup_stall_speed_rad_s;
+        inputs.startup.reversal_speed_rad_s =
+            config_.srm_startup_reversal_speed_rad_s;
+        last_supervision_inputs_ = inputs;
         status_ = supervisor_.update(inputs);
         // Phase balance is meaningful for the continuously excited stator
         // machines whose phase currents are reconstructed from dq. The
@@ -1583,14 +1689,10 @@ private:
         safety.chain_fault = false;
 
         state_.update(now_ns, safety);
-        state::CommandOutcome outcome;
-        (void)commands_.process_next(
-            now_ns,
-            [this, now_ns, &safety](const state::Command& command) {
-                return execute(command, now_ns, safety);
-            },
-            outcome);
 
+        // Apply this step's protection state before commands: a verified
+        // reset executed below must be able to leave Fault in the same step,
+        // so the stale pre-reset status cannot force the fault back.
         if (status_.trip || status_.latched) {
             sensorless_authorized_ = false;
             record_protection(now_ns);
@@ -1603,6 +1705,14 @@ private:
             state_.force_fault(now_ns,
                                state::TransitionCause::ProtectionFault);
         }
+
+        state::CommandOutcome outcome;
+        (void)commands_.process_next(
+            now_ns,
+            [this, now_ns, &safety](const state::Command& command) {
+                return execute(command, now_ns, safety);
+            },
+            outcome);
 
         const state::State current = state_.state();
         const bool run_permitted =
@@ -1630,14 +1740,15 @@ private:
         if (srm_startup_) {
             const bool flux_valid =
                 srm_observer_ && srm_observer_->estimate().position_valid;
-            const bool injection_valid =
-                srm_injection_observer_ &&
-                srm_injection_observer_->estimate().position_valid;
             commanded = control::rpm_to_rad_s(
                 controller_.current_speed_reference_rpm());
+            // The start sequencer owns the estimation while sensorless
+            // operation is authorized. It must run even when the injection
+            // observer is currently unobservable so its measurement timeout
+            // can stop the machine safely instead of bursting again.
             const bool wanted =
-                run_permitted && !srm_startup_done_ &&
-                injection_valid && std::abs(commanded) > 1.0e-6;
+                run_permitted && !srm_startup_done_ && sensorless_active() &&
+                std::abs(commanded) > 1.0e-6;
             std::array<double, 8> startup_currents{};
             for (std::uint8_t k = 0;
                  k < feedback.phase_count && k < startup_currents.size();
@@ -1651,20 +1762,33 @@ private:
             const control::SrmStartupOutput startup = srm_startup_->update(
                 startup_currents, injection.position_rad, wanted, commanded,
                 srm_position_fresh_, output.current_reference_a, dt_s);
-            if (startup.speed_valid) {
-                srm_startup_speed_rad_s_ = startup.speed_rad_s;
-                srm_startup_speed_valid_ = true;
+            srm_startup_output_ = startup;
+            srm_startup_speed_rad_s_ =
+                startup.speed_valid ? startup.speed_rad_s : 0.0;
+            srm_startup_speed_valid_ = startup.speed_valid;
+            if (startup.fault != control::SrmStartupFault::None) {
+                srm_startup_fault_ = startup.fault;
+                srm_startup_running_ = true;
+                startup_active = true;
             }
             if (wanted) {
+                if (!srm_startup_was_wanted_) {
+                    srm_startup_elapsed_s_ = 0.0;
+                }
                 startup_active = true;
                 srm_startup_running_ = true;
                 startup_measure = startup.request_measurement;
                 startup_duty = startup.duty;
-                srm_startup_elapsed_s_ += dt_s;
-                if (srm_startup_elapsed_s_ >
-                    config_.srm_startup_maximum_time_s) {
-                    srm_startup_done_ = true;
+                if (startup.fault == control::SrmStartupFault::None) {
+                    srm_startup_elapsed_s_ += dt_s;
                 }
+            }
+            srm_startup_was_wanted_ = wanted;
+            if (!run_permitted) {
+                // The supervisor already evaluated this step's fault input;
+                // the stop state now owns the machine, so the request is
+                // cleared for the next explicit start.
+                srm_startup_fault_ = control::SrmStartupFault::None;
             }
             // Hand over only once the flux observer has been continuously
             // valid and the machine has reached the speed where it can
@@ -1756,9 +1880,13 @@ private:
                 }
                 srm_last_injection_ns_ = now_ns;
                 if (!(interval_s > 0.0)) interval_s = dt_s;
-                (void)srm_injection_observer_->update(
-                    cycle.inductance_h, cycle.measured, interval_s, true);
-                srm_position_fresh_ = true;
+                const control::SrmInjectionEstimate estimate =
+                    srm_injection_observer_->update(
+                        cycle.inductance_h, cycle.measured, interval_s, true);
+                // Only a new, valid, sufficiently confident estimate is
+                // fresh evidence. A rejected grid search must not trigger a
+                // torque burst.
+                srm_position_fresh_ = estimate.position_valid;
             } else if (!pulse_permitted && srm_injection_observer_ &&
                        !(srm_startup_)) {
                 // With the pulses withdrawn the last standstill position
@@ -1863,10 +1991,11 @@ private:
                     result.reason = state::RejectionReason::Unauthorized;
                     return result;
                 }
-                protection::SupervisionInputs inputs;
+                // Rearm is evaluated with the latest measured evidence and
+                // the explicit command authorization; it is never granted by
+                // the mere fact that a start phase is active.
+                protection::SupervisionInputs inputs = last_supervision_inputs_;
                 inputs.now_ns = now_ns;
-                inputs.current_valid = true;
-                inputs.bus_valid = true;
                 if (!supervisor_.reset(inputs)) {
                     result.reason = state::RejectionReason::SafetyBlocked;
                     return result;
@@ -1883,6 +2012,16 @@ private:
                     result.reason = state::RejectionReason::InvalidState;
                     return result;
                 }
+                // A new start phase begins only after this explicit rearm;
+                // no latch, envelope or estimate survives it.
+                srm_startup_done_ = false;
+                srm_startup_running_ = false;
+                srm_startup_elapsed_s_ = 0.0;
+                srm_startup_fault_ = control::SrmStartupFault::None;
+                srm_startup_speed_valid_ = false;
+                srm_startup_speed_rad_s_ = 0.0;
+                srm_startup_output_ = control::SrmStartupOutput{};
+                srm_startup_was_wanted_ = false;
                 result.executed = true;
                 result.verified = true;
                 diagnostics::Event event;
@@ -2028,6 +2167,8 @@ private:
     double bench_motor_temperature_c_ = 25.0;
     int bench_phase_loss_ = -1;
     bool bench_encoder_loss_ = false;
+    bool bench_rotor_locked_ = false;
+    double locked_rotor_angle_ = 0.0;
     std::unique_ptr<control::BackEmfObserver> observer_;
     std::unique_ptr<control::DcBackEmfObserver> dc_observer_;
     std::unique_ptr<control::InductionMrsObserver> induction_observer_;
@@ -2049,6 +2190,11 @@ private:
     double srm_grace_remaining_s_ = 0.0;
     double srm_startup_speed_rad_s_ = 0.0;
     bool srm_startup_speed_valid_ = false;
+    bool srm_startup_was_wanted_ = false;
+    control::SrmStartupOutput srm_startup_output_{};
+    control::SrmStartupFault srm_startup_fault_ =
+        control::SrmStartupFault::None;
+    protection::SupervisionInputs last_supervision_inputs_{};
     double srm_flux_invalid_after_handover_s_ = 0.0;
     sim::TimeNs srm_last_injection_ns_ = 0;
     std::unique_ptr<control::BldcSensorlessObserver> bldc_observer_;

@@ -1414,12 +1414,29 @@ TEST(observers_meet_the_control_period_budget) {
             .active_phase;
     });
 
+    control::SrmStartupConfig startup_config;
+    startup_config.phase_count = 3;
+    startup_config.rotor_teeth = 6;
+    startup_config.measure_timeout_s = 0.5;
+    startup_config.maximum_position_age_s = 0.6;
+    control::SrmLowSpeedStartup startup(startup_config);
+    std::array<double, 8> startup_current{};
+    startup_current[0] = 0.4;
+    measure("srm_startup", [&](int n) {
+        return startup
+            .update(startup_current, 0.4, true, 1.0, (n % 50) == 0, 0.5,
+                    0.0001)
+            .speed_rad_s;
+    });
+
     std::printf("sizes: bldc=%zu wfsm=%zu srm_inj=%zu srm_flux=%zu "
-                "mras=%zu sequencer=%zu bytes (sink=%.1f)\n",
+                "mras=%zu sequencer=%zu startup=%zu bytes (sink=%.1f)\n",
                 sizeof(bldc), sizeof(wfsm), sizeof(srm_injection),
-                sizeof(srm_flux), sizeof(mras), sizeof(sequencer), sink);
+                sizeof(srm_flux), sizeof(mras), sizeof(sequencer),
+                sizeof(startup), sink);
     CHECK(sizeof(bldc) < 4096);
     CHECK(sizeof(srm_injection) < 4096);
+    CHECK(sizeof(startup) < 4096);
 }
 
 TEST(bench_srm_sensorless_starts_from_standstill) {
@@ -1435,9 +1452,12 @@ TEST(bench_srm_sensorless_starts_from_standstill) {
     const auto estimate = bench.srm_injection_estimate();
     CHECK(estimate.position_valid);
     const double pitch = motors::kTwoPi / 6.0;
+    // Tolerance: a quarter of a tooth pitch is the largest position error the
+    // zero-order prediction can leave at the configured acceleration, and it
+    // is below half the 0,497 rad mechanical conduction window.
     const double error = std::remainder(
-        estimate.position_rad - bench.plant_position_rad(), pitch);
-    CHECK(std::abs(error) < 0.7);
+        bench.srm_startup_position_rad() - bench.plant_position_rad(), pitch);
+    CHECK(std::abs(error) < 0.1);
 }
 
 TEST(bench_srm_sensorless_starts_in_reverse_from_offset_position) {
@@ -1455,8 +1475,8 @@ TEST(bench_srm_sensorless_starts_in_reverse_from_offset_position) {
     CHECK(estimate.position_valid);
     const double pitch = motors::kTwoPi / 6.0;
     const double error = std::remainder(
-        estimate.position_rad - bench.plant_position_rad(), pitch);
-    CHECK(std::abs(error) < 0.7);
+        bench.srm_startup_position_rad() - bench.plant_position_rad(), pitch);
+    CHECK(std::abs(error) < 0.1);
 }
 
 TEST(bench_srm_sensorless_start_rejects_load) {
@@ -1474,6 +1494,143 @@ TEST(bench_srm_sensorless_start_rejects_load) {
     CHECK(!bench.snapshot().protection_latched);
     CHECK(speed_before > 6.0);
     CHECK(bench.plant_speed_rad_s() > 6.0);
+}
+
+TEST(bench_srm_sensorless_start_stops_on_mechanical_jam) {
+    auto flux_map =
+        std::make_shared<motors::AnalyticSrmFluxMap>(0.001, 0.01, 5.0, 6);
+    FamilyBench bench(srm_startup_bench_config(flux_map));
+    bench.inject_rotor_angle(0.3);
+    wait_for_srm_standstill_estimate(bench);
+    bench.inject_rotor_lock(true);
+    bench.start_speed(90.0);
+    bench.advance_ms(3000);
+    // The blocked start must end in a latched protection, not in repeated
+    // torque bursts or a runaway estimate.
+    CHECK(bench.snapshot().state == state::State::Fault);
+    CHECK(bench.snapshot().protection_latched);
+    const protection::ProtectionId id = bench.protection().latched_id;
+    CHECK(id == protection::ProtectionId::Stall ||
+          id == protection::ProtectionId::StartupFault);
+    CHECK(std::abs(bench.plant_speed_rad_s()) < 1.0e-6);
+    const auto startup = bench.srm_startup_state();
+    CHECK(!startup.driving);
+    CHECK(startup.duty[0] == 0.0 && startup.duty[1] == 0.0 &&
+          startup.duty[2] == 0.0);
+    // Release the jam, restore the encoder and rearm explicitly; the fault
+    // must not clear by itself.
+    bench.inject_rotor_lock(false);
+    bench.inject_encoder_loss(false);
+    bench.advance_ms(10);
+    CHECK(bench.snapshot().protection_latched);
+    bench.reset();
+    bench.advance_ms(20);
+    CHECK(!bench.snapshot().protection_latched);
+    CHECK(bench.snapshot().state == state::State::Ready ||
+          bench.snapshot().state == state::State::Disabled);
+}
+
+TEST(bench_srm_sensorless_start_hands_over_to_flux) {
+    auto flux_map =
+        std::make_shared<motors::AnalyticSrmFluxMap>(0.001, 0.01, 5.0, 6);
+    FamilyBenchConfig config = srm_startup_bench_config(flux_map);
+    // Hand over as soon as the flux observer is reliable; the low-speed
+    // reversion path returns to probing if it loses validity.
+    config.srm_startup_handover_speed_rad_s = 6.0;
+    FamilyBench bench(config);
+    bench.inject_rotor_angle(0.3);
+    wait_for_srm_standstill_estimate(bench);
+    bench.start_speed(90.0);
+    bool handed_over = false;
+    for (int n = 0; n < 8000; ++n) {
+        bench.advance_ms(1);
+        handed_over = handed_over || bench.srm_startup_finished();
+    }
+    CHECK(handed_over);
+    CHECK(bench.snapshot().state == state::State::Running);
+    CHECK(!bench.snapshot().protection_latched);
+    CHECK(bench.plant_speed_rad_s() > 4.0);
+}
+
+TEST(srm_startup_stops_without_a_fresh_valid_estimate) {
+    control::SrmStartupConfig config;
+    config.phase_count = 3;
+    config.rotor_teeth = 6;
+    config.target_current_a = 0.5;
+    config.drive_time_s = 0.005;
+    config.settle_time_s = 0.0;
+    config.measure_time_s = 0.001;
+    config.measure_timeout_s = 0.01;
+    config.maximum_position_age_s = 0.05;
+    control::SrmLowSpeedStartup startup(config);
+    std::array<double, 8> current{};
+    current[0] = 0.4;
+    bool drove = false;
+    control::SrmStartupOutput output;
+    for (int n = 0; n < 20; ++n) {
+        output = startup.update(current, 0.0, true, 1.0, false, 0.5, 0.001);
+        drove = drove || output.driving;
+        for (const double duty : output.duty) {
+            CHECK(duty == 0.0);
+        }
+    }
+    CHECK(!drove);
+    CHECK(output.fault == control::SrmStartupFault::EstimateLost);
+    CHECK(!output.position_valid);
+    CHECK(!output.speed_valid);
+}
+
+TEST(srm_startup_rejects_rejected_and_expired_estimates) {
+    control::SrmStartupConfig config;
+    config.phase_count = 3;
+    config.rotor_teeth = 6;
+    config.target_current_a = 0.5;
+    config.drive_time_s = 0.002;
+    config.settle_time_s = 0.0;
+    config.measure_time_s = 0.0;
+    config.measure_timeout_s = 0.02;
+    config.maximum_position_age_s = 0.05;
+    std::array<double, 8> current{};
+    current[0] = 0.4;
+    {
+        // A position jump that no plausible speed can explain is rejected,
+        // invalidates the estimate and safely stops the bursts.
+        control::SrmLowSpeedStartup startup(config);
+        (void)startup.update(current, 0.2, true, 1.0, true, 0.5, 0.001);
+        const control::SrmStartupOutput jump = startup.update(
+            current, 0.7, true, 1.0, true, 0.5, 0.001);
+        CHECK(jump.fault == control::SrmStartupFault::Incoherent);
+        CHECK(!jump.speed_valid);
+        CHECK(!jump.driving);
+        for (const double duty : jump.duty) CHECK(duty == 0.0);
+    }
+    {
+        // A coherent slow movement is accepted and the direction-aware speed
+        // is coherent with it.
+        control::SrmLowSpeedStartup startup(config);
+        (void)startup.update(current, 0.2, true, 1.0, true, 0.5, 0.001);
+        const control::SrmStartupOutput second = startup.update(
+            current, 0.205, true, 1.0, true, 0.5, 0.005);
+        CHECK(second.fault == control::SrmStartupFault::None);
+        CHECK(second.speed_valid);
+        CHECK_NEAR(second.speed_rad_s, 1.0, 0.01);
+    }
+    {
+        // The accepted position expires: an old value can never keep
+        // enabling motion.
+        control::SrmLowSpeedStartup startup(config);
+        (void)startup.update(current, 0.2, true, 1.0, true, 0.5, 0.001);
+        (void)startup.update(current, 0.205, true, 1.0, true, 0.5, 0.005);
+        control::SrmStartupOutput output;
+        for (int n = 0; n < 20; ++n) {
+            output =
+                startup.update(current, 0.205, true, 1.0, false, 0.5, 0.005);
+        }
+        CHECK(output.fault == control::SrmStartupFault::EstimateLost);
+        CHECK(!output.speed_valid);
+        CHECK(!output.position_valid);
+        for (const double duty : output.duty) CHECK(duty == 0.0);
+    }
 }
 
 TEST(srm_startup_sequencer_alternates_bursts_and_measurement) {

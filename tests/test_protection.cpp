@@ -976,6 +976,72 @@ TEST(reset_requires_cleared_conditions_and_stays_latched) {
     CHECK(!rig.supervisor.reset(rig.inputs));
 }
 
+TEST(startup_envelope_latches_and_rearm_requires_evidence) {
+    const auto startup_inputs = [](Inputs& in) {
+        in.startup.active = true;
+        in.startup.maximum_time_s = 100.0;
+        in.startup.maximum_displacement_rad = 100.0;
+        in.startup.maximum_speed_rad_s = 12.0;
+        in.startup.maximum_acceleration_rad_s2 = 100.0;
+        in.startup.acquisition_time_s = 0.6;
+        in.startup.stall_speed_rad_s = 0.5;
+        in.startup.reversal_speed_rad_s = 0.5;
+    };
+    {
+        Rig rig;
+        startup_inputs(rig.inputs);
+        rig.inputs.startup.elapsed_s = 1.5;
+        rig.inputs.startup.maximum_time_s = 1.0;
+        rig.step(1);
+        CHECK(rig.out().latched_id == Id::StartupFault);
+        CHECK(rig.out().fault_code == protection::FaultCode::Timeout);
+        CHECK(rig.out().disable_power);
+    }
+    {
+        Rig rig;
+        startup_inputs(rig.inputs);
+        rig.inputs.startup.displacement_valid = true;
+        rig.inputs.startup.displacement_rad = 100.5;
+        rig.step(1);
+        CHECK(rig.out().latched_id == Id::StartupFault);
+        CHECK(rig.out().fault_code == protection::FaultCode::Corruption);
+    }
+    {
+        Rig rig;
+        startup_inputs(rig.inputs);
+        rig.inputs.startup.speed_valid = true;
+        rig.inputs.startup.speed_rad_s = 13.0;
+        rig.step(1);
+        CHECK(rig.out().latched_id == Id::StartupFault);
+    }
+    {
+        Rig rig;
+        startup_inputs(rig.inputs);
+        rig.inputs.startup.fault =
+            protection::StartupFaultReason::EstimateLost;
+        rig.step(1);
+        CHECK(rig.out().latched_id == Id::StartupFault);
+        CHECK(rig.out().fault_code == protection::FaultCode::SensorInvalid);
+    }
+    {
+        // A start that moves backwards is a reversal. With the start still
+        // active and the same evidence, an explicit reset is refused: the
+        // start activity alone is not a clearance.
+        Rig rig;
+        startup_inputs(rig.inputs);
+        rig.inputs.startup.commanded_speed_rad_s = 1.0;
+        rig.inputs.startup.speed_valid = true;
+        rig.inputs.startup.speed_rad_s = -1.0;
+        rig.step(101);
+        CHECK(rig.out().latched_id == Id::Reversal);
+        CHECK(!rig.supervisor.reset(rig.inputs));
+        rig.inputs.startup.speed_rad_s = 1.0;
+        rig.step(1);
+        CHECK(rig.supervisor.reset(rig.inputs));
+        CHECK(!rig.out().latched);
+    }
+}
+
 TEST(preventive_limit_duty_bounds) {
     Rig rig;
     rig.inputs.speed_rpm = 3000.0;

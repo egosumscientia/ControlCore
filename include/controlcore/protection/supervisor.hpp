@@ -12,6 +12,44 @@
 
 namespace controlcore::protection {
 
+// Reasons a low-speed sensorless start must stop safely. The sequencer
+// reports the estimate-integrity reasons; the supervisor derives the envelope
+// ones from the numeric evidence and the configured limits.
+enum class StartupFaultReason : std::uint8_t {
+    None = 0,
+    EstimateLost,
+    Incoherent,
+    Timeout,
+    Displacement,
+    Overspeed,
+    Acceleration
+};
+
+// Specific supervision of a low-speed sensorless start. It replaces the former
+// blanket mask of the motion-shape protections: the start now has its own
+// time, travel, speed and acceleration envelope, while stall and reversal keep
+// being evaluated from the start estimator's evidence.
+struct StartupSupervision {
+    bool active = false;
+    StartupFaultReason fault = StartupFaultReason::None;
+    double elapsed_s = 0.0;
+    double maximum_time_s = 0.0;
+    bool displacement_valid = false;
+    double displacement_rad = 0.0;
+    double maximum_displacement_rad = 0.0;
+    bool speed_valid = false;
+    double speed_rad_s = 0.0;
+    double commanded_speed_rad_s = 0.0;
+    double maximum_speed_rad_s = 0.0;
+    bool acceleration_valid = false;
+    double acceleration_rad_s2 = 0.0;
+    double maximum_acceleration_rad_s2 = 0.0;
+    // Blocked-rotor detection: no meaningful motion after acquisition.
+    double acquisition_time_s = 0.0;
+    double stall_speed_rad_s = 0.0;
+    double reversal_speed_rad_s = 0.0;
+};
+
 struct SupervisionInputs {
     TimeNs now_ns = 0;
 
@@ -39,11 +77,8 @@ struct SupervisionInputs {
     bool enable_readback_ok = true;
     bool internal_fault = false;
     bool external_stop_request = false;
-    // Open-loop low-speed startup: the speed sign is not yet meaningful while
-    // the estimator is acquiring, so the motion-shape protections (stall,
-    // load loss, acceleration, reversal) are masked. Overcurrent, thermal,
-    // bus and feedback-loss protections stay active.
-    bool startup_active = false;
+    // Low-speed sensorless start supervision; inactive for every other mode.
+    StartupSupervision startup;
 };
 
 struct ActiveProtection {
@@ -139,6 +174,7 @@ struct ProtectionOutput {
         case ProtectionId::Overvoltage:
         case ProtectionId::Undervoltage:
         case ProtectionId::Stall:
+        case ProtectionId::StartupFault:
         case ProtectionId::FeedbackLoss:
         case ProtectionId::PowerLoss:
         case ProtectionId::SensorInvalid:
@@ -416,6 +452,32 @@ private:
         if (!in.motor_temperature_valid) in.motor_temperature_c = 0.0;
         if (!in.power_temperature_valid) in.power_temperature_c = 0.0;
         if (!in.acceleration_valid) in.measured_acceleration_rpm_s = 0.0;
+        StartupSupervision& startup = in.startup;
+        startup.speed_valid =
+            startup.speed_valid && std::isfinite(startup.speed_rad_s);
+        startup.displacement_valid =
+            startup.displacement_valid &&
+            std::isfinite(startup.displacement_rad);
+        startup.acceleration_valid =
+            startup.acceleration_valid &&
+            std::isfinite(startup.acceleration_rad_s2);
+        startup.elapsed_s = std::isfinite(startup.elapsed_s)
+                                ? std::max(0.0, startup.elapsed_s)
+                                : 0.0;
+        startup.commanded_speed_rad_s =
+            std::isfinite(startup.commanded_speed_rad_s)
+                ? startup.commanded_speed_rad_s
+                : 0.0;
+        startup.maximum_time_s = std::max(0.0, startup.maximum_time_s);
+        startup.maximum_displacement_rad =
+            std::max(0.0, startup.maximum_displacement_rad);
+        startup.maximum_speed_rad_s =
+            std::max(0.0, startup.maximum_speed_rad_s);
+        startup.maximum_acceleration_rad_s2 =
+            std::max(0.0, startup.maximum_acceleration_rad_s2);
+        if (!startup.speed_valid) startup.speed_rad_s = 0.0;
+        if (!startup.displacement_valid) startup.displacement_rad = 0.0;
+        if (!startup.acceleration_valid) startup.acceleration_rad_s2 = 0.0;
         return in;
     }
 
@@ -480,13 +542,23 @@ private:
             case ProtectionId::PowerTemperatureInvalid:
                 return !in.power_temperature_valid;
             case ProtectionId::Stall:
-                return !in.startup_active && in.speed_valid &&
-                       in.current_valid &&
+                if (in.startup.active) {
+                    // Blocked rotor: after the acquisition interval the start
+                    // must show motion; an absent or near-zero estimate keeps
+                    // the condition engaged until the stall timer trips.
+                    return in.startup.stall_speed_rad_s > 0.0 &&
+                           in.startup.elapsed_s >=
+                               in.startup.acquisition_time_s &&
+                           (!in.startup.speed_valid ||
+                            std::abs(in.startup.speed_rad_s) <
+                                in.startup.stall_speed_rad_s);
+                }
+                return in.speed_valid && in.current_valid &&
                        reference >= thresholds_.stall_reference_rpm &&
                        speed < thresholds_.stall_speed_fraction * reference &&
                        current >= thresholds_.stall_current_a;
             case ProtectionId::LoadLoss:
-                return !in.startup_active && in.speed_valid &&
+                return !in.startup.active && in.speed_valid &&
                        in.current_valid &&
                        reference >= thresholds_.load_loss_reference_rpm &&
                        speed >
@@ -494,7 +566,10 @@ private:
                        current < thresholds_.load_loss_current_fraction *
                                      thresholds_.nominal_current_a;
             case ProtectionId::Acceleration:
-                return !in.startup_active && in.speed_valid &&
+                // The start has its own acceleration envelope (reported as
+                // StartupFault); the profile-based check would use the
+                // substituted low-speed feedback and trip spuriously.
+                return !in.startup.active && in.speed_valid &&
                        in.acceleration_valid &&
                        (reference >= thresholds_.feedback_reference_rpm ||
                         in.power_enabled_feedback) &&
@@ -503,10 +578,42 @@ private:
                                    in.profile_accel_rpm_s +
                                thresholds_.acceleration_margin_rpm_s;
             case ProtectionId::Reversal:
-                return !in.startup_active && in.speed_valid &&
+                if (in.startup.active) {
+                    return in.startup.speed_valid &&
+                           in.startup.commanded_speed_rad_s != 0.0 &&
+                           in.startup.speed_rad_s *
+                                   in.startup.commanded_speed_rad_s <
+                               0.0 &&
+                           std::abs(in.startup.speed_rad_s) >=
+                               in.startup.reversal_speed_rad_s;
+                }
+                return in.speed_valid &&
                        reference > thresholds_.reversal_reference_rpm &&
                        speed > thresholds_.reversal_speed_rpm &&
                        in.speed_rpm * in.reference_rpm < 0.0;
+            case ProtectionId::StartupFault: {
+                const StartupSupervision& s = in.startup;
+                if (!s.active) return false;
+                if (s.fault != StartupFaultReason::None) return true;
+                if (s.maximum_time_s > 0.0 &&
+                    s.elapsed_s >= s.maximum_time_s) {
+                    return true;
+                }
+                if (s.displacement_valid &&
+                    s.maximum_displacement_rad > 0.0 &&
+                    std::abs(s.displacement_rad) >=
+                        s.maximum_displacement_rad) {
+                    return true;
+                }
+                if (s.speed_valid && s.maximum_speed_rad_s > 0.0 &&
+                    std::abs(s.speed_rad_s) >= s.maximum_speed_rad_s) {
+                    return true;
+                }
+                return s.acceleration_valid &&
+                       s.maximum_acceleration_rad_s2 > 0.0 &&
+                       std::abs(s.acceleration_rad_s2) >=
+                           s.maximum_acceleration_rad_s2;
+            }
             case ProtectionId::FeedbackLoss:
                 return in.encoder_error ||
                        (!in.speed_valid && motion_expected(in));
@@ -615,6 +722,10 @@ private:
                 return thresholds_.internal_fault_time_ns;
             case ProtectionId::EnableReadback:
                 return thresholds_.internal_fault_time_ns;
+            case ProtectionId::StartupFault:
+                // The start envelope is instantaneous: the estimator evidence
+                // and the limits are already sustained quantities.
+                return 0;
             case ProtectionId::None:
             case ProtectionId::Count:
             case ProtectionId::StopNotConfirmed:
@@ -740,6 +851,11 @@ private:
             case ProtectionId::PowerTemperatureInvalid:
                 return in.power_temperature_valid;
             case ProtectionId::Stall:
+                if (in.startup.active) {
+                    return in.startup.speed_valid &&
+                           std::abs(in.startup.speed_rad_s) >
+                               in.startup.stall_speed_rad_s * (1.0 + h);
+                }
                 return reference < thresholds_.stall_reference_rpm ||
                        (in.current_valid &&
                         current <
@@ -758,6 +874,13 @@ private:
                             thresholds_.load_loss_current_fraction *
                                 thresholds_.nominal_current_a * (1.0 + h));
             case ProtectionId::Acceleration:
+                if (in.startup.active) {
+                    return in.startup.speed_valid &&
+                           in.startup.acceleration_valid &&
+                           std::abs(in.startup.acceleration_rad_s2) <=
+                               in.startup.maximum_acceleration_rad_s2 *
+                                   (1.0 - h);
+                }
                 if (!in.speed_valid || !in.acceleration_valid) return true;
                 return std::abs(in.measured_acceleration_rpm_s) <=
                        (thresholds_.acceleration_factor *
@@ -765,10 +888,19 @@ private:
                         thresholds_.acceleration_margin_rpm_s) *
                            (1.0 - h);
             case ProtectionId::Reversal:
+                if (in.startup.active) {
+                    return in.startup.speed_valid &&
+                           (in.startup.commanded_speed_rad_s == 0.0 ||
+                            in.startup.speed_rad_s *
+                                    in.startup.commanded_speed_rad_s >=
+                                0.0);
+                }
                 return !in.speed_valid ||
                        reference <= thresholds_.reversal_reference_rpm *
                                         (1.0 - h) ||
                        in.speed_rpm * in.reference_rpm >= 0.0;
+            case ProtectionId::StartupFault:
+                return !in.startup.active;
             case ProtectionId::FeedbackLoss:
                 return (in.speed_valid && !in.encoder_error) ||
                        !motion_expected(in);
@@ -846,23 +978,21 @@ private:
                 return in.power_temperature_valid &&
                        in.power_temperature_c <
                            clear_high(thresholds_.power_warning_c, h);
+            // A latched motion fault is only rearmed with real evidence: the
+            // start activity alone never satisfies a clear condition.
             case ProtectionId::Stall:
-                return in.startup_active ||
-                       (in.current_valid &&
-                        std::abs(in.current_a) <
-                            clear_high(thresholds_.stall_current_a, h));
+                return in.current_valid &&
+                       std::abs(in.current_a) <
+                           clear_high(thresholds_.stall_current_a, h);
             case ProtectionId::LoadLoss:
-                return in.startup_active ||
-                       (in.speed_valid && in.current_valid &&
-                        clear_condition_of(ProtectionId::LoadLoss, in));
+                return in.speed_valid && in.current_valid &&
+                       clear_condition_of(ProtectionId::LoadLoss, in);
             case ProtectionId::Acceleration:
-                return in.startup_active ||
-                       (in.speed_valid && in.acceleration_valid &&
-                        clear_condition_of(ProtectionId::Acceleration, in));
+                return in.speed_valid && in.acceleration_valid &&
+                       clear_condition_of(ProtectionId::Acceleration, in);
             case ProtectionId::Reversal:
-                return in.startup_active ||
-                       (in.speed_valid &&
-                        clear_condition_of(ProtectionId::Reversal, in));
+                return in.speed_valid &&
+                       clear_condition_of(ProtectionId::Reversal, in);
             case ProtectionId::FeedbackLoss:
                 // A reset is only possible with valid feedback evidence.
                 return in.speed_valid;
@@ -881,6 +1011,11 @@ private:
             case ProtectionId::StopNotConfirmed:
                 return in.speed_valid &&
                        std::abs(in.speed_rpm) < thresholds_.stop_speed_rpm;
+            case ProtectionId::StartupFault:
+                // The envelope no longer exists once the start is inactive;
+                // the explicit reset still has to be commanded and is never
+                // granted by the start activity itself.
+                return !in.startup.active;
             case ProtectionId::None:
             case ProtectionId::Count:
                 return false;
@@ -917,6 +1052,18 @@ private:
             case ProtectionId::PowerLoss: return FaultCode::PowerLoss;
             case ProtectionId::SensorInvalid: return FaultCode::SensorInvalid;
             case ProtectionId::StopNotConfirmed: return FaultCode::Timeout;
+            case ProtectionId::StartupFault: {
+                const StartupSupervision& s = in.startup;
+                if (s.fault == StartupFaultReason::EstimateLost ||
+                    s.fault == StartupFaultReason::Incoherent) {
+                    return FaultCode::SensorInvalid;
+                }
+                if (s.maximum_time_s > 0.0 &&
+                    s.elapsed_s >= s.maximum_time_s) {
+                    return FaultCode::Timeout;
+                }
+                return FaultCode::Corruption;
+            }
             case ProtectionId::InternalFault:
             case ProtectionId::EnableReadback:
                 return FaultCode::Corruption;

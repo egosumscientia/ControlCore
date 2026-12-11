@@ -117,6 +117,7 @@ namespace controlcore::diagnostics {
         case protection::ProtectionId::EnableReadback: return "enable_readback";
         case protection::ProtectionId::StopNotConfirmed:
             return "stop_not_confirmed";
+        case protection::ProtectionId::StartupFault: return "startup_fault";
         case protection::ProtectionId::Count: return "count";
     }
     return "unknown";
