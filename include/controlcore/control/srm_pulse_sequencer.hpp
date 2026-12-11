@@ -81,7 +81,8 @@ public:
     // immediately de-energises every phase and discards a partial cycle so a
     // half-measured set is never reported as valid.
     SrmPulseCycle update(const std::array<double, 8>& current_a,
-                         double bus_voltage_v, double dt_s, bool enabled) {
+                         double bus_voltage_v, double dt_s, bool enabled,
+                         bool reverse_order = false) {
         if (!(dt_s > 0.0) || !std::isfinite(dt_s)) {
             throw std::invalid_argument("invalid pulse period");
         }
@@ -94,11 +95,15 @@ public:
             return cycle_;
         }
         const int phases = config_.phase_count;
+        const auto physical_phase = [&](int index) {
+            return static_cast<std::size_t>(
+                reverse_order ? phases - 1 - index : index);
+        };
         elapsed_s_ += dt_s;
         if (pulsing_) {
             const double voltage =
                 config_.voltage_fraction * bus_voltage_v;
-            const std::size_t k = static_cast<std::size_t>(phase_index_);
+            const std::size_t k = physical_phase(phase_index_);
             const double current = current_a[k];
             const double rise = current - previous_current_a_;
             if (std::abs(rise) >= config_.minimum_current_rise_a &&
@@ -115,7 +120,7 @@ public:
             }
             previous_current_a_ = current;
             cycle_.duty[k] = config_.voltage_fraction;
-            cycle_.active_phase = phase_index_;
+            cycle_.active_phase = static_cast<int>(k);
             pulse_s_ += dt_s;
             const bool over_current = current >= config_.maximum_current_a;
             const bool reached_target = current >= config_.target_current_a;
@@ -150,11 +155,10 @@ public:
             pulsing_ = true;
             pulse_s_ = 0.0;
             settle_s_ = 0.0;
-            previous_current_a_ =
-                current_a[static_cast<std::size_t>(phase_index_)];
-            cycle_.duty[static_cast<std::size_t>(phase_index_)] =
-                config_.voltage_fraction;
-            cycle_.active_phase = phase_index_;
+            const std::size_t k = physical_phase(phase_index_);
+            previous_current_a_ = current_a[k];
+            cycle_.duty[k] = config_.voltage_fraction;
+            cycle_.active_phase = static_cast<int>(k);
         }
         return cycle_;
     }

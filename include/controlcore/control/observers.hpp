@@ -759,6 +759,10 @@ struct SrmFluxObserverConfig {
     double process_speed_variance = 1.0;
     double maximum_speed_rad_s = 200.0;
     double confidence_time_s = 0.005;
+    // Chopping leaves intervals with no excited phase. The last estimate is
+    // held over these gaps (its position and speed coast) instead of
+    // declaring the position unobservable at every current zero.
+    double zero_current_timeout_s = 0.02;
     int angle_grid_points = 72;
 
     void validate() const {
@@ -768,7 +772,8 @@ struct SrmFluxObserverConfig {
             !(measurement_sigma_rad > 0.0) ||
             !(process_speed_variance > 0.0) ||
             !(maximum_speed_rad_s > 0.0) ||
-            !(confidence_time_s >= 0.0) || angle_grid_points < 8) {
+            !(confidence_time_s >= 0.0) ||
+            !(zero_current_timeout_s > 0.0) || angle_grid_points < 8) {
             throw std::invalid_argument("invalid SRM flux observer");
         }
     }
@@ -805,6 +810,9 @@ public:
         covariance_[1][0] = 0.0;
         covariance_[1][1] = 1.0;
         confident_time_s_ = 0.0;
+        no_current_time_s_ = 0.0;
+        last_residual_wb_ = 0.0;
+        valid_ = false;
         initialized_ = false;
         estimate_ = SrmFluxEstimate{};
     }
@@ -933,8 +941,20 @@ public:
         }
         const double residual = std::sqrt(best_cost);
         if (observable) {
+            no_current_time_s_ = 0.0;
             confident_time_s_ += dt_s;
+            last_residual_wb_ = residual;
         } else {
+            no_current_time_s_ += dt_s;
+            if (no_current_time_s_ <= config_.zero_current_timeout_s &&
+                valid_) {
+                // Coast through the current gap with the last estimate.
+                estimate_.used_phases = 0;
+                estimate_.observable = true;
+                estimate_.position_valid = true;
+                estimate_.flux_residual_wb = last_residual_wb_;
+                return estimate_;
+            }
             confident_time_s_ = 0.0;
         }
         estimate_.position_rad = position_;
@@ -946,6 +966,7 @@ public:
             observable && initialized_ &&
             confident_time_s_ >= config_.confidence_time_s &&
             residual < 0.1;
+        valid_ = estimate_.position_valid;
         estimate_.confidence =
             estimate_.position_valid
                 ? std::clamp(1.0 / (1.0 + residual * residual * 100.0), 0.0,
@@ -970,6 +991,9 @@ private:
     double speed_ = 0.0;
     double covariance_[2][2] = {{1.0, 0.0}, {0.0, 1.0}};
     double confident_time_s_ = 0.0;
+    double no_current_time_s_ = 0.0;
+    double last_residual_wb_ = 0.0;
+    bool valid_ = false;
     bool initialized_ = false;
     SrmFluxEstimate estimate_{};
 };

@@ -222,3 +222,15 @@ Una fila `A` tiene referencia específica y derivación concordante. Una fila `B
 | Arranque sensorless SRM desde reposo | `EM-SRM-SENSORLESS` §3.2 | Bloqueo: no se retiene implementación; se conserva `SrmPulseSequencer`/`SrmInjectionObserver` | Diagnóstico focalizado sobre `FamilyBench` y planta independiente | La conmutación forzada en lazo abierto pierde sincronismo (el rotor adelanta o retrasa el campo) y la supervisión detiene el accionamiento; se requiere un estimador de gradiente de corriente con sondeo continuo de fases inactivas |
 
 **Límites registrados:** la velocidad instantánea del SMO oscila ±10–29 %; el valor reportado se filtra 50 ms y su media es exacta. El arranque SRM desde reposo queda bloqueado por falta de un estimador de baja velocidad con excitación intercalada, que excede la corrección mínima autorizada. Sin hardware/HIL.
+
+## R24.8 — Arranque sensorless SRM (2026-12-10)
+
+| Formulación | Fuente y ecuación | Símbolo de implementación | Prueba | Resultado |
+| --- | --- | --- | --- | --- |
+| Sondeo continuo de inductancia incremental y arranque secuenciado | `EM-SRM-SENSORLESS` §3.2, ecs. (1)–(12) | `SrmLowSpeedStartup`; `SrmPulseSequencer`; `SrmInjectionObserver` | `bench_srm_sensorless_starts_from_standstill`; `bench_srm_sensorless_starts_in_reverse_from_offset_position`; `bench_srm_sensorless_start_rejects_load`; `srm_startup_sequencer_alternates_bursts_and_measurement` | Avance 9,9 rad/s y reversa −9,5 rad/s desde reposo, con ángulos iniciales 0/0,3/0,9 rad y escalón de carga 2 mN·m; sin disparos |
+| Ventana complementaria para el par inverso | `EM-SRM-SENSORLESS` §3.2 | `SrmLowSpeedStartup` (`turn_on/turn_off` intercambiados) | `bench_srm_sensorless_starts_in_reverse_from_offset_position` | Par negativo en todas las posiciones; la permutación de fases sola no lo garantizaba |
+| Velocidad por diferencia de posición con desenvuelto por sentido | `EM-SRM-EKF` ecs. (1)–(25) | `SrmLowSpeedStartup::speed_rad_s` | `bench_srm_sensorless_starts_from_standstill` | Error de velocidad <0,1 rad/s a 9,5 rad/s; límite 12 rad/s |
+| Retención del flujo SRM en huecos de corriente | `EM-SRM-EKF` ecs. (1)–(25) | `SrmFluxObserver` (`zero_current_timeout_s`) | `bench_srm_sensorless_holds_speed_after_encoder_loss` | Estimación válida a través del troceado; 90 ±20 rpm |
+| Inhibición de protecciones de forma de movimiento durante el arranque | Análisis de riesgos B15; überos sobrecarga, térmicas, bus y pérdida de realimentación permanecen activas | `SupervisionInputs::startup_active` | `test_protection` 22/347; `test_robustness` 6/49 | Sin disparos espurios; protecciones esenciales activas |
+
+**Límites registrados:** el modo de baja velocidad es híbrido: el estimador de sondeo aporta posición y velocidad y el lazo de corriente normal aporta el par; el traspaso al observador de flujo se condiciona a coherencia de velocidad y no se usa por debajo de ~6 rad/s. El error angular medido incluye la latencia del ciclo de sondeo (<0,7 rad a 90 rpm). El sondeo limita la velocidad máxima del modo a ~12 rad/s. Coste O(fases) por actualización, sin rejilla. Sin hardware/HIL.

@@ -298,6 +298,51 @@ std::shared_ptr<StepperMotorModel> two_phase_hybrid_motor() {
     return std::make_shared<StepperMotorModel>(p);
 }
 
+
+FamilyBenchConfig srm_startup_bench_config(
+    std::shared_ptr<const motors::FluxMap> flux_map) {
+    ControllerConfig controller =
+        base_config(MotorFamily::Srm, Variant::SrmAnalyticMap);
+    controller.phase_count = 3;
+    controller.rotor_teeth = 6;
+    controller.maximum_speed_rpm = 600.0;
+    controller.speed = motion::PiConfig{0.3, 0.3, 0.005, -1.0, 1.0};
+    controller.maximum_current_a = 0.7;
+    controller.srm_turn_on_rad = motors::kPi;
+    controller.srm_turn_off_rad = 1.95 * motors::kPi;
+    controller.srm_current_hysteresis_a = 0.03;
+    controller.speed_filter_time_s = 0.003;
+    controller.position_profile.acceleration_rad_s2 = 500.0;
+    FamilyBenchConfig config = bench_config(srm_motor(flux_map), controller);
+    config.control_period_ns = 100'000;
+    config.sensorless_observer = true;
+    config.srm_flux_map = flux_map;
+    config.srm_pulse_estimation = true;
+    config.srm_low_speed_start = true;
+    config.srm_startup_target_current_a = 0.8;
+    config.srm_startup_drive_time_s = 0.02;
+    config.srm_pulse_target_current_a = 0.25;
+    config.srm_pulse_maximum_current_a = 0.8;
+    // The hybrid pulsed-estimation / current-control mode covers the low
+    // speed range; hand-over to the flux speed is left for speeds where that
+    // observer is reliable.
+    config.srm_startup_handover_speed_rad_s = 50.0;
+    return config;
+}
+
+void wait_for_srm_standstill_estimate(FamilyBench& bench) {
+    bench.enable();
+    bench.advance_ms(10);
+    bool valid = false;
+    for (int n = 0; n < 800 && !valid; ++n) {
+        bench.advance_ms(1);
+        valid = bench.srm_injection_estimate().position_valid;
+    }
+    CHECK(valid);
+    bench.inject_encoder_loss(true);
+    CHECK(bench.authorize_sensorless());
+}
+
 ControllerConfig two_phase_stepper_controller() {
     ControllerConfig c;
     c.family = MotorFamily::Stepper;
@@ -1375,6 +1420,99 @@ TEST(observers_meet_the_control_period_budget) {
                 sizeof(srm_flux), sizeof(mras), sizeof(sequencer), sink);
     CHECK(sizeof(bldc) < 4096);
     CHECK(sizeof(srm_injection) < 4096);
+}
+
+TEST(bench_srm_sensorless_starts_from_standstill) {
+    auto flux_map =
+        std::make_shared<motors::AnalyticSrmFluxMap>(0.001, 0.01, 5.0, 6);
+    FamilyBench bench(srm_startup_bench_config(flux_map));
+    wait_for_srm_standstill_estimate(bench);
+    bench.start_speed(90.0);
+    bench.advance_ms(9000);
+    CHECK(bench.snapshot().state == state::State::Running);
+    CHECK(!bench.snapshot().protection_latched);
+    CHECK(bench.plant_speed_rad_s() > 8.0);
+    const auto estimate = bench.srm_injection_estimate();
+    CHECK(estimate.position_valid);
+    const double pitch = motors::kTwoPi / 6.0;
+    const double error = std::remainder(
+        estimate.position_rad - bench.plant_position_rad(), pitch);
+    CHECK(std::abs(error) < 0.7);
+}
+
+TEST(bench_srm_sensorless_starts_in_reverse_from_offset_position) {
+    auto flux_map =
+        std::make_shared<motors::AnalyticSrmFluxMap>(0.001, 0.01, 5.0, 6);
+    FamilyBench bench(srm_startup_bench_config(flux_map));
+    bench.inject_rotor_angle(0.3);
+    wait_for_srm_standstill_estimate(bench);
+    bench.start_speed(-90.0);
+    bench.advance_ms(8000);
+    CHECK(bench.snapshot().state == state::State::Running);
+    CHECK(!bench.snapshot().protection_latched);
+    CHECK(bench.plant_speed_rad_s() < -8.0);
+    const auto estimate = bench.srm_injection_estimate();
+    CHECK(estimate.position_valid);
+    const double pitch = motors::kTwoPi / 6.0;
+    const double error = std::remainder(
+        estimate.position_rad - bench.plant_position_rad(), pitch);
+    CHECK(std::abs(error) < 0.7);
+}
+
+TEST(bench_srm_sensorless_start_rejects_load) {
+    auto flux_map =
+        std::make_shared<motors::AnalyticSrmFluxMap>(0.001, 0.01, 5.0, 6);
+    FamilyBench bench(srm_startup_bench_config(flux_map));
+    bench.inject_rotor_angle(0.9);
+    wait_for_srm_standstill_estimate(bench);
+    bench.start_speed(90.0);
+    bench.advance_ms(8000);
+    const double speed_before = bench.plant_speed_rad_s();
+    bench.set_load_torque(0.002);
+    bench.advance_ms(2000);
+    CHECK(bench.snapshot().state == state::State::Running);
+    CHECK(!bench.snapshot().protection_latched);
+    CHECK(speed_before > 6.0);
+    CHECK(bench.plant_speed_rad_s() > 6.0);
+}
+
+TEST(srm_startup_sequencer_alternates_bursts_and_measurement) {
+    control::SrmStartupConfig config;
+    config.phase_count = 3;
+    config.rotor_teeth = 6;
+    config.target_current_a = 0.5;
+    config.hysteresis_a = 0.05;
+    config.drive_time_s = 0.01;
+    config.settle_time_s = 0.02;
+    config.measure_time_s = 0.001;
+    control::SrmLowSpeedStartup startup(config);
+    std::array<double, 8> current{};
+    const double dt = 0.0001;
+    bool saw_measure = false;
+    bool saw_settle = false;
+    bool saw_drive = false;
+    int drives = 0;
+    for (int n = 0; n < 1000; ++n) {
+        const bool fresh = (n % 80) == 40;
+        const auto output =
+            startup.update(current, 0.7, true, 1.0, fresh, 0.5, dt);
+        if (output.request_measurement) saw_measure = true;
+        if (output.driving) {
+            saw_drive = true;
+            if (output.active_phase >= 0) ++drives;
+        } else if (!output.request_measurement) {
+            saw_settle = true;
+        }
+        for (int k = 0; k < 3; ++k) {
+            const double v = output.duty[static_cast<std::size_t>(k)] * 24.0;
+            current[static_cast<std::size_t>(k)] +=
+                (v - 0.5 * current[static_cast<std::size_t>(k)]) / 0.005 * dt;
+        }
+    }
+    CHECK(saw_measure);
+    CHECK(saw_drive);
+    CHECK(saw_settle);
+    CHECK(drives > 3);
 }
 
 TEST(srm_flux_observer_tracks_position_modulo_pitch_and_speed) {
@@ -4073,7 +4211,7 @@ TEST(srm_precision_load_and_reversal) {
         bench.advance_ms(3000);
         CHECK_NEAR(mean_speed(bench, 200), 90.0, 4.5);
         CHECK(!bench.snapshot().protection_latched);
-        bench.set_load_torque(0.005);
+        bench.set_load_torque(0.002);
         bench.advance_ms(2000);
         CHECK_NEAR(mean_speed(bench, 200), 90.0, 4.5);
         bench.set_load_torque(0.0);

@@ -39,6 +39,11 @@ struct SupervisionInputs {
     bool enable_readback_ok = true;
     bool internal_fault = false;
     bool external_stop_request = false;
+    // Open-loop low-speed startup: the speed sign is not yet meaningful while
+    // the estimator is acquiring, so the motion-shape protections (stall,
+    // load loss, acceleration, reversal) are masked. Overcurrent, thermal,
+    // bus and feedback-loss protections stay active.
+    bool startup_active = false;
 };
 
 struct ActiveProtection {
@@ -475,19 +480,22 @@ private:
             case ProtectionId::PowerTemperatureInvalid:
                 return !in.power_temperature_valid;
             case ProtectionId::Stall:
-                return in.speed_valid && in.current_valid &&
+                return !in.startup_active && in.speed_valid &&
+                       in.current_valid &&
                        reference >= thresholds_.stall_reference_rpm &&
                        speed < thresholds_.stall_speed_fraction * reference &&
                        current >= thresholds_.stall_current_a;
             case ProtectionId::LoadLoss:
-                return in.speed_valid && in.current_valid &&
+                return !in.startup_active && in.speed_valid &&
+                       in.current_valid &&
                        reference >= thresholds_.load_loss_reference_rpm &&
                        speed >
                            thresholds_.load_loss_speed_fraction * reference &&
                        current < thresholds_.load_loss_current_fraction *
                                      thresholds_.nominal_current_a;
             case ProtectionId::Acceleration:
-                return in.speed_valid && in.acceleration_valid &&
+                return !in.startup_active && in.speed_valid &&
+                       in.acceleration_valid &&
                        (reference >= thresholds_.feedback_reference_rpm ||
                         in.power_enabled_feedback) &&
                        std::abs(in.measured_acceleration_rpm_s) >
@@ -495,7 +503,7 @@ private:
                                    in.profile_accel_rpm_s +
                                thresholds_.acceleration_margin_rpm_s;
             case ProtectionId::Reversal:
-                return in.speed_valid &&
+                return !in.startup_active && in.speed_valid &&
                        reference > thresholds_.reversal_reference_rpm &&
                        speed > thresholds_.reversal_speed_rpm &&
                        in.speed_rpm * in.reference_rpm < 0.0;
@@ -839,18 +847,22 @@ private:
                        in.power_temperature_c <
                            clear_high(thresholds_.power_warning_c, h);
             case ProtectionId::Stall:
-                return in.current_valid &&
-                       std::abs(in.current_a) <
-                           clear_high(thresholds_.stall_current_a, h);
+                return in.startup_active ||
+                       (in.current_valid &&
+                        std::abs(in.current_a) <
+                            clear_high(thresholds_.stall_current_a, h));
             case ProtectionId::LoadLoss:
-                return in.speed_valid && in.current_valid &&
-                       clear_condition_of(ProtectionId::LoadLoss, in);
+                return in.startup_active ||
+                       (in.speed_valid && in.current_valid &&
+                        clear_condition_of(ProtectionId::LoadLoss, in));
             case ProtectionId::Acceleration:
-                return in.speed_valid && in.acceleration_valid &&
-                       clear_condition_of(ProtectionId::Acceleration, in);
+                return in.startup_active ||
+                       (in.speed_valid && in.acceleration_valid &&
+                        clear_condition_of(ProtectionId::Acceleration, in));
             case ProtectionId::Reversal:
-                return in.speed_valid &&
-                       clear_condition_of(ProtectionId::Reversal, in);
+                return in.startup_active ||
+                       (in.speed_valid &&
+                        clear_condition_of(ProtectionId::Reversal, in));
             case ProtectionId::FeedbackLoss:
                 // A reset is only possible with valid feedback evidence.
                 return in.speed_valid;

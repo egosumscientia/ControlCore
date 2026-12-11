@@ -3,6 +3,7 @@
 #include "../control/bldc_sensorless.hpp"
 #include "../control/controller.hpp"
 #include "../control/observers.hpp"
+#include "../control/srm_low_speed_startup.hpp"
 #include "../control/srm_pulse_sequencer.hpp"
 #include "../diagnostics/alarm.hpp"
 #include "../diagnostics/task.hpp"
@@ -92,6 +93,21 @@ struct FamilyBenchConfig {
     double srm_pulse_settle_time_s = 0.001;
     double srm_pulse_maximum_speed_rad_s = 2.0;
     double srm_pulse_maximum_residual_h = 5.0e-4;
+    // Encoderless start from standstill: short torque bursts alternated with
+    // a full injection measurement, so the angle is refreshed before the
+    // rotor can slip out of the motoring window. The flux observer takes over
+    // as soon as it becomes valid.
+    bool srm_low_speed_start = false;
+    double srm_startup_target_current_a = 0.6;
+    double srm_startup_hysteresis_a = 0.05;
+    double srm_startup_drive_time_s = 0.01;
+    double srm_startup_settle_time_s = 0.03;
+    double srm_startup_measure_time_s = 0.005;
+    double srm_startup_handover_speed_rad_s = 50.0;
+    double srm_startup_flux_confidence_time_s = 0.005;
+    double srm_startup_grace_time_s = 0.5;
+    double srm_startup_reversion_time_s = 0.15;
+    double srm_startup_maximum_time_s = 20.0;
 
     sim::TimeNs simulation_step_ns = 5'000;
     sim::TimeNs control_period_ns = 1'000'000;
@@ -146,6 +162,23 @@ struct FamilyBenchConfig {
              !(srm_pulse_maximum_residual_h > 0.0))) {
             throw std::invalid_argument(
                 "invalid SRM pulse estimation parameters");
+        }
+        if (srm_low_speed_start &&
+            (!srm_pulse_estimation ||
+             controller.family != control::MotorFamily::Srm ||
+             !(srm_startup_target_current_a > 0.0) ||
+             !(srm_startup_hysteresis_a >= 0.0) ||
+             !(srm_startup_drive_time_s > 0.0) ||
+             !(srm_startup_settle_time_s >= 0.0) ||
+             !(srm_startup_measure_time_s >= 0.0) ||
+             !(srm_startup_handover_speed_rad_s > 0.0) ||
+             !(srm_startup_flux_confidence_time_s > 0.0) ||
+             !(srm_startup_grace_time_s > 0.0) ||
+             !(srm_startup_reversion_time_s > 0.0) ||
+             !(srm_startup_maximum_time_s > 0.0))) {
+            throw std::invalid_argument(
+                "SRM low-speed start needs pulse estimation and valid "
+                "parameters");
         }
     }
 };
@@ -347,6 +380,22 @@ public:
                 std::make_unique<control::SrmInjectionObserver>(
                     injection, config_.srm_flux_map);
         }
+        if (config_.srm_low_speed_start) {
+            control::SrmStartupConfig startup;
+            startup.phase_count =
+                static_cast<int>(config_.controller.phase_count);
+            startup.rotor_teeth = config_.controller.rotor_teeth;
+            startup.turn_on_rad = config_.controller.srm_turn_on_rad;
+            startup.turn_off_rad = config_.controller.srm_turn_off_rad;
+            startup.target_current_a =
+                config_.srm_startup_target_current_a;
+            startup.hysteresis_a = config_.srm_startup_hysteresis_a;
+            startup.drive_time_s = config_.srm_startup_drive_time_s;
+            startup.settle_time_s = config_.srm_startup_settle_time_s;
+            startup.measure_time_s = config_.srm_startup_measure_time_s;
+            srm_startup_ =
+                std::make_unique<control::SrmLowSpeedStartup>(startup);
+        }
         build_drive();
         bind_ports();
         engine_ = std::make_unique<sim::SimulationEngine>(
@@ -477,11 +526,31 @@ public:
     [[nodiscard]] bool sensorless_active() const noexcept {
         return sensorless_authorized_ && bench_encoder_loss_;
     }
+    [[nodiscard]] bool srm_startup_finished() const noexcept {
+        return srm_startup_done_;
+    }
+    [[nodiscard]] double srm_startup_speed_rad_s() const noexcept {
+        return srm_startup_speed_rad_s_;
+    }
+    // Virtual-bench condition: place the rotor at a known mechanical angle
+    // before an encoderless start. It is a plant state, never fed to the
+    // controller.
+    void inject_rotor_angle(double angle_rad) {
+        if (!std::isfinite(angle_rad)) {
+            throw std::invalid_argument("invalid rotor angle");
+        }
+        if (rotor_angle_state_ != kMissing) {
+            engine_->state().at(rotor_angle_state_) = angle_rad;
+        }
+    }
     // Plant speed, independent of any sensorless substitution. Used to
     // validate estimators against the physical model rather than against the
     // feedback they produce.
     [[nodiscard]] double plant_speed_rad_s() const noexcept {
         return state_value(speed_state_);
+    }
+    [[nodiscard]] double plant_position_rad() const noexcept {
+        return state_value(rotor_angle_state_);
     }
     [[nodiscard]] const control::ObserverEstimate& observer_estimate()
         const noexcept {
@@ -1320,8 +1389,11 @@ private:
                     sensorless_authorized_ = false;
                 }
             } else if (srm_observer_ || srm_injection_observer_) {
+                const bool starting =
+                    srm_startup_ && !srm_startup_done_;
+                (void)0;
                 const bool flux_valid =
-                    srm_observer_ &&
+                    !starting && srm_observer_ &&
                     srm_observer_->estimate().position_valid;
                 const bool injection_valid =
                     srm_injection_observer_ &&
@@ -1331,16 +1403,27 @@ private:
                     // commutation; the injection estimate covers standstill.
                     // The flux estimate wins as soon as it is valid, so the
                     // hand-over is one-directional.
-                    const double position =
+                    double position =
                         flux_valid
                             ? srm_observer_->estimate().position_rad
                             : srm_injection_observer_->estimate()
                                   .position_rad;
-                    const double speed =
+                    double speed =
                         flux_valid
                             ? srm_observer_->estimate().speed_rad_s
                             : srm_injection_observer_->estimate()
                                   .speed_rad_s;
+                    if (starting) {
+                        // Low-speed probing is the only reliable speed
+                        // source; the normal controller drives with it while
+                        // the injection refreshes the commutation angle.
+                        position = srm_injection_observer_->estimate()
+                                       .position_rad;
+                        if (srm_startup_speed_valid_) {
+                            speed = srm_startup_speed_rad_s_;
+                        }
+                        feedback.dq_valid = false;
+                    }
                     feedback.mechanical_angle_rad = position;
                     feedback.mechanical_angle_valid = true;
                     feedback.electrical_angle_rad =
@@ -1465,6 +1548,7 @@ private:
         inputs.enable_readback_ok = true;
         inputs.internal_fault = false;
         inputs.external_stop_request = external_stop_;
+        inputs.startup_active = srm_startup_running_;
         status_ = supervisor_.update(inputs);
         // Phase balance is meaningful for the continuously excited stator
         // machines whose phase currents are reconstructed from dq. The
@@ -1530,11 +1614,106 @@ private:
         controller_.set_enabled(run_permitted);
         control::DriveOutput output = controller_.update(feedback, dt_s);
         update_braking(output);
-        // Standstill pulse injection. It is withdrawn as soon as any torque
-        // is demanded or the machine is no longer stationary, so the pulses
-        // never compete with the normal commutation. While running without a
-        // valid speed measurement the sequencer stays off: position is then
-        // maintained by the flux observer from the commutation excitation.
+        // Encoderless low-speed start: alternate a torque burst with a full
+        // injection measurement so the angle is refreshed before the rotor
+        // can slip out of the motoring window. The controller output is
+        // replaced while the startup is active; the angle comes only from the
+        // estimator. The flux observer takes over as soon as it is valid.
+        bool startup_active = false;
+        bool startup_measure = false;
+        double commanded = 0.0;
+        srm_startup_running_ = false;
+        std::array<double, 8> startup_duty{};
+        if (srm_grace_remaining_s_ > 0.0) {
+            srm_grace_remaining_s_ -= dt_s;
+        }
+        if (srm_startup_) {
+            const bool flux_valid =
+                srm_observer_ && srm_observer_->estimate().position_valid;
+            const bool injection_valid =
+                srm_injection_observer_ &&
+                srm_injection_observer_->estimate().position_valid;
+            commanded = control::rpm_to_rad_s(
+                controller_.current_speed_reference_rpm());
+            const bool wanted =
+                run_permitted && !srm_startup_done_ &&
+                injection_valid && std::abs(commanded) > 1.0e-6;
+            std::array<double, 8> startup_currents{};
+            for (std::uint8_t k = 0;
+                 k < feedback.phase_count && k < startup_currents.size();
+                 ++k) {
+                startup_currents[k] = feedback.phase_current_a[k];
+            }
+            const control::SrmInjectionEstimate injection =
+                srm_injection_observer_
+                    ? srm_injection_observer_->estimate()
+                    : control::SrmInjectionEstimate{};
+            const control::SrmStartupOutput startup = srm_startup_->update(
+                startup_currents, injection.position_rad, wanted, commanded,
+                srm_position_fresh_, output.current_reference_a, dt_s);
+            if (startup.speed_valid) {
+                srm_startup_speed_rad_s_ = startup.speed_rad_s;
+                srm_startup_speed_valid_ = true;
+            }
+            if (wanted) {
+                startup_active = true;
+                srm_startup_running_ = true;
+                startup_measure = startup.request_measurement;
+                startup_duty = startup.duty;
+                srm_startup_elapsed_s_ += dt_s;
+                if (srm_startup_elapsed_s_ >
+                    config_.srm_startup_maximum_time_s) {
+                    srm_startup_done_ = true;
+                }
+            }
+            // Hand over only once the flux observer has been continuously
+            // valid and the machine has reached the speed where it can
+            // sustain itself; an earlier hand-over runs on a flux estimate
+            // that is not yet reliable at near-zero speed.
+            if (flux_valid) {
+                srm_flux_valid_time_s_ += dt_s;
+            } else {
+                srm_flux_valid_time_s_ = 0.0;
+            }
+            (void)0;
+            const double flux_speed =
+                srm_observer_ ? srm_observer_->estimate().speed_rad_s : 0.0;
+            const bool flux_speed_consistent =
+                !flux_valid ||
+                (flux_speed * commanded > 0.0 &&
+                 std::abs(flux_speed) >=
+                     0.5 * std::abs(srm_startup_speed_rad_s_));
+            if (startup.speed_valid &&
+                std::abs(srm_startup_speed_rad_s_) >=
+                    config_.srm_startup_handover_speed_rad_s &&
+                srm_flux_valid_time_s_ >=
+                    config_.srm_startup_flux_confidence_time_s &&
+                flux_speed_consistent) {
+                srm_startup_done_ = true;
+                srm_grace_remaining_s_ = config_.srm_startup_grace_time_s;
+            }
+            if (srm_grace_remaining_s_ > 0.0) {
+                srm_startup_running_ = true;
+            }
+            // If the flux estimate is lost after the hand-over, return to
+            // probing rather than freezing the angle on a stale estimate.
+            if (srm_startup_done_) {
+                if (flux_valid) {
+                    srm_flux_invalid_after_handover_s_ = 0.0;
+                } else {
+                    srm_flux_invalid_after_handover_s_ += dt_s;
+                    if (srm_flux_invalid_after_handover_s_ >
+                        config_.srm_startup_reversion_time_s) {
+                        srm_startup_done_ = false;
+                        srm_flux_invalid_after_handover_s_ = 0.0;
+                        srm_flux_valid_time_s_ = 0.0;
+                        srm_grace_remaining_s_ =
+                            config_.srm_startup_grace_time_s;
+                        srm_startup_running_ = true;
+                    }
+                }
+            }
+        }
         if (srm_pulse_sequencer_) {
             const bool stationary =
                 feedback.speed_valid
@@ -1545,34 +1724,56 @@ private:
             // The speed loop keeps a residual reference from measurement
             // noise; a small fraction of the rated current is still "no
             // torque demanded" and must not disable standstill estimation.
-            const bool pulse_permitted =
+            const bool normal_pulse =
                 run_permitted && stationary &&
                 std::abs(output.current_reference_a) <=
                     0.05 * config_.controller.maximum_current_a;
+            const bool pulse_permitted =
+                startup_active ? startup_measure : normal_pulse;
             srm_pulse_active_ = pulse_permitted;
             std::array<double, 8> phase_currents{};
             for (std::uint8_t k = 0;
                  k < feedback.phase_count && k < phase_currents.size(); ++k) {
                 phase_currents[k] = feedback.phase_current_a[k];
             }
+            // Probing in the commanded direction keeps the small probe
+            // torque from opposing the start in reverse.
+            const bool probe_reverse =
+                startup_active && commanded < 0.0;
             const control::SrmPulseCycle cycle =
                 srm_pulse_sequencer_->update(phase_currents,
                                              feedback.bus_voltage_v, dt_s,
-                                             pulse_permitted);
+                                             pulse_permitted, probe_reverse);
+            srm_position_fresh_ = false;
             if (cycle.cycle_complete && srm_injection_observer_) {
+                // The speed uses the interval between completed cycles,
+                // which includes any torque burst between measurements.
+                double interval_s = cycle.cycle_time_s;
+                if (srm_last_injection_ns_ > 0 && now_ns > srm_last_injection_ns_) {
+                    interval_s = static_cast<double>(
+                                     now_ns - srm_last_injection_ns_) *
+                                 1.0e-9;
+                }
+                srm_last_injection_ns_ = now_ns;
+                if (!(interval_s > 0.0)) interval_s = dt_s;
                 (void)srm_injection_observer_->update(
-                    cycle.inductance_h, cycle.measured, cycle.cycle_time_s,
-                    true);
-            } else if (!pulse_permitted && srm_injection_observer_) {
+                    cycle.inductance_h, cycle.measured, interval_s, true);
+                srm_position_fresh_ = true;
+            } else if (!pulse_permitted && srm_injection_observer_ &&
+                       !(srm_startup_)) {
                 // With the pulses withdrawn the last standstill position
                 // becomes stale; it must not be presented as a live estimate
-                // while the machine is being driven.
+                // while the machine is being driven normally.
                 std::array<double, 8> no_current{};
                 std::array<bool, 8> no_measurement{};
                 (void)srm_injection_observer_->update(
                     no_current, no_measurement, dt_s, false);
             }
-            if (pulse_permitted) {
+            if (startup_active) {
+                output.phase_duty = startup_measure ? cycle.duty : startup_duty;
+                output.phase_count = config_.controller.phase_count;
+                output.current_reference_a = 0.0;
+            } else if (pulse_permitted) {
                 output.phase_duty = cycle.duty;
                 output.phase_count = config_.controller.phase_count;
                 output.current_reference_a = 0.0;
@@ -1839,6 +2040,17 @@ private:
     // Diagnostic pulses apply arbitrary phase voltages; the flux observer
     // must not integrate them as if they were normal commutation.
     bool srm_pulse_active_ = false;
+    std::unique_ptr<control::SrmLowSpeedStartup> srm_startup_;
+    bool srm_startup_done_ = false;
+    bool srm_startup_running_ = false;
+    double srm_startup_elapsed_s_ = 0.0;
+    bool srm_position_fresh_ = false;
+    double srm_flux_valid_time_s_ = 0.0;
+    double srm_grace_remaining_s_ = 0.0;
+    double srm_startup_speed_rad_s_ = 0.0;
+    bool srm_startup_speed_valid_ = false;
+    double srm_flux_invalid_after_handover_s_ = 0.0;
+    sim::TimeNs srm_last_injection_ns_ = 0;
     std::unique_ptr<control::BldcSensorlessObserver> bldc_observer_;
     bool sensorless_authorized_ = false;
     // Output actually applied in the previous control step. The pulse
