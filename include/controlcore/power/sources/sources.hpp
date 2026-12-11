@@ -97,7 +97,7 @@ public:
             sign_of(load_current) * parameters_.foldback_resistance * excess;
         result.source_loss = parameters_.series_resistance * load_current *
                                  load_current +
-                             parameters_.foldback_resistance * excess * excess;
+                             parameters_.foldback_resistance * excess * magnitude;
         result.output_power = result.terminal_voltage * load_current;
         return result;
     }
@@ -298,7 +298,7 @@ public:
             result.output_power += terminal[k] * current;
             result.source_loss +=
                 parameters_.series_resistance * current * current +
-                parameters_.foldback_resistance * excess[k] * excess[k];
+                parameters_.foldback_resistance * excess[k] * magnitude;
         }
         result.current_limited =
             result.overloaded && parameters_.foldback_resistance > 0.0;

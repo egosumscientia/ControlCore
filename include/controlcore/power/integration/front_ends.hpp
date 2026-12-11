@@ -107,7 +107,7 @@ template <typename LoadFunction>
             : 0.0;
     solution.source_loss =
         source.series_resistance * source_current * source_current +
-        source.foldback_resistance * excess * excess;
+        source.foldback_resistance * excess * std::abs(source_current);
     solution.link = link_result;
     return solution;
 }

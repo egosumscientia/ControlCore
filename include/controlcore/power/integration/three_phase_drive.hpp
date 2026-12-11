@@ -424,7 +424,7 @@ private:
             source_loss = config_.dc_source.series_resistance *
                               source_current * source_current +
                           config_.dc_source.foldback_resistance *
-                              source_excess * source_excess;
+                              source_excess * std::abs(source_current);
             result.converter_losses = {converter.conduction_loss,
                                        converter.switching_loss};
             converter_derivative = converter_model_->current_derivative(

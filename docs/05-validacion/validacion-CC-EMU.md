@@ -65,3 +65,47 @@ Los coeficientes `h` y `e` son pérdidas concentradas dependientes de la frecuen
 - Respuesta térmica: nodo de frame `3,9 K/s` con `19,5 W` y `C = 5 J/K`; nodo de devanado sin pérdida de cobre en el caso de prueba.
 - `test_motors`: **202 comprobaciones, 0 fallos** (antes 174). Resto de suites sin regresiones: control 61 486; protección 359; family 134; emulación 118; simulación 53; potencia 190; escenarios 272; total 0 fallos.
 - Sin cambios de interfaz, estados, memoria ni dependencias.
+
+## 8. Verificación integral de cobertura (base `23fe811`)
+
+### 8.1 Matriz por elemento
+
+| Elemento | Implementación | Fundamento / contraste | Evidencia | Resultado |
+| --- | --- | --- | --- | --- |
+| Freno de retención | `holding_brake.hpp` | ME-LYNCH-PARK §8.9.1; par resistente y retención estática | `holding_brake_dynamics_sign_and_faults`, `holding_brake_static_hold...` | Conforme; bobina abierta/cortada, atascos, fail-safe |
+| Actuador lineal | `linear_actuator.hpp` | ME-LYNCH-PARK §§3.3.1, 5.2; cinemática y límites | `linear_actuator_limits_and_faults` | Conforme; carrera, velocidad, fuerza-velocidad, fallos |
+| Mecánica, transmisión | `mechanical.hpp` | ME-LYNCH-PARK §8.9.1, ec. (8.102) | `mechanical_load_side_reference_and_energy_conservation`, `mechanical_friction_heat_is_injected_once` | Conforme; potencia de engranaje conservada |
+| Cargas mecánicas | `mechanical_load.hpp` | Reutiliza la ley B7; ME-LYNCH-PARK §8.9.1 | `mechanical_load_reuses_b7_law_and_faults` | Conforme; jam/stuck/loss de carga |
+| Sensor analógico | `analog_sensor.hpp` | SP-GUBNER §§7.1, 7.3, ecs. (7.2), (7.7)–(7.11) | `analog_sensor_*`, `sensor_bandwidth_step_validation` | Conforme; filtro, ruido, saturación, fallos |
+| Encoder | `encoder.hpp` | MT-MT-KTU métodos M/T; SP-GUBNER §7.1 | `encoder_*` | Conforme; cuadratura, índice, fallos, paso |
+| Suite motor-sensor | `motor_sensor_suite.hpp` | Integración B7/B9 | `motor_sensor_suite_*` | Conforme; determinismo y fallos propagados |
+| Fuentes DC/AC | `sources.hpp` | PE-PERREAULT lecs. 5–8, 21; P01 | `dc_source_*`, `source_foldback_loss...`, `ac_source_*` | **Brecha F-EMU-02 corregida** |
+| Inductancia/resistencia serie | `series.hpp` | PE-PERREAULT lecs. 5–6; P02 | `series_inductance_and_precharge_resistance` | Conforme; E=½Li², P=I²R |
+| Bus DC | `dc_link.hpp` | TH-DOE-HDBK vol. 2 ec. (2-6); PE-PERREAULT | `dc_link_charge_discharge_esr_and_bank`, `precharge_*` | Conforme; balance exacto C/ESR/bleed |
+| Rectificador | `rectifier.hpp` | PE-PERREAULT lec. 20; P04 | `rectifier_*` | Conforme; medio/explícito, pérdidas |
+| DC-DC | `dc_dc.hpp` | PE-PERREAULT lecs. 15–17, 20; F26 | `dc_dc_*` | Conforme; buck/boost/buck-boost, CCM/DCM, pérdidas |
+| Puente H / inversor | `h_bridge.hpp`, `inverter.hpp`, `multiphase_bridge.hpp` | PE-PERREAULT lecs. 17, 23; P07 | `h_bridge_*`, `inverter_*`, drives B7 | Conforme; cuatro cuadrantes, dead time, PWM explícito |
+| Frenado | `braking.hpp` | PE-RATA ecs. (1)–(6); ME-LYNCH-PARK §8.9.1 | `braking_modes_and_overvoltage`, `regenerative_link_chopper_absorbs_energy` | Conforme; resistor, chopper, regenerativo |
+| Térmica | `thermal.hpp` | TH-DOE-HDBK vol. 2 ec. (2-6); TH-DOE-MOTOR cap. 8 ec. (8-6) | `dc_thermal_loss_is_coupled_to_winding`, pruebas de pérdidas | Conforme; RC nodal y calor trazable |
+| Integración | `motor_with_loads.hpp`, `dc_bus_load.hpp`, `family_bench.hpp` | M-FNC §§4.2, 5.2; CT-ASTROM-MURRAY §§5.3, 11.3–11.5 | `motor_with_loads_*`, `dc_bus_load_energy_and_faults`, `test_family_runtime` (134) | Conforme; punto fijo determinista, residual de energía |
+| Hidráulica/neumática | No existe en el repositorio | TH-DOE-HDBK vols. 1/3, TH-NASA | — | No aplicable; no se inventan modelos |
+
+### 8.2 Brecha F-EMU-02 — pérdida de foldback de la fuente
+
+**Causa demostrada:** la caída de foldback vale `sign(I)·R_fb·excess`; su potencia es `R_fb·excess·|I|`. El modelo usaba `R_fb·excess²` en tres sitios (`DcSourceModel`, `solve_dc_front_end`, rama DC de `three_phase_drive`), subestimando la pérdida. Con `Voc=24 V`, `Rs=0,1 Ω`, `I=12 A`, límite `10 A`, `R_fb=0,5 Ω`: terminal `21,8 V`, salida `261,6 W`, pérdida correcta `26,4 W` (antes `16,4 W`); `Voc·I = 288 W = salida + pérdida`.
+
+**Corrección:** los tres sitios usan `excess·|I|`. Pruebas `source_foldback_loss_matches_terminal_power_balance` (DC y AC, ambos signos) y `dc_front_end_foldback_loss_matches_source_power`. Fundamento: balance de potencia de la fuente (PE-PERREAULT lecs. 5–8, 21) y consistencia dimensional (MT-BIPM-SI §§2.3.3–2.3.4; MT-NIST-SP811 §§7.3–7.9).
+
+### 8.3 Métricas
+
+- `test_power`: **203 comprobaciones, 0 fallos** (antes 190).
+- `test_emulation`: 118; `test_motors`: 202; `control`: 61 486; `protección`: 359; `family_runtime`: 134; `integration_link`: 114; `simulation`: 53; `scenarios`: 272; resto sin cambios. **0 fallos.**
+- Sin estados, memoria ni dependencias nuevas. La corrección no altera topologías ni contratos.
+
+### 8.4 Limitaciones justificadas
+
+- Sin validación física, HIL ni conformidad normativa.
+- Temperatura de semiconductores y de la bobina del freno no modelada; no hay parámetros identificados ni red térmica asociada.
+- El límite de corriente de la fuente solo actúa como foldback cuando `R_fb > 0`; sin él queda como indicador, porque la corriente es una entrada algebraica.
+- Coeficientes de pérdida y parámetros térmicos siguen siendo declarados a identificar (D-11).
+- No existen modelos hidráulicos/neumáticos en el alcance; sus referencias no se aplican.

@@ -12,6 +12,7 @@
 #include "controlcore/power/faults/faults.hpp"
 #include "controlcore/power/h_bridges/h_bridge.hpp"
 #include "controlcore/power/integration/dc_motor_drive.hpp"
+#include "controlcore/power/integration/front_ends.hpp"
 #include "controlcore/power/integration/multiphase_drive.hpp"
 #include "controlcore/power/integration/three_phase_drive.hpp"
 #include "controlcore/power/inverters/inverter.hpp"
@@ -234,6 +235,57 @@ TEST(dc_source_ideal_nonideal_limit_and_enable) {
     result = model.evaluate(2.0, false);
     CHECK_NEAR(result.terminal_voltage, 0.0, 1e-12);
     CHECK_NEAR(result.output_power, 0.0, 1e-12);
+}
+
+TEST(source_foldback_loss_matches_terminal_power_balance) {
+    // Foldback drops sign(I) * R * excess; its dissipated power is
+    // R * excess * |I|, not R * excess^2.
+    DcSourceParameters parameters = dc_source(24.0, 0.1);
+    DcSourceModel model(parameters);
+    const DcSourceResult forward = model.evaluate(12.0, true);
+    CHECK_NEAR(forward.terminal_voltage, 21.8, 1.0e-12);
+    CHECK_NEAR(forward.output_power, 261.6, 1.0e-12);
+    CHECK_NEAR(forward.source_loss, 26.4, 1.0e-12);
+    CHECK_NEAR(parameters.open_circuit_voltage * 12.0 -
+                   forward.output_power - forward.source_loss,
+               0.0, 1.0e-12);
+
+    const DcSourceResult reverse = model.evaluate(-12.0, true);
+    CHECK_NEAR(reverse.source_loss, 26.4, 1.0e-12);
+    CHECK_NEAR(parameters.open_circuit_voltage * -12.0 -
+                   reverse.output_power - reverse.source_loss,
+               0.0, 1.0e-12);
+
+    AcSourceParameters ac;
+    ac.phases = AcSourcePhases::ThreePhase;
+    ac.peak_voltage = 100.0;
+    ac.frequency_hz = 50.0;
+    ac.series_resistance = 0.1;
+    ac.current_limit = 10.0;
+    ac.foldback_resistance = 0.5;
+    AcSourceModel ac_model(ac);
+    const double currents[3] = {12.0, -12.0, 0.0};
+    const AcSourceResult ac_result =
+        ac_model.evaluate(0.0, currents, 3, true);
+    CHECK_NEAR(ac_result.phase_a_voltage, 97.8, 1.0e-12);
+    CHECK_NEAR(ac_result.phase_b_voltage, -47.8, 1.0e-12);
+    CHECK_NEAR(ac_result.source_loss, 52.8, 1.0e-12);
+    CHECK_NEAR(ac_result.output_power, 1747.2, 1.0e-12);
+    CHECK_NEAR(100.0 * 12.0 + (-50.0) * -12.0 -
+                   ac_result.output_power - ac_result.source_loss,
+               0.0, 1.0e-12);
+}
+
+TEST(dc_front_end_foldback_loss_matches_source_power) {
+    DcSourceParameters source = dc_source(24.0, 0.1);
+    DcLinkParameters link_parameters = dc_link(1.0e-3, 0.0, 20.0);
+    DcLinkModel link(link_parameters);
+    const auto load = [](double) { return 12.0; };
+    const DcFrontEndSolution solution = solve_dc_front_end(
+        source, link, 20.0, true, true, 24.0, load);
+    CHECK(std::abs(solution.source_current) > 10.0);
+    CHECK_NEAR(source.open_circuit_voltage * solution.source_current,
+               solution.source_power + solution.source_loss, 1.0e-12);
 }
 
 TEST(ac_source_waveform_three_phase_and_sag) {
