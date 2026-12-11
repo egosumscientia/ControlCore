@@ -41,6 +41,68 @@ docker run -d --name controlcore --restart unless-stopped \
   -e CONTROLCORE_HSTS=1 \
   "$IMAGE"
 
+# Metrics collector: Prometheus on the internal network, bounded to 1 GB and
+# 7 days. No additional AWS service is provisioned.
+install -d -m 755 /etc/controlcore/prometheus
+cat > /etc/controlcore/prometheus/prometheus.yml <<'PROMCFG'
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+rule_files:
+  - /etc/prometheus/alerts.yml
+scrape_configs:
+  - job_name: controlcore
+    metrics_path: /api/v1/metrics
+    scheme: http
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/metrics-token
+    static_configs:
+      - targets: ["controlcore:8000"]
+PROMCFG
+cat > /etc/controlcore/prometheus/alerts.yml <<'ALERTCFG'
+groups:
+  - name: controlcore
+    rules:
+      - alert: ControlCoreTargetDown
+        expr: up{job="controlcore"} == 0
+        for: 1m
+        labels: {severity: critical}
+      - alert: ControlCorePostgresDown
+        expr: controlcore_postgres_up == 0
+        for: 1m
+        labels: {severity: critical}
+      - alert: ControlCoreErrorRate
+        expr: sum(rate(controlcore_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(controlcore_requests_total[5m])), 0.001) > 0.05
+        for: 5m
+        labels: {severity: warning}
+      - alert: ControlCoreLatencyP95
+        expr: histogram_quantile(0.95, sum by (le) (rate(controlcore_request_duration_seconds_bucket[5m]))) > 1
+        for: 5m
+        labels: {severity: warning}
+      - alert: ControlCoreRateLimited
+        expr: sum(rate(controlcore_requests_total{status="429"}[5m])) > 1
+        for: 5m
+        labels: {severity: warning}
+      - alert: ControlCoreHighMemory
+        expr: controlcore_process_max_rss_bytes > 1.5e9
+        for: 10m
+        labels: {severity: warning}
+ALERTCFG
+printf '%s' "$${METRICS_TOKEN}" > /etc/controlcore/metrics-token
+chown 65534:65534 /etc/controlcore/metrics-token
+chmod 600 /etc/controlcore/metrics-token
+docker run -d --name controlcore-prometheus --restart unless-stopped \
+  --network controlcore \
+  -v /etc/controlcore/prometheus:/etc/prometheus:ro \
+  -v controlcore-prometheus:/prometheus \
+  prom/prometheus:v3.5.0 \
+  --config.file=/etc/prometheus/prometheus.yml \
+  --storage.tsdb.path=/prometheus \
+  --storage.tsdb.retention.time=7d \
+  --storage.tsdb.retention.size=1GB \
+  --web.listen-address=0.0.0.0:9090
+
 # TLS termination. With a DNS name Caddy obtains and renews a certificate;
 # without one the site is served on port 80 and must not be exposed publicly.
 install -d -m 755 /etc/caddy

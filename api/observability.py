@@ -10,6 +10,8 @@ from __future__ import annotations
 import json
 import logging
 import os
+import platform
+import resource
 import sys
 import threading
 import time
@@ -59,6 +61,12 @@ def configure_logging() -> logging.Logger:
     return logger
 
 
+def _max_rss_bytes() -> int:
+    value = int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+    # Darwin reports bytes; Linux reports KiB.
+    return value if platform.system() == "Darwin" else value * 1024
+
+
 logger = configure_logging()
 
 
@@ -76,6 +84,15 @@ class RequestMetrics:
         self._latency_count: dict[tuple[str, str], int] = defaultdict(int)
         self._buckets: dict[tuple[str, str, float], int] = defaultdict(int)
         self._started = time.monotonic()
+        self._active = 0
+
+    def enter(self) -> None:
+        with self._lock:
+            self._active += 1
+
+    def leave(self) -> None:
+        with self._lock:
+            self._active = max(0, self._active - 1)
 
     def observe(self, method: str, route: str, status_code: int,
                 seconds: float) -> None:
@@ -100,6 +117,12 @@ class RequestMetrics:
             "# HELP controlcore_uptime_seconds Seconds since the process started.",
             "# TYPE controlcore_uptime_seconds gauge",
             f"controlcore_uptime_seconds {time.monotonic() - self._started:.3f}",
+            "# HELP controlcore_active_requests Requests currently being served.",
+            "# TYPE controlcore_active_requests gauge",
+            f"controlcore_active_requests {self._active}",
+            "# HELP controlcore_process_max_rss_bytes Maximum resident set size.",
+            "# TYPE controlcore_process_max_rss_bytes gauge",
+            f"controlcore_process_max_rss_bytes {_max_rss_bytes()}",
             "# HELP controlcore_requests_total Requests by method, route and status.",
             "# TYPE controlcore_requests_total counter",
         ]

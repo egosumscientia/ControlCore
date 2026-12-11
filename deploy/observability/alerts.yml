@@ -1,0 +1,64 @@
+groups:
+  - name: controlcore
+    rules:
+      - alert: ControlCoreTargetDown
+        expr: up{job="controlcore"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "ControlCore metrics target is down"
+          description: "Prometheus cannot scrape /api/v1/metrics."
+
+      - alert: ControlCorePostgresDown
+        expr: controlcore_postgres_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "ControlCore reports PostgreSQL unavailable"
+          description: "The API is degraded; configuration changes must fail closed."
+
+      - alert: ControlCoreErrorRate
+        expr: |
+          sum(rate(controlcore_requests_total{status=~"5.."}[5m]))
+          /
+          clamp_min(sum(rate(controlcore_requests_total[5m])), 0.001)
+          > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "ControlCore 5xx rate above 5%"
+          description: "Sustained server errors on the API."
+
+      - alert: ControlCoreLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(controlcore_request_duration_seconds_bucket[5m]))
+          ) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "ControlCore p95 latency above 1 s"
+          description: "Request latency is degrading; inspect concurrency and database."
+
+      - alert: ControlCoreRateLimited
+        expr: sum(rate(controlcore_requests_total{status="429"}[5m])) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "ControlCore is rate limiting clients"
+          description: "Sustained 429 responses; review CONTROLCORE_MAX_RPS or abusive clients."
+
+      - alert: ControlCoreHighMemory
+        expr: controlcore_process_max_rss_bytes > 1.5e9
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "ControlCore RSS above 1.5 GB"
+          description: "Process memory is above the pilot budget; inspect report concurrency."

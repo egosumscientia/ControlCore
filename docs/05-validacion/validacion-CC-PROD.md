@@ -109,7 +109,7 @@ Ninguna recuperación habilita mando físico, movimiento ni energización. El es
 - Datos: PostgreSQL 18.7, gp3 cifrado, `rds.force_ssl=1`, backup 7 días, deletion protection, snapshot final.
 - Artefactos: ECR con escaneo al publicar y retención de 10 imágenes; S3 versionado, SSE, acceso público bloqueado y ciclo a IA/Glacier; CloudWatch 30 días.
 - Alarmas: estado EC2, CPU API y RDS, almacenamiento libre y conexiones; SNS opcional por correo.
-- Costo estimado: **30,59 USD/mes** (33 USD con margen); Multi-AZ +13,98; `t4g.medium` +12,26. Precios bajo demanda de us-east-1 consultados con AWS Price List API.
+- Costo estimado: **30,67 USD/mes** (33 USD con margen); Multi-AZ +13,98; `t4g.medium` +12,26. Precios bajo demanda de us-east-1 consultados con AWS Price List API.
 - **No se aprovisionó ni desplegó nada.**
 
 ## 8. Pruebas ejecutadas
@@ -125,7 +125,49 @@ Ninguna recuperación habilita mando físico, movimiento ni energización. El es
 
 La suite PG se ejecuta con una base recién creada por archivo, igual que los scripts del repositorio; mezclar archivos en una sola base produce interferencia de estado y no es un modo válido.
 
-## 9. Limitaciones justificadas
+## 9. Brechas residuales cerradas (base `02745fe`)
+
+Evidencia consolidada: `validation/cc_prod_residual.json`; scripts `validation/cc_prod_write.py` y `validation/cc_prod_reports.py`.
+
+### 9.1 Escritura concurrente
+
+Entorno: PostgreSQL 18.7 aislado, `EngineeringService` y `RuntimeService` reales, 32 proyectos de 100 activos, 3 revisiones por proyecto, 8 escritores. Script reproducible: `validation/cc_prod_write.py`.
+
+| Operación | Ops | Throughput | p50 | p95 | p99 | Errores |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Crear proyecto (100 activos) | 32 | 242,4 op/s | 30,7 ms | 51,2 ms | 59,0 ms | 0 |
+| Guardar revisión | 96 | 238,2 op/s | 33,3 ms | 41,0 ms | 50,8 ms | 0 |
+| Cambiar configuración | 20 | ~192 op/s (HTTP) / 2,1 ms p50 directo | 2,1 ms | 2,3 ms | 2,7 ms | 0 |
+
+Integridad: 130 revisiones esperadas y 130 presentes; 0 duplicadas; cadena de auditoría verificada (130 entradas); 33 proyectos; 21 versiones de configuración y 20 auditorías para 20 cambios; 6 escritores sobre la misma revisión producen **1 aceptado y 5 conflictos**, sin pérdida de actualización. Conexiones máximas observadas: 5–7 de 100.
+
+Escalado: 1 hilo 211,9 op/s (p95 4,8 ms); 8 hilos 242,4 op/s (p95 51,2 ms); 16 hilos 244,3 op/s (p95 102,3 ms en creación y 307,2 ms en guardado). Con 10 activos, 8 hilos alcanzan 744,2 op/s (creación) y 923,1 op/s (guardado). **Causa demostrada:** la cadena global de auditoría exige serializar el append y el commit; el `pg_advisory_xact_lock` se mantiene hasta el commit, por lo que añadir escritores no aumenta el throughput y sí la latencia. La capacidad medida (≈240 revisiones/s con 100 activos, ≈900/s con 10) excede con amplitud la operación humana de ingeniería. No se corrige: fragmentar o diferir la cadena comprometería la verificabilidad global; se documenta como límite arquitectónico.
+
+### 9.2 Informes, PDF y exportaciones concurrentes
+
+Entorno: 25 627 muestras de una hora en PostgreSQL, motor B40 real, 16 exportaciones (8 CSV + 8 PDF), 8 y 16 hilos. Script: `validation/cc_prod_reports.py`.
+
+| Hilos | Exportaciones | Throughput | CSV p50/p95 | PDF p50/p95 | CPU | Errores |
+| ---: | ---: | ---: | --- | --- | ---: | ---: |
+| 8 | 16 | 138,4/s | 42,8 / 65,5 ms | 54,6 / 68,8 ms | 0,124 s | 0 |
+| 16 | 32 | 138,2/s | 84,0 / 139,6 ms | 94,9 / 204,8 ms | 0,256 s | 0 |
+
+- Capacidad ≈138 exportaciones/s; el throughput no mejora de 8 a 16 hilos y la latencia se duplica: el motor de informes y PDF está limitado por CPU/GIL en un proceso. 8 hilos es el punto de saturación medido.
+- Integridad: 32/32 manifiestos verificados contra `report_export.sha256` y `bytes`; 0 exportaciones vacías; `report_export` sin duplicados (`distinct export_id = filas`); un solo `report_document` idempotente para el mismo informe. Los identificadores de exportación son content-addressed: exportaciones idénticas en el mismo segundo se deduplican por diseño; no hay pérdida de bytes.
+- Memoria máxima: 106,9 MB RSS; crecimiento < 0,6 MB durante la prueba.
+- Fallo de PostgreSQL: la exportación lanza `OperationalError` limpio (la API responde 503), no deja filas parciales; tras reiniciar PostgreSQL la misma exportación produce el mismo SHA-256 (`d35e691d8…`) y 6 750 bytes.
+
+### 9.3 Observabilidad efectiva
+
+- Recolector: Prometheus v3.5.0, configuración en `deploy/observability/prometheus.yml`, reglas en `alerts.yml`, token en archivo leído con `authorization.credentials_file`.
+- Verificación real: `promtool` valida 1 archivo de reglas y 6 reglas; el target autenticado está `up` y un target con token incorrecto queda `down` con `401 Unauthorized`.
+- Alerta representativa: al detener la API, `ControlCoreTargetDown` pasa a `firing` en ~1 min y se resuelve al reiniciar.
+- Almacenamiento acotado: `--storage.tsdb.retention.time=7d` y `--storage.tsdb.retention.size=1GB`; 49 series, 40 KB tras varios minutos.
+- Recursos medidos: 18,45 MiB RSS y 0,02 % CPU en reposo. Presupuesto de 150 MB y 1 GB de disco.
+- Métricas operativas expuestas: `controlcore_up`, `controlcore_postgres_up`, `controlcore_uptime_seconds`, `controlcore_active_requests`, `controlcore_process_max_rss_bytes`, `controlcore_requests_total` y histograma de latencia.
+- AWS: el mismo contenedor Prometheus se ejecuta en la red interna de la instancia existente, sin puerto público ni servicio facturable nuevo; se consulta por SSM. Coste incremental máximo 1 GB EBS ≈ 0,08 USD/mes; sin Multi-AZ, WAF ni servicios añadidos.
+
+## 10. Limitaciones justificadas
 
 - **Imagen Docker validada:** construida (`controlcore-api:ccprod`) y ejecutada con PostgreSQL 18.7 en red aislada; `/ready` 200, UI completa (621 bytes), login y métricas 200, UID 10001, rootfs de solo lectura y healthcheck `healthy`. El host no dispone del plugin `docker compose`; la pila se ejecutó con `docker run` equivalentes, no con `compose up`.
 - **Sin despliegue AWS efectivo:** `plan` no es `apply`; no hay certificado, DNS, RDS ni instancia reales.
@@ -133,6 +175,9 @@ La suite PG se ejecuta con una base recién creada por archivo, igual que los sc
 - **Sin WAF/ALB:** la protección perimetral es el security group y Caddy. Para exposición pública se recomienda WAF.
 - **Métricas:** `/api/v1/metrics` requiere un recolector externo (Prometheus/CloudWatch agent); no se configuró agente.
 - **CSP:** `style-src` conserva `'unsafe-inline'` porque React aplica estilos en línea; eliminarlo exige un mecanismo de nonce/hash no incluido en este alcance. `script-src` no lo permite y el navegador bloquea scripts en línea.
+- **Techo de escritura:** ≈240 revisiones/s con 100 activos y ≈900/s con 10, limitado por la cadena global de auditoría. Suficiente para operación humana; no se fragmenta la cadena.
+- **Techo de informes:** ≈138 exportaciones/s, limitado por CPU/GIL de un proceso; 8 hilos saturan. Escalar exige más workers/procesos, fuera de este alcance.
+- **Prometheus en AWS:** configuración incluida y validada localmente, pero no ejecutada en AWS porque no se aprovisionó la instancia. No hay notificación push configurada; las alertas se consultan en Prometheus y las alarmas EC2/RDS existentes siguen activas.
 - **Capacidad:** las cifras son de lectura con un worker; no cubren informes, PDF ni escritura concurrente.
 - **Fase de pérdida en banco multifamilia:** a corriente de vacío la fase por fase queda por debajo del umbral documentado `minimum_active_current_a = 0,25 A`; la prueba e2e verifica que no hay disparo falso y que una sobretemperatura real enclava la protección. No se modificó el núcleo ni la protección.
 - **Sin pruebas físicas, HIL, EMC, térmicas reales ni conformidad normativa.** Mando físico, energización y perfil de producción siguen bloqueados.

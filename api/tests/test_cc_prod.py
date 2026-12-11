@@ -103,6 +103,8 @@ def test_metrics_require_credentials_and_render_low_cardinality(client):
     text = response.text
     assert "controlcore_up 1" in text
     assert "controlcore_postgres_up 0" in text
+    assert "controlcore_active_requests " in text
+    assert "controlcore_process_max_rss_bytes" in text
     assert 'route="/api/v1/health",status="200"' in text
 
     # A path parameter never becomes a label value.

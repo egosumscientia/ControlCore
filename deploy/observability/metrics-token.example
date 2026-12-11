@@ -1,0 +1,2 @@
+# Copy to metrics-token and paste the value of CONTROLCORE_METRICS_TOKEN.
+# Never commit the real token. The collector reads this file with Bearer auth.

@@ -25,3 +25,6 @@ deploy/aws/.terraform/
 deploy/aws/*.tfstate
 deploy/aws/*.tfstate.*
 deploy/aws/*.tfplan
+
+# Local metrics collector credential
+deploy/observability/metrics-token

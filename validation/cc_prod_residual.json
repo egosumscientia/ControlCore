@@ -1,0 +1,146 @@
+{
+  "generated_at": "2026-12-11T06:58:55Z",
+  "environment": "macOS local, PostgreSQL 18.7 isolated, Python 3.15, single API process",
+  "source_scripts": [
+    "validation/cc_prod_write.py",
+    "validation/cc_prod_reports.py"
+  ],
+  "write": {
+    "config": {
+      "assets_per_project": 100,
+      "contention_writers": 6,
+      "projects": 32,
+      "revisions_per_project": 3,
+      "threads": 8
+    },
+    "create": {
+      "operations": 32,
+      "throughput_ops_s": 242.42,
+      "p50_ms": 30.738,
+      "p95_ms": 51.208,
+      "p99_ms": 58.972,
+      "max_ms": 58.972,
+      "cpu_s": 0.143,
+      "errors": 0
+    },
+    "save": {
+      "operations": 96,
+      "throughput_ops_s": 238.21,
+      "p50_ms": 33.331,
+      "p95_ms": 40.977,
+      "p99_ms": 50.812,
+      "max_ms": 54.73,
+      "cpu_s": 0.472,
+      "errors": 0
+    },
+    "config_writes": {
+      "audit_entries": 20,
+      "errors": [],
+      "max_ms": 2.727,
+      "operations": 20,
+      "p50_ms": 2.097,
+      "p95_ms": 2.278,
+      "p99_ms": 2.727,
+      "versions": 21
+    },
+    "contention": {
+      "accepted": 1,
+      "conflict": 5,
+      "other": 0
+    },
+    "integrity": {
+      "audit_entries": 130,
+      "audit_verified": true,
+      "backends": 5,
+      "contention_single_winner": true,
+      "duplicate_revisions": 0,
+      "expected_project_revisions": 130,
+      "max_connections": 100,
+      "max_rss_kib": 107134976,
+      "project_count": 33,
+      "project_revisions": 130
+    }
+  },
+  "reports": {
+    "dataset_history_samples": 25627,
+    "threads_8": {
+      "exports": 16,
+      "throughput_exports_s": 138.42,
+      "csv": {
+        "count": 8,
+        "max_ms": 65.48,
+        "mean_bytes": 6698,
+        "p50_ms": 42.787,
+        "p95_ms": 65.48,
+        "p99_ms": 65.48
+      },
+      "pdf": {
+        "count": 8,
+        "max_ms": 68.783,
+        "mean_bytes": 6056,
+        "p50_ms": 54.603,
+        "p95_ms": 68.783,
+        "p99_ms": 68.783
+      },
+      "cpu_s": 0.124,
+      "integrity": {
+        "distinct_export_ids": 9,
+        "empty_exports": 0,
+        "export_rows": 9,
+        "manifests_expected": 16,
+        "manifests_verified": 16,
+        "report_documents": 1,
+        "report_exports": 9
+      },
+      "errors": []
+    },
+    "threads_16": {
+      "exports": 32,
+      "throughput_exports_s": 138.22,
+      "csv": {
+        "count": 16,
+        "max_ms": 206.071,
+        "mean_bytes": 6698,
+        "p50_ms": 84.038,
+        "p95_ms": 139.582,
+        "p99_ms": 206.071
+      },
+      "pdf": {
+        "count": 16,
+        "max_ms": 206.744,
+        "mean_bytes": 6057,
+        "p50_ms": 94.852,
+        "p95_ms": 204.818,
+        "p99_ms": 206.744
+      },
+      "cpu_s": 0.256,
+      "integrity": {
+        "distinct_export_ids": 17,
+        "empty_exports": 0,
+        "export_rows": 17,
+        "manifests_expected": 32,
+        "manifests_verified": 32,
+        "report_documents": 1,
+        "report_exports": 17
+      },
+      "errors": []
+    }
+  },
+  "observability": {
+    "collector": "Prometheus v3.5.0",
+    "rules_valid": 6,
+    "authenticated_target": "up",
+    "wrong_token_target": "down (HTTP 401)",
+    "alert_firing": "ControlCoreTargetDown",
+    "alert_resolved": true,
+    "series": 49,
+    "storage_after_minutes_bytes": 40960,
+    "rss_mib": 18.45,
+    "cpu_percent_idle": 0.02,
+    "retention": [
+      "7d",
+      "1GB"
+    ],
+    "incremental_cost_usd_month_max": 0.08
+  }
+}

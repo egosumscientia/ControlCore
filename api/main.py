@@ -561,6 +561,7 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
     @app.middleware("http")
     async def observability_middleware(request: Request, call_next):
         started = time.perf_counter()
+        app.state.metrics.enter()
         try:
             response = await call_next(request)
         except Exception:
@@ -571,6 +572,7 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
                 500,
                 time.perf_counter() - started,
             )
+            app.state.metrics.leave()
             raise
         route = request.scope.get("route")
         app.state.metrics.observe(
@@ -589,6 +591,7 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
             response.headers.setdefault(
                 "Strict-Transport-Security", "max-age=31536000"
             )
+        app.state.metrics.leave()
         return response
 
     @app.exception_handler(ReportValidationError)

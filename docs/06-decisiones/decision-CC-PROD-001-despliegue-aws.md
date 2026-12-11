@@ -24,11 +24,12 @@ Se adopta **B** como despliegue de referencia para piloto y validación:
 - EC2 Graviton con Docker, Caddy y la imagen multi-stage; SSM como único acceso administrativo.
 - RDS PostgreSQL 18.7 cifrado, TLS obligatorio, backups de 7 días y PITR.
 - Secrets Manager para credenciales; S3 versionado y cifrado para respaldos lógicos; CloudWatch Logs y alarmas SNS.
+- Prometheus en la red interna de la instancia (retención 7 días / 1 GB) para `/api/v1/metrics`, sin servicio facturable adicional; se consulta por SSM.
 - Terraform como fuente de verdad; sin claves SSH ni secretos en el repositorio.
 
 ## Consecuencias
 
-- Costo estimado de 30,59 USD/mes (33 con margen). Multi-AZ y `t4g.medium` se documentan como ampliaciones.
+- Costo estimado de 30,67 USD/mes (33 con margen). Multi-AZ y `t4g.medium` se documentan como ampliaciones.
 - La disponibilidad no es de nivel industrial: una caída de EC2 interrumpe el servicio hasta su recuperación. WAF/ALB quedan como propuesta separada.
 - `terraform apply`, DNS, certificado y exposición pública no se ejecutaron. La preparación no acredita despliegue efectivo ni aptitud industrial.
 - La imagen Docker se construyó y ejecutó correctamente con PostgreSQL 18.7 en una red aislada. Publicar en ECR y aplicar Terraform siguen pendientes de autorización.

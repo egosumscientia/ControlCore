@@ -10,11 +10,12 @@ Internet ──443/80──► Caddy (TLS, cabeceras) ──► API uvicorn :800
                                                    ├─ PostgreSQL 18.7 (RDS privado, TLS obligatorio)
                                                    ├─ S3 (backups lógicos nocturnos)
                                                    ├─ Secrets Manager (contraseñas y token de métricas)
-                                                   └─ CloudWatch Logs (API y proxy)
+                                                   ├─ CloudWatch Logs (API y proxy)
+                                                   └─ Prometheus (red interna, 7 días / 1 GB)
 Administración: SSM Session Manager (sin SSH, sin puerto 22)
 ```
 
-Una instancia Graviton `t4g.small` ejecuta la API y Caddy en contenedores. RDS
+Una instancia Graviton `t4g.small` ejecuta la API, Caddy y Prometheus en contenedores. RDS
 vive en subredes privadas sin ruta a Internet. No hay NAT gateway. El bucket S3
 bloquea acceso público, usa SSE y versionado. Terraform no crea usuarios ni
 claves SSH.
@@ -132,7 +133,8 @@ ni compromisos. 730 h/mes.
 | Secrets Manager | 3 secretos | 0,40 USD/secreto-mes | 1,20 |
 | CloudWatch Logs | 1 GB ingesta + almacenamiento | 0,50 + 0,03 | 0,53 |
 | ECR | 1 GB | 0,10 USD/GB-mes | 0,10 |
-| **Total** | | | **≈ 30,59** |
+| Prometheus | 1 GB dentro de EBS | 0,08 USD/GB-mes | ≤ 0,08 |
+| **Total** | | | **≤ 30,67** |
 
 Margen operativo recomendado: **33 USD/mes**. Multiaz RDS añade ≈ 13,98
 USD/mes. `t4g.medium` añade 12,26 USD/mes. La transferencia saliente tiene 100
@@ -149,8 +151,12 @@ GB/mes gratuitos por cuenta; un piloto con 10 GB no incrementa el total.
   `/api/v1/ready` 200, `/` 621 bytes, login 200, `/state` 200,
   `/metrics` 200, usuario `controlcore` UID 10001, rootfs de solo lectura,
   healthcheck Docker `healthy`.
+- Prometheus v3.5.0: `promtool` válido (6 reglas); target autenticado `up`,
+  token incorrecto `down` con 401; `ControlCoreTargetDown` en `firing` al
+  detener la API y resuelto al reiniciar; 49 series, 40 KB, 18,45 MiB RSS,
+  0,02 % CPU; retención 7 días / 1 GB.
 - Backups, PITR, caída de PostgreSQL, reinicio de API, carga y métricas: ver
-  `docs/05-validacion/validacion-CC-PROD.md`.
+  `docs/05-validacion/validacion-CC-PROD.md` y `validation/cc_prod_residual.json`.
 
 ## 8. Limitaciones
 
