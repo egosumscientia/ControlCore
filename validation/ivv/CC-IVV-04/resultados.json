@@ -1,0 +1,170 @@
+{
+  "wave": "04",
+  "environment": {
+    "date": "2026-12-12T15:16:14Z",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "python": "3.15.3",
+    "executable": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore/.controlcore/ivv-venv/bin/python",
+    "cwd": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore"
+  },
+  "results": [
+    {
+      "experiment": "IVV-04-01",
+      "wave": "04",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "J_eq": 0.0016250000000000001,
+        "alpha": 123.07692307692307,
+        "alpha_ref": 123.07692307692307,
+        "rel_error": 0.0
+      },
+      "tolerance": {
+        "profile": "P1",
+        "atol": 1e-12,
+        "rtol": 1e-12
+      },
+      "comparator": {
+        "tool": "álgebra de inercia reflejada",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "motors/mechanical/mechanical.hpp",
+        "test": "test_motors"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "J_eq = J_rotor + J_load/ratio².",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-04-02",
+      "wave": "04",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "torques": {
+          "constant": 0.1,
+          "linear": 0.20943951023931953,
+          "quadratic": 0.10966227112321508,
+          "position": 0.03221088436188455
+        },
+        "max_rel_error": 0.0
+      },
+      "tolerance": {
+        "profile": "P1",
+        "atol": 1e-12,
+        "rtol": 1e-12
+      },
+      "comparator": {
+        "tool": "evaluación analítica independiente",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "motors/mechanical/mechanical.hpp",
+        "test": "test_motors"
+      },
+      "conditions": [
+        "C1",
+        "C2"
+      ],
+      "notes": "Leyes de carga constante, lineal, cuadrática y posicional.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-04-03",
+      "wave": "04",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "omega_end": 2593.555244534817,
+        "omega_ref": 2600.0,
+        "rel_error": 0.0024787521019934153
+      },
+      "tolerance": {
+        "profile": "P4",
+        "atol": 0.001,
+        "rtol": 0.01
+      },
+      "comparator": {
+        "tool": "SciPy solve_ivp/brentq",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "motors/mechanical/mechanical.hpp",
+        "test": "test_motors"
+      },
+      "conditions": [
+        "C1",
+        "C3"
+      ],
+      "notes": "Fricción regularizada tanh; no se declara stiction exacta.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-04-04",
+      "wave": "04",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "Tw": 317.14888864411716,
+        "Tf": 313.14906616663416,
+        "Tw_ref": 317.15,
+        "Tf_ref": 313.15,
+        "rel_error": 3.504196382824717e-06
+      },
+      "tolerance": {
+        "profile": "P4",
+        "atol": 0.5,
+        "rtol": 0.01
+      },
+      "comparator": {
+        "tool": "SciPy solve_ivp / equilibrio RC",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "motors/thermal/thermal.hpp",
+        "test": "test_motors"
+      },
+      "conditions": [
+        "C1",
+        "C3"
+      ],
+      "notes": "Red térmica de dos nodos; equilibrio estacionario.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-04-05",
+      "wave": "04",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "final_energy_j": 1.8859404860526462e-21,
+        "w1": -1.0044552733672571e-09,
+        "w2": 6.696374760709723e-10,
+        "theta_diff": -1.4296452910400603e-11
+      },
+      "tolerance": {
+        "profile": "P3",
+        "atol": 1e-09,
+        "rtol": 1e-07
+      },
+      "comparator": {
+        "tool": "SciPy solve_ivp / conservación de energía",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "integration/multi_axis.hpp",
+        "test": "test_integration_link"
+      },
+      "conditions": [
+        "C1",
+        "C3"
+      ],
+      "notes": "Acoplamiento flexible sin excitación externa tras el estado inicial.",
+      "artifacts": []
+    }
+  ]
+}
