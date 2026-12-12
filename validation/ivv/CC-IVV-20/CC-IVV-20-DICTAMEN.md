@@ -27,7 +27,7 @@ GNU Octave 11.3.0 + control 4.3.0 reprodujo los márgenes de python-control (PM 
 ## 4. Cobertura y manifiestos
 
 - Experimentos: 91/91. El registro 19-02 conserva el estado original; esta actualización lo reclassifica tras la revalidación.
-- Manifiestos de 01–19: 74 archivos, 0 discrepancias.
+- Manifiestos de 01–19: 73 archivos, 0 discrepancias.
 - Campos incompletos: {'comparator': [], 'metrics': [], 'tolerance': [], 'conditions': []}.
 - Capacidades: 103; bloqueadas/parciales: ['SEN-05', 'FW-04', 'COM-04'] (SEN-05 calibración experimental, FW-04 HIL, COM-04 PROFINET normativo).
 

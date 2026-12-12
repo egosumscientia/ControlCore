@@ -122,3 +122,11 @@ bloqueadas/parciales por acceso físico o normativo (SEN-05, FW-04, COM-04).
 Octave 11.3.0 + control 4.3.0 confirmó los márgenes de python-control;
 OpenModelica no fue necesario. Dictamen actualizado:
 [`CC-IVV-20-DICTAMEN.md`](../../../validation/ivv/CC-IVV-20/CC-IVV-20-DICTAMEN.md).
+
+## 9. White paper científico v1.0
+
+La publicación institucional definitiva consolida los fundamentos, la campaña
+CC-IVV, el benchmarking, el rendimiento y los seis fundamentos:
+[`ControlCore-White-Paper-ES.pdf`](../../../docs/white-paper/ControlCore-White-Paper-ES.pdf).
+La fuente reproducible, el registro de verificación y el manifiesto están en
+[`docs/white-paper/`](../../../docs/white-paper/).

@@ -52,3 +52,10 @@ industrial.
 - Octave 11.3.0 + control 4.3.0 reprodujo los márgenes de python-control.
   OpenModelica no se usó por ausencia de una brecha que lo requiriera.
 - Dictamen actualizado: [`CC-IVV-20/CC-IVV-20-DICTAMEN.md`](CC-IVV-20/CC-IVV-20-DICTAMEN.md).
+
+## White paper científico v1.0
+
+La publicación institucional que consolida la campaña está en
+[`docs/white-paper/ControlCore-White-Paper-ES.pdf`](../../docs/white-paper/ControlCore-White-Paper-ES.pdf),
+con fuente reproducible, registro de verificación y manifiesto SHA-256 en
+[`docs/white-paper/`](../../docs/white-paper/).

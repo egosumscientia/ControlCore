@@ -1,7 +1,7 @@
 {
   "wave": "20",
   "environment": {
-    "date": "2026-12-12T15:55:59Z",
+    "date": "2026-12-12T16:09:38Z",
     "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
     "machine": "arm64",
     "python": "3.15.3",
@@ -400,13 +400,12 @@
           "OpenSSL",
           "SciPy",
           "Vitest",
-          "motulator",
           "mpmath",
           "ngspice",
           "pytest",
           "python-control"
         ],
-        "manifests_checked": 74,
+        "manifests_checked": 73,
         "manifest_mismatches": [],
         "capabilities": 103,
         "blocked_capabilities": [
@@ -419,6 +418,13 @@
           "metrics": [],
           "tolerance": [],
           "conditions": []
+        },
+        "evidence_classes": {
+          "externo_directo": 35,
+          "analitico": 25,
+          "funcional": 14,
+          "auditoria": 4,
+          "otro": 13
         }
       },
       "tolerance": {

@@ -11,7 +11,8 @@
 | IVV-20-05 | C | Correspondencia pre-registro/ejecución, herramientas, manifiestos y cobertura. |
 
 Experimentos planificados: 91; cubiertos: 91; faltantes: [].
-Herramientas externas detectadas: ['C++', 'FamilyRuntime', 'Octave', 'OpenSSL', 'SciPy', 'Vitest', 'motulator', 'mpmath', 'ngspice', 'pytest', 'python-control'].
-Manifiestos: 74 archivos, 0 discrepancias.
+Herramientas externas detectadas: ['C++', 'FamilyRuntime', 'Octave', 'OpenSSL', 'SciPy', 'Vitest', 'mpmath', 'ngspice', 'pytest', 'python-control'].
+Manifiestos: 73 archivos, 0 discrepancias.
+Clases de evidencia: {'externo_directo': 35, 'analitico': 25, 'funcional': 14, 'auditoria': 4, 'otro': 13}.
 Campos incompletos: {'comparator': [], 'metrics': [], 'tolerance': [], 'conditions': []}.
 Capacidades: 103; bloqueadas/parciales: ['SEN-05', 'FW-04', 'COM-04'].

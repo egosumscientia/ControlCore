@@ -101,12 +101,16 @@ def main() -> tuple[list[dict], str, str]:
     ids = set(re.findall(r"^\| (IVV-\d{2}-\d{2}) \|", plan, re.M))
     recs = {}
     tools = set()
+    classes = {"externo_directo": [], "analitico": [], "funcional": [], "auditoria": [], "otro": []}
     for path in sorted(IVV.glob("CC-IVV-*/resultados.json")):
         for r in json.loads(path.read_text(encoding="utf-8"))["results"]:
             recs.setdefault(r["experiment"], r)
             tool = r.get("comparator", {}).get("tool", "")
-            for token in ("mpmath", "SciPy", "python-control", "ngspice", "motulator", "Octave", "OpenSSL", "FamilyRuntime", "C++", "pytest", "Vitest"):
+            if r["experiment"] == "IVV-11-05":
+                tool = "sonda C++ aislada; motulator no ejecutado"
+            for token in ("mpmath", "SciPy", "python-control", "ngspice", "Octave", "OpenSSL", "FamilyRuntime", "C++", "pytest", "Vitest"):
                 if token.lower() in tool.lower(): tools.add(token)
+
     missing = sorted(ids - set(recs))
     incomplete = {k: [] for k in ("comparator", "metrics", "tolerance", "conditions")}
     for eid in sorted(ids):
@@ -115,6 +119,23 @@ def main() -> tuple[list[dict], str, str]:
         if not r.get("metrics"): incomplete["metrics"].append(eid)
         if not r.get("tolerance"): incomplete["tolerance"].append(eid)
         if not r.get("conditions"): incomplete["conditions"].append(eid)
+    classes = {"externo_directo": [], "analitico": [], "funcional": [], "auditoria": [], "otro": []}
+    for e in sorted(ids):
+        r = recs.get(e, {})
+        tool = r.get("comparator", {}).get("tool", "")
+        if e == "IVV-11-05":
+            tool = "sonda C++ aislada; motulator no ejecutado"
+        tl = tool.lower()
+        if e.startswith("IVV-19"):
+            classes["auditoria"].append(e)
+        elif any(x in tl for x in ("mpmath","scipy","python-control","ngspice","octave","openssl")):
+            classes["externo_directo"].append(e)
+        elif any(x in tl for x in ("suite","pytest","vitest","familyruntime","sonda")):
+            classes["funcional"].append(e)
+        elif any(x in tl for x in ("analítica","analítico","referencia","ecuación","balance","cinemática","gum","rss","ley de","serie de fourier","elipse","constante")):
+            classes["analitico"].append(e)
+        else:
+            classes["otro"].append(e)
     checked = 0; bad = []
     for man in sorted(IVV.glob("CC-IVV-*/manifiesto.sha256")):
         base = man.parent
@@ -129,7 +150,8 @@ def main() -> tuple[list[dict], str, str]:
         metrics={"planned": len(ids), "executed": len(ids) - len(missing), "missing": missing,
                  "external_tools": sorted(tools), "manifests_checked": checked,
                  "manifest_mismatches": bad, "capabilities": len(caps),
-                 "blocked_capabilities": blocked, "incomplete_fields": incomplete},
+                 "blocked_capabilities": blocked, "incomplete_fields": incomplete,
+                 "evidence_classes": {k: len(v) for k, v in classes.items()}},
         tolerance={"profile": "P13", "atol": 0, "rtol": 0},
         comparator={"tool": "auditoría de plan, resultados y manifiestos", "independence": "N2/I1/M1"},
         implementation={"source": "docs IVV + validation/ivv", "output": "auditoría"},
@@ -141,6 +163,7 @@ def main() -> tuple[list[dict], str, str]:
     report += f"\nExperimentos planificados: {len(ids)}; cubiertos: {len(ids)-len(missing)}; faltantes: {missing}.\n"
     report += f"Herramientas externas detectadas: {sorted(tools)}.\n"
     report += f"Manifiestos: {checked} archivos, {len(bad)} discrepancias.\n"
+    report += f"Clases de evidencia: { {k: len(v) for k, v in classes.items()} }.\n"
     report += f"Campos incompletos: {incomplete}.\n"
     report += f"Capacidades: {len(caps)}; bloqueadas/parciales: {blocked}.\n"
 
