@@ -1,0 +1,196 @@
+{
+  "wave": "18",
+  "environment": {
+    "date": "2026-12-12T15:36:10Z",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "python": "3.15.3",
+    "executable": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore/.controlcore/ivv-venv/bin/python",
+    "cwd": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore"
+  },
+  "results": [
+    {
+      "experiment": "IVV-18-01",
+      "wave": "18",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "sha_a": "b9592b3e5267f7b182bd517db786f0cdec69c91c60a9f9ffd247e0419ac9603f",
+        "sha_b": "b9592b3e5267f7b182bd517db786f0cdec69c91c60a9f9ffd247e0419ac9603f",
+        "equal": true
+      },
+      "tolerance": {
+        "profile": "P10",
+        "atol": 0,
+        "rtol": 0
+      },
+      "comparator": {
+        "tool": "repetición / SHA-256",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "B6/B21/B27",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Dos ejecuciones idénticas producen el mismo JSON.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-18-02",
+      "wave": "18",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "advance_ms": {
+          "p50": 0.9291039999999999,
+          "p95": 0.968958,
+          "max": 1.01
+        },
+        "snapshot_ms": {
+          "p50": 0.003667,
+          "p95": 0.004333,
+          "max": 0.031583
+        },
+        "rss_kb": 18448384
+      },
+      "tolerance": {
+        "profile": "P8",
+        "atol": 0,
+        "rtol": 1e-09
+      },
+      "comparator": {
+        "tool": "benchmark local FamilyRuntime",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "B27/CC-PROD",
+        "output": "product venv"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "p95 de avance de 1 ms y snapshot.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-18-03",
+      "wave": "18",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "rss_bytes": 18448384,
+        "note": "ru_maxrss en macOS se expresa en bytes"
+      },
+      "tolerance": {
+        "profile": "P8",
+        "atol": 0,
+        "rtol": 1e-09
+      },
+      "comparator": {
+        "tool": "resource.getrusage",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "B27",
+        "output": "product venv"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Memoria residente máxima del proceso de prueba.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-18-04",
+      "wave": "18",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "float": 1.6449240668982263,
+        "mpmath": 1.6449240668982263,
+        "rel_error": 4.552485003969189e-17
+      },
+      "tolerance": {
+        "profile": "P1",
+        "atol": 1e-12,
+        "rtol": 1e-12
+      },
+      "comparator": {
+        "tool": "mpmath 1.4.1",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "doble precisión del núcleo"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Precisión de una suma acumulada.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-18-05",
+      "wave": "18",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "files_checked": 60,
+        "mismatches": []
+      },
+      "tolerance": {
+        "profile": "P10",
+        "atol": 0,
+        "rtol": 0
+      },
+      "comparator": {
+        "tool": "SHA-256 / manifiestos",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "evidencia CC-IVV",
+        "output": "manifiestos"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Integridad de todos los artefactos de las oleadas.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-18-06",
+      "wave": "18",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "api": {
+          "returncode": 0,
+          "summary": "36 passed, 5 warnings in 9.23s",
+          "ok": true
+        },
+        "ui_returncode": 0,
+        "ui_summary": "Tests  111 passed (111)"
+      },
+      "tolerance": {
+        "profile": "P12",
+        "atol": 0,
+        "rtol": 0
+      },
+      "comparator": {
+        "tool": "pytest API + Vitest UI",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "B17/B18/B20/B40/B47",
+        "output": "tests"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Persistencia, autenticación, seguridad y UI.",
+      "artifacts": []
+    }
+  ]
+}
