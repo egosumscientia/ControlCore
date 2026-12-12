@@ -1,0 +1,184 @@
+{
+  "wave": "10",
+  "environment": {
+    "date": "2026-12-12T15:24:38Z",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "python": "3.15.3",
+    "executable": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore/.controlcore/ivv-venv/bin/python",
+    "cwd": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore"
+  },
+  "results": [
+    {
+      "experiment": "IVV-10-01",
+      "wave": "10",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "phase_margin_deg": 61.617417733195396,
+        "gain_margin_db": 11.309568799845664,
+        "ref_pm": 61.6,
+        "ref_gm": 11.3,
+        "e_pm": 0.01741773319539419,
+        "e_gm": 0.009568799845663278
+      },
+      "tolerance": {
+        "profile": "P6",
+        "atol": 0.5,
+        "rtol": 0.02
+      },
+      "comparator": {
+        "tool": "python-control 0.10.2",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "tests/test_motion.cpp open_loop; B14",
+        "test": "test_motion"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Márgenes continuos del lazo B14 con bus 24 V.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-10-02",
+      "wave": "10",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "spectral_radius": 1.0000000000099483,
+        "poles": [
+          [
+            1.0000000000099483,
+            0.0
+          ],
+          [
+            0.9947825195645045,
+            0.0
+          ],
+          [
+            0.9113659995021367,
+            0.08119565997379798
+          ],
+          [
+            0.9113659995021367,
+            -0.08119565997379798
+          ],
+          [
+            0.744629230999744,
+            0.0
+          ]
+        ]
+      },
+      "tolerance": {
+        "profile": "P6",
+        "atol": 0.5,
+        "rtol": 0.02
+      },
+      "comparator": {
+        "tool": "python-control c2d ZOH",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "control/current_loop.hpp; controller.hpp",
+        "test": "test_control"
+      },
+      "conditions": [
+        "C1",
+        "C3"
+      ],
+      "notes": "Estabilidad discreta a 1 ms.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-10-03",
+      "wave": "10",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "a_est": 0.8999999899354719,
+        "b_est": 0.09999999875370577,
+        "a_true": 0.9,
+        "b_true": 0.1
+      },
+      "tolerance": {
+        "profile": "P6",
+        "atol": 0.01,
+        "rtol": 0.02
+      },
+      "comparator": {
+        "tool": "SciPy/OLS independiente",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "api/tuning_engine.py identify",
+        "test": "test_engineering_tuning"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Identificación ARX de primer orden.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-10-04",
+      "wave": "10",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "overshoot_pct": 5.772480551606137,
+        "settling_s": 0.09303101033677894,
+        "yss": 1.0000000000125426
+      },
+      "tolerance": {
+        "profile": "P6",
+        "atol": 1.0,
+        "rtol": 0.02
+      },
+      "comparator": {
+        "tool": "python-control step_response",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "motion/speed_loop.hpp; B14",
+        "test": "test_motion"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Sobreimpulso y asentamiento del lazo cerrado.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-10-05",
+      "wave": "10",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "kp_imc": 0.00017255892255892255,
+        "ki_imc": 0.008627946127946127,
+        "kp_zn": 0.0009090909090909091,
+        "ki_zn": 0.45454545454545453
+      },
+      "tolerance": {
+        "profile": "P6",
+        "atol": 0.5,
+        "rtol": 0.02
+      },
+      "comparator": {
+        "tool": "IMC y Ziegler-Nichols independientes",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "api/tuning_engine.py algorithms",
+        "test": "test_engineering_tuning"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Los algoritmos declarados producen ganancias distinguibles.",
+      "artifacts": []
+    }
+  ]
+}
