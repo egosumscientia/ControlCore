@@ -1,0 +1,13 @@
+H-bridge behavioral
+V1 in 0 24
+Vpwm p 0 PULSE(0 1 0 10n 10n 8u 10u)
+Vn n 0 PULSE(1 0 0 10n 10n 8u 10u)
+B1 outp 0 V=24*u(V(p)-0.5)
+B2 outn 0 V=24*u(V(n)-0.5)
+R1 outp outn 10
+.tran 0.1u 20m
+.control
+run
+wrdata /Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore/validation/ivv/CC-IVV-03/crudo/hbridge.dat v(outp) v(outn)
+.endc
+.end

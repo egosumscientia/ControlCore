@@ -1,0 +1,9 @@
+RC discharge
+R1 out 0 1k
+C1 out 0 1u ic=24
+.tran 10u 5m uic
+.control
+run
+wrdata /Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore/validation/ivv/CC-IVV-03/crudo/rc.dat v(out)
+.endc
+.end

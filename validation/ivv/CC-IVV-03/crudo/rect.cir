@@ -1,0 +1,11 @@
+Half-wave rectifier
+V1 a 0 SIN(0 24 50)
+D1 a out DIDEAL
+R1 out 0 100
+.model DIDEAL D(Is=1e-12 N=0.01 Rs=0.01)
+.tran 50u 100m
+.control
+run
+wrdata /Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore/validation/ivv/CC-IVV-03/crudo/rect.dat v(out)
+.endc
+.end

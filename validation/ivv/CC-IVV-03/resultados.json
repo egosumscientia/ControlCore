@@ -1,0 +1,171 @@
+{
+  "wave": "03",
+  "environment": {
+    "date": "2026-12-12T15:11:29Z",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "python": "3.15.3",
+    "executable": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore/.controlcore/ivv-venv/bin/python",
+    "cwd": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore"
+  },
+  "results": [
+    {
+      "experiment": "IVV-03-01",
+      "wave": "03",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "mean_v": 7.636680799474413,
+        "theory_v": 7.639437268410976,
+        "E": 0.006381130740174018
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.05,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "ngspice 47",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "power/rectifiers/rectifier.hpp",
+        "test": "test_power"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Rectificador de media onda; media Vpk/pi.",
+      "artifacts": [
+        "crudo/rect.cir"
+      ]
+    },
+    {
+      "experiment": "IVV-03-02",
+      "wave": "03",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "nrmse": 5.55485139902816e-06,
+        "peak_error_v": 7.048302926726535e-05
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05,
+        "nrmse": 0.1
+      },
+      "comparator": {
+        "tool": "ngspice 47 / solución analítica RC",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "power/dc_link/dc_link.hpp",
+        "test": "test_power"
+      },
+      "conditions": [
+        "C1",
+        "C3"
+      ],
+      "notes": "Descarga RC del enlace DC.",
+      "artifacts": [
+        "crudo/rc.cir"
+      ]
+    },
+    {
+      "experiment": "IVV-03-03",
+      "wave": "03",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "mean_v": 11.986950157704845,
+        "theory_v": 12.0,
+        "ripple_v": 0.008976600000000445,
+        "E": 0.01864263185022149
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.1,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "ngspice 47",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "power/converters/dc_dc.hpp",
+        "test": "test_power"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Buck CCM con D=0.5.",
+      "artifacts": [
+        "crudo/buck.cir"
+      ]
+    },
+    {
+      "experiment": "IVV-03-04",
+      "wave": "03",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "mean_diff_v": 14.447688489537434,
+        "theory_v": 14.400000000000002,
+        "E": 0.05815669455784374
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.1,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "ngspice 47 / piernas ideales",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "power/h_bridges/h_bridge.hpp",
+        "test": "test_power"
+      },
+      "conditions": [
+        "C1",
+        "C2"
+      ],
+      "notes": "Puente H con D=0.8; media diferencial.",
+      "artifacts": [
+        "crudo/hbridge.cir"
+      ]
+    },
+    {
+      "experiment": "IVV-03-05",
+      "wave": "03",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "initial_energy_j": 0.000288,
+        "dissipated_j": 0.0002879364090691772,
+        "relative_residual": 0.0002208018431346921
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 1e-06,
+        "rtol": 0.005
+      },
+      "comparator": {
+        "tool": "ngspice 47 / balance analítico",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "power/dc_link/dc_link.hpp; integración B8"
+      },
+      "conditions": [
+        "C1",
+        "C3"
+      ],
+      "notes": "Balance de energía del enlace DC.",
+      "artifacts": [
+        "crudo/hbridge.cir"
+      ]
+    }
+  ]
+}
