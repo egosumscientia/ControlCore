@@ -1,0 +1,1171 @@
+{
+  "dc/pmdc": {
+    "family": "dc",
+    "variant": "pmdc",
+    "families": [
+      {
+        "family": "dc",
+        "label": "DC permanent magnet",
+        "variant": "pmdc"
+      },
+      {
+        "family": "dc",
+        "label": "DC separately excited",
+        "variant": "separately_excited"
+      },
+      {
+        "family": "dc",
+        "label": "DC shunt",
+        "variant": "shunt"
+      },
+      {
+        "family": "dc",
+        "label": "DC series",
+        "variant": "series"
+      },
+      {
+        "family": "bldc",
+        "label": "BLDC trapezoidal",
+        "variant": "trapezoidal"
+      },
+      {
+        "family": "pmsm",
+        "label": "PMSM surface mounted",
+        "variant": "spm"
+      },
+      {
+        "family": "pmsm",
+        "label": "PMSM interior",
+        "variant": "ipm"
+      },
+      {
+        "family": "induction",
+        "label": "Induction squirrel cage",
+        "variant": "squirrel_cage"
+      },
+      {
+        "family": "induction",
+        "label": "Induction wound rotor",
+        "variant": "wound_rotor"
+      },
+      {
+        "family": "synchronous",
+        "label": "Synchronous salient",
+        "variant": "salient"
+      },
+      {
+        "family": "synchronous",
+        "label": "Synchronous cylindrical",
+        "variant": "cylindrical"
+      },
+      {
+        "family": "stepper",
+        "label": "Stepper hybrid",
+        "variant": "hybrid"
+      },
+      {
+        "family": "stepper",
+        "label": "Stepper permanent magnet",
+        "variant": "permanent_magnet"
+      },
+      {
+        "family": "stepper",
+        "label": "Stepper variable reluctance",
+        "variant": "variable_reluctance"
+      },
+      {
+        "family": "srm",
+        "label": "SRM analytic flux map",
+        "variant": "analytic_map"
+      },
+      {
+        "family": "srm",
+        "label": "SRM tabulated flux map",
+        "variant": "tabulated_map"
+      }
+    ],
+    "commands": [
+      {
+        "accepted": "true",
+        "executed": "true",
+        "reason": "",
+        "received": "true",
+        "state": "ENABLED",
+        "type": "enable",
+        "validated": "true",
+        "verified": "true"
+      },
+      {
+        "accepted": "true",
+        "executed": "true",
+        "reason": "",
+        "received": "true",
+        "state": "RUNNING",
+        "type": "start",
+        "validated": "true",
+        "verified": "true"
+      }
+    ],
+    "snapshots": [
+      {
+        "tag": "steady",
+        "bus_voltage_v": "23.976486",
+        "current_a": "1.875302",
+        "d_current_a": "0.000000",
+        "enabled": "true",
+        "family": "dc",
+        "family_fault": "",
+        "family_latched": "false",
+        "field_current_a": "0.000000",
+        "label": "DC permanent magnet",
+        "maximum_current_a": "10.000000",
+        "mode": "speed",
+        "motor_temperature_c": "20.182778",
+        "phase_count": "3",
+        "position_rad": "146.613762",
+        "position_reference_rad": "0.000000",
+        "protection_latched": "false",
+        "protection_trip": "false",
+        "q_current_a": "0.000000",
+        "reference_rpm": "600.000000",
+        "saturated": "false",
+        "speed_rpm": "599.999987",
+        "state": "RUNNING",
+        "state_code": "5",
+        "torque_reference_nm": "0.130893",
+        "valid": "true",
+        "variant": "pmdc"
+      }
+    ],
+    "final": {
+      "bus_voltage_v": "23.976486",
+      "current_a": "1.875302",
+      "d_current_a": "0.000000",
+      "enabled": "true",
+      "family": "dc",
+      "family_fault": "",
+      "family_latched": "false",
+      "field_current_a": "0.000000",
+      "label": "DC permanent magnet",
+      "maximum_current_a": "10.000000",
+      "mode": "speed",
+      "motor_temperature_c": "20.182778",
+      "phase_count": "3",
+      "position_rad": "146.613762",
+      "position_reference_rad": "0.000000",
+      "protection_latched": "false",
+      "protection_trip": "false",
+      "q_current_a": "0.000000",
+      "reference_rpm": "600.000000",
+      "saturated": "false",
+      "speed_rpm": "599.999987",
+      "state": "RUNNING",
+      "state_code": "5",
+      "torque_reference_nm": "0.130893",
+      "valid": "true",
+      "variant": "pmdc"
+    }
+  },
+  "bldc/trapezoidal": {
+    "family": "bldc",
+    "variant": "trapezoidal",
+    "families": [
+      {
+        "family": "dc",
+        "label": "DC permanent magnet",
+        "variant": "pmdc"
+      },
+      {
+        "family": "dc",
+        "label": "DC separately excited",
+        "variant": "separately_excited"
+      },
+      {
+        "family": "dc",
+        "label": "DC shunt",
+        "variant": "shunt"
+      },
+      {
+        "family": "dc",
+        "label": "DC series",
+        "variant": "series"
+      },
+      {
+        "family": "bldc",
+        "label": "BLDC trapezoidal",
+        "variant": "trapezoidal"
+      },
+      {
+        "family": "pmsm",
+        "label": "PMSM surface mounted",
+        "variant": "spm"
+      },
+      {
+        "family": "pmsm",
+        "label": "PMSM interior",
+        "variant": "ipm"
+      },
+      {
+        "family": "induction",
+        "label": "Induction squirrel cage",
+        "variant": "squirrel_cage"
+      },
+      {
+        "family": "induction",
+        "label": "Induction wound rotor",
+        "variant": "wound_rotor"
+      },
+      {
+        "family": "synchronous",
+        "label": "Synchronous salient",
+        "variant": "salient"
+      },
+      {
+        "family": "synchronous",
+        "label": "Synchronous cylindrical",
+        "variant": "cylindrical"
+      },
+      {
+        "family": "stepper",
+        "label": "Stepper hybrid",
+        "variant": "hybrid"
+      },
+      {
+        "family": "stepper",
+        "label": "Stepper permanent magnet",
+        "variant": "permanent_magnet"
+      },
+      {
+        "family": "stepper",
+        "label": "Stepper variable reluctance",
+        "variant": "variable_reluctance"
+      },
+      {
+        "family": "srm",
+        "label": "SRM analytic flux map",
+        "variant": "analytic_map"
+      },
+      {
+        "family": "srm",
+        "label": "SRM tabulated flux map",
+        "variant": "tabulated_map"
+      }
+    ],
+    "commands": [
+      {
+        "accepted": "true",
+        "executed": "true",
+        "reason": "",
+        "received": "true",
+        "state": "ENABLED",
+        "type": "enable",
+        "validated": "true",
+        "verified": "true"
+      },
+      {
+        "accepted": "true",
+        "executed": "true",
+        "reason": "",
+        "received": "true",
+        "state": "RUNNING",
+        "type": "start",
+        "validated": "true",
+        "verified": "true"
+      }
+    ],
+    "snapshots": [
+      {
+        "tag": "steady",
+        "bus_voltage_v": "23.972705",
+        "current_a": "3.098273",
+        "d_current_a": "0.000000",
+        "enabled": "true",
+        "family": "bldc",
+        "family_fault": "",
+        "family_latched": "false",
+        "field_current_a": "0.000000",
+        "label": "BLDC trapezoidal",
+        "maximum_current_a": "5.000000",
+        "mode": "speed",
+        "motor_temperature_c": "20.343128",
+        "phase_count": "3",
+        "position_rad": "147.831182",
+        "position_reference_rad": "0.000000",
+        "protection_latched": "false",
+        "protection_trip": "false",
+        "q_current_a": "0.000000",
+        "reference_rpm": "600.000000",
+        "saturated": "false",
+        "speed_rpm": "608.109348",
+        "state": "RUNNING",
+        "state_code": "5",
+        "torque_reference_nm": "0.020543",
+        "valid": "true",
+        "variant": "trapezoidal"
+      }
+    ],
+    "final": {
+      "bus_voltage_v": "23.972705",
+      "current_a": "3.098273",
+      "d_current_a": "0.000000",
+      "enabled": "true",
+      "family": "bldc",
+      "family_fault": "",
+      "family_latched": "false",
+      "field_current_a": "0.000000",
+      "label": "BLDC trapezoidal",
+      "maximum_current_a": "5.000000",
+      "mode": "speed",
+      "motor_temperature_c": "20.343128",
+      "phase_count": "3",
+      "position_rad": "147.831182",
+      "position_reference_rad": "0.000000",
+      "protection_latched": "false",
+      "protection_trip": "false",
+      "q_current_a": "0.000000",
+      "reference_rpm": "600.000000",
+      "saturated": "false",
+      "speed_rpm": "608.109348",
+      "state": "RUNNING",
+      "state_code": "5",
+      "torque_reference_nm": "0.020543",
+      "valid": "true",
+      "variant": "trapezoidal"
+    }
+  },
+  "pmsm/spm": {
+    "family": "pmsm",
+    "variant": "spm",
+    "families": [
+      {
+        "family": "dc",
+        "label": "DC permanent magnet",
+        "variant": "pmdc"
+      },
+      {
+        "family": "dc",
+        "label": "DC separately excited",
+        "variant": "separately_excited"
+      },
+      {
+        "family": "dc",
+        "label": "DC shunt",
+        "variant": "shunt"
+      },
+      {
+        "family": "dc",
+        "label": "DC series",
+        "variant": "series"
+      },
+      {
+        "family": "bldc",
+        "label": "BLDC trapezoidal",
+        "variant": "trapezoidal"
+      },
+      {
+        "family": "pmsm",
+        "label": "PMSM surface mounted",
+        "variant": "spm"
+      },
+      {
+        "family": "pmsm",
+        "label": "PMSM interior",
+        "variant": "ipm"
+      },
+      {
+        "family": "induction",
+        "label": "Induction squirrel cage",
+        "variant": "squirrel_cage"
+      },
+      {
+        "family": "induction",
+        "label": "Induction wound rotor",
+        "variant": "wound_rotor"
+      },
+      {
+        "family": "synchronous",
+        "label": "Synchronous salient",
+        "variant": "salient"
+      },
+      {
+        "family": "synchronous",
+        "label": "Synchronous cylindrical",
+        "variant": "cylindrical"
+      },
+      {
+        "family": "stepper",
+        "label": "Stepper hybrid",
+        "variant": "hybrid"
+      },
+      {
+        "family": "stepper",
+        "label": "Stepper permanent magnet",
+        "variant": "permanent_magnet"
+      },
+      {
+        "family": "stepper",
+        "label": "Stepper variable reluctance",
+        "variant": "variable_reluctance"
+      },
+      {
+        "family": "srm",
+        "label": "SRM analytic flux map",
+        "variant": "analytic_map"
+      },
+      {
+        "family": "srm",
+        "label": "SRM tabulated flux map",
+        "variant": "tabulated_map"
+      }
+    ],
+    "commands": [
+      {
+        "accepted": "true",
+        "executed": "true",
+        "reason": "",
+        "received": "true",
+        "state": "ENABLED",
+        "type": "enable",
+        "validated": "true",
+        "verified": "true"
+      },
+      {
+        "accepted": "true",
+        "executed": "true",
+        "reason": "",
+        "received": "true",
+        "state": "RUNNING",
+        "type": "start",
+        "validated": "true",
+        "verified": "true"
+      }
+    ],
+    "snapshots": [
+      {
+        "tag": "steady",
+        "bus_voltage_v": "23.998780",
+        "current_a": "0.002099",
+        "d_current_a": "-0.000000",
+        "enabled": "true",
+        "family": "pmsm",
+        "family_fault": "",
+        "family_latched": "false",
+        "field_current_a": "0.000000",
+        "label": "PMSM surface mounted",
+        "maximum_current_a": "4.000000",
+        "mode": "speed",
+        "motor_temperature_c": "20.000044",
+        "phase_count": "3",
+        "position_rad": "84.689672",
+        "position_reference_rad": "0.000000",
+        "protection_latched": "false",
+        "protection_trip": "false",
+        "q_current_a": "0.002099",
+        "reference_rpm": "300.000000",
+        "saturated": "false",
+        "speed_rpm": "300.000000",
+        "state": "RUNNING",
+        "state_code": "5",
+        "torque_reference_nm": "0.000315",
+        "valid": "true",
+        "variant": "spm"
+      }
+    ],
+    "final": {
+      "bus_voltage_v": "23.998780",
+      "current_a": "0.002099",
+      "d_current_a": "-0.000000",
+      "enabled": "true",
+      "family": "pmsm",
+      "family_fault": "",
+      "family_latched": "false",
+      "field_current_a": "0.000000",
+      "label": "PMSM surface mounted",
+      "maximum_current_a": "4.000000",
+      "mode": "speed",
+      "motor_temperature_c": "20.000044",
+      "phase_count": "3",
+      "position_rad": "84.689672",
+      "position_reference_rad": "0.000000",
+      "protection_latched": "false",
+      "protection_trip": "false",
+      "q_current_a": "0.002099",
+      "reference_rpm": "300.000000",
+      "saturated": "false",
+      "speed_rpm": "300.000000",
+      "state": "RUNNING",
+      "state_code": "5",
+      "torque_reference_nm": "0.000315",
+      "valid": "true",
+      "variant": "spm"
+    }
+  },
+  "induction/squirrel_cage": {
+    "family": "induction",
+    "variant": "squirrel_cage",
+    "families": [
+      {
+        "family": "dc",
+        "label": "DC permanent magnet",
+        "variant": "pmdc"
+      },
+      {
+        "family": "dc",
+        "label": "DC separately excited",
+        "variant": "separately_excited"
+      },
+      {
+        "family": "dc",
+        "label": "DC shunt",
+        "variant": "shunt"
+      },
+      {
+        "family": "dc",
+        "label": "DC series",
+        "variant": "series"
+      },
+      {
+        "family": "bldc",
+        "label": "BLDC trapezoidal",
+        "variant": "trapezoidal"
+      },
+      {
+        "family": "pmsm",
+        "label": "PMSM surface mounted",
+        "variant": "spm"
+      },
+      {
+        "family": "pmsm",
+        "label": "PMSM interior",
+        "variant": "ipm"
+      },
+      {
+        "family": "induction",
+        "label": "Induction squirrel cage",
+        "variant": "squirrel_cage"
+      },
+      {
+        "family": "induction",
+        "label": "Induction wound rotor",
+        "variant": "wound_rotor"
+      },
+      {
+        "family": "synchronous",
+        "label": "Synchronous salient",
+        "variant": "salient"
+      },
+      {
+        "family": "synchronous",
+        "label": "Synchronous cylindrical",
+        "variant": "cylindrical"
+      },
+      {
+        "family": "stepper",
+        "label": "Stepper hybrid",
+        "variant": "hybrid"
+      },
+      {
+        "family": "stepper",
+        "label": "Stepper permanent magnet",
+        "variant": "permanent_magnet"
+      },
+      {
+        "family": "stepper",
+        "label": "Stepper variable reluctance",
+        "variant": "variable_reluctance"
+      },
+      {
+        "family": "srm",
+        "label": "SRM analytic flux map",
+        "variant": "analytic_map"
+      },
+      {
+        "family": "srm",
+        "label": "SRM tabulated flux map",
+        "variant": "tabulated_map"
+      }
+    ],
+    "commands": [
+      {
+        "accepted": "true",
+        "executed": "true",
+        "reason": "",
+        "received": "true",
+        "state": "ENABLED",
+        "type": "enable",
+        "validated": "true",
+        "verified": "true"
+      },
+      {
+        "accepted": "true",
+        "executed": "true",
+        "reason": "",
+        "received": "true",
+        "state": "RUNNING",
+        "type": "start",
+        "validated": "true",
+        "verified": "true"
+      }
+    ],
+    "snapshots": [
+      {
+        "tag": "steady",
+        "bus_voltage_v": "23.997950",
+        "current_a": "0.337570",
+        "d_current_a": "0.097028",
+        "enabled": "true",
+        "family": "induction",
+        "family_fault": "",
+        "family_latched": "false",
+        "field_current_a": "0.000000",
+        "label": "Induction squirrel cage",
+        "maximum_current_a": "5.000000",
+        "mode": "speed",
+        "motor_temperature_c": "20.014300",
+        "phase_count": "3",
+        "position_rad": "129.564688",
+        "position_reference_rad": "0.000000",
+        "protection_latched": "false",
+        "protection_trip": "false",
+        "q_current_a": "-0.323325",
+        "reference_rpm": "500.000000",
+        "saturated": "false",
+        "speed_rpm": "503.995628",
+        "state": "RUNNING",
+        "state_code": "5",
+        "torque_reference_nm": "0.034319",
+        "valid": "true",
+        "variant": "squirrel_cage"
+      }
+    ],
+    "final": {
+      "bus_voltage_v": "23.997950",
+      "current_a": "0.337570",
+      "d_current_a": "0.097028",
+      "enabled": "true",
+      "family": "induction",
+      "family_fault": "",
+      "family_latched": "false",
+      "field_current_a": "0.000000",
+      "label": "Induction squirrel cage",
+      "maximum_current_a": "5.000000",
+      "mode": "speed",
+      "motor_temperature_c": "20.014300",
+      "phase_count": "3",
+      "position_rad": "129.564688",
+      "position_reference_rad": "0.000000",
+      "protection_latched": "false",
+      "protection_trip": "false",
+      "q_current_a": "-0.323325",
+      "reference_rpm": "500.000000",
+      "saturated": "false",
+      "speed_rpm": "503.995628",
+      "state": "RUNNING",
+      "state_code": "5",
+      "torque_reference_nm": "0.034319",
+      "valid": "true",
+      "variant": "squirrel_cage"
+    }
+  },
+  "synchronous/cylindrical": {
+    "family": "synchronous",
+    "variant": "cylindrical",
+    "families": [
+      {
+        "family": "dc",
+        "label": "DC permanent magnet",
+        "variant": "pmdc"
+      },
+      {
+        "family": "dc",
+        "label": "DC separately excited",
+        "variant": "separately_excited"
+      },
+      {
+        "family": "dc",
+        "label": "DC shunt",
+        "variant": "shunt"
+      },
+      {
+        "family": "dc",
+        "label": "DC series",
+        "variant": "series"
+      },
+      {
+        "family": "bldc",
+        "label": "BLDC trapezoidal",
+        "variant": "trapezoidal"
+      },
+      {
+        "family": "pmsm",
+        "label": "PMSM surface mounted",
+        "variant": "spm"
+      },
+      {
+        "family": "pmsm",
+        "label": "PMSM interior",
+        "variant": "ipm"
+      },
+      {
+        "family": "induction",
+        "label": "Induction squirrel cage",
+        "variant": "squirrel_cage"
+      },
+      {
+        "family": "induction",
+        "label": "Induction wound rotor",
+        "variant": "wound_rotor"
+      },
+      {
+        "family": "synchronous",
+        "label": "Synchronous salient",
+        "variant": "salient"
+      },
+      {
+        "family": "synchronous",
+        "label": "Synchronous cylindrical",
+        "variant": "cylindrical"
+      },
+      {
+        "family": "stepper",
+        "label": "Stepper hybrid",
+        "variant": "hybrid"
+      },
+      {
+        "family": "stepper",
+        "label": "Stepper permanent magnet",
+        "variant": "permanent_magnet"
+      },
+      {
+        "family": "stepper",
+        "label": "Stepper variable reluctance",
+        "variant": "variable_reluctance"
+      },
+      {
+        "family": "srm",
+        "label": "SRM analytic flux map",
+        "variant": "analytic_map"
+      },
+      {
+        "family": "srm",
+        "label": "SRM tabulated flux map",
+        "variant": "tabulated_map"
+      }
+    ],
+    "commands": [
+      {
+        "accepted": "true",
+        "executed": "true",
+        "reason": "",
+        "received": "true",
+        "state": "ENABLED",
+        "type": "enable",
+        "validated": "true",
+        "verified": "true"
+      },
+      {
+        "accepted": "true",
+        "executed": "true",
+        "reason": "",
+        "received": "true",
+        "state": "RUNNING",
+        "type": "start",
+        "validated": "true",
+        "verified": "true"
+      }
+    ],
+    "snapshots": [
+      {
+        "tag": "steady",
+        "bus_voltage_v": "23.998215",
+        "current_a": "0.098332",
+        "d_current_a": "-0.000013",
+        "enabled": "true",
+        "family": "synchronous",
+        "family_fault": "",
+        "family_latched": "false",
+        "field_current_a": "1.001092",
+        "label": "Synchronous cylindrical",
+        "maximum_current_a": "5.000000",
+        "mode": "speed",
+        "motor_temperature_c": "20.019252",
+        "phase_count": "3",
+        "position_rad": "130.139369",
+        "position_reference_rad": "0.000000",
+        "protection_latched": "false",
+        "protection_trip": "false",
+        "q_current_a": "0.098332",
+        "reference_rpm": "500.000000",
+        "saturated": "false",
+        "speed_rpm": "500.224791",
+        "state": "RUNNING",
+        "state_code": "5",
+        "torque_reference_nm": "0.004916",
+        "valid": "true",
+        "variant": "cylindrical"
+      }
+    ],
+    "final": {
+      "bus_voltage_v": "23.998215",
+      "current_a": "0.098332",
+      "d_current_a": "-0.000013",
+      "enabled": "true",
+      "family": "synchronous",
+      "family_fault": "",
+      "family_latched": "false",
+      "field_current_a": "1.001092",
+      "label": "Synchronous cylindrical",
+      "maximum_current_a": "5.000000",
+      "mode": "speed",
+      "motor_temperature_c": "20.019252",
+      "phase_count": "3",
+      "position_rad": "130.139369",
+      "position_reference_rad": "0.000000",
+      "protection_latched": "false",
+      "protection_trip": "false",
+      "q_current_a": "0.098332",
+      "reference_rpm": "500.000000",
+      "saturated": "false",
+      "speed_rpm": "500.224791",
+      "state": "RUNNING",
+      "state_code": "5",
+      "torque_reference_nm": "0.004916",
+      "valid": "true",
+      "variant": "cylindrical"
+    }
+  },
+  "stepper/hybrid": {
+    "family": "stepper",
+    "variant": "hybrid",
+    "families": [
+      {
+        "family": "dc",
+        "label": "DC permanent magnet",
+        "variant": "pmdc"
+      },
+      {
+        "family": "dc",
+        "label": "DC separately excited",
+        "variant": "separately_excited"
+      },
+      {
+        "family": "dc",
+        "label": "DC shunt",
+        "variant": "shunt"
+      },
+      {
+        "family": "dc",
+        "label": "DC series",
+        "variant": "series"
+      },
+      {
+        "family": "bldc",
+        "label": "BLDC trapezoidal",
+        "variant": "trapezoidal"
+      },
+      {
+        "family": "pmsm",
+        "label": "PMSM surface mounted",
+        "variant": "spm"
+      },
+      {
+        "family": "pmsm",
+        "label": "PMSM interior",
+        "variant": "ipm"
+      },
+      {
+        "family": "induction",
+        "label": "Induction squirrel cage",
+        "variant": "squirrel_cage"
+      },
+      {
+        "family": "induction",
+        "label": "Induction wound rotor",
+        "variant": "wound_rotor"
+      },
+      {
+        "family": "synchronous",
+        "label": "Synchronous salient",
+        "variant": "salient"
+      },
+      {
+        "family": "synchronous",
+        "label": "Synchronous cylindrical",
+        "variant": "cylindrical"
+      },
+      {
+        "family": "stepper",
+        "label": "Stepper hybrid",
+        "variant": "hybrid"
+      },
+      {
+        "family": "stepper",
+        "label": "Stepper permanent magnet",
+        "variant": "permanent_magnet"
+      },
+      {
+        "family": "stepper",
+        "label": "Stepper variable reluctance",
+        "variant": "variable_reluctance"
+      },
+      {
+        "family": "srm",
+        "label": "SRM analytic flux map",
+        "variant": "analytic_map"
+      },
+      {
+        "family": "srm",
+        "label": "SRM tabulated flux map",
+        "variant": "tabulated_map"
+      }
+    ],
+    "commands": [
+      {
+        "accepted": "true",
+        "executed": "true",
+        "reason": "",
+        "received": "true",
+        "state": "ENABLED",
+        "type": "enable",
+        "validated": "true",
+        "verified": "true"
+      },
+      {
+        "accepted": "true",
+        "executed": "true",
+        "reason": "",
+        "received": "true",
+        "state": "RUNNING",
+        "type": "start",
+        "validated": "true",
+        "verified": "true"
+      }
+    ],
+    "snapshots": [
+      {
+        "tag": "steady",
+        "bus_voltage_v": "23.999342",
+        "current_a": "0.422437",
+        "d_current_a": "0.000000",
+        "enabled": "true",
+        "family": "stepper",
+        "family_fault": "",
+        "family_latched": "false",
+        "field_current_a": "0.000000",
+        "label": "Stepper hybrid",
+        "maximum_current_a": "0.500000",
+        "mode": "speed",
+        "motor_temperature_c": "20.071956",
+        "phase_count": "3",
+        "position_rad": "17.476926",
+        "position_reference_rad": "0.000000",
+        "protection_latched": "false",
+        "protection_trip": "false",
+        "q_current_a": "0.000000",
+        "reference_rpm": "60.000000",
+        "saturated": "false",
+        "speed_rpm": "97.299589",
+        "state": "RUNNING",
+        "state_code": "5",
+        "torque_reference_nm": "0.004366",
+        "valid": "true",
+        "variant": "hybrid"
+      }
+    ],
+    "final": {
+      "bus_voltage_v": "23.999342",
+      "current_a": "0.422437",
+      "d_current_a": "0.000000",
+      "enabled": "true",
+      "family": "stepper",
+      "family_fault": "",
+      "family_latched": "false",
+      "field_current_a": "0.000000",
+      "label": "Stepper hybrid",
+      "maximum_current_a": "0.500000",
+      "mode": "speed",
+      "motor_temperature_c": "20.071956",
+      "phase_count": "3",
+      "position_rad": "17.476926",
+      "position_reference_rad": "0.000000",
+      "protection_latched": "false",
+      "protection_trip": "false",
+      "q_current_a": "0.000000",
+      "reference_rpm": "60.000000",
+      "saturated": "false",
+      "speed_rpm": "97.299589",
+      "state": "RUNNING",
+      "state_code": "5",
+      "torque_reference_nm": "0.004366",
+      "valid": "true",
+      "variant": "hybrid"
+    }
+  },
+  "srm/analytic_map": {
+    "family": "srm",
+    "variant": "analytic_map",
+    "families": [
+      {
+        "family": "dc",
+        "label": "DC permanent magnet",
+        "variant": "pmdc"
+      },
+      {
+        "family": "dc",
+        "label": "DC separately excited",
+        "variant": "separately_excited"
+      },
+      {
+        "family": "dc",
+        "label": "DC shunt",
+        "variant": "shunt"
+      },
+      {
+        "family": "dc",
+        "label": "DC series",
+        "variant": "series"
+      },
+      {
+        "family": "bldc",
+        "label": "BLDC trapezoidal",
+        "variant": "trapezoidal"
+      },
+      {
+        "family": "pmsm",
+        "label": "PMSM surface mounted",
+        "variant": "spm"
+      },
+      {
+        "family": "pmsm",
+        "label": "PMSM interior",
+        "variant": "ipm"
+      },
+      {
+        "family": "induction",
+        "label": "Induction squirrel cage",
+        "variant": "squirrel_cage"
+      },
+      {
+        "family": "induction",
+        "label": "Induction wound rotor",
+        "variant": "wound_rotor"
+      },
+      {
+        "family": "synchronous",
+        "label": "Synchronous salient",
+        "variant": "salient"
+      },
+      {
+        "family": "synchronous",
+        "label": "Synchronous cylindrical",
+        "variant": "cylindrical"
+      },
+      {
+        "family": "stepper",
+        "label": "Stepper hybrid",
+        "variant": "hybrid"
+      },
+      {
+        "family": "stepper",
+        "label": "Stepper permanent magnet",
+        "variant": "permanent_magnet"
+      },
+      {
+        "family": "stepper",
+        "label": "Stepper variable reluctance",
+        "variant": "variable_reluctance"
+      },
+      {
+        "family": "srm",
+        "label": "SRM analytic flux map",
+        "variant": "analytic_map"
+      },
+      {
+        "family": "srm",
+        "label": "SRM tabulated flux map",
+        "variant": "tabulated_map"
+      }
+    ],
+    "commands": [
+      {
+        "accepted": "true",
+        "executed": "true",
+        "reason": "",
+        "received": "true",
+        "state": "ENABLED",
+        "type": "enable",
+        "validated": "true",
+        "verified": "true"
+      },
+      {
+        "accepted": "true",
+        "executed": "true",
+        "reason": "",
+        "received": "true",
+        "state": "RUNNING",
+        "type": "start",
+        "validated": "true",
+        "verified": "true"
+      }
+    ],
+    "snapshots": [
+      {
+        "tag": "steady",
+        "bus_voltage_v": "23.998800",
+        "current_a": "0.312733",
+        "d_current_a": "0.000000",
+        "enabled": "true",
+        "family": "srm",
+        "family_fault": "",
+        "family_latched": "false",
+        "field_current_a": "0.000000",
+        "label": "SRM analytic flux map",
+        "maximum_current_a": "0.700000",
+        "mode": "speed",
+        "motor_temperature_c": "20.069943",
+        "phase_count": "3",
+        "position_rad": "21.333885",
+        "position_reference_rad": "0.000000",
+        "protection_latched": "false",
+        "protection_trip": "false",
+        "q_current_a": "0.000000",
+        "reference_rpm": "90.000000",
+        "saturated": "false",
+        "speed_rpm": "91.437912",
+        "state": "RUNNING",
+        "state_code": "5",
+        "torque_reference_nm": "0.005909",
+        "valid": "true",
+        "variant": "analytic_map"
+      }
+    ],
+    "final": {
+      "bus_voltage_v": "23.998800",
+      "current_a": "0.312733",
+      "d_current_a": "0.000000",
+      "enabled": "true",
+      "family": "srm",
+      "family_fault": "",
+      "family_latched": "false",
+      "field_current_a": "0.000000",
+      "label": "SRM analytic flux map",
+      "maximum_current_a": "0.700000",
+      "mode": "speed",
+      "motor_temperature_c": "20.069943",
+      "phase_count": "3",
+      "position_rad": "21.333885",
+      "position_reference_rad": "0.000000",
+      "protection_latched": "false",
+      "protection_trip": "false",
+      "q_current_a": "0.000000",
+      "reference_rpm": "90.000000",
+      "saturated": "false",
+      "speed_rpm": "91.437912",
+      "state": "RUNNING",
+      "state_code": "5",
+      "torque_reference_nm": "0.005909",
+      "valid": "true",
+      "variant": "analytic_map"
+    }
+  }
+}

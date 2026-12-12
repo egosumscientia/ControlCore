@@ -1,0 +1,220 @@
+{
+  "wave": "05",
+  "environment": {
+    "date": "2026-12-12T15:16:54Z",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "python": "3.15.3",
+    "executable": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore/.controlcore/ivv-venv/bin/python",
+    "cwd": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore"
+  },
+  "results": [
+    {
+      "experiment": "IVV-05-01",
+      "wave": "05",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "current_a": 1.875302,
+        "current_ref_a": 1.8753016833731264,
+        "E": 1.101195312616156e-05,
+        "speed_rpm": 599.999987
+      },
+      "tolerance": {
+        "profile": "P4",
+        "atol": 0.01,
+        "rtol": 0.01
+      },
+      "comparator": {
+        "tool": "ecuación de régimen DC",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "motors/dc/dc_motor.hpp; test_motors",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "PMDC a 600 rpm con carga 0.1 N·m.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-05-02",
+      "wave": "05",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "speed_rpm": 608.109348,
+        "reference_rpm": 600.0,
+        "E": 0.2702665555740695
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "referencia de velocidad / banda TP-C",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "motors/bldc/bldc_motor.hpp; test_motors",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "BLDC trapezoidal a 600 rpm.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-05-03",
+      "wave": "05",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "iq": 0.002099,
+        "iq_ref": 0.0020943951023931952,
+        "E": 0.03807464174784336,
+        "speed_rpm": 300.0
+      },
+      "tolerance": {
+        "profile": "P4",
+        "atol": 0.0001,
+        "rtol": 0.01
+      },
+      "comparator": {
+        "tool": "par de fricción / ecuación PMSM",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "motors/pmsm/pmsm_motor.hpp; test_motors",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "SPM sin carga; iq compensa fricción.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-05-04",
+      "wave": "05",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "speed_rpm": 503.995628,
+        "reference_rpm": 500.0,
+        "E": 0.1597931613677269
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "referencia de velocidad / banda TP-C",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "motors/induction/induction_motor.hpp; test_motors",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Inducción jaula a 500 rpm.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-05-05",
+      "wave": "05",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "field_current_a": 1.001092,
+        "reference_a": 1.0,
+        "E": 0.054600000000004645
+      },
+      "tolerance": {
+        "profile": "P4",
+        "atol": 0.01,
+        "rtol": 0.01
+      },
+      "comparator": {
+        "tool": "Vf/Rf / referencia de campo",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "motors/synchronous/synchronous_motor.hpp; test_motors",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Síncrona cilíndrica a 500 rpm.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-05-06",
+      "wave": "05",
+      "status": "NC-B",
+      "severity": null,
+      "metrics": {
+        "position_rad": 17.476926,
+        "position_ref_rad": 18.849555921538755,
+        "E": 1.3830333806604864,
+        "speed_rpm": 97.299589
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.05,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "cinemática de rampa 60 rpm / 3 s",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "motors/stepper/stepper_motor.hpp; test_motors",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1",
+        "C3"
+      ],
+      "notes": "Posición media compatible con 60 rpm; la velocidad reportada se evalúa en 06-01.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-05-07",
+      "wave": "05",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "speed_rpm": 91.437912,
+        "reference_rpm": 90.0,
+        "E": 0.31918135405105375
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "referencia de velocidad / banda TP-C",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "motors/srm/srm_motor.hpp; test_motors",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "SRM con mapa analítico a 90 rpm.",
+      "artifacts": []
+    }
+  ]
+}
