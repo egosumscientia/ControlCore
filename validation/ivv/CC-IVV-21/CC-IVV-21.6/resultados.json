@@ -1,0 +1,209 @@
+{
+  "wave": "21.6",
+  "environment": {
+    "date": "2026-12-12T16:57:17Z",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "python": "3.15.3",
+    "executable": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore/.controlcore/ivv-venv/bin/python"
+  },
+  "results": [
+    {
+      "experiment": "CC21-6-01",
+      "status": "conforme",
+      "metrics": {
+        "max_E": 6.16790569236198e-15
+      },
+      "tolerance": {
+        "profile": "P6",
+        "atol": 0.02,
+        "rtol": 0.02
+      },
+      "comparator": {
+        "tool": "SciPy",
+        "version": "1.18.1",
+        "method": "independent PI + decoupling implementation"
+      },
+      "implementation": {
+        "entry": "CurrentLoop"
+      },
+      "conditions": [
+        "50 pasos",
+        "omega=100"
+      ],
+      "notes": "Ley de control con anti-windup."
+    },
+    {
+      "experiment": "CC21-6-02",
+      "status": "conforme",
+      "metrics": {
+        "max_E": 0.0
+      },
+      "tolerance": {
+        "profile": "P6",
+        "atol": 0.02,
+        "rtol": 0.02
+      },
+      "comparator": {
+        "tool": "SciPy",
+        "version": "1.18.1",
+        "method": "independent anti-windup integration"
+      },
+      "implementation": {
+        "entry": "PiController"
+      },
+      "conditions": [
+        "escalon 1.0",
+        "limite 0.3",
+        "200 pasos"
+      ],
+      "notes": "Saturacion y back-calculation."
+    },
+    {
+      "experiment": "CC21-6-03",
+      "status": "conforme",
+      "metrics": {
+        "max_E": 0.61789967106994,
+        "overshoot": 0.09710800334823966
+      },
+      "tolerance": {
+        "profile": "P6",
+        "atol": 0.02,
+        "rtol": 0.02
+      },
+      "comparator": {
+        "tool": "python-control",
+        "version": "0.10.2",
+        "method": "closed-loop transfer function (kp s + ki)/(L s^2 + (R+kp)s + ki)"
+      },
+      "implementation": {
+        "entry": "CurrentLoop + PmsmMotorModel"
+      },
+      "conditions": [
+        "escalon 0->2 A",
+        "h=1e-4"
+      ],
+      "notes": "Lazo de corriente cerrado."
+    },
+    {
+      "experiment": "CC21-6-04",
+      "status": "conforme",
+      "metrics": {
+        "speed": {
+          "value": 99.99947767177518,
+          "ref": 100.0,
+          "abs_error": 0.0005223282248181249,
+          "E": 0.00025857832911788364,
+          "atol": 0.02,
+          "rtol": 0.02,
+          "pass": true
+        },
+        "angle_error_rad": 0.008260333040703394,
+        "angle": {
+          "value": 0.008260333040703394,
+          "ref": 0.0,
+          "abs_error": 0.008260333040703394,
+          "E": 0.9465644694082233,
+          "atol": 0.008726646,
+          "rtol": 0.02,
+          "pass": true
+        }
+      },
+      "tolerance": {
+        "profile": "P6",
+        "atol": 0.008726646,
+        "rtol": 0.02
+      },
+      "comparator": {
+        "tool": "analytic",
+        "method": "ideal EMF truth"
+      },
+      "implementation": {
+        "entry": "BackEmfObserver"
+      },
+      "conditions": [
+        "omega=100 rad/s",
+        "0.5 s",
+        "5001 muestras"
+      ],
+      "notes": "Error de angulo menor que 0.5 grados."
+    },
+    {
+      "experiment": "CC21-6-05",
+      "status": "conforme",
+      "metrics": {
+        "max_E": 5.6348043225697674e-14
+      },
+      "tolerance": {
+        "profile": "P6",
+        "atol": 0.02,
+        "rtol": 0.02
+      },
+      "comparator": {
+        "tool": "SciPy",
+        "version": "1.18.1",
+        "method": "independent integration of the declared observer law"
+      },
+      "implementation": {
+        "entry": "BackEmfObserver"
+      },
+      "conditions": [
+        "misma senal",
+        "101 muestras"
+      ],
+      "notes": "Observador completo, no solo el PLL."
+    },
+    {
+      "experiment": "CC21-6-06",
+      "status": "conforme",
+      "metrics": {
+        "points": [
+          {
+            "h": 0.0001,
+            "radius": 0.9753099120283327,
+            "final_error": 4.123294810476352e-06,
+            "converged": true,
+            "stable_ref": true
+          },
+          {
+            "h": 0.0002,
+            "radius": 0.9512294245007139,
+            "final_error": 3.713279507877587e-06,
+            "converged": true,
+            "stable_ref": true
+          },
+          {
+            "h": 0.0005,
+            "radius": 0.8824969025845955,
+            "final_error": 2.512605411730817e-06,
+            "converged": true,
+            "stable_ref": true
+          },
+          {
+            "h": 0.001,
+            "radius": 0.7788007830714049,
+            "final_error": 9.293382050579169e-07,
+            "converged": true,
+            "stable_ref": true
+          }
+        ]
+      },
+      "tolerance": {
+        "profile": "P12",
+        "criterion": "clasificacion estable/inestable"
+      },
+      "comparator": {
+        "tool": "GNU Octave control",
+        "version": "4.3.0",
+        "method": "c2d + eig of the discrete closed loop"
+      },
+      "implementation": {
+        "entry": "CurrentLoop + PmsmMotorModel"
+      },
+      "conditions": [
+        "4 periodos 1e-4 a 1e-3"
+      ],
+      "notes": "Estabilidad por muestreo."
+    }
+  ]
+}

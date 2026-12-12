@@ -6,11 +6,13 @@
 
 **Documento:** Pre-registro de la campaña CC-IVV-21
 
-**Versión:** 0.1
+**Versión:** 0.2
 
 **Línea base:** `96a7e0e09ce0143653113f08181403d2992db34d`
 
 **Fecha:** 2026-12-12
+
+**Revisión 0.2:** 6-05 se contrasta con una integración independiente de la ley del observador en SciPy, no con python-control: el PLL forma parte de un observador no lineal y una función de transferencia lineal no representa la misma condición. python-control se usa en 6-03 y en la discretización de 6-06. No cambia ninguna tolerancia.
 
 ---
 
@@ -127,7 +129,7 @@ NRMS dentro del perfil.
 | CC21-6-02 | `PiController` con saturación y anti-windup | simulación SciPy | P6 |
 | CC21-6-03 | lazo de corriente cerrado sobre PMSM | python-control 0.10.2 | P6 |
 | CC21-6-04 | `BackEmfObserver`: ángulo y velocidad | verdad analítica del generador | P6 |
-| CC21-6-05 | observador frente a PLL de referencia | python-control | P6 |
+| CC21-6-05 | observador frente a PLL de referencia | integración independiente en SciPy de la ley declarada | P6 |
 | CC21-6-06 | autovalores de estabilidad discreta | Octave `eig` | P6 |
 
 ### 21.7 MTPA, debilitamiento y límites

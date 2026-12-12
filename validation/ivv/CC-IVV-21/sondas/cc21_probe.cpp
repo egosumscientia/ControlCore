@@ -530,6 +530,64 @@ void run_current_loop(const Args& args) {
     std::printf("]}\n");
 }
 
+void run_cl(const Args& args) {
+    controlcore::motors::PmsmParameters p;
+    p.variant = controlcore::motors::PmsmVariant::SurfaceMounted;
+    p.stator_resistance = args.number("rs");
+    p.d_inductance = args.number("ld");
+    p.q_inductance = args.number("ld");
+    p.permanent_magnet_flux = args.number("psi", 0.05);
+    p.pole_pairs = args.integer("pp", 1);
+    p.mechanical = mechanical(1.0e6);
+    p.thermal = isothermal(3);
+    controlcore::motors::PmsmMotorModel model(p);
+    State state;
+    Inputs inputs;
+    model.initialize(state, inputs);
+    state[2] = args.number("omega", 0.0);
+    controlcore::control::CurrentLoopConfig config;
+    config.stator_resistance_ohm = p.stator_resistance;
+    config.d_inductance_h = p.d_inductance;
+    config.q_inductance_h = p.q_inductance;
+    config.flux_linkage_wb = p.permanent_magnet_flux;
+    config.maximum_voltage_v = args.number("vmax", 20.0);
+    config.d_axis.kp = args.number("kp");
+    config.d_axis.ki = args.number("ki");
+    config.d_axis.tracking_time_s = args.number("tt", 0.01);
+    config.q_axis = config.d_axis;
+    controlcore::control::CurrentLoop loop(config);
+    const double h = args.number("h", 1.0e-4);
+    const int steps = std::max(1, args.integer("steps", 200));
+    const double dref = args.number("dref");
+    const double qref = args.number("qref");
+    const double omega = args.number("omega", 0.0);
+    const std::size_t stride = static_cast<std::size_t>(std::max(1, args.integer("stride", 1)));
+    controlcore::sim::Rk4Integrator rk4;
+    State next(state.size());
+    std::vector<double> times, dcur, qcur, dv, qv;
+    for (int k = 0; k <= steps; ++k) {
+        const auto out = loop.update(dref, qref, state[0], state[1], omega, h);
+        if (k % stride == 0) {
+            times.push_back(k * h);
+            dcur.push_back(state[0]);
+            qcur.push_back(state[1]);
+            dv.push_back(out.d_voltage_v);
+            qv.push_back(out.q_voltage_v);
+        }
+        if (k == steps) break;
+        const double theta_e = p.pole_pairs * state[3];
+        double a = 0.0, b = 0.0, c = 0.0;
+        controlcore::motors::dq_to_abc(out.d_voltage_v, out.q_voltage_v, theta_e, a, b, c);
+        inputs[0] = a; inputs[1] = b; inputs[2] = c; inputs[3] = 0.0;
+        rk4.step(model, k * h, h, state, inputs, next);
+        state = next;
+    }
+    std::printf("{\"t\":%s,\"id\":%s,\"iq\":%s,\"vd\":%s,\"vq\":%s}\n",
+                json_array(times).c_str(), json_array(dcur).c_str(),
+                json_array(qcur).c_str(), json_array(dv).c_str(),
+                json_array(qv).c_str());
+}
+
 void run_observer(const Args& args) {
     controlcore::control::BackEmfObserverConfig config;
     config.resistance_ohm = args.number("rs");
@@ -810,6 +868,7 @@ int main(int argc, char** argv) {
     else if (scenario == "waveform") run_waveform(args);
     else if (scenario == "pi") run_pi(args);
     else if (scenario == "currentloop") run_current_loop(args);
+    else if (scenario == "cl") run_cl(args);
     else if (scenario == "observer") run_observer(args);
     else if (scenario == "dcobserver") run_dcobserver(args);
     else if (scenario == "controller") run_controller(args);
