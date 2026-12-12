@@ -1,0 +1,109 @@
+# Production-parity stack for the single AWS host.
+#
+# Reuses the image built from deploy/docker/Dockerfile, the Caddyfile in
+# deploy/docker/Caddyfile and the Prometheus configuration in
+# deploy/observability/. PostgreSQL data, the API state/archive directory,
+# Prometheus TSDB and backups are bind-mounted on the persistent data volume.
+#
+# Rendered values come from /etc/controlcore/production.env; no secret is
+# stored in this file.
+name: controlcore
+
+services:
+  db:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: controlcore
+      POSTGRES_USER: controlcore
+      POSTGRES_PASSWORD: ${CONTROLCORE_DB_PASSWORD:?set CONTROLCORE_DB_PASSWORD}
+    volumes:
+      - ${CONTROLCORE_DATA_DIR:?set CONTROLCORE_DATA_DIR}/postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U controlcore -d controlcore"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    cap_add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "5"}
+
+  api:
+    image: ${CONTROLCORE_IMAGE:?set CONTROLCORE_IMAGE}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      CONTROLCORE_PG_URI: postgresql://controlcore:${CONTROLCORE_DB_PASSWORD}@db:5432/controlcore
+      CONTROLCORE_ADMIN_PASSWORD: ${CONTROLCORE_ADMIN_PASSWORD:?set CONTROLCORE_ADMIN_PASSWORD}
+      CONTROLCORE_METRICS_TOKEN: ${CONTROLCORE_METRICS_TOKEN:?set CONTROLCORE_METRICS_TOKEN}
+      CONTROLCORE_MAX_RPS: ${CONTROLCORE_MAX_RPS:-200}
+      CONTROLCORE_LOG_LEVEL: ${CONTROLCORE_LOG_LEVEL:-INFO}
+      CONTROLCORE_HSTS: "1"
+      CONTROLCORE_STATE_DIR: /app/.controlcore
+      CONTROLCORE_HISTORY_ARCHIVE_DIR: /app/.controlcore/archive
+    expose: ["8000"]
+    ports: ["127.0.0.1:8000:8000"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    volumes:
+      - ${CONTROLCORE_DATA_DIR:?set CONTROLCORE_DATA_DIR}/state:/app/.controlcore
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/ready', timeout=2)"]
+      interval: 15s
+      timeout: 3s
+      retries: 4
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "5"}
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=1GB
+    volumes:
+      - ${CONTROLCORE_CONFIG_DIR:?set CONTROLCORE_CONFIG_DIR}/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ${CONTROLCORE_CONFIG_DIR:?set CONTROLCORE_CONFIG_DIR}/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ${CONTROLCORE_CONFIG_DIR:?set CONTROLCORE_CONFIG_DIR}/prometheus/metrics-token:/etc/prometheus/metrics-token:ro
+      - ${CONTROLCORE_DATA_DIR:?set CONTROLCORE_DATA_DIR}/prometheus:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "5"}
+
+  proxy:
+    image: caddy:2.9-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      CONTROLCORE_SITE: ${CONTROLCORE_SITE:?set CONTROLCORE_SITE}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ${CONTROLCORE_CONFIG_DIR:?set CONTROLCORE_CONFIG_DIR}/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "5"}
+
+volumes:
+  caddy-data:
+  caddy-config:

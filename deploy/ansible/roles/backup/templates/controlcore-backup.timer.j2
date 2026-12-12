@@ -1,0 +1,12 @@
+[Unit]
+Description=Run the ControlCore PostgreSQL logical backup on a schedule
+
+[Timer]
+OnCalendar={{ controlcore_backup_schedule }}
+RandomizedDelaySec={{ controlcore_backup_random_delay }}
+AccuracySec=1m
+Persistent=true
+Unit=controlcore-backup.service
+
+[Install]
+WantedBy=timers.target

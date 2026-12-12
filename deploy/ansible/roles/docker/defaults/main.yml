@@ -1,0 +1,4 @@
+---
+controlcore_docker_repo_suite: "{{ ansible_distribution_release }}"
+controlcore_docker_keyring: /etc/apt/keyrings/docker.asc
+controlcore_docker_versions: {}

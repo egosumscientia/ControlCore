@@ -1,0 +1,21 @@
+---
+# Reference only. The default inventory is the dynamic script
+# scripts/terraform_inventory.py, which reads local Terraform outputs.
+all:
+  children:
+    controlcore:
+      hosts:
+        controlcore-01:
+          ansible_connection: amazon.aws.aws_ssm
+          ansible_host: i-00000000000000000
+          ansible_aws_ssm_instance_id: i-00000000000000000
+          ansible_aws_ssm_region: us-east-1
+          ansible_aws_ssm_bucket_name: controlcore-ansible-xxxxxxxx
+          controlcore_aws_region: us-east-1
+          controlcore_domain: controlcore.example.com
+          controlcore_image: 123456789012.dkr.ecr.us-east-1.amazonaws.com/controlcore/api:v0.1.0
+          controlcore_data_volume_id: vol-00000000000000000
+          controlcore_database_secret_arn: arn:aws:secretsmanager:us-east-1:123456789012:secret:controlcore/database-xxxxxx
+          controlcore_admin_secret_arn: arn:aws:secretsmanager:us-east-1:123456789012:secret:controlcore/admin-password-xxxxxx
+          controlcore_metrics_secret_arn: arn:aws:secretsmanager:us-east-1:123456789012:secret:controlcore/metrics-token-xxxxxx
+          controlcore_backup_bucket: controlcore-backups-xxxxxxxx

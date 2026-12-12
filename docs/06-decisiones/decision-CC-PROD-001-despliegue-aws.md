@@ -2,6 +2,8 @@
 
 **Estado:** propuesta técnica registrada. Los artefactos están preparados y validados con `terraform validate` y `terraform plan`; **no aprobada para `apply`**. El aprovisionamiento requiere autorización expresa del responsable del proyecto.
 
+**Relación posterior:** `DEC-CC-PROD-002` sustituye la topología RDS de esta propuesta para la etapa de infraestructura Terraform + Ansible local (instancia única, PostgreSQL en EBS y Ansible). Este documento se conserva como registro histórico; sus evidencias no se reescriben.
+
 **Fecha:** 2026-12-11 · **Base:** `964b3e9`
 
 ## Contexto

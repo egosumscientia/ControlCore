@@ -1,0 +1,212 @@
+---
+- name: Validate ControlCore deployment contracts offline
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    controlcore_deploy_root: "{{ playbook_dir | dirname | dirname }}"
+    controlcore_aws_region: us-east-1
+    controlcore_domain: controlcore.example.com
+    controlcore_image: 123456789012.dkr.ecr.us-east-1.amazonaws.com/controlcore/api:v0.1.0
+    controlcore_data_dir: /srv/controlcore
+    controlcore_config_dir: /etc/controlcore
+    controlcore_env_file: /etc/controlcore/production.env
+    controlcore_database_secret_arn: arn:aws:secretsmanager:us-east-1:123456789012:secret:controlcore/database-abc123
+    controlcore_admin_secret_arn: arn:aws:secretsmanager:us-east-1:123456789012:secret:controlcore/admin-password-abc123
+    controlcore_metrics_secret_arn: arn:aws:secretsmanager:us-east-1:123456789012:secret:controlcore/metrics-token-abc123
+    controlcore_backup_bucket: controlcore-backups-example
+    controlcore_ansible_transfer_bucket: controlcore-ansible-example
+    controlcore_data_volume_id: vol-0123456789abcdef0
+    controlcore_data_volume_size_gb: 50
+    controlcore_backup_retention_days: 7
+    controlcore_backup_schedule: "*-*-* 02:17:00"
+    controlcore_backup_random_delay: 5m
+    controlcore_max_rps: 200
+    controlcore_log_level: INFO
+    controlcore_require_https: true
+    controlcore_backup_script: /usr/local/sbin/controlcore-backup
+    controlcore_restore_script: /usr/local/sbin/controlcore-restore
+    controlcore_db_password: offline-db-password
+    controlcore_admin_password: offline-admin-password
+    controlcore_metrics_token: offline-metrics-token
+    controlcore_site: controlcore.example.com
+    controlcore_base_audit_paths:
+      - /etc/passwd
+      - /etc/controlcore
+
+  tasks:
+    - name: Create an isolated rendering directory
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: controlcore-contracts
+      register: contract_dir
+
+    - name: Render the production environment
+      ansible.builtin.template:
+        src: "{{ controlcore_deploy_root }}/ansible/roles/app/templates/production.env.j2"
+        dest: "{{ contract_dir.path }}/production.env"
+        mode: "0600"
+
+    - name: Render the backup environment
+      ansible.builtin.template:
+        src: "{{ controlcore_deploy_root }}/ansible/roles/backup/templates/backup.env.j2"
+        dest: "{{ contract_dir.path }}/backup.env"
+        mode: "0600"
+
+    - name: Render the backup unit files
+      ansible.builtin.template:
+        src: "{{ controlcore_deploy_root }}/ansible/roles/backup/templates/controlcore-backup.service.j2"
+        dest: "{{ contract_dir.path }}/controlcore-backup.service"
+        mode: "0644"
+
+    - name: Render the backup timer
+      ansible.builtin.template:
+        src: "{{ controlcore_deploy_root }}/ansible/roles/backup/templates/controlcore-backup.timer.j2"
+        dest: "{{ contract_dir.path }}/controlcore-backup.timer"
+        mode: "0644"
+
+    - name: Render the audit rules
+      ansible.builtin.template:
+        src: "{{ controlcore_deploy_root }}/ansible/roles/base/templates/audit.rules.j2"
+        dest: "{{ contract_dir.path }}/audit.rules"
+        mode: "0640"
+
+    - name: Read rendered artifacts
+      ansible.builtin.slurp:
+        src: "{{ contract_dir.path }}/{{ item }}"
+      register: rendered
+      loop:
+        - production.env
+        - backup.env
+        - controlcore-backup.service
+        - controlcore-backup.timer
+        - audit.rules
+
+    - name: Assert rendered environment contract
+      ansible.builtin.assert:
+        that:
+          - "'CONTROLCORE_DB_PASSWORD=offline-db-password' in rendered_env"
+          - "'CONTROLCORE_ADMIN_PASSWORD=offline-admin-password' in rendered_env"
+          - "'CONTROLCORE_METRICS_TOKEN=offline-metrics-token' in rendered_env"
+          - "'CONTROLCORE_SITE=controlcore.example.com' in rendered_env"
+          - "'CONTROLCORE_DATA_DIR=/srv/controlcore' in rendered_env"
+        fail_msg: "production.env does not satisfy the Compose contract."
+        quiet: true
+      vars:
+        rendered_env: "{{ rendered.results[0].content | b64decode }}"
+
+    - name: Assert the timer and service contract
+      ansible.builtin.assert:
+        that:
+          - "'OnCalendar=*-*-* 02:17:00' in rendered_timer"
+          - "'Persistent=true' in rendered_timer"
+          - "'ExecStart=/usr/local/sbin/controlcore-backup' in rendered_service"
+          - "'ProtectSystem=strict' in rendered_service"
+          - "'NoNewPrivileges=true' in rendered_service"
+        fail_msg: "systemd backup units are incomplete."
+        quiet: true
+      vars:
+        rendered_timer: "{{ rendered.results[3].content | b64decode }}"
+        rendered_service: "{{ rendered.results[2].content | b64decode }}"
+
+    - name: Load the deployment artifacts for structural checks
+      ansible.builtin.set_fact:
+        compose_artifact: "{{ lookup('file', controlcore_deploy_root + '/docker/compose.aws.yaml') | from_yaml }}"
+        prometheus_artifact: "{{ lookup('file', controlcore_deploy_root + '/observability/prometheus.yml') | from_yaml }}"
+        alerts_artifact: "{{ lookup('file', controlcore_deploy_root + '/observability/alerts.yml') | from_yaml }}"
+        caddy_artifact: "{{ lookup('file', controlcore_deploy_root + '/docker/Caddyfile') }}"
+        backup_script: "{{ lookup('file', controlcore_deploy_root + '/ansible/roles/backup/files/controlcore-backup') }}"
+        restore_script: "{{ lookup('file', controlcore_deploy_root + '/ansible/roles/backup/files/controlcore-restore') }}"
+
+    - name: Assert the Compose architecture
+      ansible.builtin.assert:
+        that:
+          - compose_artifact.name == 'controlcore'
+          - compose_artifact.services.db.image == 'postgres:18.7-alpine'
+          - compose_artifact.services.api.image == '${CONTROLCORE_IMAGE:?set CONTROLCORE_IMAGE}'
+          - compose_artifact.services.api.read_only | bool
+          - compose_artifact.services.api.cap_drop == ['ALL']
+          - compose_artifact.services.db.volumes == ['${CONTROLCORE_DATA_DIR:?set CONTROLCORE_DATA_DIR}/postgres:/var/lib/postgresql']
+          - compose_artifact.services.prometheus.image == 'prom/prometheus:v3.5.0'
+          - compose_artifact.services.proxy.image == 'caddy:2.9-alpine'
+          - "'443:443' in compose_artifact.services.proxy.ports"
+          - compose_artifact.services.api.ports == ['127.0.0.1:8000:8000']
+          - compose_artifact.services.prometheus.ports == ['127.0.0.1:9090:9090']
+        fail_msg: "compose.aws.yaml violates the deployment architecture."
+        quiet: true
+
+    - name: Assert Compose interpolates runtime values
+      ansible.builtin.assert:
+        that:
+          - "'CONTROLCORE_DB_PASSWORD=' not in (compose_artifact | to_nice_yaml)"
+          - "'offline-db-password' not in (compose_artifact | to_nice_yaml)"
+        fail_msg: "Compose must interpolate secrets, never embed them."
+        quiet: true
+
+    - name: Assert the proxy and metrics configuration
+      ansible.builtin.assert:
+        that:
+          - "'reverse_proxy api:8000' in caddy_artifact"
+          - "'Strict-Transport-Security' in caddy_artifact"
+          - "'{$CONTROLCORE_SITE}' in caddy_artifact"
+          - prometheus_artifact.scrape_configs[0].static_configs[0].targets == ['api:8000']
+          - prometheus_artifact.scrape_configs[0].metrics_path == '/api/v1/metrics'
+          - alerts_artifact.groups[0].rules | length == 6
+          - "'ControlCoreTargetDown' in (alerts_artifact.groups[0].rules | map(attribute='alert') | list)"
+        fail_msg: "Caddy or Prometheus configuration is incomplete."
+        quiet: true
+
+    - name: Assert backup and restore safety properties
+      ansible.builtin.assert:
+        that:
+          - "'set -euo pipefail' in backup_script"
+          - "'sha256sum' in backup_script"
+          - "'--sse AES256' in backup_script"
+          - "'set -euo pipefail' in restore_script"
+          - "'sha256sum -c SHA256SUMS' in restore_script"
+          - "'CONTROLCORE_RESTORE_ALLOW_PRODUCTION' in restore_script"
+          - "'--exit-on-error' in restore_script"
+        fail_msg: "Backup or restore scripts lost a safety property."
+        quiet: true
+
+    - name: Generate inventory from the Terraform output fixture
+      ansible.builtin.command:
+        cmd: >-
+          {{ ansible_playbook_python }}
+          {{ controlcore_deploy_root }}/ansible/scripts/terraform_inventory.py
+          --outputs-file {{ controlcore_deploy_root }}/ansible/tests/fixtures/terraform-outputs.json
+          --list
+      register: inventory_generated
+      changed_when: false
+
+    - name: Parse the generated inventory
+      ansible.builtin.set_fact:
+        generated_inventory: "{{ inventory_generated.stdout | from_json }}"
+
+    - name: Assert the Terraform-Ansible inventory contract
+      ansible.builtin.assert:
+        that:
+          - generated_inventory.controlcore.hosts == ['controlcore-01']
+          - generated_inventory._meta.hostvars["controlcore-01"].ansible_connection == 'amazon.aws.aws_ssm'
+          - generated_inventory._meta.hostvars["controlcore-01"].ansible_aws_ssm_instance_id == 'i-0123456789abcdef0'
+          - generated_inventory._meta.hostvars["controlcore-01"].ansible_aws_ssm_bucket_name == 'controlcore-ansible-example'
+          - generated_inventory._meta.hostvars["controlcore-01"].controlcore_data_volume_id == 'vol-0123456789abcdef0'
+          - generated_inventory._meta.hostvars["controlcore-01"].controlcore_image.endswith(':v0.1.0')
+          - generated_inventory._meta.hostvars["controlcore-01"].controlcore_domain == 'controlcore.example.com'
+        fail_msg: "The generated inventory does not match the Terraform contract."
+        quiet: true
+
+    - name: Assert the audit rules cover identity files
+      ansible.builtin.assert:
+        that:
+          - "'-w /etc/passwd -p wa -k controlcore_config' in rendered_audit"
+          - "'-w /etc/controlcore -p wa -k controlcore_config' in rendered_audit"
+        fail_msg: "Audit rules are incomplete."
+        quiet: true
+      vars:
+        rendered_audit: "{{ rendered.results[4].content | b64decode }}"
+
+    - name: Remove the rendering directory
+      ansible.builtin.file:
+        path: "{{ contract_dir.path }}"
+        state: absent

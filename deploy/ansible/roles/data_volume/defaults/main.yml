@@ -1,0 +1,15 @@
+---
+controlcore_mount_opts: "defaults,noatime"
+controlcore_postgres_uid: 70
+controlcore_postgres_gid: 70
+controlcore_api_uid: 10001
+controlcore_api_gid: 10001
+controlcore_prometheus_uid: 65534
+controlcore_prometheus_gid: 65534
+
+controlcore_data_subdirs:
+  - {name: postgres, owner: "70", group: "70", mode: "0700"}
+  - {name: state, owner: "10001", group: "10001", mode: "0750"}
+  - {name: prometheus, owner: "65534", group: "65534", mode: "0750"}
+  - {name: backups, owner: "root", group: "root", mode: "0750"}
+  - {name: restore, owner: "root", group: "root", mode: "0750"}

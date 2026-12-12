@@ -1,0 +1,31 @@
+{
+  "artifact": "infraestructura-terraform-ansible-local",
+  "date": "2026-12-11",
+  "aws_api_calls": 0,
+  "terraform": {
+    "fmt_check": "pass",
+    "init_backend_false": "pass",
+    "validate": "pass",
+    "mock_tests": {"passed": 7, "failed": 0},
+    "forbidden_resources": "absent",
+    "aws_discovery_data_sources": "absent",
+    "data_volume_prevent_destroy": true
+  },
+  "ansible": {
+    "syntax_check": {"playbooks": 3, "failed": 0},
+    "contract_play": {"tasks_ok": 19, "failed": 0},
+    "structure_and_idempotency_guards": "pass",
+    "shell_syntax": "pass",
+    "prometheus_rules": {"count": 6, "valid": true},
+    "prometheus_config": "valid",
+    "terraform_inventory_contract": "pass"
+  },
+  "not_executed": [
+    "terraform plan against AWS",
+    "terraform apply",
+    "Ansible roles on Debian 13",
+    "docker compose config (plugin unavailable locally)",
+    "TLS/DNS/SSM/EBS validation in AWS",
+    "restore from S3"
+  ]
+}

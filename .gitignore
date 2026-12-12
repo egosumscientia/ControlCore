@@ -28,3 +28,7 @@ deploy/aws/*.tfplan
 
 # Local metrics collector credential
 deploy/observability/metrics-token
+
+# Ansible/Python local caches
+deploy/ansible/**/__pycache__/
+deploy/ansible/**/*.pyc

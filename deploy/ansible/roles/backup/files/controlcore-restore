@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# ControlCore restore into a non-production database by default.
+#
+# Usage: controlcore-restore s3://bucket/postgres/<stamp>/ [target_db]
+# Production restore requires CONTROLCORE_RESTORE_ALLOW_PRODUCTION=yes.
+set -euo pipefail
+
+umask 077
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+. /etc/controlcore/backup.env
+
+if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
+  echo "usage: $0 s3://bucket/postgres/<stamp>/ [target_db]" >&2
+  exit 2
+fi
+
+source_prefix="$1"
+target_db="${2:-controlcore_restore}"
+
+if ! printf '%s' "${source_prefix}" | grep -Eq '^s3://[a-z0-9.-]+/postgres/[0-9TZ]+/$'; then
+  echo "ERROR: source must be s3://<bucket>/postgres/<stamp>/" >&2
+  exit 2
+fi
+
+if ! printf '%s' "${target_db}" | grep -Eq '^[a-z][a-z0-9_]{0,62}$'; then
+  echo "ERROR: invalid target database name" >&2
+  exit 2
+fi
+
+if [ "${target_db}" = "controlcore" ] && [ "${CONTROLCORE_RESTORE_ALLOW_PRODUCTION:-no}" != "yes" ]; then
+  echo "ERROR: refusing to restore over the production database." >&2
+  echo "       Use a fresh database or set CONTROLCORE_RESTORE_ALLOW_PRODUCTION=yes explicitly." >&2
+  exit 3
+fi
+
+compose() {
+  docker compose \
+    --project-directory "${CONTROLCORE_CONFIG_DIR}" \
+    --env-file "${CONTROLCORE_CONFIG_DIR}/production.env" \
+    -f "${CONTROLCORE_CONFIG_DIR}/compose.yaml" "$@"
+}
+
+stage="${CONTROLCORE_DATA_DIR}/restore/$(date -u +%Y%m%dT%H%M%SZ)"
+mkdir -p "${stage}"
+
+aws s3 cp --recursive "${source_prefix}" "${stage}" \
+  --region "${CONTROLCORE_AWS_REGION}" --only-show-errors
+
+if [ ! -f "${stage}/SHA256SUMS" ]; then
+  echo "ERROR: SHA256SUMS is missing from the backup" >&2
+  exit 4
+fi
+(
+  cd "${stage}"
+  sha256sum -c SHA256SUMS
+)
+
+exists="$(compose exec -T db psql -U controlcore -d postgres -tAc \
+  "SELECT 1 FROM pg_database WHERE datname='${target_db}'" | tr -d '[:space:]')"
+if [ "${exists}" = "1" ]; then
+  echo "ERROR: target database ${target_db} already exists; choose a fresh name." >&2
+  exit 5
+fi
+
+compose exec -T db createdb -U controlcore "${target_db}"
+compose exec -T db pg_restore -U controlcore -d "${target_db}" \
+  --exit-on-error --no-owner --no-privileges < "${stage}/controlcore.dump"
+
+echo "restored ${source_prefix} into ${target_db}"
+schema_version="$(compose exec -T db psql -U controlcore -d "${target_db}" -tAc \
+  "SELECT max(version) FROM schema_migration;" | tr -d '[:space:]')"
+if [ -z "${schema_version}" ]; then
+  echo "ERROR: restored database has no schema_migration version" >&2
+  exit 6
+fi
+foreign_keys="$(compose exec -T db psql -U controlcore -d "${target_db}" -tAc \
+  "SELECT count(*) FROM pg_constraint WHERE contype = 'f';" | tr -d '[:space:]')"
+if [ "${foreign_keys:-0}" -le 0 ]; then
+  echo "ERROR: restored database has no foreign keys" >&2
+  exit 7
+fi
+echo "schema version ${schema_version}; foreign keys ${foreign_keys}"
+
+if [ -d "${stage}/archive" ]; then
+  echo "history archive staged at ${stage}/archive"
+  echo "review it and copy it to ${CONTROLCORE_DATA_DIR}/state/archive only after verifying paths and hashes."
+fi

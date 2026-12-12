@@ -1,0 +1,171 @@
+---
+- name: Validate application inputs
+  ansible.builtin.assert:
+    that:
+      - controlcore_image | length > 0
+      - controlcore_domain | length > 0 or not (controlcore_require_https | bool)
+      - controlcore_metrics_secret_arn | length > 0
+    fail_msg: "The application cannot be deployed without an image, HTTPS domain and metrics secret."
+    quiet: true
+
+- name: Ensure configuration directories exist
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - {path: "{{ controlcore_config_dir }}", mode: "0755"}
+    - {path: "{{ controlcore_prometheus_config_dir }}", mode: "0755"}
+
+- name: Verify the AWS CLI is available
+  ansible.builtin.command:
+    cmd: aws --version
+  register: controlcore_aws_cli
+  changed_when: false
+
+- name: Authenticate Docker to ECR
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      aws ecr get-login-password --region {{ controlcore_aws_region }}
+      | docker login --username AWS --password-stdin {{ controlcore_image.split('/')[0] }}
+  changed_when: false
+  no_log: true
+
+- name: Pull the ControlCore image
+  ansible.builtin.command:
+    cmd: docker pull {{ controlcore_image }}
+  register: controlcore_image_pull
+  changed_when: "'Image is up to date' not in controlcore_image_pull.stdout"
+
+- name: Read the database secret from Secrets Manager
+  ansible.builtin.command:
+    cmd: >-
+      aws secretsmanager get-secret-value
+      --region {{ controlcore_aws_region }}
+      --secret-id {{ controlcore_database_secret_arn }}
+      --query SecretString --output text
+  register: controlcore_database_secret
+  changed_when: false
+  no_log: true
+
+- name: Read the administrator secret from Secrets Manager
+  ansible.builtin.command:
+    cmd: >-
+      aws secretsmanager get-secret-value
+      --region {{ controlcore_aws_region }}
+      --secret-id {{ controlcore_admin_secret_arn }}
+      --query SecretString --output text
+  register: controlcore_admin_secret
+  changed_when: false
+  no_log: true
+
+- name: Read the metrics token from Secrets Manager
+  ansible.builtin.command:
+    cmd: >-
+      aws secretsmanager get-secret-value
+      --region {{ controlcore_aws_region }}
+      --secret-id {{ controlcore_metrics_secret_arn }}
+      --query SecretString --output text
+  register: controlcore_metrics_secret
+  changed_when: false
+  no_log: true
+
+- name: Keep secret values in non-logged facts
+  ansible.builtin.set_fact:
+    controlcore_db_password: "{{ (controlcore_database_secret.stdout | from_json).password }}"
+    controlcore_admin_password: "{{ controlcore_admin_secret.stdout | trim }}"
+    controlcore_metrics_token: "{{ controlcore_metrics_secret.stdout | trim }}"
+    controlcore_site: "{{ controlcore_domain if controlcore_domain | length > 0 else ':80' }}"
+  no_log: true
+
+- name: Install the production Compose definition
+  ansible.builtin.copy:
+    src: "{{ controlcore_deploy_root }}/docker/compose.aws.yaml"
+    dest: "{{ controlcore_compose_file }}"
+    owner: root
+    group: root
+    mode: "0640"
+
+- name: Install the Caddy TLS configuration
+  ansible.builtin.copy:
+    src: "{{ controlcore_deploy_root }}/docker/Caddyfile"
+    dest: "{{ controlcore_config_dir }}/Caddyfile"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install the Prometheus scrape configuration
+  ansible.builtin.copy:
+    src: "{{ controlcore_deploy_root }}/observability/prometheus.yml"
+    dest: "{{ controlcore_prometheus_config_dir }}/prometheus.yml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install the Prometheus alert rules
+  ansible.builtin.copy:
+    src: "{{ controlcore_deploy_root }}/observability/alerts.yml"
+    dest: "{{ controlcore_prometheus_config_dir }}/alerts.yml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install the Prometheus metrics token
+  ansible.builtin.copy:
+    content: "{{ controlcore_metrics_token }}\n"
+    dest: "{{ controlcore_prometheus_config_dir }}/metrics-token"
+    owner: "65534"
+    group: "65534"
+    mode: "0600"
+  no_log: true
+
+- name: Render the production environment file
+  ansible.builtin.template:
+    src: production.env.j2
+    dest: "{{ controlcore_env_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Validate the interpolated Compose definition
+  ansible.builtin.command:
+    cmd: >-
+      docker compose
+      --project-directory {{ controlcore_config_dir }}
+      --env-file {{ controlcore_env_file }}
+      -f {{ controlcore_compose_file }}
+      config --quiet
+  changed_when: false
+  no_log: true
+
+- name: Apply the ControlCore Compose stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ controlcore_config_dir }}"
+    files:
+      - "{{ controlcore_compose_file | basename }}"
+    env_files:
+      - "{{ controlcore_env_file }}"
+    state: present
+    pull: missing
+    recreate: auto
+    remove_orphans: true
+    wait: true
+    wait_timeout: "{{ controlcore_compose_wait_timeout }}"
+
+- name: Read the PostgreSQL maintenance connection state
+  ansible.builtin.command:
+    cmd: >-
+      docker compose
+      --project-directory {{ controlcore_config_dir }}
+      --env-file {{ controlcore_env_file }}
+      -f {{ controlcore_compose_file }}
+      exec -T db pg_isready -U controlcore -d controlcore
+  register: controlcore_pg_ready
+  changed_when: false
+  retries: 12
+  delay: 5
+  until: controlcore_pg_ready.rc == 0

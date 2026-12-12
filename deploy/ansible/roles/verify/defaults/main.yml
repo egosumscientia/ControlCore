@@ -1,0 +1,6 @@
+---
+controlcore_expected_services:
+  - api
+  - db
+  - prometheus
+  - proxy

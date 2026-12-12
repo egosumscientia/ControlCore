@@ -1,0 +1,144 @@
+---
+- name: Check that the persistent data volume is mounted
+  ansible.builtin.command:
+    cmd: findmnt --noheadings --output TARGET,FSTYPE --target {{ controlcore_data_dir }}
+  register: controlcore_verify_mount
+  changed_when: false
+  failed_when: controlcore_verify_mount.rc != 0
+
+- name: Check that every Compose service is running
+  ansible.builtin.command:
+    cmd: >-
+      docker compose
+      --project-directory {{ controlcore_config_dir }}
+      --env-file {{ controlcore_env_file }}
+      -f {{ controlcore_compose_file }}
+      ps --services --status running
+  register: controlcore_verify_services
+  changed_when: false
+
+- name: Assert the full stack is running
+  ansible.builtin.assert:
+    that:
+      - controlcore_expected_services | difference(controlcore_verify_services.stdout_lines) | length == 0
+    fail_msg: "Missing running services: {{ controlcore_expected_services | difference(controlcore_verify_services.stdout_lines) | join(', ') }}"
+    quiet: true
+
+- name: Check PostgreSQL readiness
+  ansible.builtin.command:
+    cmd: >-
+      docker compose
+      --project-directory {{ controlcore_config_dir }}
+      --env-file {{ controlcore_env_file }}
+      -f {{ controlcore_compose_file }}
+      exec -T db pg_isready -U controlcore -d controlcore
+  register: controlcore_verify_pg
+  changed_when: false
+  retries: 12
+  delay: 5
+  until: controlcore_verify_pg.rc == 0
+
+- name: Check the public readiness endpoint
+  ansible.builtin.uri:
+    url: http://127.0.0.1:8000/api/v1/ready
+    method: GET
+    status_code: 200
+    timeout: 5
+  register: controlcore_verify_ready
+  retries: 24
+  delay: 5
+  until: controlcore_verify_ready.status == 200
+
+- name: Check the web interface is served
+  ansible.builtin.uri:
+    url: http://127.0.0.1:8000/
+    method: GET
+    status_code: 200
+    timeout: 5
+
+- name: Read the environment file to obtain the metrics token
+  ansible.builtin.slurp:
+    src: "{{ controlcore_env_file }}"
+  register: controlcore_verify_env
+  no_log: true
+
+- name: Extract the metrics token without logging it
+  ansible.builtin.set_fact:
+    controlcore_verify_metrics_token: "{{ (controlcore_verify_env.content | b64decode | regex_findall('(?m)^CONTROLCORE_METRICS_TOKEN=(.*)$') | first) | trim }}"
+  no_log: true
+
+- name: Check the authenticated metrics endpoint
+  ansible.builtin.uri:
+    url: http://127.0.0.1:8000/api/v1/metrics
+    method: GET
+    status_code: 200
+    timeout: 5
+    headers:
+      Authorization: "Bearer {{ controlcore_verify_metrics_token }}"
+  no_log: true
+
+- name: Check Prometheus readiness
+  ansible.builtin.uri:
+    url: http://127.0.0.1:9090/-/ready
+    method: GET
+    status_code: 200
+    timeout: 5
+  register: controlcore_verify_prometheus
+  retries: 12
+  delay: 5
+  until: controlcore_verify_prometheus.status == 200
+
+- name: Check that Prometheus scrapes the authenticated target
+  ansible.builtin.uri:
+    url: http://127.0.0.1:9090/api/v1/targets
+    method: GET
+    status_code: 200
+    return_content: true
+    timeout: 5
+  register: controlcore_verify_targets
+  retries: 18
+  delay: 5
+  until: >-
+    controlcore_verify_targets.status == 200 and
+    ('"health":"up"' in controlcore_verify_targets.content or
+    '"health": "up"' in controlcore_verify_targets.content)
+
+- name: Check the HTTPS endpoint through Caddy
+  ansible.builtin.uri:
+    url: https://127.0.0.1/api/v1/ready
+    method: GET
+    status_code: 200
+    validate_certs: false
+    timeout: 5
+    headers:
+      Host: "{{ controlcore_domain }}"
+  when: controlcore_domain | length > 0
+  register: controlcore_verify_https
+  retries: 18
+  delay: 5
+  until: controlcore_verify_https.status == 200
+
+- name: Check that plain HTTP redirects to HTTPS
+  ansible.builtin.uri:
+    url: http://127.0.0.1/
+    method: GET
+    status_code: 308
+    follow_redirects: none
+    timeout: 5
+    headers:
+      Host: "{{ controlcore_domain }}"
+  when: controlcore_domain | length > 0
+
+- name: Check the backup timer
+  ansible.builtin.command:
+    cmd: systemctl is-active controlcore-backup.timer
+  register: controlcore_verify_backup_timer
+  changed_when: false
+  failed_when: controlcore_verify_backup_timer.stdout | trim != "active"
+
+- name: Report verified health
+  ansible.builtin.debug:
+    msg:
+      - "data volume: {{ controlcore_data_dir }} mounted"
+      - "services: {{ controlcore_verify_services.stdout_lines | sort | join(', ') }}"
+      - "API readiness, metrics, Prometheus target and backup timer verified"

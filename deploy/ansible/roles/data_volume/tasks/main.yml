@@ -1,0 +1,137 @@
+---
+- name: Validate the data volume contract
+  ansible.builtin.assert:
+    that:
+      - controlcore_data_volume_id is match('^vol-[0-9a-f]+$')
+      - controlcore_data_dir is match('^/[A-Za-z0-9._/-]+$')
+      - controlcore_data_dir != "/"
+      - controlcore_data_dir != "/var"
+      - controlcore_data_dir != "/usr"
+    fail_msg: "controlcore_data_volume_id and controlcore_data_dir are not safe mount inputs."
+    quiet: true
+
+- name: Inspect block devices
+  ansible.builtin.command:
+    cmd: lsblk --json --bytes --output NAME,SERIAL,TYPE,SIZE,MOUNTPOINT
+  register: controlcore_lsblk
+  changed_when: false
+
+- name: Resolve the EBS data device by its volume serial
+  ansible.builtin.set_fact:
+    controlcore_data_device: >-
+      {%- set matches = [] -%}
+      {%- for device in (controlcore_lsblk.stdout | from_json).blockdevices -%}
+      {%- if device.serial is defined
+            and device.serial is not none
+            and device.type == 'disk'
+            and (device.serial | replace('-', '')) == (controlcore_data_volume_id | replace('-', '')) -%}
+      {%- set _ = matches.append('/dev/' ~ device.name) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ matches[0] | default('') }}
+
+- name: Resolve the data device from its stable NVMe by-id link
+  when: controlcore_data_device | length == 0
+  block:
+    - name: Find NVMe by-id links containing the volume id
+      ansible.builtin.find:
+        paths: /dev/disk/by-id
+        patterns: "*{{ controlcore_data_volume_id | replace('-', '') }}*"
+        file_type: link
+      register: controlcore_data_links_normalized
+
+    - name: Find NVMe by-id links containing the hyphenated volume id
+      ansible.builtin.find:
+        paths: /dev/disk/by-id
+        patterns: "*{{ controlcore_data_volume_id }}*"
+        file_type: link
+      register: controlcore_data_links_hyphenated
+      when: controlcore_data_links_normalized.matched == 0
+
+    - name: Set the resolved by-id path
+      ansible.builtin.set_fact:
+        controlcore_data_device: "{{ (controlcore_data_links_normalized.files + (controlcore_data_links_hyphenated.files | default([]))) | map(attribute='path') | first | default('') }}"
+
+- name: Fail when the declared EBS volume is not attached
+  ansible.builtin.fail:
+    msg: "Data volume {{ controlcore_data_volume_id }} was not found among attached block devices. Refusing to guess a device."
+  when: controlcore_data_device | length == 0
+
+- name: Confirm the data device is a whole disk without partitions
+  ansible.builtin.command:
+    cmd: lsblk --json --output NAME,TYPE,CHILDREN {{ controlcore_data_device }}
+  register: controlcore_data_lsblk
+  changed_when: false
+
+- name: Refuse to format a device that contains partitions
+  ansible.builtin.assert:
+    that:
+      - (controlcore_data_lsblk.stdout | from_json).blockdevices[0].children is not defined
+    fail_msg: "The data device contains partitions. Refusing to reformat existing data."
+    quiet: true
+
+- name: Ensure an ext4 filesystem exists without reformatting data
+  community.general.filesystem:
+    fstype: ext4
+    dev: "{{ controlcore_data_device }}"
+    opts: "-L controlcore-data"
+    force: false
+
+- name: Read the filesystem UUID
+  ansible.builtin.command:
+    cmd: blkid -s UUID -o value {{ controlcore_data_device }}
+  register: controlcore_data_uuid
+  changed_when: false
+  failed_when: controlcore_data_uuid.rc != 0 or controlcore_data_uuid.stdout | length == 0
+
+- name: Ensure the persistent mount point exists
+  ansible.builtin.file:
+    path: "{{ controlcore_data_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Mount the data volume persistently by UUID
+  ansible.posix.mount:
+    path: "{{ controlcore_data_dir }}"
+    src: "UUID={{ controlcore_data_uuid.stdout | trim }}"
+    fstype: ext4
+    opts: "{{ controlcore_mount_opts }}"
+    dump: "0"
+    passno: "2"
+    state: mounted
+
+- name: Create persistent application directories
+  ansible.builtin.file:
+    path: "{{ controlcore_data_dir }}/{{ item.name }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop: "{{ controlcore_data_subdirs }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Record the attached volume identity
+  ansible.builtin.copy:
+    dest: "{{ controlcore_data_dir }}/.controlcore-volume-id"
+    content: "{{ controlcore_data_volume_id }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Verify the persistent mount is active
+  ansible.builtin.command:
+    cmd: findmnt --noheadings --output UUID,TARGET,FSTYPE,OPTIONS --target {{ controlcore_data_dir }}
+  register: controlcore_mount_state
+  changed_when: false
+
+- name: Assert the data volume is mounted from its ext4 UUID
+  ansible.builtin.assert:
+    that:
+      - '{{ controlcore_data_uuid.stdout | trim }} in controlcore_mount_state.stdout'
+      - "ext4 in controlcore_mount_state.stdout"
+      - "controlcore_data_dir in controlcore_mount_state.stdout"
+    fail_msg: "The persistent data volume is not mounted at {{ controlcore_data_dir }}."
+    quiet: true

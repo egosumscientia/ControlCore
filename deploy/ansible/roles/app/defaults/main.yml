@@ -1,0 +1,2 @@
+---
+controlcore_prometheus_config_dir: "{{ controlcore_config_dir }}/prometheus"

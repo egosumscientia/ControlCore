@@ -1,0 +1,3 @@
+---
+controlcore_backup_script: /usr/local/sbin/controlcore-backup
+controlcore_restore_script: /usr/local/sbin/controlcore-restore

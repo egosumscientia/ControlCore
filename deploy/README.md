@@ -1,174 +1,227 @@
 # Despliegue de producción — ControlCore
 
-**Estado:** artefactos preparados y validados localmente. **No se aprovisionó ningún recurso facturable ni se desplegó públicamente.**
+**Estado:** infraestructura Terraform + Ansible preparada y validada **exclusivamente en local**. No se aprovisionó ningún recurso, no se ejecutó `plan`/`apply` contra AWS y no se realizó ninguna llamada a la API de AWS.
 
 ## 1. Arquitectura
 
 ```
-Internet ──443/80──► Caddy (TLS, cabeceras) ──► API uvicorn :8000
+Internet ──80/443──► Caddy (TLS, cabeceras) ──► API uvicorn 127.0.0.1:8000
                                                    │
-                                                   ├─ PostgreSQL 18.7 (RDS privado, TLS obligatorio)
-                                                   ├─ S3 (backups lógicos nocturnos)
-                                                   ├─ Secrets Manager (contraseñas y token de métricas)
-                                                   ├─ CloudWatch Logs (API y proxy)
-                                                   └─ Prometheus (red interna, 7 días / 1 GB)
+                                                   ├─ PostgreSQL 18.7 (contenedor)
+                                                   ├─ Prometheus (red interna, 127.0.0.1:9090)
+                                                   └─ /srv/controlcore (volumen EBS de datos)
+                                                        ├─ postgres/
+                                                        ├─ state/ (incluye archive/)
+                                                        ├─ prometheus/
+                                                        ├─ backups/
+                                                        └─ restore/
 Administración: SSM Session Manager (sin SSH, sin puerto 22)
 ```
 
-Una instancia Graviton `t4g.small` ejecuta la API, Caddy y Prometheus en contenedores. RDS
-vive en subredes privadas sin ruta a Internet. No hay NAT gateway. El bucket S3
-bloquea acceso público, usa SSE y versionado. Terraform no crea usuarios ni
-claves SSH.
+Una única instancia Graviton `t4g.small` ejecuta Caddy, la API, PostgreSQL 18.7 y
+Prometheus en Docker Compose. PostgreSQL sustituye a RDS para este piloto
+económico. No hay NAT Gateway, base de datos gestionada, balanceador ni multi-AZ.
 
-## 2. Construcción y publicación de la imagen
+**Volúmenes EBS gp3 cifrados:**
 
-```sh
-docker build -f deploy/docker/Dockerfile -t controlcore-api:<tag> .
-aws ecr get-login-password --region us-east-1 \
-  | docker login --username AWS --password-stdin <cuenta>.dkr.ecr.us-east-1.amazonaws.com
-docker tag controlcore-api:<tag> <cuenta>.dkr.ecr.us-east-1.amazonaws.com/controlcore/api:<tag>
-docker push <cuenta>.dkr.ecr.us-east-1.amazonaws.com/controlcore/api:<tag>
-```
+| Volumen | Tamaño inicial | Contenido | Conservación |
+| --- | --- | --- | --- |
+| Sistema (root) | 30 GiB | Debian 13, Docker, imágenes | Se elimina con la instancia |
+| Datos | 50 GiB | PostgreSQL, históricos, Prometheus, backups | `prevent_destroy`; sobrevive a la instancia |
 
-La imagen compila el núcleo C++20 con pybind11, construye la UI con Node y
-ejecuta como usuario `controlcore` (UID 10001), raíz de solo lectura, sin
-capacidades y con `no-new-privileges`.
+El volumen de datos es un recurso Terraform independiente y se adjunta con
+`aws_volume_attachment`. Reemplazar o terminar la instancia no lo elimina.
 
-## 3. Aprovisionamiento
+## 2. Terraform
+
+`deploy/aws/` define:
+
+- VPC, una subred pública, Internet Gateway, tabla de rutas y Elastic IP.
+- Security Group con solo 80/443 de entrada; sin SSH.
+- IAM de mínimo privilegio: SSM, pull de ECR, lectura de secretos y S3 acotado.
+- EC2 ARM64 con AMI Debian 13 suministrada explícitamente; sin consultas de AMI.
+- IMDSv2 obligatorio (`http_tokens = "required"`, hop limit 1).
+- Dos volúmenes EBS gp3 cifrados; el de datos con `prevent_destroy = true`.
+- ECR para la imagen, S3 para backups y staging de Ansible, Secrets Manager.
+- Versiones de proveedor fijadas (`aws = 5.100.0`, `random = 3.9.1`).
+- Salidas para Ansible: instancia, IP, volúmenes, imagen, bucket, secretos y región.
+
+La AMI **no** se resuelve con `data "aws_ami"` ni SSM: `debian_ami_id` es una
+variable obligatoria. Esto evita llamadas a AWS durante la preparación.
+
+### Validación local (sin AWS)
 
 ```sh
 cd deploy/aws
-cp terraform.tfvars.example terraform.tfvars   # editar dominio y correo
-terraform init
-terraform plan -out=plan.tfplan                # revisar 47 recursos y costos
-terraform apply plan.tfplan                    # solo con autorización expresa
+./validate-offline.sh
 ```
 
-Variables relevantes: `domain_name` (DNS A hacia la IP elástica; sin dominio
-Caddy sirve HTTP), `alarm_email`, `deletion_protection`, `instance_type` y
-`db_instance_class`. La contraseña de administrador y el token de métricas se
-leen con `terraform output` y `aws secretsmanager get-secret-value`.
+El script elimina credenciales AWS del entorno, desactiva IMDS y ejecuta
+`terraform fmt -check`, `terraform init -backend=false`, `terraform validate` y
+`terraform test` con `mock_provider`. También comprueba estáticamente la
+ausencia de RDS/NAT/ALB, de fuentes de datos de descubrimiento AWS y la presencia
+de `prevent_destroy` en el volumen de datos.
 
-Primer arranque: la API crea el esquema y el usuario administrador desde
-`CONTROLCORE_ADMIN_PASSWORD`. Técnico y operador se crean después con
-`POST /api/v1/users` (rol administrador).
+Resultado: **7/7 pruebas Terraform superadas**, configuración válida y formateada.
 
-## 4. Operación
-
-| Comprobación | Comando / endpoint | Criterio |
-| --- | --- | --- |
-| Proceso vivo | `GET /api/v1/health` | `api=online` |
-| Listo para tráfico | `GET /api/v1/ready` | 200; 503 si PostgreSQL no responde |
-| Métricas | `GET /api/v1/metrics` con `Authorization: Bearer <token>` | Formato Prometheus |
-| Logs | CloudWatch `/controlcore/api` | JSON por línea, 30 días |
-| Alarmas | SNS `${project}-alarms` | Estado EC2, CPU API/RDS, almacenamiento y conexiones |
-| Sesión administrativa | `aws ssm start-session --target <id>` | Sin SSH |
-
-`/api/v1/ready` es público y solo revela disponibilidad. `/api/v1/metrics`
-exige el token dedicado (`CONTROLCORE_METRICS_TOKEN`) o sesión de
-administrador. Las etiquetas usan la plantilla de ruta, nunca identificadores.
-
-### Actualización
-
-1. Construir y publicar la imagen con un tag nuevo.
-2. `terraform apply -var image_tag=<tag>` (reemplaza `user_data` y recrea la
-   instancia; RDS y S3 no se tocan).
-3. Verificar `/api/v1/ready`, login y una lectura de estado.
-4. Si falla, repetir con el tag anterior. Los datos permanecen en RDS.
-
-### Rollback de base de datos
-
-RDS conserva 7 días de backups automáticos con PITR. Para un error lógico:
+### Ejecución futura (no ejecutada)
 
 ```sh
-aws rds restore-db-instance-to-point-in-time \
-  --source-db-instance-identifier controlcore-pg \
-  --target-db-instance-identifier controlcore-pg-restore \
-  --restore-time 2026-12-11T03:00:00Z
+cd deploy/aws
+cp terraform.tfvars.example terraform.tfvars   # fijar AMI, dominio y tamaños
+terraform init                                  # configurar backend remoto cifrado antes de producción
+terraform plan -out=plan.tfplan                 # revisar recursos y costos
+terraform apply plan.tfplan                     # SOLO con autorización expresa
 ```
 
-Validar el destino, cambiar `db_host`/ secreto y repetir el despliegue. No se
-sobrescribe la instancia original.
+El estado local contiene contraseñas generadas (`random_password`). Antes de un
+`apply` real debe configurarse un backend remoto cifrado y con bloqueo; el
+estado no se versiona.
 
-### Respaldo lógico y restauración
+## 3. Ansible
 
-Cron diario 02:17 UTC: `pg_dump -Fc` desde un contenedor PostgreSQL 18.7 hacia
-`s3://<bucket>/postgres/<timestamp>.dump` con SSE AES256. Restauración:
+`deploy/ansible/` configura y despliega el host:
+
+| Rol | Responsabilidad |
+| --- | --- |
+| `base` | Debian 13, actualizaciones, chrony, unattended-upgrades, sysctl, journald, SSH hardening, auditd, `python3-debian`, AWS CLI |
+| `data_volume` | Localiza el EBS por `vol-id`, exige ext4, crea FS solo si está vacío, monta por UUID en `/srv/controlcore`, crea directorios y nunca reformatea datos |
+| `docker` | Repositorio oficial Docker, Docker Engine + Compose plugin, daemon con `live-restore` y rotación de logs |
+| `app` | Login ECR, pull de imagen, secretos desde Secrets Manager, compose de producción, Caddyfile, Prometheus y arranque con `docker compose` |
+| `backup` | `pg_dump` + históricos + `SHA256SUMS` a S3, retención local, timer systemd y restauración segura a una base no productiva |
+| `verify` | Volumen montado, cuatro servicios activos, PostgreSQL, `/ready`, UI, `/metrics`, Prometheus y timer |
+
+Reutiliza sin duplicar:
+
+- `deploy/docker/Dockerfile` para construir la imagen.
+- `deploy/docker/Caddyfile` para TLS y cabeceras.
+- `deploy/observability/prometheus.yml` y `alerts.yml` (6 reglas).
+- `deploy/docker/compose.aws.yaml`: variante de producción del stack existente,
+  con PostgreSQL local y bind mounts en el volumen de datos.
+- El procedimiento de respaldo/restauración de
+  `docs/operaciones/respaldo-restauracion-debian13.md`.
+
+El acceso administrativo usa `amazon.aws.aws_ssm`; no hay claves SSH ni puerto
+22. El plugin de conexión requiere un bucket S3 de staging, creado por Terraform
+(`ansible_transfer_bucket`), y credenciales del operador con permisos SSM/S3. El
+controlador necesita `boto3`/`botocore`, AWS CLI y `session-manager-plugin`; la
+instancia recibe el agente SSM en `user_data`.
+
+### Integración Terraform → Ansible
 
 ```sh
-aws s3 cp s3://<bucket>/postgres/<stamp>.dump - | \
-  docker run --rm -i -e PGPASSWORD=<pass> postgres:18.7-alpine \
-  pg_restore -h <host> -U controlcore -d controlcore --clean --if-exists
+ansible-inventory -i deploy/ansible/scripts/terraform_inventory.py --list
+```
+
+El script lee únicamente el estado local de Terraform, nunca AWS. Genera
+`ansible_connection: amazon.aws.aws_ssm`, el ID de instancia como `ansible_host`,
+región, bucket de staging y todos los contratos (imagen, volumen, secretos,
+dominio, bucket de backups).
+
+### Validación local (sin AWS)
+
+```sh
+cd deploy/ansible
+./validate-offline.sh
+```
+
+Ejecuta comprobaciones estáticas de estructura e idempotencia, `bash -n` de los
+scripts, `py_compile`, disponibilidad de plugins, `--syntax-check` de los tres
+playbooks, un play de contratos en `localhost` que renderiza plantillas y valida
+Compose/Caddy/Prometheus/backup, inventario dinámico desde un fixture de salidas
+Terraform y `promtool check config`/`check rules`.
+
+Resultado: **19 tareas de contrato correctas, 0 fallos; 6 reglas Prometheus
+válidas; inventario Terraform→Ansible válido.**
+
+### Despliegue futuro (no ejecutado)
+
+```sh
+cd deploy/ansible
+ansible-galaxy collection install -r requirements.yml
+ansible-playbook site.yml
+ansible-playbook verify.yml
+```
+
+Antes del despliegue: DNS A del dominio hacia la Elastic IP, imagen publicada en
+ECR y credenciales AWS del operador con permisos SSM/S3. El playbook exige
+Debian 13 arm64 y un dominio cuando `controlcore_require_https` es verdadero.
+
+## 4. Respaldos y restauración
+
+- Timer diario `02:17` (UTC del host) más retardo aleatorio; `Persistent=true`.
+- `pg_dump -Fc` desde el contenedor, copia de `state/archive/`, manifiesto
+  `SHA256SUMS` y subida a `s3://<bucket>/postgres/<stamp>/` con SSE AES256.
+- Retención local acotada por `controlcore_backup_retention_days`; S3 lifecycle
+  conserva 365 días por defecto.
+- Restauración por defecto a `controlcore_restore`, nunca sobre producción sin
+  `CONTROLCORE_RESTORE_ALLOW_PRODUCTION=yes`. Verifica `SHA256SUMS`, usa
+  `--exit-on-error` y deja el histórico en `restore/<stamp>/archive` para revisión.
+
+```sh
+# En el host, con autorización:
+/usr/local/sbin/controlcore-backup
+/usr/local/sbin/controlcore-restore s3://<bucket>/postgres/<stamp>/ controlcore_restore
 ```
 
 ## 5. Seguridad
 
-- TLS terminado en Caddy; HSTS se emite cuando la petición es HTTPS o llega con
-  `X-Forwarded-Proto: https`. Redirigir HTTP→HTTPS es automático con dominio.
-- RDS privado, cifrado en reposo, `rds.force_ssl=1`; la URI usa `sslmode=require`.
-- Secretos solo en Secrets Manager; nunca en Terraform vars, Git ni user data.
-- Sin SSH: SSM con rol mínimo. Security group de base de datos solo acepta el
-  grupo de la API.
-- Contenedores sin privilegios, sin capacidades, rootfs de solo lectura.
-- La API no se publica directamente: en Compose solo usa `expose` y en AWS se
-  enlaza a `127.0.0.1:8000`. Uvicorn confía en `X-Forwarded-For` únicamente por
-  esa razón, para que el límite de tasa y los logs usen el cliente real.
-- Cabeceras: CSP con `connect-src 'self'`, `frame-ancestors 'none'`, COOP/CORP,
-  `X-Content-Type-Options`, `Referrer-Policy`.
-- Límite de cuerpo y de tasa configurables (`CONTROLCORE_MAX_BODY_BYTES`,
-  `CONTROLCORE_MAX_RPS`); bloqueo de login por usuario y cliente.
+- Sin SSH: SSM Session Manager e IAM acotado.
+- IMDSv2 obligatorio y hop limit 1; contenedores no acceden al rol de instancia.
+- Secretos solo en Secrets Manager; `production.env` en modo `0600`.
+- Docker: `read_only`, `cap_drop: ALL`, `no-new-privileges`, límites de log.
+- PostgreSQL, archivos históricos y Prometheus en el volumen cifrado de datos.
+- S3 con acceso público bloqueado, SSE, versionado y política que exige TLS.
+- Caddy termina TLS, HSTS y cabeceras; la API solo escucha en `127.0.0.1:8000`.
+- **Salvaguarda local:** los validadores eliminan credenciales AWS, desactivan
+  IMDS y solo permiten `fmt`, `init -backend=false`, `validate`, `test` y pruebas
+  en `localhost`. No exponen una ruta `plan`/`apply`.
 
-## 6. Costos estimados (us-east-1, bajo demanda)
+## 6. Costos estimados (referencia, no revalidados en esta intervención)
 
-Precios consultados con AWS Price List API el 2026-12-11. No incluyen impuestos
-ni compromisos. 730 h/mes.
+Precios de `us-east-1` tomados del expediente CC-PROD del 2026-12-11. 730 h/mes.
 
-| Recurso | Cantidad | Precio unitario | USD/mes |
-| --- | --- | --- | --- |
-| EC2 `t4g.small` | 730 h | 0,0168 USD/h | 12,26 |
-| EBS gp3 | 30 GB | 0,08 USD/GB-mes | 2,40 |
-| RDS `db.t4g.micro` | 730 h | 0,016 USD/h | 11,68 |
-| RDS gp3 | 20 GB | 0,115 USD/GB-mes | 2,30 |
-| S3 Standard | 5 GB | 0,023 USD/GB-mes | 0,12 |
-| Secrets Manager | 3 secretos | 0,40 USD/secreto-mes | 1,20 |
-| CloudWatch Logs | 1 GB ingesta + almacenamiento | 0,50 + 0,03 | 0,53 |
-| ECR | 1 GB | 0,10 USD/GB-mes | 0,10 |
-| Prometheus | 1 GB dentro de EBS | 0,08 USD/GB-mes | ≤ 0,08 |
-| **Total** | | | **≤ 30,67** |
+| Recurso | USD/mes |
+| --- | --- |
+| EC2 `t4g.small` | 12,26 |
+| EBS gp3 80 GB (30 + 50) | 6,40 |
+| S3 backups (≤5 GB) | 0,12 |
+| Secrets Manager (3) | 1,20 |
+| ECR (≤1 GB) | 0,10 |
+| **Total aproximado** | **≈20,08** |
 
-Margen operativo recomendado: **33 USD/mes**. Multiaz RDS añade ≈ 13,98
-USD/mes. `t4g.medium` añade 12,26 USD/mes. La transferencia saliente tiene 100
-GB/mes gratuitos por cuenta; un piloto con 10 GB no incrementa el total.
+No hay RDS, NAT Gateway, ALB, CloudWatch Logs ni SNS. La Elastic IP no genera
+cargo mientras está asociada. Verificar precios antes de autorizar un `apply`.
 
-## 7. Evidencia de validación local
+## 7. Limitaciones y pendientes de validación real
 
-- `terraform init`, `terraform fmt` y `terraform validate`: correctos.
-- `terraform plan`: 47 recursos, 0 cambios, **sin apply**.
-- Sintaxis del `user_data` (`bash -n`): correcta.
-- `compose.yaml`: validado por inspección; el host no tiene plugin Compose.
-- Imagen Docker: **construida correctamente** (`controlcore-api:ccprod`).
-- Contenedor ejecutado con PostgreSQL 18.7 sobre una red Docker aislada:
-  `/api/v1/ready` 200, `/` 621 bytes, login 200, `/state` 200,
-  `/metrics` 200, usuario `controlcore` UID 10001, rootfs de solo lectura,
-  healthcheck Docker `healthy`.
-- Prometheus v3.5.0: `promtool` válido (6 reglas); target autenticado `up`,
-  token incorrecto `down` con 401; `ControlCoreTargetDown` en `firing` al
-  detener la API y resuelto al reiniciar; 49 series, 40 KB, 18,45 MiB RSS,
-  0,02 % CPU; retención 7 días / 1 GB.
-- Backups, PITR, caída de PostgreSQL, reinicio de API, carga y métricas: ver
-  `docs/05-validacion/validacion-CC-PROD.md` y `validation/cc_prod_residual.json`.
-
-## 8. Limitaciones
-
-- Preparación software y validación local; **no** despliegue AWS efectivo,
-  conformidad normativa ni aptitud industrial.
-- Una sola instancia de API y RDS Single-AZ: no hay alta disponibilidad. El
-  reinicio medido fue de 0,66 s, pero una caída de la instancia deja sin
-  servicio hasta que EC2 se recupere.
-- Sin WAF ni escudo DDoS; para exposición pública se recomienda AWS WAF y un
-  ALB, con costo adicional.
+- **No hay despliegue AWS, ni `plan`/`apply`, ni llamada alguna a la API AWS.**
+- **No se ejecutaron los roles sobre Debian 13 real.** La idempotencia se verificó
+  mediante guardas estáticas (`changed_when`, `creates`, módulos idempotentes,
+  `filesystem force: false`, `mount state: mounted`), no mediante dos ejecuciones
+  consecutivas en un host.
+- El host no dispone del plugin `docker compose`; `compose.aws.yaml` se validó por
+  contrato YAML y el playbook remoto ejecuta `docker compose config --quiet`.
+- Una sola instancia y una sola AZ: sin alta disponibilidad. Una caída de EC2
+  interrumpe el servicio hasta su recuperación.
+- Sin WAF, sin ALB, sin PITR/WAL: RPO limitado al intervalo de `pg_dump` diario.
+  La restauración se prueba en una base separada; no se sobrescribe producción.
+- Sin CloudWatch/SNS: las 6 reglas de Prometheus se consultan en el host o por
+  túnel SSM; no hay notificación push externa configurada.
 - TLS automático de Caddy requiere dominio y puertos 80/443 alcanzables.
-- La capacidad medida (898 rps de lectura) no incluye generación de informes,
-  exportaciones PDF ni escritura concurrente.
-- El host no tiene el plugin `docker compose`; el stack se validó con
-  `docker run` equivalentes sobre una red aislada, no con `compose up`.
+- La AMI Debian 13 ARM64 debe fijarse con el ID autorizado para la cuenta.
+- El repositorio oficial de Docker debe publicar paquetes para `trixie`
+  (Debian 13). Si no lo hace en la fecha de ejecución, debe fijarse una suite
+  compatible de forma explícita y documentada, sin mezclar repositorios.
+- Mando físico, energización y perfil de producción del firmware siguen bloqueados.
+
+## 8. Evidencia local
+
+- `deploy/aws/validate-offline.sh`: fmt, init sin backend, validate y 5 pruebas
+  mock superadas.
+- `deploy/ansible/validate-offline.sh`: 19 tareas de contrato sin fallos,
+  sintaxis de 3 playbooks, inventario Terraform→Ansible y Prometheus válidos.
+- `docs/05-validacion/validacion-infraestructura-local.md`: registro de comandos,
+  resultados y limitaciones.
+- **Cero llamadas a AWS:** no se usaron credenciales, IMDS, `data` AWS de
+  descubrimiento, `plan` real, `apply` ni servicios gestionados.

@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# ControlCore logical backup: PostgreSQL custom dump + history archive + SHA-256
+# manifest, uploaded to S3. Local retention is bounded by the data volume.
+set -euo pipefail
+
+umask 077
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+. /etc/controlcore/backup.env
+
+compose() {
+  docker compose \
+    --project-directory "${CONTROLCORE_CONFIG_DIR}" \
+    --env-file "${CONTROLCORE_CONFIG_DIR}/production.env" \
+    -f "${CONTROLCORE_CONFIG_DIR}/compose.yaml" "$@"
+}
+
+stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+base="${CONTROLCORE_DATA_DIR}/backups"
+dest="${base}/${stamp}"
+
+mkdir -p "${dest}"
+
+# Logical database dump. --no-owner/--no-privileges keeps restores portable.
+compose exec -T db pg_dump \
+  -U controlcore -d controlcore -Fc --no-owner --no-privileges \
+  > "${dest}/controlcore.dump"
+
+if [ ! -s "${dest}/controlcore.dump" ]; then
+  echo "ERROR: pg_dump produced an empty file" >&2
+  exit 1
+fi
+
+# The database stores paths and hashes for external history files; a backup
+# without those files is incomplete.
+if [ -d "${CONTROLCORE_DATA_DIR}/state/archive" ]; then
+  mkdir -p "${dest}/archive"
+  rsync -a "${CONTROLCORE_DATA_DIR}/state/archive/" "${dest}/archive/"
+fi
+
+(
+  cd "${dest}"
+  find . -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+)
+
+aws s3 cp --recursive "${dest}" \
+  "s3://${CONTROLCORE_BACKUP_BUCKET}/postgres/${stamp}/" \
+  --region "${CONTROLCORE_AWS_REGION}" \
+  --sse AES256 \
+  --only-show-errors
+
+# Keep a bounded local copy; S3 lifecycle owns long-term retention.
+find "${base}" -mindepth 1 -maxdepth 1 -type d \
+  -mtime +"${CONTROLCORE_BACKUP_RETENTION_DAYS}" \
+  -exec rm -rf {} +
+
+echo "backup ${stamp} uploaded to s3://${CONTROLCORE_BACKUP_BUCKET}/postgres/${stamp}/"

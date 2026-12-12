@@ -1,0 +1,62 @@
+{
+  "instance_id": {
+    "sensitive": false,
+    "type": "string",
+    "value": "i-0123456789abcdef0"
+  },
+  "instance_public_ip": {
+    "sensitive": false,
+    "type": "string",
+    "value": "203.0.113.10"
+  },
+  "aws_region": {
+    "sensitive": false,
+    "type": "string",
+    "value": "us-east-1"
+  },
+  "domain_name": {
+    "sensitive": false,
+    "type": "string",
+    "value": "controlcore.example.com"
+  },
+  "data_volume_id": {
+    "sensitive": false,
+    "type": "string",
+    "value": "vol-0123456789abcdef0"
+  },
+  "data_volume_size_gb": {
+    "sensitive": false,
+    "type": "number",
+    "value": 50
+  },
+  "image_uri": {
+    "sensitive": false,
+    "type": "string",
+    "value": "123456789012.dkr.ecr.us-east-1.amazonaws.com/controlcore/api:v0.1.0"
+  },
+  "backup_bucket": {
+    "sensitive": false,
+    "type": "string",
+    "value": "controlcore-backups-example"
+  },
+  "ansible_transfer_bucket": {
+    "sensitive": false,
+    "type": "string",
+    "value": "controlcore-ansible-example"
+  },
+  "database_secret_arn": {
+    "sensitive": false,
+    "type": "string",
+    "value": "arn:aws:secretsmanager:us-east-1:123456789012:secret:controlcore/database-abc123"
+  },
+  "admin_secret_arn": {
+    "sensitive": false,
+    "type": "string",
+    "value": "arn:aws:secretsmanager:us-east-1:123456789012:secret:controlcore/admin-password-abc123"
+  },
+  "metrics_secret_arn": {
+    "sensitive": false,
+    "type": "string",
+    "value": "arn:aws:secretsmanager:us-east-1:123456789012:secret:controlcore/metrics-token-abc123"
+  }
+}

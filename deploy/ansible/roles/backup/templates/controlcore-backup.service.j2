@@ -1,0 +1,20 @@
+[Unit]
+Description=ControlCore PostgreSQL logical backup
+Wants=network-online.target
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=root
+ExecStart={{ controlcore_backup_script }}
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths={{ controlcore_data_dir }} /run/docker.sock {{ controlcore_config_dir }}
+NoNewPrivileges=true
+RestrictSUIDSGID=true
+LockPersonality=true

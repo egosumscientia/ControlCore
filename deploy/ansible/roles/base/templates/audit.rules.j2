@@ -1,0 +1,5 @@
+# One watcher per protected path, plus immutable-rule handling is intentionally
+# left to the operator; rules load with augenrules, not a hard-coded path.
+{% for path in controlcore_base_audit_paths %}
+-w {{ path }} -p wa -k controlcore_config
+{% endfor %}

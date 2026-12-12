@@ -21,26 +21,27 @@ Prometheus escucha solo en `127.0.0.1:9090`. La configuración está en
 
 ## AWS
 
-`deploy/aws/user_data.sh.tftpl` crea `/etc/controlcore/prometheus.yml` y
-`alerts.yml`, escribe el token en `/etc/controlcore/metrics-token` (UID 65534) y
-ejecuta `prom/prometheus` en la red Docker `controlcore`. No publica el puerto
-9090: se consulta con `aws ssm start-session` y un túnel local. No se aprovisiona
-ningún recurso nuevo; usa EBS y RAM de la instancia existente.
+El rol Ansible `app` copia `prometheus.yml` y `alerts.yml` a
+`/etc/controlcore/prometheus/`, escribe el token en
+`/etc/controlcore/prometheus/metrics-token` (UID 65534) y Prometheus se ejecuta
+en el stack `deploy/docker/compose.aws.yaml`. No publica el puerto 9090 en la
+interfaz pública: escucha en `127.0.0.1:9090` y se consulta con un túnel SSM. No
+se aprovisiona ningún servicio facturable nuevo; usa el volumen EBS de datos.
 
 ## Límites de almacenamiento
 
 `--storage.tsdb.retention.time=7d` y `--storage.tsdb.retention.size=1GB`. Al
 llegar a cualquiera de los dos límites, Prometheus elimina las series más
-antiguas. El volumen local `prometheus-data` o el volumen Docker
-`controlcore-prometheus` acota el crecimiento.
+antiguas. El volumen local `prometheus-data` o el directorio
+`/srv/controlcore/prometheus` del volumen EBS de datos acota el crecimiento.
 
 ## Alertas representativas
 
 `ControlCoreTargetDown`, `ControlCorePostgresDown`, `ControlCoreErrorRate`,
 `ControlCoreLatencyP95`, `ControlCoreRateLimited` y `ControlCoreHighMemory`.
-Prometheus evalúa las reglas cada 15 s. La notificación se enlaza con el canal
-operativo existente (SNS/CloudWatch o Alertmanager); no se añadió un servicio de
-notificación nuevo.
+Prometheus evalúa las reglas cada 15 s. La infraestructura actual no configura
+Alertmanager ni SNS/CloudWatch: las alertas se consultan en Prometheus o por
+túnel SSM y no hay notificación push externa.
 
 ## Costo
 
@@ -48,5 +49,5 @@ notificación nuevo.
   series y 40 KB de disco tras varios minutos. Presupuesto: 150 MB de RAM y
   1 GB de disco para 7 días.
 - AWS: reutiliza la instancia `t4g.small`; reservar 150 MB de RAM y hasta 1 GB
-  del volumen EBS de 30 GB. Costo incremental de almacenamiento: hasta
+  del volumen EBS de datos de 50 GB. Costo incremental de almacenamiento: hasta
   1 GB × 0,08 USD/GB-mes ≈ **0,08 USD/mes**; sin cargos de servicio nuevos.

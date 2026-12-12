@@ -1,0 +1,57 @@
+---
+# Shared defaults. Values marked "from Terraform" are injected by
+# scripts/terraform_inventory.py; do not hard-code environment-specific values.
+controlcore_deploy_root: "{{ playbook_dir | dirname }}"
+controlcore_config_dir: /etc/controlcore
+controlcore_data_dir: /srv/controlcore
+controlcore_compose_file: "{{ controlcore_config_dir }}/compose.yaml"
+controlcore_env_file: "{{ controlcore_config_dir }}/production.env"
+controlcore_backup_env_file: "{{ controlcore_config_dir }}/backup.env"
+
+controlcore_aws_region: us-east-1
+controlcore_domain: ""
+controlcore_require_https: true
+controlcore_image: ""
+controlcore_data_volume_id: ""
+controlcore_database_secret_arn: ""
+controlcore_admin_secret_arn: ""
+controlcore_metrics_secret_arn: ""
+controlcore_backup_bucket: ""
+controlcore_ansible_transfer_bucket: ""
+
+controlcore_max_rps: 200
+controlcore_log_level: INFO
+controlcore_timezone: UTC
+controlcore_backup_retention_days: 7
+controlcore_backup_schedule: "*-*-* 02:17:00"
+controlcore_backup_random_delay: 5m
+
+controlcore_system_packages:
+  - ca-certificates
+  - curl
+  - gnupg
+  - jq
+  - python3
+  - python3-apt
+  - python3-debian
+  - sudo
+  - chrony
+  - tzdata
+  - unattended-upgrades
+  - auditd
+  - awscli
+  - e2fsprogs
+  - util-linux
+  - rsync
+
+controlcore_docker_packages:
+  - docker-ce
+  - docker-ce-cli
+  - containerd.io
+  - docker-buildx-plugin
+  - docker-compose-plugin
+
+# Optional exact Debian versions, e.g. "5:29.1.3-1~debian.13~trixie". Empty
+# installs the current Docker repository package; pin these at deployment time.
+controlcore_docker_versions: {}
+controlcore_compose_wait_timeout: 240

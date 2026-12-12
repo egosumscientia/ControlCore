@@ -1,0 +1,10 @@
+---
+- name: Verify the deployed ControlCore stack
+  hosts: controlcore
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+
+  roles:
+    - role: verify
+      tags: [verify, health]

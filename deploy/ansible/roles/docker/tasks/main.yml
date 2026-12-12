@@ -1,0 +1,91 @@
+---
+- name: Ensure the apt keyring directory exists
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the Docker repository signing key
+  ansible.builtin.get_url:
+    url: https://download.docker.com/linux/debian/gpg
+    dest: "{{ controlcore_docker_keyring }}"
+    owner: root
+    group: root
+    mode: "0644"
+    force: false
+
+- name: Add the Docker apt repository
+  ansible.builtin.deb822_repository:
+    name: docker
+    types: [deb]
+    uris: https://download.docker.com/linux/debian
+    suites: ["{{ controlcore_docker_repo_suite }}"]
+    components: [stable]
+    architectures: ["{{ ansible_architecture | regex_replace('aarch64', 'arm64') }}"]
+    signed_by: "{{ controlcore_docker_keyring }}"
+    state: present
+    enabled: true
+
+- name: Refresh apt metadata after adding the Docker repository
+  ansible.builtin.apt:
+    update_cache: true
+
+- name: Install Docker Engine and Compose plugin
+  ansible.builtin.apt:
+    name: >-
+      {{ item }}{{ ('=' + controlcore_docker_versions[item]) if item in controlcore_docker_versions else '' }}
+    state: present
+    install_recommends: false
+  loop: "{{ controlcore_docker_packages }}"
+  loop_control:
+    label: "{{ item }}"
+
+- name: Configure the Docker daemon
+  ansible.builtin.copy:
+    dest: /etc/docker/daemon.json
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      {
+        "log-driver": "json-file",
+        "log-opts": {
+          "max-size": "10m",
+          "max-file": "5"
+        },
+        "live-restore": true,
+        "max-concurrent-downloads": 3
+      }
+  notify: Restart Docker
+
+- name: Enable Docker
+  ansible.builtin.systemd:
+    name: docker
+    enabled: true
+    state: started
+
+- name: Verify the Docker client
+  ansible.builtin.command:
+    cmd: docker version --format '{{ "{{" }}.Server.Version{{ "}}" }}'
+  register: controlcore_docker_version_output
+  changed_when: false
+  retries: 5
+  delay: 2
+  until: controlcore_docker_version_output.rc == 0
+
+- name: Verify the Compose plugin
+  ansible.builtin.command:
+    cmd: docker compose version --short
+  register: controlcore_compose_version_output
+  changed_when: false
+
+- name: Report the Docker and Compose versions
+  ansible.builtin.debug:
+    msg:
+      - "Docker Engine {{ controlcore_docker_version_output.stdout }}"
+      - "Docker Compose {{ controlcore_compose_version_output.stdout }}"
+
+- name: Apply the Docker daemon configuration before deployment
+  ansible.builtin.meta: flush_handlers

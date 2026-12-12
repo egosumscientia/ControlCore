@@ -3,11 +3,11 @@
 **Proyecto:** ControlCore  
 **Empresa:** makeAutomatic  
 **Documento:** Registro formal de decisiones  
-**Versión del documento:** 0.9
+**Versión del documento:** 0.10
 **Estado:** Registro de decisiones de gobierno, gestión de requisitos, alcance conceptual, aprobación de requisitos, planificación, comportamiento conceptual y decisiones arquitectónicas — DEC-GOB hasta 032; ADR-001 a ADR-008; decisiones B2.4 y B2.5 en consolidaciones separadas
 **Fase:** Gobierno documental e ingeniería de requisitos
 **Fecha de incorporación:** 2026-10-19  
-**Fecha de actualización:** 2026-12-06
+**Fecha de actualización:** 2026-12-11
 
 ---
 
@@ -720,3 +720,5 @@ Los asuntos pendientes se mantienen en `docs/06-decisiones/decisiones-tecnicas-p
 `DEC-B21-002` reabre B14–B21 en alcance multifamilia, reordena el alcance virtual de B33–B38 antes de B22 y suspende B22–B32. Conserva las evidencias previas y los identificadores. La decisión no aprueba B22 ni autoriza compras o energización. Ampliación 2026-12-06: la Fase III-B queda cerrada en alcance virtual tras resolver microstepping de 2 fases, precisión ≤5 % de inducción/síncrona/SRM y capacidades virtuales PROFINET/OPC UA. Documento: `docs/06-decisiones/decision-B21-002-fase-virtual-integral.md`.
 
 `DEC-CC-PROD-001` registra la propuesta de despliegue AWS de referencia (EC2 `t4g.small` + Caddy + Prometheus + RDS PostgreSQL 18.7 privado, Terraform, SSM, Secrets Manager, S3 y CloudWatch; ≈30,67 USD/mes). Los artefactos están validados con `terraform validate` y un plan de 47 recursos, pero **no se aprovisionó nada**. La imagen se construyó y ejecutó con PostgreSQL 18.7 en red aislada; `apply`, DNS y TLS público quedan pendientes de autorización. Documento: `docs/06-decisiones/decision-CC-PROD-001-despliegue-aws.md`.
+
+`DEC-CC-PROD-002` registra la infraestructura local Terraform + Ansible para una instancia única ARM64 Debian 13, PostgreSQL local sobre un segundo EBS gp3 cifrado con conservación independiente, sin RDS, NAT Gateway ni balanceador, y acceso administrativo por SSM. Sustituye la topología de despliegue de `DEC-CC-PROD-001` para esta etapa sin reabrir el núcleo computacional. Validación exclusivamente local con proveedores simulados y contratos Ansible; **sin `plan`/`apply` y con cero llamadas a AWS**. Documento: `docs/06-decisiones/decision-CC-PROD-002-infraestructura-terraform-ansible.md`.

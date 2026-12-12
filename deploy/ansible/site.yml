@@ -1,0 +1,51 @@
+---
+- name: Configure Debian 13 and deploy ControlCore
+  hosts: controlcore
+  become: true
+  gather_facts: true
+  any_errors_fatal: true
+
+  pre_tasks:
+    - name: Verify supported operating system
+      ansible.builtin.assert:
+        that:
+          - ansible_distribution == "Debian"
+          - ansible_distribution_major_version | int == 13
+          - ansible_architecture == "aarch64"
+        fail_msg: "ControlCore requires Debian 13 on arm64 (found {{ ansible_distribution }} {{ ansible_distribution_major_version }} {{ ansible_architecture }})."
+        quiet: true
+
+    - name: Verify Terraform-provided deployment inputs
+      ansible.builtin.assert:
+        that:
+          - controlcore_image | length > 0
+          - controlcore_data_volume_id is match('^vol-[0-9a-f]+$')
+          - controlcore_database_secret_arn | length > 0
+          - controlcore_admin_secret_arn | length > 0
+          - controlcore_metrics_secret_arn | length > 0
+          - controlcore_backup_bucket | length > 0
+          - controlcore_aws_region | length > 0
+        fail_msg: "Generate the inventory with scripts/terraform_inventory.py before deploying."
+        quiet: true
+
+    - name: Require HTTPS unless explicitly overridden
+      ansible.builtin.assert:
+        that:
+          - controlcore_domain | length > 0
+        fail_msg: "Set a domain_name in Terraform and an A record to the Elastic IP; HTTP-only deployment is not the production default."
+        quiet: true
+      when: controlcore_require_https | bool
+
+  roles:
+    - role: base
+      tags: [base, hardening]
+    - role: data_volume
+      tags: [data, storage]
+    - role: docker
+      tags: [docker]
+    - role: app
+      tags: [app, deploy]
+    - role: backup
+      tags: [backup]
+    - role: verify
+      tags: [verify, health]
