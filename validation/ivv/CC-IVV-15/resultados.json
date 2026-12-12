@@ -1,0 +1,136 @@
+{
+  "wave": "15",
+  "environment": {
+    "date": "2026-12-12T15:31:53Z",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "python": "3.15.3",
+    "executable": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore/.controlcore/ivv-venv/bin/python",
+    "cwd": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore"
+  },
+  "results": [
+    {
+      "experiment": "IVV-15-01",
+      "wave": "15",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "forward_rpm": 599.997608,
+        "stopped_rpm": -0.0,
+        "reverse_rpm": -599.997608
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "referencia de secuencia / FamilyRuntime",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "state/command.hpp; motion/reference.hpp",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1",
+        "C3"
+      ],
+      "notes": "Arranque, parada e inversión.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-15-02",
+      "wave": "15",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "braking_energy_j": 0.40608
+      },
+      "tolerance": {
+        "profile": "P8",
+        "atol": 0,
+        "rtol": 1e-09
+      },
+      "comparator": {
+        "tool": "balance de energía",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "power/braking/braking.hpp",
+        "test": "test_power"
+      },
+      "conditions": [
+        "C1",
+        "C3"
+      ],
+      "notes": "Energía disponible en el enlace para frenado.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-15-03",
+      "wave": "15",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "power_signs": {
+          "Q1": 1,
+          "Q2": -1,
+          "Q3": 1,
+          "Q4": -1
+        }
+      },
+      "tolerance": {
+        "profile": "P1",
+        "atol": 0,
+        "rtol": 0
+      },
+      "comparator": {
+        "tool": "convención de cuadrantes",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "power/integration/three_phase_drive.hpp",
+        "test": "test_power"
+      },
+      "conditions": [
+        "C1",
+        "C3"
+      ],
+      "notes": "Signos de potencia en cuatro cuadrantes.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-15-04",
+      "wave": "15",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "delta_v": 41.569219381653056,
+        "v_peak": 65.56921938165306,
+        "v_limit": 27.6,
+        "absorbable_j": 0.04365360000000002,
+        "required_absorber_j": 0.3624264
+      },
+      "tolerance": {
+        "profile": "P4",
+        "atol": 0.05,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "balance de energía / límite de bus",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "power/dc_link; braking",
+        "test": "test_power"
+      },
+      "conditions": [
+        "C2",
+        "C5"
+      ],
+      "notes": "La energía excede la absorción del bus; se declara absorbedor/chopper requerido.",
+      "artifacts": []
+    }
+  ]
+}
