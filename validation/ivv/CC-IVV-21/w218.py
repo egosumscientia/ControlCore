@@ -208,7 +208,7 @@ El radio 1,00000000001 documentado en IVV-10-02 corresponde al polo z=1 del
 integrador PI en la matriz de lazo cerrado PI+planta+retardo discretizada por
 ZOH a 1 ms, con exceso de 1e−11 por redondeo de doble precisión. Es estabilidad
 marginal del integrador, no inestabilidad del lazo. En CC21-6-06 el lazo de
-corriente con anti-windup, sin retardo explícito, presenta radios 0,9753,
+corriente linealizado, sin retardo explícito, presenta radios 0,9753,
 0,9512, 0,8825 y 0,7788 para 0,1, 0,2, 0,5 y 1 ms; no hay radio unitario. Las
 dos afirmaciones describen sistemas distintos y no se contradicen.
 

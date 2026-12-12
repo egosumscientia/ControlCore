@@ -72,13 +72,13 @@ como independencia de modelo físico.
 
 | Escenario | Pasos | Pared (s) | Real (s) | RSS (MB) |
 | --- | --- | --- | --- | --- |
-| pmsm_20000 | 20000 | 0.014 | 0.01 | 1.84 |
+| pmsm_20000 | 20000 | 0.014 | 0.01 | 1.85 |
 | induction_10000 | 10000 | 0.007 | - | 1.85 |
-| dc_10000 | 10000 | 0.014 | 0.01 | 2.00 |
+| dc_10000 | 10000 | 0.014 | 0.01 | 2.02 |
 
 Medición directa de la sonda sobre el código original en el equipo de trabajo
 (Apple M2, macOS 27.2.1). No incluye el tiempo de los comparadores ni del
-análisis. Artefactos de pre-registro y de las oleadas 21.1–21.7: **54 archivos, 339.0 KiB**.
+análisis. Artefactos de pre-registro y de las oleadas 21.1–21.7: **56 archivos, 345.4 KiB**.
 
 ## 6. Manifiestos
 
@@ -102,7 +102,7 @@ corridas de diagnóstico, se conservan.
 | Fundamento | Evidencia CC-IVV-21 |
 | --- | --- |
 | I Corrección | 42/42 contrastes directos conformes; errores dentro de P1–P7 |
-| II Eficiencia | Sonda medida; 339.0 KiB de evidencia; sin dependencias nuevas en el producto |
+| II Eficiencia | Sonda medida; 345.4 KiB de evidencia; sin dependencias nuevas en el producto |
 | III Arquitectura | 0 cambios en `include`, `src`, `api` y `bindings`; sonda aislada |
 | IV Ciencia | 6 herramientas externas ejecutadas; equivalencia de modelos declarada |
 | V Integridad | 7 manifiestos válidos; crudo preservado; SHA-256 verificable |
@@ -121,7 +121,7 @@ El radio 1,00000000001 documentado en IVV-10-02 corresponde al polo z=1 del
 integrador PI en la matriz de lazo cerrado PI+planta+retardo discretizada por
 ZOH a 1 ms, con exceso de 1e−11 por redondeo de doble precisión. Es estabilidad
 marginal del integrador, no inestabilidad del lazo. En CC21-6-06 el lazo de
-corriente con anti-windup, sin retardo explícito, presenta radios 0,9753,
+corriente linealizado, sin retardo explícito, presenta radios 0,9753,
 0,9512, 0,8825 y 0,7788 para 0,1, 0,2, 0,5 y 1 ms; no hay radio unitario. Las
 dos afirmaciones describen sistemas distintos y no se contradicen.
 
