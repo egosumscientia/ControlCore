@@ -264,7 +264,11 @@ void run_sim(const Args& args) {
     model->initialize(state, inputs);
     const auto x0 = args.array("x0");
     const auto u = args.array("u");
-    const auto schedule = args.array("usched");  // t0,v0,t1,v1,... applied to input 0
+    std::vector<std::vector<double>> schedules(inputs.size());
+    for (std::size_t i = 0; i < inputs.size(); ++i) {
+        schedules[i] = args.array("usched" + std::to_string(i));
+    }
+    const auto schedule = schedules.empty() ? std::vector<double>{} : schedules[0];
     for (std::size_t i = 0; i < x0.size() && i < state.size(); ++i) state[i] = x0[i];
     for (std::size_t i = 0; i < u.size() && i < inputs.size(); ++i) inputs[i] = u[i];
 
@@ -288,13 +292,17 @@ void run_sim(const Args& args) {
             values.push_back(outputs);
         }
         if (k == steps) break;
-        if (!schedule.empty()) {
+        {
             const double t = k * h;
-            double value = schedule.size() >= 2 ? schedule[1] : 0.0;
-            for (std::size_t i = 0; i + 1 < schedule.size(); i += 2) {
-                if (t >= schedule[i]) value = schedule[i + 1];
+            for (std::size_t j = 0; j < schedules.size(); ++j) {
+                const auto& sched = schedules[j];
+                if (sched.empty()) continue;
+                double value = sched.size() >= 2 ? sched[1] : 0.0;
+                for (std::size_t i = 0; i + 1 < sched.size(); i += 2) {
+                    if (t >= sched[i]) value = sched[i + 1];
+                }
+                inputs[j] = value;
             }
-            if (!inputs.empty()) inputs[0] = value;
         }
         rk4.step(*model, k * h, h, state, inputs, next);
         state = next;
@@ -447,7 +455,6 @@ void run_observer(const Args& args) {
     const double omega = args.number("omega", 100.0);
     const double current = args.number("current", 2.0);
     const double phase = args.number("phase", 0.0);
-    std::printf("{\"t\":[],\"y\":[]}");
     std::vector<double> times, positions, speeds, confidences;
     for (int k = 0; k <= steps; ++k) {
         const double t = k * h;
@@ -467,9 +474,40 @@ void run_observer(const Args& args) {
             confidences.push_back(estimate.confidence);
         }
     }
-    std::printf("\r{\"t\":%s,\"position\":%s,\"speed\":%s,\"confidence\":%s}\n",
+    std::printf("{\"t\":%s,\"position\":%s,\"speed\":%s,\"confidence\":%s}\n",
                 json_array(times).c_str(), json_array(positions).c_str(),
                 json_array(speeds).c_str(), json_array(confidences).c_str());
+}
+
+void run_dcobserver(const Args& args) {
+    controlcore::control::DcBackEmfObserverConfig config;
+    config.resistance_ohm = args.number("rs");
+    config.inductance_h = args.number("l");
+    config.back_emf_constant_v_per_rad_s = args.number("ke");
+    config.bandwidth_rad_s = args.number("bw", 150.0);
+    config.minimum_emf_v = args.number("minemf", 0.02);
+    config.maximum_speed_rad_s = args.number("maxspeed", 400.0);
+    config.confidence_time_s = args.number("conf", 0.002);
+    controlcore::control::DcBackEmfObserver observer(config);
+    const double h = args.number("h", 1.0e-4);
+    const int steps = std::max(1, args.integer("steps", 5000));
+    const double omega = args.number("omega", 100.0);
+    const double current = args.number("current", 0.5);
+    std::vector<double> times, speeds, emfs;
+    for (int k = 0; k <= steps; ++k) {
+        const double t = k * h;
+        const double emf = config.back_emf_constant_v_per_rad_s * omega;
+        const double voltage = config.resistance_ohm * current + emf;
+        const auto estimate = observer.update(voltage, current, h, true);
+        if (k % std::max(1, args.integer("stride", 100)) == 0) {
+            times.push_back(t);
+            speeds.push_back(estimate.speed_rad_s);
+            emfs.push_back(estimate.back_emf_v);
+        }
+    }
+    std::printf("{\"t\":%s,\"speed\":%s,\"emf\":%s}\n",
+                json_array(times).c_str(), json_array(speeds).c_str(),
+                json_array(emfs).c_str());
 }
 
 void run_controller(const Args& args) {
@@ -680,6 +718,7 @@ int main(int argc, char** argv) {
     else if (scenario == "pi") run_pi(args);
     else if (scenario == "currentloop") run_current_loop(args);
     else if (scenario == "observer") run_observer(args);
+    else if (scenario == "dcobserver") run_dcobserver(args);
     else if (scenario == "controller") run_controller(args);
     else if (scenario == "inverter") run_inverter(args);
     else if (scenario == "rectifier") run_rectifier(args);
