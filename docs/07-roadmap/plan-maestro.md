@@ -4,11 +4,11 @@
 **Empresa:** makeAutomatic
 **Tipo de proyecto:** Desarrollo de producto industrial comercial
 **Documento:** Plan maestro de desarrollo
-**Versión:** 0.70
-**Estado:** Aprobado — B2–B5 cerrados; B6–B21 y B33–B38 virtuales completados; Fase III-B cerrada en alcance virtual; B22 v0.3 aprobado; alcances software B24/B25/B27 completados y verificados en host; **firmware ESP32-S3 compilado y enlazado con ESP-IDF v5.4.5**; SCL bloqueado por herramienta propietaria; alcances físicos de B24/B25/B27 y B23/B26 suspendidos; B28–B32 suspendidos; **B39.0 aceptado formalmente; B39.1–B39.7 completados técnicamente, pendientes de aceptación formal; Fase VII cerrada técnicamente; B40.0–B40.6 completados técnicamente, pendientes de aceptación formal; Fase VIII cerrada técnicamente; B41.0 aceptado formalmente; B41.1–B46.4 completados técnicamente, pendientes de aceptación formal; Fase IX cerrada técnicamente; auditoría técnica ejecutada, 66 requisitos cumplidos y 6 parciales; B47.0–B47.7 y C01–C05 aceptados formalmente en alcance técnico de software y laboratorio virtual (DEC-B47-002); Fase X cerrada técnicamente; revisión manual integral de UX y de los proyectos de ingeniería pendiente**
-**Fase:** Fase III-B cerrada en alcance virtual (DEC-B21-002); Fase III-C software cerrada (DEC-B24-001); Fase IV física — B22 aprobado, B23/B26 suspendidos, alcances físicos de B24/B25/B27 pendientes; Fase VII — B39.0 aceptado, B39.1–B39.7 completados técnicamente y pendientes de aceptación formal; Fase VIII — B40.0–B40.6 completados técnicamente y pendientes de aceptación formal; cerrada técnicamente; Fase IX — B41.0 aceptado formalmente; B41.1–B46.4 completados técnicamente; auditoría con 66 requisitos cumplidos y 6 parciales; pendiente de aceptación formal; Fase X — B47.0–B47.7 y C01–C05 aceptados formalmente en alcance técnico de software y laboratorio virtual; revisión manual integral de UX y de los proyectos de ingeniería pendiente
+**Versión:** 0.71
+**Estado:** Aprobado — B2–B5 cerrados; B6–B21 y B33–B38 virtuales completados; Fase III-B cerrada en alcance virtual; B22 v0.3 aprobado; alcances software B24/B25/B27 completados y verificados en host; **firmware ESP32-S3 compilado y enlazado con ESP-IDF v5.4.5**; SCL bloqueado por herramienta propietaria; alcances físicos de B24/B25/B27 y B23/B26 suspendidos; B28–B32 suspendidos; **B39.0 aceptado formalmente; B39.1–B39.7 completados técnicamente, pendientes de aceptación formal; Fase VII cerrada técnicamente; B40.0–B40.6 completados técnicamente, pendientes de aceptación formal; Fase VIII cerrada técnicamente; B41.0 aceptado formalmente; B41.1–B46.4 completados técnicamente, pendientes de aceptación formal; Fase IX cerrada técnicamente; auditoría técnica ejecutada, 66 requisitos cumplidos y 6 parciales; B47.0–B47.7 y C01–C05 aceptados formalmente en alcance técnico de software y laboratorio virtual (DEC-B47-002); Fase X cerrada técnicamente; revisión manual integral de UX y de los proyectos de ingeniería pendiente; CC-IVV-00 completado documentalmente, pendiente de aprobación expresa**
+**Fase:** Fase III-B cerrada en alcance virtual (DEC-B21-002); Fase III-C software cerrada (DEC-B24-001); Fase IV física — B22 aprobado, B23/B26 suspendidos, alcances físicos de B24/B25/B27 pendientes; Fase VII — B39.0 aceptado, B39.1–B39.7 completados técnicamente y pendientes de aceptación formal; Fase VIII — B40.0–B40.6 completados técnicamente y pendientes de aceptación formal; cerrada técnicamente; Fase IX — B41.0 aceptado formalmente; B41.1–B46.4 completados técnicamente; auditoría con 66 requisitos cumplidos y 6 parciales; pendiente de aceptación formal; Fase X — B47.0–B47.7 y C01–C05 aceptados formalmente en alcance técnico de software y laboratorio virtual; revisión manual integral de UX y de los proyectos de ingeniería pendiente; Programa CC-IVV — CC-IVV-00 documental, CC-IVV-01 no autorizado
 **Fecha de aprobación:** 2026-12-06
-**Fecha de actualización:** 2026-12-11
+**Fecha de actualización:** 2026-12-12
 **Autoridad:** Responsable del proyecto ControlCore — makeAutomatic
 
 ---
@@ -338,6 +338,32 @@ virtual (DEC-B47-002); la revisión manual integral de UX y de los proyectos de
 ingeniería permanece pendiente. Sin actividades físicas ni declaraciones PL/SIL
 o de aptitud industrial.
 
+### 4.13. Programa CC-IVV — Validación científica y tecnológica internacional
+
+El programa CC-IVV establece la campaña de verificación y validación matemática,
+física, algorítmica, computacional, técnica y tecnológica de ControlCore. No
+reabre B1–B47, no modifica código, no autoriza actividades físicas y no declara
+conformidad. CC-IVV-00 es exclusivamente documental.
+
+| Elemento | Estado |
+| --- | --- |
+| Línea base | `ed7a8f94ded0958bf9d51d5b02cba12321f6351f`; `main` local = `origin/main` |
+| Inventario | 103 capacidades en 16 dominios; 7 familias/16 variantes; 151 filas del Fundamento IV referenciadas |
+| Comparadores | motulator, OpenModelica/MSL, python-control, Octave/control, ngspice, SciPy, mpmath; pymodbus y open62541 propuestos |
+| Plan | 19 oleadas y 87 experimentos; 61 h de CPU y 6,7 GB estimados |
+| Evidencia existente | 108 filas A, 11 E, 32 F; 25 hallazgos CC-RMC; suites B6–B47, API, PostgreSQL y UI |
+| Brechas | 11 filas E, datos de fabricante, HIL, térmica, EMC, PROFINET completo y seguridad funcional |
+| Precondición P0 | RMC-F01, RMC-F02 y RMC-F03 abiertos: bloquean HIL y afirmaciones de seguridad |
+| Dictamen | Completado documentalmente; pendiente de aprobación de makeAutomatic |
+
+Documentos: `docs/05-validacion/ivv/README.md`, `CC-IVV-00-PROTOCOLO.md`,
+`CC-IVV-00-INVENTARIO.md`, `CC-IVV-00-COMPARADORES.md`, `CC-IVV-00-PLAN.md` y
+`CC-IVV-00-FUENTES.md`.
+
+**No se inicia CC-IVV-01 sin aprobación expresa.** No se ejecutaron experimentos,
+no se modificó código y no se declara validación experimental, conformidad
+normativa, PL/SIL ni aptitud industrial.
+
 ## 5. Ejecución y concurrencia
 
 1. Cada bloque se inicia cuando sus dependencias están cerradas o suficientemente definidas.
@@ -412,6 +438,7 @@ La resolución de cada grupo se registra como decisión aprobada antes de cerrar
 - **B40.6 — Completado técnicamente, pendiente de aceptación formal:** validación de los 40 requisitos, 16 informes y 4 contratos; 33 pruebas API, 2 PostgreSQL real, 62 UI, 2 Playwright, PDF de 3 páginas inspeccionado y rendimiento integrado en memoria y PostgreSQL; matriz de cumplimiento y desviaciones registradas. **Fase VIII cerrada técnicamente; sin modificaciones del núcleo C++20 ni actividades físicas.** Evidencia en `docs/05-validacion/validacion-B40.6.md` y `docs/05-validacion/matriz-cumplimiento-B40.md`.
 - **B41.0 — Aceptado formalmente (DEC-B41-001):** arquitectura integral de la Fase IX con seis bloques B41–B46; separación estricta de diseño, simulación, ejecución, supervisión y protección; seis contratos propios `controlcore.project/1`, `controlcore.sizing/1`, `controlcore.application/1`, `controlcore.tuning/1`, `controlcore.sequence/1` y `controlcore.commissioning/1`; identidades, revisiones, clases de dato, unidades, incertidumbre y validez; persistencia PostgreSQL aditiva, permisos y flujo de ingeniería; fundamentos científicos y referencias; matriz de reutilización con cuatro orígenes en solo lectura; 72 requisitos derivados; presupuestos cuantitativos; 25 etapas implementables con criterios; riesgos y decisiones abiertas. **Sin código funcional, dependencias nuevas, modificaciones de bases de datos ni actividades físicas. Fase IX abierta; B41.1–B46.4 no iniciados.** Evidencia en `docs/02-arquitectura/arquitectura-fase-IX.md`, `docs/02-arquitectura/contratos-fase-IX.md`, `docs/04-modulos/fase-IX-B41-B46.md`, `docs/02-arquitectura/matriz-reutilizacion-fase-IX.md` y `docs/05-validacion/estrategia-validacion-fase-IX.md`.
 - **B46.4 — Completado técnicamente, pendiente de aceptación formal (DEC-B46-001):** Fase IX cerrada técnicamente; 24 etapas implementadas; 72 requisitos en matriz de cumplimiento; integración proyecto→dimensionamiento→aplicación→sintonización→secuencia→puesta en marcha→informe; PostgreSQL 18.7 real aislado; UI de ingeniería; presupuestos medidos y desviaciones registradas. **Sin actividades físicas, compras, energización ni declaraciones de seguridad o conformidad.**
+- **CC-IVV-00 — Completado documentalmente, pendiente de aprobación:** programa de validación científica y tecnológica internacional; línea base `ed7a8f94`; inventario de 103 capacidades; 19 oleadas y 87 experimentos; comparadores verificados; fuentes adicionales propuestas; brechas y P0 declarados. **Sin ejecución de experimentos, sin cambios de código y sin declarar conformidad o validación física.** Documentos en `docs/05-validacion/ivv/`.
 
 El cierre de B2–B5 es documental. No autoriza implementación, energización ni pruebas físicas. Se conservan pendientes de hardware (B22), cobertura diagnóstica, PL/SIL, evaluación de riesgos y validación física.
 
@@ -558,3 +585,5 @@ Las pruebas virtuales se registran como evidencia de simulación; las pruebas f�
 - **0.69 — 2026-12-11 — CC-PROD cierre de brechas operativas residuales:** escritura concurrente medida con PostgreSQL real: 242,4 proyectos/s y 238,2 revisiones/s (100 activos, 8 hilos, p50 30,7/33,3 ms), 20 cambios de configuración sin error (2,1 ms p50), 130/130 revisiones sin duplicados, cadena de auditoría válida y contención de 6 escritores con 1 ganador y 5 conflictos; techo ≈240/s atribuido a la serialización del append/commit de la cadena global, no corregido para preservar su verificabilidad. Informes/PDF concurrentes: 138,2–138,4 exportaciones/s (25 627 muestras), CSV/PDF p95 65,5/68,8 ms con 8 hilos y 139,6/204,8 ms con 16; 32/32 manifiestos verificados, sin duplicados ni vacíos; fallo de PostgreSQL limpio con recuperación y SHA-256 idéntico. Observabilidad: Prometheus v3.5.0 validado con 6 reglas, target autenticado `up`, token erróneo `down` (401), `ControlCoreTargetDown` en `firing` y resuelto, 49 series, 18,45 MiB RSS, 0,02 % CPU, retención 7 d/1 GB; integrado en Compose y en `user_data` AWS sin servicio facturable nuevo (≤0,08 USD/mes). Sin reabrir CC-RMC/CC-EMU; mando físico, energización y perfil de producción bloqueados.
 
 - **0.70 — 2026-12-11 — Infraestructura local Terraform + Ansible (DEC-CC-PROD-002):** topología económica de instancia única ARM64 Debian 13 con PostgreSQL local sobre un segundo EBS gp3 cifrado y `prevent_destroy`; VPC/subred/IGW/EIP/SG sin SSH e IAM mínimo; IMDSv2, AMI explícita y versiones fijadas. Ansible endurece Debian 13, monta el volumen por UUID sin reformatear, instala Docker/Compose, despliega API/PostgreSQL/Prometheus/Caddy con los artefactos de CC-PROD, integra secretos, HTTPS, backups SHA-256 a S3, restauración segura y salud. Validación exclusivamente local: Terraform fmt/init/validate y 7/7 pruebas mock; 19 tareas de contrato Ansible sin fallos, 3 playbooks con sintaxis válida, inventario Terraform→Ansible y Prometheus válidos. Sin `plan`/`apply`, sin ejecución en Debian real y **cero llamadas a AWS**. Evidencia en `docs/05-validacion/validacion-infraestructura-local.md`; mando físico, energización y perfil de producción bloqueados.
+
+- **0.71 — 2026-12-12 — CC-IVV-00 programa de validación científica:** se fija la línea base `ed7a8f94`; se consolida un inventario de 103 capacidades en 16 dominios con 7 familias/16 variantes y referencia a las 151 filas del Fundamento IV (108 A, 11 E, 32 F); se reutilizan los 25 hallazgos de CC-RMC-00 y las suites B6–B47/API/PostgreSQL/UI. Se verifica el estado local de Octave 11.3.0 y ngspice 47; se identifican motulator 0.30.0 (MIT), OpenModelica v1.27.2 (AGPL/OSMC-PL), python-control 0.10.2, SciPy 1.18.1 y mpmath 1.4.1 (BSD); se propone pymodbus y open62541 para protocolos. Se diseña un plan de 19 oleadas y 87 experimentos con tolerancias pre-registradas, presupuesto de 61 h/6,7 GB y criterios de cierre. Se declaran las brechas E, datos de fabricante, HIL, térmica, EMC, PROFINET y seguridad funcional, y los P0 RMC-F01/F02/F03. **Sin ejecución de experimentos, sin cambios de código y sin declarar conformidad o validación física.** Documentos en `docs/05-validacion/ivv/`; CC-IVV-01 no autorizado.

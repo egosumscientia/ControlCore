@@ -30,3 +30,7 @@ Esta carpeta contiene la política científica permanente, el catálogo de fuent
 ## Regla de incorporación
 
 Una fuente nueva sólo entra por autorización expresa de makeAutomatic. El agente puede proponerla con metadatos, DOI/ISBN, URL, licencia y justificación; no puede usarla antes de la aprobación. Las obras protegidas se enlazan, no se copian.
+
+## Programa CC-IVV
+
+La campaña de validación científica y tecnológica CC-IVV reutiliza este catálogo y no autoriza fuentes nuevas. Las fuentes y documentaciones de comparadores propuestas se registran en [`../05-validacion/ivv/CC-IVV-00-FUENTES.md`](../05-validacion/ivv/CC-IVV-00-FUENTES.md); su uso requiere aprobación de makeAutomatic.
