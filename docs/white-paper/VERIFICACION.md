@@ -1,15 +1,15 @@
-# Verificación del white paper — versión 1.3
+# Verificación del white paper — versión 1.3.1
 
-**Documento:** `ControlCore-White-Paper-ES.pdf` v1.3
+**Documento:** `ControlCore-White-Paper-ES.pdf` v1.3.1
 **Fecha:** 2026-12-12
-**Línea base:** `2f240ec43bd0cc06af8b4edf8a8b9a89fc1bc610`
+**Línea base:** `50b4f6031629e6b98f3a2eaee4465b02acfe7032`
 
 ## 1. Verificación editorial y visual
 
 | Comprobación | Resultado |
 | --- | --- |
 | Portada azul marino, acentos dorados, tipografía serif e identificación institucional | Verificada |
-| Cuatro indicadores científicos en portada | 103, 100, 133, 42/42 |
+| Cuatro indicadores científicos en portada | 103, 100, 133, 41 C + 1 C* |
 | Páginas del PDF | 41 |
 | Índice paginado | Verificado contra las páginas reales |
 | Marcadores PDF | 28 |
@@ -53,6 +53,8 @@
 | Margen normalizado máximo CC-IVV-21 | 0,947 (CC21-6-04) |
 | Manifiestos SHA-256 | 29 archivos |
 | Entradas de verificación | 152 |
+| Entradas redundantes | 24 |
+| Archivos con cobertura múltiple | 24 artefactos |
 | Archivos únicos verificados | 128 |
 | Evidencia CC-IVV-21 | 56 archivos; 345,4 KiB |
 | Modificaciones al código funcional | 0 |
@@ -98,8 +100,8 @@ estabilidad asintótica a ningún radio igual o superior a uno.
 | Referencias a agentes de IA o prompts | Ausentes |
 | Secretos o credenciales | Ausentes |
 | Metadatos PDF | Título, autor, asunto y palabras clave verificados |
-| Manifiesto SHA-256 | Generado sobre PDF, fuente, requisitos, README, VERIFICACION, CC-WP-V13, CC-WP-V12 y CC-WP-01-21 |
-| Manifiestos de evidencia | 29 archivos; 152 entradas; 128 archivos únicos; 0 discrepancias |
+| Manifiesto SHA-256 | Generado sobre PDF, fuente, requisitos, README, VERIFICACION, CC-WP-V131, CC-WP-V13, CC-WP-V12 y CC-WP-01-21 |
+| Manifiestos de evidencia | 29 archivos; 152 entradas; 24 redundantes; 128 archivos únicos; 0 discrepancias |
 
 ## 5. Límites declarados
 

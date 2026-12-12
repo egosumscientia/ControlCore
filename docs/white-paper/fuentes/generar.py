@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Generador del white paper institucional de ControlCore (v1.3)."""
+"""Generador del white paper institucional de ControlCore (v1.3.1)."""
 from __future__ import annotations
 
 import json
@@ -209,28 +209,29 @@ def draw_cover(canv, doc):
         ("103", "capacidades\ntecnológicas"),
         ("100", "con experimento\ndirecto"),
         ("133", "registros\nconsolidados"),
-        ("42/42", "contrastes\ndirectos"),
+        ("41 C + 1 C*", "contrastes\ndirectos"),
     ]
     y0 = 372
     for i, (num, label) in enumerate(indicators):
         x = 62 + i * 114
         canv.setFillColor(colors.HexColor("#102846")); canv.setStrokeColor(GOLD); canv.setLineWidth(0.9)
         canv.roundRect(x, y0, 104, 82, 4, fill=1, stroke=1)
-        canv.setFillColor(WHITE); canv.setFont("Georgia-Bold", 20)
+        canv.setFillColor(WHITE)
+        canv.setFont("Georgia-Bold", 14 if len(num) > 6 else 20)
         canv.drawString(x + 9, y0 + 46, num)
         canv.setFillColor(colors.HexColor("#C9D4E3")); canv.setFont("Helvetica", 7.1)
         for j, part in enumerate(label.split("\n")):
             canv.drawString(x + 9, y0 + 30 - j * 10, part)
     # note
     canv.setFillColor(colors.HexColor("#C9D4E3")); canv.setFont("Helvetica", 7.4)
-    canv.drawString(62, y0 - 18, "0 modificaciones · 42/42 directos (1 salvedad) · 91 históricos · 3 capacidades delimitadas")
+    canv.drawString(62, y0 - 18, "0 modificaciones · 41 C + 1 C* · 91 históricos · 3 capacidades delimitadas")
     # metadata
     meta = [
         ("PRODUCTO", "ControlCore — plataforma modular de control y supervisión industrial"),
         ("ALCANCE", "Fundamentos físicos, modelado electromecánico, control, validación computacional y rendimiento"),
         ("EVIDENCIA", "16 dominios, 7 familias, 16 variantes, 133 registros (91+42), 128 archivos verificados"),
         ("FECHA", "2026"),
-        ("VERSIÓN", "1.3 · publicación científica institucional"),
+        ("VERSIÓN", "1.3.1 · publicación científica institucional"),
     ]
     ym = 278
     for k, v in meta:
@@ -260,7 +261,7 @@ def draw_cover(canv, doc):
     # footer
     canv.setFillColor(colors.HexColor("#8FA1BA")); canv.setFont("Helvetica", 6.8)
     canv.drawString(62, 34, "© makeAutomatic. Todos los derechos reservados.")
-    canv.drawRightString(PAGE_W - 62, 34, "White paper científico · versión 1.3")
+    canv.drawRightString(PAGE_W - 62, 34, "White paper científico · versión 1.3.1")
     canv.setFillColor(GOLD); canv.rect(0, 0, PAGE_W, 6, fill=1, stroke=0)
     canv.restoreState()
 
@@ -279,7 +280,7 @@ def draw_body(canv, doc):
     canv.setFillColor(GRAY); canv.setFont("Helvetica", 6.6)
     canv.drawString(LM, 28, "© makeAutomatic. Todos los derechos reservados.")
     canv.drawCentredString(PAGE_W / 2, 28, str(doc.page))
-    canv.drawRightString(PAGE_W - RM, 28, "ControlCore · White paper 1.3 · Documento científico")
+    canv.drawRightString(PAGE_W - RM, 28, "ControlCore · White paper 1.3.1 · Documento científico")
     canv.restoreState()
 
 class Doc(BaseDocTemplate):
@@ -911,7 +912,7 @@ def architecture_section() -> list:
 def methodology_section() -> list:
     out = [H1("6. Metodología de validación y contrastes independientes")]
     out += [
-        P("La campaña CC-IVV se diseñó antes de ejecutar los experimentos. Cada caso declara capacidad, comparador, condiciones, métricas, tolerancia, criterio de aceptación, falsabilidad, invariantes y artefactos. La tolerancia se fija antes de observar el resultado y no se modifica después. Los resultados originales se conservan; una revalidación genera un registro nuevo y explica la causa."),
+        P("La campaña CC-IVV se diseñó antes de ejecutar los experimentos. Cada caso declara capacidad, comparador, condiciones, métricas, tolerancia, criterio de aceptación, falsabilidad, invariantes y artefactos. La tolerancia se fija antes de observar el resultado y no se modifica después. Los resultados originales se conservan; una revalidación genera un registro nuevo y explica la causa. La excepción de las corridas diagnósticas del motor DC serie se declara en 21.2.1."),
         P("La evidencia se clasifica en niveles que no se confunden entre sí. E1 es inspección; E2 es prueba ejecutada; E3-S es simulación interna de ControlCore; E3-C es contraste computacional externo; E4 es HIL; E5 es ensayo físico; E6 es operación industrial. La campaña produce E3-C y pruebas funcionales; no alcanza E4–E6."),
     ]
     out += TBL([
@@ -989,7 +990,7 @@ def results_section() -> list:
         ["Registros históricos CC-IVV", "91 (87 experimentos + 4 auditorías)"],
         ["Contrastes directos CC-IVV-21", "42"],
         ["Registros consolidados", "133 (91 + 42)"],
-        ["Conformidad CC-IVV-21", "42/42 (41 estrictos + 1 con salvedad)"],
+        ["Conformidad CC-IVV-21", "41 C + 1 C*"],
         ["Contrastes externos de la formulación (histórico)", "35"],
         ["Verificaciones de salida de ControlCore (histórico)", "32"],
         ["Controles analíticos (histórico)", "25"],
@@ -1052,7 +1053,7 @@ def results_section() -> list:
         P("<b>21.5 Electrónica de potencia y PWM.</b> Las funciones sine_phase_duties, six_step_duties y voltage_to_svm se contrastaron con Octave 11.3.0 (P1). El inversor promediado se contrastó con ngspice 47 mediante un puente conmutado a 20 kHz y promedio de cinco periodos de portadora: 9,176 V vs 9,171 V, −2,152 V vs −2,129 V y −7,024 V vs −7,043 V (m máximo 0,209). El buck se contrastó con ngspice (corriente 20,000 A vs 19,824 A, m 0,176; rizado 0,6028 A vs 0,6000 A). El rectificador trifásico con carga rígida de 14 V dio 12,699 A vs 12,626 A (m 0,116). La estimación de rizado se contrastó con Octave. La independencia es N2/I2/M1 para ngspice; las funciones PWM son N2/I2."),
         P("<b>21.6 Regulación, estabilidad y observadores.</b> El lazo de corriente con anti-windup se contrastó con una implementación independiente de la ley PI y el desacoplo (P6); el lazo cerrado sobre el PMSM se contrastó con python-control (m 0,618; sobreimpulso 9,71 %). El observador back-EMF dio error angular 0,008260 rad frente a una tolerancia de 0,5° (0,008727 rad): margen 0,947, el máximo de la campaña. La velocidad estimada fue 99,9995 rad/s frente a 100 rad/s. La estabilidad discreta se contrastó con Octave control 4.3.0: radios 0,9753, 0,9512, 0,8825 y 0,7788 para 0,1, 0,2, 0,5 y 1 ms, todos menores que uno; la clasificación estable coincidió en los cuatro casos. La independencia es N2/I2 en el lazo y N1/I2 en Octave."),
         P("<b>21.7 MTPA, debilitamiento y límites.</b> El reparto MTPA del IPM se contrastó con SLSQP y con la condición de estacionariedad en mpmath: id −0,22845 A vs −0,22845 A (m 0,179); el par estimado coincidió con la forma cerrada (P7). El punto de debilitamiento a 2500 rpm se contrastó con la intersección de la circunferencia de corriente y la elipse de tensión (m 4,3×10<super>-10</super>), sobre ambos límites. El reparto bajo Imax=5 A se contrastó con el máximo de par en la circunferencia (m 1,2×10<super>-10</super>) y el limitador vectorial con una implementación independiente en Python (P6). No se declara optimalidad global fuera de las restricciones modeladas."),
-        P("<b>Independencia y validez.</b> Los contrastes físicos cumplen como mínimo N1+I1+M1; motulator y ngspice aportan M1. Las comparaciones algebraicas declaran M no aplicable y no se presentan como independencia de modelo físico. La coincidencia con una biblioteca demuestra acuerdo entre implementaciones dentro de una banda; no demuestra que el modelo sea la realidad. El dominio de validez es el de los parámetros, condiciones y horizontes declarados en el protocolo. La campaña no modifica código funcional y conserva los resultados originales, incluidos los diagnósticos."),
+        P("<b>Independencia y validez.</b> Los contrastes físicos cumplen como mínimo N1+I1+M1; motulator y ngspice aportan M1. Las comparaciones algebraicas declaran M no aplicable y no se presentan como independencia de modelo físico. La coincidencia con una biblioteca demuestra acuerdo entre implementaciones dentro de una banda; no demuestra que el modelo sea la realidad. El dominio de validez es el de los parámetros, condiciones y horizontes declarados en el protocolo. La campaña no modifica código funcional y conserva los resultados originales de los 42 registros formales. Las corridas diagnósticas de 2 s y 30 s del motor DC serie no se conservaron como artefactos separados; se declara en 21.2.1."),
     ]
     return out
 
@@ -1198,7 +1199,9 @@ def performance_section() -> list:
         ["Almacenamiento presupuestado", "6,7 GB", "4,2 GB", "5,8 MB en disco"],
         ["Ventana de reloj", "—", "—", "28 min 54 s"],
         ["Manifiestos SHA-256", "—", "—", "29 archivos: 20 históricos + 8 de oleada + 1 global"],
-        ["Entradas de verificación", "—", "—", "152: 73 históricas + 24 de oleada + 55 globales"],
+        ["Entradas de verificación", "—", "—", "152: 73 históricas + 79 de CC-IVV-21"],
+        ["Entradas redundantes", "—", "—", "24: artefactos repetidos en oleada y global"],
+        ["Archivos con cobertura múltiple", "—", "—", "24 artefactos (oleada + global)"],
         ["Archivos únicos verificados", "—", "—", "128: 73 históricos + 55 de CC-IVV-21"],
         ["Evidencias CC-IVV-21", "—", "—", "56 archivos; 345,4 KiB"],
     ], [130, 85, 85, 150], "Tabla 18. Presupuesto y consumo efectivo: magnitudes separadas.", font=7.0)
@@ -1245,7 +1248,7 @@ def fundamentals_section() -> list:
     ]
     out += TBL([
         ["Fundamento", "Materialización", "Evidencia cuantitativa"],
-        ["I. Corrección técnica y funcional", "Modelos, control, protecciones, estados y API", "133 registros (91+42); 42/42 directos (1 salvedad); 23/359 protección; 13/484 firmware"],
+        ["I. Corrección técnica y funcional", "Modelos, control, protecciones, estados y API", "133 registros (91+42); 41 C + 1 C*; 23/359 protección; 13/484 firmware"],
         ["II. Eficiencia computacional", "Núcleo determinista, paso fijo, 0 asignaciones en control", "p95 0,969 ms; snapshot 4,33 µs; RSS 18,4 MB"],
         ["III. Calidad arquitectónica", "Separación de capas, contratos, HAL, persistencia pasiva", "16 variantes; 0 cambios de código; 29 manifiestos y 128 archivos verificados"],
         ["IV. Fundamentación y validación científica", "Fuentes, ecuaciones, contraste externo y revalidación", "35 formulación; 32 salida; 42 directos; máximo m 0,583/0,947"],
@@ -1418,7 +1421,7 @@ def annex_b() -> list:
     out = [H1("Anexo B. Reproducibilidad y trazabilidad documental")]
     out += [
         P("La evidencia se conserva en validation/ivv/. Cada oleada contiene resultados.json, informe.md, crudo/ y manifiesto.sha256. Las dos últimas rutas de la tabla son relativas a validation/ivv/. Los documentos metodológicos están en docs/05-validacion/ivv/; las fuentes científicas, en docs/scientific/."),
-        P("El manifiesto SHA-256 se calcula sobre todos los archivos de la oleada, incluidos los datos crudos comprimidos. El Anexo G y la sección 10 separan el tamaño en disco del tamaño presupuestado. La diferencia 73/74 se explica por una versión intermedia que incluía el binario compilado de la sonda del observador; el binario se retiró para no distribuir artefactos ejecutables y se conservaron el fuente y la salida. El conteo histórico final es 73 archivos verificados: 63 de las oleadas 01–19 y 10 de CC-IVV-20. CC-IVV-21 añade 8 manifiestos de oleada y 1 global; sus 24 entradas de oleada y 55 globales cubren 55 archivos únicos, porque 24 artefactos y los 8 manifiestos aparecen en ambos niveles, es decir, 32 archivos con cobertura múltiple. En total: 29 archivos de manifiesto, 152 entradas y 128 archivos únicos verificados; el manifiesto global se excluye a sí mismo. La evidencia CC-IVV-21 ocupa 56 archivos y 345,4 KiB."),
+        P("El manifiesto SHA-256 se calcula sobre todos los archivos de la oleada, incluidos los datos crudos comprimidos. El Anexo G y la sección 10 separan el tamaño en disco del tamaño presupuestado. La diferencia 73/74 se explica por una versión intermedia que incluía el binario compilado de la sonda del observador; el binario se retiró para no distribuir artefactos ejecutables y se conservaron el fuente y la salida. El conteo histórico final es 73 archivos verificados: 63 de las oleadas 01–19 y 10 de CC-IVV-20. CC-IVV-21 añade 8 manifiestos de oleada y 1 global. Los 8 manifiestos de oleada contienen 24 entradas; el global contiene 55. En conjunto son 79 entradas y 55 archivos únicos: la diferencia de 24 son entradas redundantes, porque esos 24 artefactos aparecen en su manifiesto de oleada y en el global. Los 24 artefactos tienen cobertura múltiple; los 8 manifiestos de oleada son archivos distintos, listados solo en el global, y no son entradas redundantes. En total: 29 archivos de manifiesto, 152 entradas (73 históricas + 79 de CC-IVV-21) y 128 archivos únicos verificados (73 + 55); el manifiesto global se excluye a sí mismo. La evidencia CC-IVV-21 ocupa 56 archivos y 345,4 KiB."),
         P("Los resultados originales de las oleadas 05, 06 y 11 se conservan con sus NC-B. La revalidación CC-IVV-20 añade registros nuevos; no sobrescribe los anteriores. Las tolerancias no se modificaron. La métrica de régimen de 200 ms es la pre-registrada en la aceptación de familias."),
     ]
     out += TBL([
@@ -1433,7 +1436,7 @@ def annex_b() -> list:
         ["Dictamen", "CC-IVV-20-DICTAMEN.md", "Actualizado"],
         ["Contraste directo", "CC-IVV-21/CC-IVV-21.0-PROTOCOLO.md", "42 experimentos pre-registrados"],
         ["Resultados directos", "CC-IVV-21/CC-IVV-21.1–21.8/resultados.json", "41/42 estrictos; 1 con salvedad"],
-        ["Manifiestos directos", "CC-IVV-21/MANIFIESTO-GLOBAL.sha256", "9 manifiestos; 0 discrepancias"],
+        ["Cobertura múltiple", "manifiestos de oleada + global", "24 artefactos; 24 entradas redundantes"],
     ], [95, 250, 120], "Tabla B.1. Trazabilidad documental de la evidencia.", font=6.8)
     return out
 
