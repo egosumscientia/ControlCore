@@ -1,0 +1,138 @@
+{
+  "wave": "07",
+  "environment": {
+    "date": "2026-12-12T15:22:45Z",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "python": "3.15.3",
+    "executable": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore/.controlcore/ivv-venv/bin/python",
+    "cwd": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore"
+  },
+  "results": [
+    {
+      "experiment": "IVV-07-01",
+      "wave": "07",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "mean_v": 47.97912056441394,
+        "theory_v": 48.0,
+        "E": 0.007199805374503594
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.5,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "ngspice 47",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "power/converters/dc_dc.hpp",
+        "test": "test_power"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Boost CCM con D=0.5; explícito vs promediado.",
+      "artifacts": [
+        "crudo/boost.cir"
+      ]
+    },
+    {
+      "experiment": "IVV-07-02",
+      "wave": "07",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "mean_before_v": 10.179570937837369,
+        "mean_after_v": 0.0007626906452636342,
+        "ratio": 7.492365345465792e-05
+      },
+      "tolerance": {
+        "profile": "P12",
+        "atol": 0,
+        "rtol": 0
+      },
+      "comparator": {
+        "tool": "ngspice 47 / firma de falla",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "power/faults/faults.hpp",
+        "test": "test_power"
+      },
+      "conditions": [
+        "C3",
+        "C5"
+      ],
+      "notes": "Apertura de interruptor; salida cae a cero.",
+      "artifacts": [
+        "crudo/fault_open.cir"
+      ]
+    },
+    {
+      "experiment": "IVV-07-03",
+      "wave": "07",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "initial_energy_j": 0.54144,
+        "dissipated_j": 0.5409631043522928,
+        "relative_residual": 0.0008807913115160569
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 1e-06,
+        "rtol": 0.005
+      },
+      "comparator": {
+        "tool": "ngspice 47 / balance de energía",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "power/braking/braking.hpp",
+        "test": "test_power"
+      },
+      "conditions": [
+        "C1",
+        "C3"
+      ],
+      "notes": "Resistencia de frenado dinámico.",
+      "artifacts": [
+        "crudo/brake.cir"
+      ]
+    },
+    {
+      "experiment": "IVV-07-04",
+      "wave": "07",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "V_stable": 47.57965224510319,
+        "V_unstable": 0.42034775489680953,
+        "V_end": 47.57965224342761,
+        "E": 3.4491407116984727e-09
+      },
+      "tolerance": {
+        "profile": "P4",
+        "atol": 0.01,
+        "rtol": 0.01
+      },
+      "comparator": {
+        "tool": "SciPy solve_ivp / equilibrio algebraico",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "power/integration/three_phase_drive.hpp"
+      },
+      "conditions": [
+        "C1",
+        "C3"
+      ],
+      "notes": "Carga de potencia constante; raíz estable del bus.",
+      "artifacts": []
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+Braking resistor
+C1 out 0 470u ic=48
+R1 out 0 10
+.tran 10u 20m uic
+.control
+run
+wrdata /Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore/validation/ivv/CC-IVV-07/crudo/brake.dat v(out)
+.endc
+.end
