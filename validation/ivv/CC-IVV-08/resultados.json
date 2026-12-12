@@ -1,0 +1,132 @@
+{
+  "wave": "08",
+  "environment": {
+    "date": "2026-12-12T15:22:45Z",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "python": "3.15.3",
+    "executable": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore/.controlcore/ivv-venv/bin/python",
+    "cwd": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore"
+  },
+  "results": [
+    {
+      "experiment": "IVV-08-01",
+      "wave": "08",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "fundamental_v": 9.604759886119185,
+        "theory_v": 9.600000000000001,
+        "THD": 1.4566754583125896,
+        "E": 0.008980917206006264
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.05,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "SciPy FFT / SPWM analítico",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "power/common/modulation.hpp; inverters/inverter.hpp",
+        "test": "test_power"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "SPWM con m=0.8; fundamental y THD.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-08-02",
+      "wave": "08",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "fundamental_v": 15.278874356025101,
+        "theory_v": 15.278874536821952,
+        "E": 2.2212450972452078e-07
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.05,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "SciPy FFT / serie de Fourier",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "control/modulation.hpp six_step_duties",
+        "test": "test_control"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Six-step; fundamental 2Vbus/pi.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-08-03",
+      "wave": "08",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "nrmse": 0.046537141402088,
+        "peak_a": 0.5259000286933443
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05,
+        "nrmse": 0.1
+      },
+      "comparator": {
+        "tool": "SciPy / integrador RL independiente",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "control/modulation.hpp stepper_phase_duties",
+        "test": "test_control"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Microstepping; seguimiento de corriente sinusoidal.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-08-04",
+      "wave": "08",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "dV": 0.48000000000000004,
+        "mean_v": 11.52,
+        "theory_v": 11.52,
+        "E": 0.0
+      },
+      "tolerance": {
+        "profile": "P1",
+        "atol": 1e-06,
+        "rtol": 1e-06
+      },
+      "comparator": {
+        "tool": "media numérica independiente / fórmula de dead time",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "power/common/modulation.hpp; h_bridge.hpp",
+        "test": "test_power"
+      },
+      "conditions": [
+        "C1",
+        "C5"
+      ],
+      "notes": "Error de tensión por tiempo muerto.",
+      "artifacts": []
+    }
+  ]
+}
