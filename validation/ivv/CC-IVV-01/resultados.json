@@ -1,0 +1,154 @@
+{
+  "wave": "01",
+  "environment": {
+    "date": "2026-12-12T15:08:42Z",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "python": "3.15.3",
+    "executable": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore/.controlcore/ivv-venv/bin/python",
+    "cwd": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore"
+  },
+  "results": [
+    {
+      "experiment": "IVV-01-01",
+      "wave": "01",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "identity_rel_error": 0.0,
+        "power_rel_error": 0.0
+      },
+      "tolerance": {
+        "profile": "P2",
+        "atol": 1e-30,
+        "rtol": 1e-30
+      },
+      "comparator": {
+        "tool": "mpmath 1.4.1",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "motors/common/transforms.hpp",
+        "test": "test_motors"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Identidad de Park de amplitud invariante y potencia 3/2.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-01-02",
+      "wave": "01",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "max_wrap_error_rad": 1.6036588260553174e-50
+      },
+      "tolerance": {
+        "profile": "P2",
+        "atol": 1e-30,
+        "rtol": 1e-30
+      },
+      "comparator": {
+        "tool": "mpmath 1.4.1",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "motors/common/transforms.hpp; control/types.hpp"
+      },
+      "conditions": [
+        "C1",
+        "C2"
+      ],
+      "notes": "Envoltura angular y periodicidad 2π.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-01-03",
+      "wave": "01",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "equations_checked": 8,
+        "all_si": true
+      },
+      "tolerance": {
+        "profile": "P13",
+        "atol": 0,
+        "rtol": 0
+      },
+      "comparator": {
+        "tool": "SI / análisis dimensional",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "B7/B8/B14 headers; SI conventions"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Homogeneidad dimensional de las ecuaciones principales.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-01-04",
+      "wave": "01",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "distance_rel_error": 1.425474512049171e-51,
+        "quant_mm": [
+          12,
+          13,
+          12
+        ]
+      },
+      "tolerance": {
+        "profile": "P11",
+        "atol": 1e-09,
+        "rtol": 0
+      },
+      "comparator": {
+        "tool": "mpmath 1.4.1 / geometría afín",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "api/spatial_contract.py; ui/src/spatial/editor.ts"
+      },
+      "conditions": [
+        "C1",
+        "C5"
+      ],
+      "notes": "Invariancia de distancia y cuantización mm/0.001°.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-01-05",
+      "wave": "01",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "sha256_hex": "df6e9b43c170d58c37ba19f9a0aa7631f5b47291ab241e7fbfaa035837438958",
+        "match_openssl": true
+      },
+      "tolerance": {
+        "profile": "P10",
+        "atol": 0,
+        "rtol": 0
+      },
+      "comparator": {
+        "tool": "OpenSSL SHA-256",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "api/spatial_contract.py; crypto/hash"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Serialización canónica y SHA-256.",
+      "artifacts": []
+    }
+  ]
+}
