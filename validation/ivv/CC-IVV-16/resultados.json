@@ -1,0 +1,244 @@
+{
+  "wave": "16",
+  "environment": {
+    "date": "2026-12-12T15:35:31Z",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "python": "3.15.3",
+    "executable": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore/.controlcore/ivv-venv/bin/python",
+    "cwd": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore"
+  },
+  "results": [
+    {
+      "experiment": "IVV-16-01",
+      "wave": "16",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "runs": [
+          {
+            "returncode": 0,
+            "summary": "23 cases, 359 checks, 0 failures",
+            "ok": true
+          }
+        ]
+      },
+      "tolerance": {
+        "profile": "P12",
+        "atol": 0,
+        "rtol": 0
+      },
+      "comparator": {
+        "tool": "suites C++ del repositorio",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "B12/B15/B16/B24/B27",
+        "output": "test binaries"
+      },
+      "conditions": [
+        "C1",
+        "C3"
+      ],
+      "notes": "Umbrales, temporizadores e histéresis",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-16-02",
+      "wave": "16",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "runs": [
+          {
+            "returncode": 0,
+            "summary": "12 cases, 133 checks, 0 failures",
+            "ok": true
+          }
+        ]
+      },
+      "tolerance": {
+        "profile": "P12",
+        "atol": 0,
+        "rtol": 0
+      },
+      "comparator": {
+        "tool": "suites C++ del repositorio",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "B12/B15/B16/B24/B27",
+        "output": "test binaries"
+      },
+      "conditions": [
+        "C1",
+        "C3"
+      ],
+      "notes": "Máquina de estados y arbitraje",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-16-03",
+      "wave": "16",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "runs": [
+          {
+            "returncode": 0,
+            "summary": "272 checks, 0 failures",
+            "ok": true
+          }
+        ]
+      },
+      "tolerance": {
+        "profile": "P12",
+        "atol": 0,
+        "rtol": 0
+      },
+      "comparator": {
+        "tool": "suites C++ del repositorio",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "B12/B15/B16/B24/B27",
+        "output": "test binaries"
+      },
+      "conditions": [
+        "C1",
+        "C3"
+      ],
+      "notes": "50 fallas / 35 escenarios",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-16-04",
+      "wave": "16",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "runs": [
+          {
+            "returncode": 0,
+            "summary": "13 cases, 484 checks, 0 failures",
+            "ok": true
+          },
+          {
+            "returncode": 0,
+            "summary": "6 cases, 49 checks, 0 failures",
+            "ok": true
+          }
+        ]
+      },
+      "tolerance": {
+        "profile": "P12",
+        "atol": 0,
+        "rtol": 0
+      },
+      "comparator": {
+        "tool": "suites C++ del repositorio",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "B12/B15/B16/B24/B27",
+        "output": "test binaries"
+      },
+      "conditions": [
+        "C1",
+        "C3"
+      ],
+      "notes": "Watchdog, reset y estado seguro",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-16-05",
+      "wave": "16",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "firmware": {
+          "returncode": 0,
+          "summary": "13 cases, 484 checks, 0 failures",
+          "ok": true
+        },
+        "protection": {
+          "returncode": 0,
+          "summary": "23 cases, 359 checks, 0 failures",
+          "ok": true
+        },
+        "f02": "verificado por código y test_control citado, no reejecutado"
+      },
+      "tolerance": {
+        "profile": "P12",
+        "atol": 0,
+        "rtol": 0
+      },
+      "comparator": {
+        "tool": "suites C++ focalizadas",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "RMC-R01/R02/R03; CC-IVV-00.1",
+        "output": "test binaries"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "F01 y F03 ejecutados; F02 verificado por inspección y prueba citada.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-16-06",
+      "wave": "16",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "runs": [
+          {
+            "returncode": 0,
+            "summary": "108 checks, 0 failures",
+            "ok": true
+          },
+          {
+            "returncode": 0,
+            "summary": "145 checks, 0 failures",
+            "ok": true
+          },
+          {
+            "returncode": 0,
+            "summary": "15 cases, 202 checks, 0 failures",
+            "ok": true
+          },
+          {
+            "returncode": 0,
+            "summary": "131 checks, 0 failures",
+            "ok": true
+          },
+          {
+            "returncode": 0,
+            "summary": "6 cases, 38 checks, 0 failures",
+            "ok": true
+          }
+        ]
+      },
+      "tolerance": {
+        "profile": "P12",
+        "atol": 0,
+        "rtol": 0
+      },
+      "comparator": {
+        "tool": "suites C++ y contrato",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "B10/B11/B19/B38",
+        "output": "test binaries"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Periféricos, buses, drivers y protocolos.",
+      "artifacts": []
+    }
+  ]
+}
