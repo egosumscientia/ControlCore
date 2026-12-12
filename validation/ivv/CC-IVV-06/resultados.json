@@ -1,0 +1,616 @@
+{
+  "wave": "06",
+  "environment": {
+    "date": "2026-12-12T15:21:04Z",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "python": "3.15.3",
+    "executable": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore/.controlcore/ivv-venv/bin/python",
+    "cwd": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore"
+  },
+  "results": [
+    {
+      "experiment": "IVV-06-01-dc-pmdc",
+      "wave": "06",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "speed_rpm": 599.999987,
+        "reference_rpm": 600,
+        "E": 4.3326112205226315e-07,
+        "position_rad": 146.613762
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "referencia de velocidad / banda TP-C",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "dc/pmdc; FamilyRuntime",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Variante a régimen tras 3 s.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-06-01-dc-separately_excited",
+      "wave": "06",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "speed_rpm": 599.999987,
+        "reference_rpm": 600,
+        "E": 4.3326112205226315e-07,
+        "position_rad": 146.613762
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "referencia de velocidad / banda TP-C",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "dc/separately_excited; FamilyRuntime",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Variante a régimen tras 3 s.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-06-01-dc-shunt",
+      "wave": "06",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "speed_rpm": 600.000318,
+        "reference_rpm": 600,
+        "E": 1.0598233627493252e-05,
+        "position_rad": 146.52769
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "referencia de velocidad / banda TP-C",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "dc/shunt; FamilyRuntime",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Variante a régimen tras 3 s.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-06-01-dc-series",
+      "wave": "06",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "speed_rpm": 599.999796,
+        "reference_rpm": 600,
+        "E": 6.79886685730324e-06,
+        "position_rad": 146.113037
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "referencia de velocidad / banda TP-C",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "dc/series; FamilyRuntime",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Variante a régimen tras 3 s.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-06-01-bldc-trapezoidal",
+      "wave": "06",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "speed_rpm": 608.109348,
+        "reference_rpm": 600,
+        "E": 0.2702665555740695,
+        "position_rad": 147.831182
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "referencia de velocidad / banda TP-C",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "bldc/trapezoidal; FamilyRuntime",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Variante a régimen tras 3 s.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-06-01-pmsm-spm",
+      "wave": "06",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "speed_rpm": 600.0,
+        "reference_rpm": 600,
+        "E": 0.0,
+        "position_rad": 149.639955
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "referencia de velocidad / banda TP-C",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "pmsm/spm; FamilyRuntime",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Variante a régimen tras 3 s.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-06-01-pmsm-ipm",
+      "wave": "06",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "speed_rpm": 600.0,
+        "reference_rpm": 600,
+        "E": 0.0,
+        "position_rad": 149.640018
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "referencia de velocidad / banda TP-C",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "pmsm/ipm; FamilyRuntime",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Variante a régimen tras 3 s.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-06-01-induction-squirrel_cage",
+      "wave": "06",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "speed_rpm": 503.995628,
+        "reference_rpm": 500,
+        "E": 0.1597931613677269,
+        "position_rad": 129.564688
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "referencia de velocidad / banda TP-C",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "induction/squirrel_cage; FamilyRuntime",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Variante a régimen tras 3 s.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-06-01-induction-wound_rotor",
+      "wave": "06",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "speed_rpm": 503.995628,
+        "reference_rpm": 500,
+        "E": 0.1597931613677269,
+        "position_rad": 129.564688
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "referencia de velocidad / banda TP-C",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "induction/wound_rotor; FamilyRuntime",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Variante a régimen tras 3 s.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-06-01-synchronous-salient",
+      "wave": "06",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "speed_rpm": 500.222973,
+        "reference_rpm": 500,
+        "E": 0.008917136572686444,
+        "position_rad": 130.139552
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "referencia de velocidad / banda TP-C",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "synchronous/salient; FamilyRuntime",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Variante a régimen tras 3 s.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-06-01-synchronous-cylindrical",
+      "wave": "06",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "speed_rpm": 500.224791,
+        "reference_rpm": 500,
+        "E": 0.00898984203159296,
+        "position_rad": 130.139369
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "referencia de velocidad / banda TP-C",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "synchronous/cylindrical; FamilyRuntime",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Variante a régimen tras 3 s.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-06-01-stepper-hybrid",
+      "wave": "06",
+      "status": "NC-B",
+      "severity": null,
+      "metrics": {
+        "speed_rpm": 97.299589,
+        "reference_rpm": 60,
+        "E": 12.412508818635606,
+        "position_rad": 17.476926
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "referencia de velocidad / banda TP-C",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "stepper/hybrid; FamilyRuntime",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Variante a régimen tras 3 s.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-06-01-stepper-permanent_magnet",
+      "wave": "06",
+      "status": "NC-B",
+      "severity": null,
+      "metrics": {
+        "speed_rpm": 97.299589,
+        "reference_rpm": 60,
+        "E": 12.412508818635606,
+        "position_rad": 17.476926
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "referencia de velocidad / banda TP-C",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "stepper/permanent_magnet; FamilyRuntime",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Variante a régimen tras 3 s.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-06-01-stepper-variable_reluctance",
+      "wave": "06",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "speed_rpm": 59.993045,
+        "reference_rpm": 60,
+        "E": 0.002314475873543369,
+        "position_rad": 18.441308
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "referencia de velocidad / banda TP-C",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "stepper/variable_reluctance; FamilyRuntime",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Variante a régimen tras 3 s.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-06-01-srm-analytic_map",
+      "wave": "06",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "speed_rpm": 91.437912,
+        "reference_rpm": 90,
+        "E": 0.31918135405105375,
+        "position_rad": 21.333885
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "referencia de velocidad / banda TP-C",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "srm/analytic_map; FamilyRuntime",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Variante a régimen tras 3 s.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-06-01-srm-tabulated_map",
+      "wave": "06",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "speed_rpm": 92.447303,
+        "reference_rpm": 90,
+        "E": 0.5432415094339634,
+        "position_rad": 20.148837
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "referencia de velocidad / banda TP-C",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "srm/tabulated_map; FamilyRuntime",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Variante a régimen tras 3 s.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-06-01",
+      "wave": "06",
+      "status": "NC-B",
+      "severity": null,
+      "metrics": {
+        "variants": 16,
+        "conforming": 14,
+        "failures": [
+          "stepper/hybrid",
+          "stepper/permanent_magnet"
+        ]
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "referencia de velocidad / banda TP-C",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "16 variantes B7/B14",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Agregado de las 16 variantes; las filas individuales documentan cada caso.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-06-02",
+      "wave": "06",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "torque_em_nm": 0.10314161000000001,
+        "p_mech_w": 6.480578344695938,
+        "p_copper_w": 4.2201091094448,
+        "efficiency": 0.6056226174691434
+      },
+      "tolerance": {
+        "profile": "P1",
+        "atol": 1e-12,
+        "rtol": 1e-12
+      },
+      "comparator": {
+        "tool": "identidad T=Kt I y P=Tω",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "motors/dc/dc_motor.hpp; FamilyRuntime",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Eficiencia electromagnética del PMDC sin pérdidas de hierro.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-06-03",
+      "wave": "06",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "I_nominal": 1.8753016846107236,
+        "I_kt_plus5": 1.7860016043911653,
+        "relative_change": -0.047619047619047616
+      },
+      "tolerance": {
+        "profile": "P1",
+        "atol": 1e-12,
+        "rtol": 1e-12
+      },
+      "comparator": {
+        "tool": "sensibilidad analítica -1/(1+0.05)",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "modelo DC de régimen",
+        "output": "analítico"
+      },
+      "conditions": [
+        "C1",
+        "C4"
+      ],
+      "notes": "Sensibilidad de la corriente a Kt.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-06-04",
+      "wave": "06",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "speed_rpm": 599.999987,
+        "reference_rpm": "600.000000",
+        "saturated": "false",
+        "E": 4.2622950712059524e-07
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 1.0,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "referencia máxima y saturación declarada",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "dc/pmdc; FamilyRuntime",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C2",
+        "C5"
+      ],
+      "notes": "Comando 660 rpm; el perfil DC limita a 600 rpm.",
+      "artifacts": []
+    }
+  ]
+}
