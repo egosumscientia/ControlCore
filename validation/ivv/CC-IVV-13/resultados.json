@@ -1,0 +1,129 @@
+{
+  "wave": "13",
+  "environment": {
+    "date": "2026-12-12T15:31:49Z",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "python": "3.15.3",
+    "executable": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore/.controlcore/ivv-venv/bin/python",
+    "cwd": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore"
+  },
+  "results": [
+    {
+      "experiment": "IVV-13-01",
+      "wave": "13",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "overshoot_antiwindup": 1.0420475187539173,
+        "overshoot_no_antiwindup": 3.650756582514484
+      },
+      "tolerance": {
+        "profile": "P6",
+        "atol": 0.02,
+        "rtol": 0.02
+      },
+      "comparator": {
+        "tool": "simulación PI independiente",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "motion/pi.hpp anti-windup",
+        "test": "test_motion"
+      },
+      "conditions": [
+        "C1",
+        "C5"
+      ],
+      "notes": "Anti-windup reduce el error residual tras saturación.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-13-02",
+      "wave": "13",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "speed_rpm": 600.0,
+        "saturated": "false",
+        "fault": ""
+      },
+      "tolerance": {
+        "profile": "P6",
+        "atol": 0.02,
+        "rtol": 0.02
+      },
+      "comparator": {
+        "tool": "límite SVM / FamilyRuntime",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "control/current_loop.hpp; modulation.hpp",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "PMSM a 600 rpm sin falla ni saturación.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-13-03",
+      "wave": "13",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "returncode": 0,
+        "summary": "23 cases, 359 checks, 0 failures"
+      },
+      "tolerance": {
+        "profile": "P12",
+        "atol": 0,
+        "rtol": 0
+      },
+      "comparator": {
+        "tool": "suite C++ test_protection",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "protection/supervisor.hpp; B15",
+        "test": "test_protection"
+      },
+      "conditions": [
+        "C1",
+        "C3"
+      ],
+      "notes": "Protecciones, límites y reset ejecutados.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-13-04",
+      "wave": "13",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "returncode": 0,
+        "summary": "13 cases, 484 checks, 0 failures"
+      },
+      "tolerance": {
+        "profile": "P12",
+        "atol": 0,
+        "rtol": 0
+      },
+      "comparator": {
+        "tool": "suite C++ test_firmware",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "firmware/control_task.hpp; RMC-F01",
+        "test": "test_firmware"
+      },
+      "conditions": [
+        "C1",
+        "C5"
+      ],
+      "notes": "Saturación operativa mantiene la etapa habilitada.",
+      "artifacts": []
+    }
+  ]
+}
