@@ -1,3 +1,5 @@
+> **Actualización 2026-12-12:** las capacidades incorporadas por RMC-R01–R24 y la vigencia de F01–F03 se registran en [`CC-IVV-00.1-VERIFICACION-RMC.md`](05-validacion/ivv/CC-IVV-00.1-VERIFICACION-RMC.md) y en el inventario CC-IVV. Este documento conserva el estado histórico en `275cb94`.
+
 # CC-RMC-00 — Inventario trazable de capacidades de control de movimiento
 
 **Proyecto:** ControlCore · **Empresa:** makeAutomatic

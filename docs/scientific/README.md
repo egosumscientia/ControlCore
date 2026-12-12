@@ -8,6 +8,7 @@ Esta carpeta contiene la política científica permanente, el catálogo de fuent
 
 - [`POLICY.md`](POLICY.md): reglas obligatorias y procedimiento de autorización.
 - [`AUTHORIZED_SOURCES.md`](AUTHORIZED_SOURCES.md): catálogo oficial con estado de verificación y acceso.
+- [`TOOL_SOURCES.md`](TOOL_SOURCES.md): documentación de comparadores `TOOL-*`; no son fuentes de ecuaciones del producto.
 - [`references.bib`](references.bib): metadatos BibTeX; las entradas sin ISBN/DOI verificado no deben citarse como edición confirmada.
 - [`FOUNDATIONS.md`](FOUNDATIONS.md): fundamentos por dominio y cobertura real.
 - [`CONTRAST.md`](CONTRAST.md): cadenas referencia → ecuación → derivación → implementación y discrepancias demostradas.
@@ -33,4 +34,4 @@ Una fuente nueva sólo entra por autorización expresa de makeAutomatic. El agen
 
 ## Programa CC-IVV
 
-La campaña de validación científica y tecnológica CC-IVV reutiliza este catálogo y no autoriza fuentes nuevas. Las fuentes y documentaciones de comparadores propuestas se registran en [`../05-validacion/ivv/CC-IVV-00-FUENTES.md`](../05-validacion/ivv/CC-IVV-00-FUENTES.md); su uso requiere aprobación de makeAutomatic.
+La campaña de validación científica y tecnológica CC-IVV reutiliza este catálogo. Las cuatro fuentes incorporadas el 2026-12-12 y la categoría `TOOL-*` se registran en [`../05-validacion/ivv/CC-IVV-00-FUENTES.md`](../05-validacion/ivv/CC-IVV-00-FUENTES.md) y [`TOOL_SOURCES.md`](TOOL_SOURCES.md). La autorización no implica consulta del texto ni conformidad.

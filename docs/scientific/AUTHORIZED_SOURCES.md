@@ -9,6 +9,10 @@ Catálogo oficial de makeAutomatic. Solo estas fuentes y sus ediciones registrad
 | `M-HAIRER1` | Ernst Hairer, Syvert P. Nørsett y Gerhard Wanner, Solving Ordinary Differential Equations I | book | 2.ª ed. 1993 | ISBN no verificado | obra comercial; sin texto; copyright editorial | título/autor/editorial/año declarados; ISBN pendiente |
 | `M-HAIRER2` | Ernst Hairer y Gerhard Wanner, Solving Ordinary Differential Equations II | book | 2.ª ed. 1996 | ISBN no verificado | obra comercial; sin texto; copyright editorial | título/autor/editorial/año declarados; ISBN pendiente |
 | `M-DLMF` | NIST Digital Library of Mathematical Functions | online | liberación vigente | no verificado | acceso abierto en línea; capítulos consultables; NIST terms; enlaces permitidos | consultado 2026-12-07: §3.3, §4.2, §4.14, §4.28; no incorporado |
+| `M-NOCEDAL` | Jorge Nocedal y Stephen J. Wright, Numerical Optimization | book | 2.ª ed. 2006 | DOI 10.1007/978-0-387-40065-5 | obra comercial; sin texto; copyright Springer | DOI y metadatos verificados en Crossref 2026-12-12; texto no consultado; autorizada para CC-IVV |
+| `M-CANUDAS-FRICTION` | C. Canudas de Wit, H. Olsson, K. J. Åström y P. Lischinsky, «A new model for control of systems with friction» | article | IEEE TAC 40(3):419–425, 1995 | DOI 10.1109/9.376053 | obra comercial; sin texto; copyright IEEE | DOI, volumen, número y páginas verificados en Crossref 2026-12-12; texto no consultado; autorizada para CC-IVV |
+| `M-GOLUB` | Gene H. Golub y Charles F. Van Loan, Matrix Computations | book | 4.ª ed. 2013 | ISBN 978-1-4214-0794-4; DOI 10.56021/9781421407944 | obra comercial; sin texto; copyright Johns Hopkins | ISBN, editorial y año verificados en OpenLibrary 2026-12-12; Crossref indexa a Golub y no a Van Loan; autoría de Van Loan pendiente de cotejo; texto no consultado |
+| `MODELICA-SPEC` | Modelica Association, Modelica Language Specification | specification | 3.7, 2026 | URL oficial `specification.modelica.org` | acceso abierto; copyright Modelica Association | versión 3.7 y URL verificadas 2026-12-12; texto no consultado; autorizada para CC-IVV |
 | `EM-KRAUSE` | Paul C. Krause, Oleg Wasynczuk, Scott D. Sudhoff y Steven Pekarek, Analysis of Electric Machinery and Drive Systems | book | 3.ª ed. 2013 | ISBN no verificado | obra comercial; sin texto; copyright editorial | título/autor/editorial/año corroborados por catálogo agregado; ISBN pendiente |
 | `EM-CHAPMAN` | Stephen J. Chapman, Electric Machinery Fundamentals | book | 5.ª ed. 2012 | ISBN no verificado | obra comercial; sin texto; copyright editorial | título/autor/editorial/año declarados; ISBN pendiente |
 | `EM-KIRTLEY` | James L. Kirtley, MIT 6.685 Electric Machines | online | otoño 2013 | no verificado | notas accesibles en línea; CC BY-NC-SA 4.0 | consultado 2026-12-07: Class Notes 4, 6, 7, 9, 10; secciones y ecuaciones citadas en CONTRAST.md; no incorporado por licencia NC |
@@ -130,3 +134,12 @@ Una fila de la matriz puede apuntar a una fuente autorizada y aun así carecer d
 - Se autorizaron siete fuentes de acceso abierto para observadores y control sensorless: `EM-IM-SENSORLESS`, `CT-OBS-IM`, `CT-OBS-WRSM`, `EM-WRSM-SMO`, `EM-SRM-SENSORLESS`, `EM-SRM-EKF` y `EM-BLDC-SENSORLESS`. El catálogo pasa de 66 a 73 registros.
 - `CT-OBS-IM` es un preprint (arXiv) y se registra como tal; no se declara revisión por pares. `CT-OBS-WRSM` es una conferencia revisada por pares cuyo manuscrito abierto se consultó.
 - Las licencias son CC BY 4.0 salvo `EM-BLDC-SENSORLESS` (CC BY 3.0) y `CT-OBS-WRSM`/`CT-OBS-IM` (manuscritos arXiv). No se incorporan copias al repositorio salvo las permitidas por la licencia.
+
+## Actualización CC-IVV-00.1 (2026-12-12)
+
+- makeAutomatic autorizó cuatro fuentes nuevas para la campaña CC-IVV: `M-NOCEDAL`, `M-CANUDAS-FRICTION`, `M-GOLUB` y `MODELICA-SPEC`. El catálogo pasa de 73 a 77 registros.
+- `M-NOCEDAL` y `M-CANUDAS-FRICTION` tienen DOI y metadatos verificados en Crossref; el texto no se consultó.
+- `M-GOLUB` tiene ISBN, editorial y año verificados en OpenLibrary; Crossref indexa solo a Golub y no a Van Loan, cuyo cotejo queda pendiente. El texto no se consultó.
+- `MODELICA-SPEC` 3.7 (2026) tiene versión y URL verificadas; el texto no se consultó.
+- No se adquirieron documentos ni licencias. La autorización no implica consulta ni conformidad.
+- Se creó la categoría `TOOL-*` para documentación de comparadores en [`TOOL_SOURCES.md`](TOOL_SOURCES.md); no se cuenta como fuente científica.

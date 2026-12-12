@@ -6,11 +6,15 @@
 
 **Documento:** Protocolo maestro de verificación y validación
 
-**Versión:** 0.1
+**Versión:** 0.2
+
+**Revisión:** CC-IVV-00.1 (2026-12-12) — Protocolo revisado: E3-S/E3-C, ejes N/I/M, tolerancia combinada, presupuesto 42,5 h y seis fundamentos.
+
+**Línea base de revisión:** `c9e9f312d2b2ef53e5954a5ee20c8a4f7132fc1c`
 
 **Estado:** Completado documentalmente — pendiente de aprobación de makeAutomatic
 
-**Línea base:** `ed7a8f94ded0958bf9d51d5b02cba12321f6351f`
+**Línea base original:** `ed7a8f94ded0958bf9d51d5b02cba12321f6351f`
 
 **Fecha:** 2026-12-12
 
@@ -85,26 +89,44 @@ Estados que no deben confundirse:
 | E0 | Sin evidencia | — |
 | E1 | Inspección estática de código y documentos | Disponible |
 | E2 | Prueba unitaria o de integración ejecutada | Disponible |
-| E3 | Simulación determinista ejecutada | Disponible |
+| E3-S | Simulación interna determinista de ControlCore | Disponible |
+| E3-C | Contraste computacional externo independiente | No disponible; objetivo de CC-IVV |
 | E4 | HIL o hardware de laboratorio | No disponible |
 | E5 | Ensayo físico, térmico, EMC o de seguridad | No disponible |
 | E6 | Operación industrial validada | No disponible |
 
-Toda fila del inventario declara su nivel máximo alcanzado. Ninguna fila de esta
+Toda fila del inventario declara su nivel máximo alcanzado. E2/E3-S no equivalen
+a E3-C; E3-C no equivale a E4/E5; E4/E5 no equivalen a E6. Ninguna fila de esta
 campaña puede acreditar E4–E6 sin evidencia física autorizada.
 
 ### 4.2. Independencia del comparador
 
-| Nivel | Significado | Uso admitido |
-| --- | --- | --- |
-| I0 | Mismo código o código derivado | Prohibido como comparador |
-| I1 | Mismas ecuaciones, implementación independiente | Contraste mínimo admitido |
-| I2 | Modelo, formulación o herramienta independiente | Preferido |
-| I3 | Medición física trazable | Validación experimental |
+La independencia se declara en tres ejes separados; no se confunde una
+implementación distinta con un modelo físico distinto.
 
-El comparador debe ser independiente en implementación, lenguaje, biblioteca o
-formulación. La coincidencia de literatura no se considera independencia
-suficiente; se declara como riesgo residual.
+| Eje | Nivel | Significado |
+| --- | --- | --- |
+| Numérica (N) | N0 | Mismo solver, misma precisión y misma malla. |
+| | N1 | Solver, tolerancia o malla distintos. |
+| | N2 | Alta precisión o solución analítica independiente. |
+| Implementación (I) | I0 | Mismo código o código derivado. |
+| | I1 | Código y lenguaje independientes con las mismas ecuaciones. |
+| | I2 | Código, lenguaje y biblioteca independientes con formulación alternativa. |
+| Modelo físico (M) | M0 | Mismo modelo y mismas hipótesis. |
+| | M1 | Formulación equivalente con estado o coordenadas distintas. |
+| | M2 | Modelo físico independiente o medición experimental. |
+
+Requisitos:
+
+1. Contraste computacional mínimo: **N1 + I1 + M1**.
+2. Preferido: **N2 + I2 + M2** cuando exista comparador aplicable.
+3. **I0 está prohibido** como comparador.
+4. Una diferencia solo numérica (N1) no se presenta como independencia de
+   implementación ni de modelo.
+5. La coincidencia de literatura se declara como riesgo residual; no se
+   presenta como independencia total.
+6. La validación experimental exige **M2** y evidencia E4/E5/E6; no se sustituye
+   por N2/I2.
 
 ## 5. Método obligatorio por experimento
 
@@ -190,6 +212,44 @@ experimento fija el valor concreto y lo justifica; no puede exceder la banda sin
 aprobación. TN se aplica a EDO suaves; los sistemas conmutados, con eventos o con
 discontinuidades usan TP-C.
 
+### 6.2. Criterio combinado, normalización, convergencia e incertidumbre
+
+**Criterio combinado.** Para una magnitud escalar se exige:
+
+`|e| ≤ atol + rtol·|ref|`
+
+donde `e = y_impl − y_ref`, `atol` tiene la unidad de la magnitud y `rtol` es
+adimensional. Se registra el índice `E = |e| / (atol + rtol·|ref|)`; el caso es
+conforme si `E ≤ 1`. No se usa solo el error relativo cuando `|ref|` se acerca a
+cero.
+
+**Series temporales.** Se aplican simultáneamente:
+
+- `NRMS = ||e||₂ / ||ref||₂ ≤ ε_N`.
+- Error de pico `max|e| ≤ atol + rtol·max|ref|`.
+- Error de fase o retardo declarado cuando la forma de onda es relevante.
+
+**Normalización.** `NRMS` se calcula sobre la ventana completa y sobre la ventana
+de régimen permanente, por separado. No se normaliza por un valor instantáneo
+cercano a cero. Para energía se usa el valor absoluto de la energía de
+referencia; para eficiencia se usa puntos porcentuales.
+
+**Convergencia.** Cada experimento numérico usa al menos tres niveles de
+refinamiento (paso, malla o tolerancia). Se registra el orden observado `p` y la
+razón de convergencia. Si `p` no es estable, se añade un nivel adicional o se
+declara la limitación. No se acepta un único paso como evidencia de convergencia.
+
+**Incertidumbre.** El presupuesto se declara como
+`u_c = sqrt(u_num² + u_comp² + u_param² + u_model²)`, con `U = k·u_c` y `k=2`
+para el intervalo aproximado del 95 %. La aceptación usa banda de guarda:
+`|e| + U ≤ atol + rtol·|ref|`. Cuando la linealidad no se sostiene, se usa
+propagación de distribuciones por Monte Carlo (JCGM 101) y se declara la
+cobertura. La incertidumbre del comparador no se omite.
+
+**Registro.** Cada experimento declara `atol`, `rtol`, `ε_N`, `p`, número de
+niveles, `u_c`, `k` y la regla de guarda. El valor concreto se fija antes de
+ejecutar y no se modifica después.
+
 ## 7. Independencia y prevención de circularidad
 
 1. El comparador no importa, enlaza ni ejecuta código de ControlCore.
@@ -261,8 +321,8 @@ Se reutiliza evidencia válida, sin duplicar campañas:
 | Fuente | Uso en CC-IVV | Condición |
 | --- | --- | --- |
 | Fundamento IV (`TRACEABILITY`, `CONTRAST`, `CONSOLIDATION`) | Fundamento bibliográfico y filas A/E/F | No sustituye el contraste computacional independiente. |
-| CC-RMC-00 (inventario y diagnóstico) | Inventario de movimiento y hallazgos F-01–F-25 | Se reutiliza como E1; los defectos abiertos condicionan las olas 16 y 19. |
-| Pruebas C++/Python/UI existentes | Evidencia E2/E3 de línea base | Se re-ejecutan solo casos afectados por versión, entorno o cambio. |
+| CC-RMC-00 (inventario y diagnóstico) | Inventario de movimiento y hallazgos F-01–F-25 | Se reutiliza como E1; F01–F03 están verificados resueltos en CC-IVV-00.1 y el resto se comprueba en las olas 13/16. |
+| Pruebas C++/Python/UI existentes | Evidencia E2/E3-S de línea base | Se re-ejecutan solo casos afectados por versión, entorno o cambio. |
 | Fundamento V | Evidencia de integridad y persistencia | Aceptación condicionada; no cubre AWS ni fallos físicos. |
 | Fundamento VI | Evidencia de seguridad y resiliencia | 14/15 hallazgos; F-08 abierto. |
 | CC-PROD | Evidencia de producción local, PostgreSQL, carga y respaldo | No cubre AWS desplegado ni hardware. |
@@ -297,11 +357,16 @@ de CC-IVV-01 y se registra cualquier desviación.
 | Concepto | Límite de planificación |
 | --- | --- |
 | Hardware | Mac mini Mac14,3, Apple M2, 8 GiB RAM, macOS 27.2.1, 8 núcleos |
-| Tiempo total | 40–70 horas de CPU, distribuidas por oleada |
-| Almacenamiento | ≤ 10 GB de artefactos, con compresión y limpieza de intermedios |
+| Tiempo total | 42,5 horas de CPU objetivo; banda 30–45 h, distribuidas por oleada |
+| Almacenamiento | ≤ 5 GB de artefactos; objetivo 4,2 GB con compresión y limpieza |
 | Ejecuciones | Sin servicios de pago, sin AWS, sin licencias comerciales |
 | Red | Solo descarga de herramientas y documentación oficial; sin telemetría |
 | Paralelismo | Hasta 4 procesos locales; no saturar la máquina de desarrollo |
+
+La reducción frente a CC-IVV-00 se obtiene reutilizando E2/E3-S, usando tres
+niveles de convergencia en lugar de barridos completos, parada temprana por
+tolerancia, Monte Carlo con tamaño adaptativo y artefactos comprimidos. No se
+reduce la cobertura: cada capacidad conserva su experimento o su justificación.
 
 ## 13. Criterios de cierre
 
@@ -311,10 +376,21 @@ CC-IVV-00 se considera completo cuando:
 2. El inventario cubre todas las capacidades implementadas y documentadas.
 3. Cada fila tiene comparador, experimento o justificación de NA/B.
 4. El plan de oleadas, métricas, tolerancias y criterios está registrado.
-5. Las fuentes adicionales están propuestas, no utilizadas.
+5. Las fuentes adicionales están incorporadas y no consultadas.
 6. El presupuesto y las dependencias están documentados.
 7. No se modificó código funcional.
-8. makeAutomatic aprueba expresamente el cierre de CC-IVV-00.
+8. makeAutomatic aprueba expresamente el cierre de CC-IVV-00.1.
+
+Cada informe de oleada incorpora una tabla de los seis fundamentos:
+
+| Fundamento | Evidencia mínima del informe |
+| --- | --- |
+| I — Corrección técnica y funcional | Casos, métricas y criterios superados. |
+| II — Eficiencia computacional | Tiempo, memoria, asignaciones y p95 medidos. |
+| III — Calidad arquitectónica | Contratos respetados, sin duplicación ni dependencias ocultas. |
+| IV — Fundamentación y validación científica | Fuente, ecuación, comparador y resultado. |
+| V — Integridad y persistencia | Manifiesto SHA-256, reproducibilidad y recuperación. |
+| VI — Seguridad y resiliencia | Fallas, estados seguros, límites y riesgos residuales. |
 
 La campaña completa se considera cerrada cuando:
 
@@ -324,8 +400,9 @@ La campaña completa se considera cerrada cuando:
 4. Los casos bloqueados tienen condición de desbloqueo y no se presentan como
    conformes.
 5. La trazabilidad capacidad → experimento → resultado → conclusión es completa.
-6. El dictamen no excede la evidencia.
-7. makeAutomatic aprueba el dictamen y el white paper.
+6. Cada oleada documenta los seis fundamentos de calidad con evidencia.
+7. El dictamen no excede la evidencia.
+8. makeAutomatic aprueba el dictamen y el white paper.
 
 ## 14. Control de cambios
 

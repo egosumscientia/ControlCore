@@ -1,6 +1,6 @@
 # Discrepancias y vacíos bibliográficos
 
-**Fecha:** 2026-12-07 · **Intervención:** IV-E · **Base:** `5e92585` · **Estado:** 108 A, 0 B, 0 C, 0 D, 11 E, 32 F (151 filas).
+**Fecha:** 2026-12-07 · **Actualización:** 2026-12-12 (CC-IVV-00.1) · **Intervención:** IV-E · **Base:** `5e92585` · **Estado:** 108 A, 0 B, 0 C, 0 D, 11 E, 32 F (151 filas).
 
 ## 1. Cierre de las 65 filas pendientes
 
@@ -41,3 +41,11 @@ Todas quedaron resueltas o documentadas en IV-D.3: compresor isentrópico por de
 ## 6. Dictamen
 
 makeAutomatic aceptó condicionalmente las 108 filas `A` el 2026-12-07. Las 11 `E` impiden el cierre pleno; las 32 `F` quedan fuera del alcance científico. Dictamen en `docs/05-validacion/ACEPTACION_FUNDAMENTO_IV.md`; la auditoría del Fundamento V está en `docs/05-validacion/auditoria-fundamento-v.md` y permanece abierta. No se declara conformidad normativa ni validación experimental.
+
+## 7. Actualización CC-IVV-00.1 (2026-12-12)
+
+- `M-NOCEDAL` y `M-CANUDAS-FRICTION`: DOI y metadatos verificados; texto no consultado. No sustentan aún una cita de sección/ecuación.
+- `M-GOLUB`: ISBN, editorial y año verificados; Crossref solo indexa a Golub, no a Van Loan. La autoría de Van Loan queda pendiente de cotejo y el texto no se consultó.
+- `MODELICA-SPEC`: versión 3.7 y URL verificadas; texto no consultado.
+- `TOOL-*`: documentación de comparadores; no son fuentes científicas ni ecuaciones del producto. No se incorporan al producto.
+- No se adquirieron documentos ni licencias. La autorización no equivale a consulta ni a conformidad.

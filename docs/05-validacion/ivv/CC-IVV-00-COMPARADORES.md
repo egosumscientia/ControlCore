@@ -6,11 +6,15 @@
 
 **Documento:** Verificación de herramientas y matriz de comparadores
 
-**Versión:** 0.1
+**Versión:** 0.2
+
+**Revisión:** CC-IVV-00.1 (2026-12-12) — Comparadores revisados: ejes N/I/M, E3-C y estado TOOL-*.
+
+**Línea base de revisión:** `c9e9f312d2b2ef53e5954a5ee20c8a4f7132fc1c`
 
 **Estado:** Completado documentalmente — pendiente de aprobación
 
-**Línea base:** `ed7a8f94ded0958bf9d51d5b02cba12321f6351f`
+**Línea base original:** `ed7a8f94ded0958bf9d51d5b02cba12321f6351f`
 
 **Fecha de verificación:** 2026-12-12
 
@@ -31,6 +35,10 @@ La verificación de versión y licencia se realizó contra registros oficiales
 (PyPI, GitHub, sitios de los proyectos y paquetes locales). La autorización
 científica de nuevas fuentes corresponde a makeAutomatic; este documento solo
 propone.
+
+Una ejecución del comparador produce evidencia **E3-C** (contraste computacional
+externo). La ejecución del simulador propio produce **E3-S** (simulación
+interna). Ninguna de las dos es E4/E5 ni validación experimental.
 
 ## 2. Herramientas verificadas
 
@@ -66,16 +74,35 @@ La instalación se realizará en un entorno aislado `.venv-ivv` y en prefijos
 locales, sin modificar las dependencias del producto. Las versiones se fijarán
 con un lockfile y se registrará su hash.
 
-## 3. Herramientas propuestas y no autorizadas
+### 2.2. Compatibilidad
 
-Las siguientes herramientas no están en la lista inicial del programa. Se
-proponen como comparadores de protocolo o de contrato, no como fuentes
-científicas. Su uso requiere autorización de makeAutomatic.
+| Herramienta | Requisito declarado | Entorno local | Estado |
+| --- | --- | --- | --- |
+| SciPy 1.18.1 | Python ≥3.12 | Python 3.15.3 arm64 | Compatible; rueda para 3.15 a verificar |
+| mpmath 1.4.1 | Python ≥3.9 | Python 3.15.3 | Compatible |
+| python-control 0.10.2 | Python ≥3.10 | Python 3.15.3 | Compatible |
+| motulator 0.30.0 | Python ≥3.12 | Python 3.15.3 | Compatible |
+| pymodbus 3.16.3 | Python ≥3.10 | Python 3.15.3 | Compatible |
+| Octave control 3.5.0 | Octave ≥4.0 | Octave 11.3.0 | Compatible; paquete no instalado |
+| ngspice 47 | Standalone | macOS arm64 | Instalado |
+| OpenModelica 1.27.2 | Standalone macOS | macOS 27.2.1 arm64 | Instalación a verificar |
+| open62541 | C/CMake standalone | macOS arm64 | Versión a fijar |
+
+La compatibilidad declarada no se presenta como instalación verificada. La
+prueba de instalación y el hash se registran en `entorno.json` al inicio de
+CC-IVV-01.
+
+## 3. Herramientas adicionales y estado
+
+Las siguientes herramientas no estaban en la lista inicial del programa. Se
+registran como comparadores de protocolo o de contrato, no como fuentes
+científicas. pymodbus y open62541 están autorizados como `TOOL-*`; el resto
+sigue propuesto y requiere autorización.
 
 | Herramienta | Versión | Licencia | Motivo | Estado |
 | --- | --- | --- | --- | --- |
-| pymodbus | 3.16.3 | BSD-3-Clause | Interoperabilidad Modbus independiente | Propuesta |
-| open62541 | A fijar | MPL-2.0 | Interoperabilidad OPC UA independiente | Propuesta |
+| pymodbus | 3.16.3 | BSD-3-Clause | Interoperabilidad Modbus independiente | Autorizada `TOOL-*` |
+| open62541 | A fijar | MPL-2.0 | Interoperabilidad OPC UA independiente | Autorizada `TOOL-*` |
 | Eclipse Mosquitto | A fijar | A verificar | MQTT no está implementado; no se propone su uso | No aplica |
 | Wireshark/tshark | A fijar | GPL-2.0 | Captura y disección de tramas | Propuesta condicional |
 | Shapely | A fijar | BSD-3-Clause | Geometría computacional independiente | Propuesta condicional |
@@ -83,7 +110,8 @@ científicas. Su uso requiere autorización de makeAutomatic.
 
 No se incorporan herramientas redundantes: SciPy y Octave se usan con papeles
 distintos; python-control y Octave control se solapan solo en un subconjunto de
-contraste.
+contraste. La documentación `TOOL-*` está en
+`docs/scientific/TOOL_SOURCES.md`.
 
 ## 4. Matriz capacidad → comparador
 
@@ -116,21 +144,27 @@ contraste.
 
 ## 5. Independencia efectiva
 
-| Comparador | Nivel | Justificación | Riesgo residual |
-| --- | --- | --- | --- |
-| motulator | I2 | Implementación Python independiente de Aalto; modelos y control propios | Comparte literatura de máquinas eléctricas; no es un oráculo experimental. |
-| OpenModelica/MSL | I2 | Compilador y bibliotecas independientes; formulación acausal | Las ecuaciones estándar pueden coincidir con la literatura de ControlCore. |
-| ngspice | I2 | Simulador SPICE independiente; formulación nodal | Modelos ideales; no representa dispositivos reales. |
-| SciPy | I2 | Algoritmos numéricos independientes | No conoce la física del producto; el modelo de comparación lo aporta el experimento. |
-| mpmath | I2 | Aritmética arbitraria independiente | Solo calcula; no modela. |
-| python-control | I2 | Biblioteca LTI independiente | Comparte teoría clásica de control. |
-| Octave control | I2 | Implementación CACSD independiente | Paquete no instalado; versión 3.5.0 de 2023. |
-| pymodbus | I2 | Pila Modbus independiente | No cubre todas las particularidades del dispositivo. |
-| open62541 | I2 | Pila OPC UA independiente | Perfiles de seguridad y certiﬁcados a configurar. |
-| PostgreSQL | I0/I1 | Es la plataforma del producto | No se usa como comparador de sí misma; se usan clientes, SQL y fallos externos. |
+La independencia se declara en tres ejes: **N** numérica, **I** de
+implementación y **M** de modelo físico. La definición completa está en
+[`CC-IVV-00-PROTOCOLO.md`](CC-IVV-00-PROTOCOLO.md) §4.2.
 
-Regla: un comparador I1 solo se admite cuando no existe una alternativa I2 y se
-declara la correlación. Un comparador I0 está prohibido.
+| Comparador | N | I | M | Justificación | Riesgo residual |
+| --- | --- | --- | --- | --- | --- |
+| motulator | N2 | I2 | M1 | Implementación Python independiente de Aalto; formulación y solver propios | Comparte literatura de máquinas eléctricas; no es un oráculo experimental. |
+| OpenModelica/MSL | N2 | I2 | M1 | Compilador y bibliotecas independientes; formulación acausal | Las ecuaciones estándar pueden coincidir con la literatura de ControlCore. |
+| ngspice | N2 | I2 | M1 | Simulador SPICE independiente; formulación nodal | Modelos ideales; no representa dispositivos reales. |
+| SciPy | N2 | I2 | — | Algoritmos numéricos independientes | No conoce la física del producto; el modelo lo aporta el experimento. |
+| mpmath | N2 | I2 | — | Aritmética arbitraria independiente | Solo calcula; no modela. |
+| python-control | N2 | I2 | M0/M1 | Biblioteca LTI independiente | Comparte teoría clásica de control. |
+| Octave control | N1 | I2 | M0 | Implementación CACSD independiente | Paquete no instalado; versión 3.5.0 de 2023. |
+| pymodbus | — | I2 | M0 | Pila Modbus independiente | No cubre todas las particularidades del dispositivo. |
+| open62541 | — | I2 | M0 | Pila OPC UA independiente | Perfiles de seguridad y certificados a configurar. |
+| PostgreSQL | N0 | I0 | M0 | Es la plataforma del producto | No se usa como comparador de sí misma; se usan clientes, SQL y fallos externos. |
+
+Regla: el contraste computacional mínimo es **N1 + I1 + M1**. Se prefiere
+**N2 + I2 + M2**. I0 está prohibido. Una diferencia solo numérica no se presenta
+como independencia de implementación ni de modelo. La validación experimental
+exige M2 y E4/E5/E6.
 
 ## 6. Brechas de comparación
 

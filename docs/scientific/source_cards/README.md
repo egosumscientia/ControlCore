@@ -2,7 +2,7 @@
 
 Cada ficha registra identidad, ubicación oficial, licencia, estado de acceso y uso permitido. Las fuentes comerciales sin texto accesible no tienen tarjeta de contenido, sólo la fila del catálogo. Una tarjeta no implica que la obra haya sido consultada por completo.
 
-| Fuente | Tarjeta | Estado IV-D.2-R |
+| Fuente | Tarjeta | Estado |
 | --- | --- | --- |
 | `M-FNC` | [M-FNC.md](M-FNC.md) | consultado §3.2–§11.3 |
 | `M-DLMF` | [M-DLMF.md](M-DLMF.md) | consultado §3.3, §4.2, §4.14, §4.28 |
@@ -33,3 +33,7 @@ Cada ficha registra identidad, ubicación oficial, licencia, estado de acceso y 
 | `ST-MQTT5` | [ST-MQTT5.md](ST-MQTT5.md) | consultado OASIS 2019 |
 | `ST-OPCUA` | [ST-OPCUA.md](ST-OPCUA.md) | consultado referencia en línea |
 | `ST-PROFINET` | [ST-PROFINET.md](ST-PROFINET.md) | sin edición/texto |
+| `M-NOCEDAL` | [M-NOCEDAL.md](M-NOCEDAL.md) | DOI verificado; texto no consultado |
+| `M-CANUDAS-FRICTION` | [M-CANUDAS-FRICTION.md](M-CANUDAS-FRICTION.md) | DOI verificado; texto no consultado |
+| `M-GOLUB` | [M-GOLUB.md](M-GOLUB.md) | ISBN verificado; Van Loan pendiente de cotejo; texto no consultado |
+| `MODELICA-SPEC` | [MODELICA-SPEC.md](MODELICA-SPEC.md) | versión 3.7 verificada; texto no consultado |

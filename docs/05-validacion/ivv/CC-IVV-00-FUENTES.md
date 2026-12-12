@@ -1,16 +1,20 @@
-# CC-IVV-00 — Fuentes adicionales propuestas
+# CC-IVV-00 — Fuentes adicionales incorporadas
 
 **Proyecto:** ControlCore · **Empresa:** makeAutomatic
 
 **Programa:** CC-IVV — Validación Científica y Tecnológica Internacional
 
-**Documento:** Propuesta de fuentes y documentación de comparadores
+**Documento:** Registro de fuentes y documentación de comparadores
 
-**Versión:** 0.1
+**Versión:** 0.2
 
-**Estado:** Propuesta — no autorizada; no utilizada en CC-IVV-00
+**Revisión:** CC-IVV-00.1 (2026-12-12) — Fuentes revisadas: cuatro incorporaciones autorizadas y categoría TOOL-*.
 
-**Línea base:** `ed7a8f94ded0958bf9d51d5b02cba12321f6351f`
+**Línea base de revisión:** `c9e9f312d2b2ef53e5954a5ee20c8a4f7132fc1c`
+
+**Estado:** Incorporadas por makeAutomatic el 2026-12-12; no consultadas
+
+**Línea base original:** `ed7a8f94ded0958bf9d51d5b02cba12321f6351f`
 
 **Fecha:** 2026-12-12
 
@@ -18,11 +22,12 @@
 
 ## 1. Regla
 
-Este documento no autoriza fuentes. Solo propone a makeAutomatic las fuentes y
-documentaciones que la campaña necesitaría. Ninguna se ha usado para formular,
-corregir o validar una ecuación de ControlCore. La autorización se registra en
-`docs/scientific/AUTHORIZED_SOURCES.md`; la creación de fichas y la consulta
-efectiva se realizan después.
+Este documento registra las fuentes y documentaciones que makeAutomatic autorizó
+para la campaña el 2026-12-12. La autorización no implica que el texto haya sido
+consultado ni que sustente una ecuación de ControlCore. Ninguna se ha usado para
+formular, corregir o validar una ecuación. Las fichas están en
+`docs/scientific/source_cards/` y la categoría `TOOL-*` en
+`docs/scientific/TOOL_SOURCES.md`.
 
 La distinción es obligatoria:
 
@@ -32,9 +37,9 @@ La distinción es obligatoria:
 3. **Documentación de comparador:** manual o documentación de una herramienta;
    no es fuente de ecuaciones del producto.
 
-## 2. Fuentes nuevas propuestas
+## 2. Fuentes nuevas incorporadas
 
-| ID propuesto | Referencia | Tipo | Edición / año | Identificador | Licencia / acceso | Motivo | Estado de verificación |
+| ID | Referencia | Tipo | Edición / año | Identificador | Licencia / acceso | Motivo | Estado de verificación |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `M-NOCEDAL` | Jorge Nocedal y Stephen J. Wright, *Numerical Optimization* | libro | 2.ª ed. 2006 | DOI 10.1007/978-0-387-40065-5 | obra comercial; sin texto; copyright Springer | MTPA, límites de corriente/tensión, KKT, optimización restringida | DOI y metadatos verificados en Crossref 2026-12-12; texto no consultado |
 | `M-CANUDAS-FRICTION` | C. Canudas de Wit, H. Olsson, K. J. Åström y P. Lischinsky, «A new model for control of systems with friction» | artículo | IEEE TAC 40(3):419–425, 1995 | DOI 10.1109/9.376053 | obra comercial; sin texto; copyright IEEE | Fricción, stiction y transición a velocidad cero; la implementación actual usa `tanh` | DOI y metadatos verificados en Crossref 2026-12-12; texto no consultado |
@@ -55,13 +60,13 @@ acceso al texto antes de usar cualquier cláusula.
 | `ST-IEC61508` | IEC 61508 | Solo si se pretende una afirmación de seguridad funcional | Edición y texto pendientes |
 | `ST-ISO13849` | ISO 13849 | Solo si se pretende una afirmación de seguridad de máquina | Edición y texto pendientes |
 
-## 4. Documentación de comparadores propuesta
+## 4. Documentación de comparadores incorporada
 
 Estos documentos no son fuentes de ecuaciones del producto. Se registran para
 fijar la versión, la semántica y las limitaciones del comparador. Su uso requiere
 aprobación como documentación de validación.
 
-| ID propuesto | Documento | Versión | Licencia | Uso |
+| ID | Documento | Versión | Licencia | Uso |
 | --- | --- | --- | --- | --- |
 | `TOOL-MOTULATOR` | motulator documentation and source | 0.30.0 | MIT | PMSM, SyRM, inducción, FOC, V/Hz, observadores |
 | `TOOL-SCIPY` | SciPy documentation | 1.18.1 | BSD-3-Clause | ODE, optimización, interpolación, estadística, señal |
@@ -113,14 +118,14 @@ genérica.
 - No se propone incorporar código copyleft al producto.
 - No se propone usar MQTT como capacidad implementada: no lo está.
 
-## 8. Decisión solicitada
+## 8. Decisión registrada
 
-makeAutomatic debe decidir:
+makeAutomatic autorizó el 2026-12-12:
 
-1. Qué fuentes nuevas autoriza y con qué edición.
-2. Si acepta la categoría `TOOL-*` para documentación de comparadores.
-3. Si autoriza la consulta de las fuentes ya catalogadas que se indican.
-4. Si autoriza las normas propuestas o las mantiene bloqueadas.
+1. La incorporación de `M-NOCEDAL`, `M-CANUDAS-FRICTION`, `M-GOLUB` y
+   `MODELICA-SPEC`, previa verificación bibliográfica.
+2. La categoría `TOOL-*` para documentación de comparadores.
+3. La consulta legítima de las fuentes ya catalogadas que se indican.
 
-Hasta entonces, CC-IVV solo puede usar las fuentes ya autorizadas y consultadas
-que figuran en `AUTHORIZED_SOURCES.md`, `CONTRAST.md` y `CONSOLIDATION.md`.
+No se autorizó adquirir documentos ni licencias. Las normas sin edición y texto
+siguen bloqueadas. La autorización no equivale a consulta ni a conformidad.

@@ -1,3 +1,5 @@
+> **Actualización 2026-12-12:** RMC-F01, RMC-F02 y RMC-F03 fueron verificados resueltos en [`CC-IVV-00.1-VERIFICACION-RMC.md`](05-validacion/ivv/CC-IVV-00.1-VERIFICACION-RMC.md). Este documento conserva el estado histórico del diagnóstico en `275cb94`; no se reescribe.
+
 # CC-RMC-00 — Diagnóstico estático del control de movimiento
 
 **Proyecto:** ControlCore · **Empresa:** makeAutomatic
