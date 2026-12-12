@@ -1,0 +1,199 @@
+{
+  "wave": "17",
+  "environment": {
+    "date": "2026-12-12T15:35:53Z",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "python": "3.15.3",
+    "executable": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore/.controlcore/ivv-venv/bin/python",
+    "cwd": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore"
+  },
+  "results": [
+    {
+      "experiment": "IVV-17-01",
+      "wave": "17",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "force_n": 49.03325,
+        "torque_nm": 2.724069444444445,
+        "accel_torque_nm": 0.4,
+        "power_w": 327.15178719903383
+      },
+      "tolerance": {
+        "profile": "P4",
+        "atol": 0.01,
+        "rtol": 0.01
+      },
+      "comparator": {
+        "tool": "cinemática y potencia analíticas",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "api/sizing_engine.py",
+        "test": "test_engineering_sizing"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Dimensionamiento de transportador.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-17-02",
+      "wave": "17",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "loads_nm": {
+          "conveyor": 0.12000000000000001,
+          "pump": 0.01,
+          "fan": 0.008,
+          "compressor": 0.060000000000000005,
+          "lifting": 0.2,
+          "positioning": 0.05,
+          "winding": 0.04,
+          "multiaxis": 0.12
+        },
+        "count": 8
+      },
+      "tolerance": {
+        "profile": "P4",
+        "atol": 0.001,
+        "rtol": 0.01
+      },
+      "comparator": {
+        "tool": "leyes de carga independientes",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "api/application_engine.py",
+        "test": "test_engineering_applications"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Ocho aplicaciones industriales.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-17-03",
+      "wave": "17",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "master": 10.0,
+        "slave": 25.3,
+        "ratio": 2.5,
+        "offset": 0.3
+      },
+      "tolerance": {
+        "profile": "P1",
+        "atol": 1e-12,
+        "rtol": 1e-12
+      },
+      "comparator": {
+        "tool": "cinemática de engranaje",
+        "independence": "N2/I1,M1"
+      },
+      "implementation": {
+        "source": "integration/multi_axis.hpp",
+        "test": "test_integration_link"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Relación maestro-esclavo y offset.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-17-04",
+      "wave": "17",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "torque_margin": 0.47058823529411753,
+        "current_margin": 0.6666666666666667
+      },
+      "tolerance": {
+        "profile": "P4",
+        "atol": 0.001,
+        "rtol": 0.01
+      },
+      "comparator": {
+        "tool": "cocientes de margen",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "api/sizing_engine.py selection",
+        "test": "test_engineering_sizing"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Selección con margen positivo.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-17-05",
+      "wave": "17",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "u_components": [
+          0.02,
+          0.01,
+          0.005
+        ],
+        "u_c": 0.0229128784747792
+      },
+      "tolerance": {
+        "profile": "P8",
+        "atol": 1e-09,
+        "rtol": 1e-09
+      },
+      "comparator": {
+        "tool": "GUM / RSS",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "api/sizing_engine.py uncertainty",
+        "test": "test_engineering_sizing"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Propagación RSS de incertidumbres independientes.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-17-06",
+      "wave": "17",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "returncode": 0,
+        "summary": "83 passed, 3 warnings in 20.52s",
+        "ok": true
+      },
+      "tolerance": {
+        "profile": "P12",
+        "atol": 0,
+        "rtol": 0
+      },
+      "comparator": {
+        "tool": "pytest API/dominio",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "B40/B41-B46/B39/B45",
+        "output": "pytest"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Informes, históricos, espacial, SFC y puesta en marcha.",
+      "artifacts": []
+    }
+  ]
+}
