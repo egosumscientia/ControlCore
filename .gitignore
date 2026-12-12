@@ -32,3 +32,7 @@ deploy/observability/metrics-token
 # Ansible/Python local caches
 deploy/ansible/**/__pycache__/
 deploy/ansible/**/*.pyc
+
+# CC-IVV local caches
+validation/ivv/lib/__pycache__/
+validation/ivv/**/__pycache__/
