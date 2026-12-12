@@ -9,7 +9,7 @@
 | Comprobación | Resultado |
 | --- | --- |
 | Portada azul marino, acentos dorados, tipografía serif e identificación institucional | Verificada |
-| Cuatro indicadores científicos en portada | 103, 100, 133, 41 C + 1 C* |
+| Cuatro indicadores científicos en portada | 103, 100, 133, 42/42; sin línea inferior ni notas |
 | Páginas del PDF | 41 |
 | Índice paginado | Verificado contra las páginas reales |
 | Marcadores PDF | 28 |

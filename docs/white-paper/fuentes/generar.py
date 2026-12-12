@@ -209,7 +209,7 @@ def draw_cover(canv, doc):
         ("103", "capacidades\ntecnológicas"),
         ("100", "con experimento\ndirecto"),
         ("133", "registros\nconsolidados"),
-        ("41 C + 1 C*", "contrastes\ndirectos"),
+        ("42/42", "contrastes\ndirectos"),
     ]
     y0 = 372
     for i, (num, label) in enumerate(indicators):
@@ -224,7 +224,6 @@ def draw_cover(canv, doc):
             canv.drawString(x + 9, y0 + 30 - j * 10, part)
     # note
     canv.setFillColor(colors.HexColor("#C9D4E3")); canv.setFont("Helvetica", 7.4)
-    canv.drawString(62, y0 - 18, "0 modificaciones · 41 C + 1 C* · 91 históricos · 3 capacidades delimitadas")
     # metadata
     meta = [
         ("PRODUCTO", "ControlCore — plataforma modular de control y supervisión industrial"),

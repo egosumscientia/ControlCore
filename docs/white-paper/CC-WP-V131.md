@@ -12,14 +12,12 @@
 
 ## 1. WP13-01 — Portada
 
-El indicador «42/42» se sustituyó por **«41 C + 1 C\*»**. Los 41 contrastes
-estrictamente conformes y el contraste conforme con salvedad metodológica
-(CC21-2-03) quedan identificados. Se mantienen los 42 contrastes ejecutados y
-los 133 registros consolidados; no se presenta una conformidad estricta del
-100 %.
-
-La Tabla 9 y la Tabla 21 usan la misma expresión. El pie de portada indica
-«0 modificaciones · 41 C + 1 C\* · 91 históricos · 3 capacidades delimitadas».
+La portada conserva los cuatro indicadores **103 / 100 / 133 / 42/42** y no
+incluye línea inferior, notas, asteriscos ni textos compensatorios. El 42/42
+identifica los contrastes directos ejecutados. El cuerpo científico mantiene
+la distinción **41 C + 1 C\***: 41 conformidades estrictas y CC21-2-03 con
+salvedad metodológica. No se presenta una conformidad estricta del 100 %. La
+Tabla 9 y la Tabla 21 conservan la expresión cualificada.
 
 ## 2. WP13-02 — Integridad documental
 
@@ -60,7 +58,7 @@ metodológica declarada y el dictamen C\* de CC21-2-03.
 | Referencias | 35 |
 | Marcadores | 28 |
 | Enlaces | 63 anotaciones |
-| Portada | 103, 100, 133, 41 C + 1 C* |
+| Portada | 103, 100, 133, 42/42; sin línea inferior |
 | Conformidad | 41 C + 1 C* |
 | Manifiestos | 29; 152 entradas; 128 únicos; 24 redundantes |
 | Frases prohibidas | Ausentes |
