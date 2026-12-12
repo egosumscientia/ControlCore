@@ -310,6 +310,27 @@ void run_sim(const Args& args) {
     emit_sim(times, states, values, names);
 }
 
+void run_fluxmap(const Args& args) {
+    const int teeth = args.integer("teeth", 6);
+    controlcore::motors::AnalyticSrmFluxMap map(
+        args.number("lmin"), args.number("lmax"), args.number("isat"), teeth);
+    const auto currents = args.array("current");
+    const auto angles = args.array("theta");
+    std::printf("{\"rows\":[");
+    bool first = true;
+    for (double current : currents) {
+        for (double theta : angles) {
+            if (!first) std::printf(",");
+            first = false;
+            std::printf("{\"i\":%.17g,\"theta\":%.17g,\"flux\":%.17g,"
+                        "\"coenergy\":%.17g,\"torque\":%.17g}",
+                        current, theta, map.flux(current, theta),
+                        map.coenergy(current, theta), map.torque(current, theta));
+        }
+    }
+    std::printf("]}\n");
+}
+
 void run_ac(const Args& args) {
     auto model = build_model(args);
     const std::string kind = args.text("model");
@@ -769,6 +790,7 @@ int main(int argc, char** argv) {
     const std::string scenario = argv[1];
     Args args(argc, argv);
     if (scenario == "sim") run_sim(args);
+    else if (scenario == "fluxmap") run_fluxmap(args);
     else if (scenario == "ac") run_ac(args);
     else if (scenario == "transforms") run_transforms(args);
     else if (scenario == "modulation") run_modulation(args);

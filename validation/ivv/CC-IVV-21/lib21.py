@@ -66,11 +66,13 @@ def ngspice(netlist: Path, timeout: int = 120) -> dict[str, Any]:
 
 
 def margin(value: float, ref: float, atol: float, rtol: float) -> dict[str, Any]:
+    value = float(value)
+    ref = float(ref)
     error = abs(value - ref)
     denominator = abs(atol) + abs(rtol) * abs(ref)
     normalized = error / denominator if denominator else (0.0 if error == 0 else float("inf"))
     return {"value": value, "ref": ref, "abs_error": error, "E": normalized,
-            "atol": atol, "rtol": rtol, "pass": normalized <= 1.0}
+            "atol": atol, "rtol": rtol, "pass": bool(normalized <= 1.0)}
 
 
 def nrms(values: list[float], refs: list[float]) -> float:

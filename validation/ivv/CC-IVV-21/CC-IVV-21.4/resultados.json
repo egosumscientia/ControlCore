@@ -1,0 +1,209 @@
+{
+  "wave": "21.4",
+  "environment": {
+    "date": "2026-12-12T16:53:25Z",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "python": "3.15.3",
+    "executable": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore/.controlcore/ivv-venv/bin/python"
+  },
+  "results": [
+    {
+      "experiment": "CC21-4-01",
+      "status": "conforme",
+      "metrics": {
+        "id": {
+          "value": 12.253261885139358,
+          "ref": 12.258064516129034,
+          "abs_error": 0.00480263098967626,
+          "E": 0.03886232333071366,
+          "atol": 0.001,
+          "rtol": 0.01,
+          "pass": true
+        },
+        "iq": {
+          "value": -12.911227734618192,
+          "ref": -12.903225806451612,
+          "abs_error": 0.008001928166580186,
+          "E": 0.061538023608034176,
+          "atol": 0.001,
+          "rtol": 0.01,
+          "pass": true
+        },
+        "if": {
+          "value": 1.9999998825682666,
+          "ref": 2.0,
+          "abs_error": 1.174317334484698e-07,
+          "E": 5.59198730706999e-06,
+          "atol": 0.001,
+          "rtol": 0.01,
+          "pass": true
+        },
+        "torque": {
+          "value": -1.074733273110059,
+          "ref": -1.0738813735691983,
+          "abs_error": 0.0008518995408606234,
+          "E": 0.07257117797775546,
+          "atol": 0.001,
+          "rtol": 0.01,
+          "pass": true
+        }
+      },
+      "tolerance": {
+        "profile": "P4",
+        "atol": 0.001,
+        "rtol": 0.01
+      },
+      "comparator": {
+        "tool": "SciPy",
+        "version": "1.18.1",
+        "method": "root of the steady-state dq equations"
+      },
+      "implementation": {
+        "entry": "SynchronousMotorModel"
+      },
+      "conditions": [
+        "sincrona saliente",
+        "ωe=100 rad/s",
+        "vf=20 V"
+      ],
+      "notes": "Campo y saliencia incluidos."
+    },
+    {
+      "experiment": "CC21-4-02",
+      "status": "conforme",
+      "metrics": {
+        "value": 1.1892925123537916,
+        "ref": 1.1892925123928646,
+        "abs_error": 3.9072967084052834e-11,
+        "E": 0.0003258001420028319,
+        "atol": 1e-09,
+        "rtol": 1e-07,
+        "pass": true
+      },
+      "tolerance": {
+        "profile": "P3",
+        "atol": 1e-09,
+        "rtol": 1e-07
+      },
+      "comparator": {
+        "tool": "SciPy",
+        "version": "1.18.1",
+        "method": "solve_ivp DOP853"
+      },
+      "implementation": {
+        "entry": "SynchronousMotorModel"
+      },
+      "conditions": [
+        "sincrona cilindrica",
+        "escalon de campo 12 V",
+        "0.2 s"
+      ],
+      "notes": "Transitorio de campo con acoplamiento de eje d."
+    },
+    {
+      "experiment": "CC21-4-03",
+      "status": "conforme",
+      "metrics": {
+        "max_E": 7.578392352388191e-15
+      },
+      "tolerance": {
+        "profile": "P4",
+        "atol": 0.001,
+        "rtol": 0.01
+      },
+      "comparator": {
+        "tool": "mpmath",
+        "version": "1.4.1",
+        "method": "analytic holding torque"
+      },
+      "implementation": {
+        "entry": "StepperMotorModel"
+      },
+      "conditions": [
+        "hibrido",
+        "3 puntos de retencion"
+      ],
+      "notes": "Par de retencion a rotor parado."
+    },
+    {
+      "experiment": "CC21-4-04",
+      "status": "conforme",
+      "metrics": {
+        "value": 11.91914463601096,
+        "ref": 11.919144636010975,
+        "abs_error": 1.4210854715202004e-14,
+        "E": 1.1823515853719215e-13,
+        "atol": 0.001,
+        "rtol": 0.01,
+        "pass": true
+      },
+      "tolerance": {
+        "profile": "P4",
+        "atol": 0.001,
+        "rtol": 0.01
+      },
+      "comparator": {
+        "tool": "analytic",
+        "method": "RL step response"
+      },
+      "implementation": {
+        "entry": "StepperMotorModel"
+      },
+      "conditions": [
+        "rotor bloqueado",
+        "12 V",
+        "L=12 mH"
+      ],
+      "notes": "Escalon de corriente."
+    },
+    {
+      "experiment": "CC21-4-05",
+      "status": "conforme",
+      "metrics": {
+        "max_E": 6.319645822912075e-13
+      },
+      "tolerance": {
+        "profile": "P4",
+        "atol": 0.001,
+        "rtol": 0.01
+      },
+      "comparator": {
+        "tool": "mpmath",
+        "version": "1.4.1",
+        "method": "quadrature of the declared flux map"
+      },
+      "implementation": {
+        "entry": "AnalyticSrmFluxMap"
+      },
+      "conditions": [
+        "4 corrientes x 4 angulos"
+      ],
+      "notes": "Coenergia frente a integral de flujo."
+    },
+    {
+      "experiment": "CC21-4-06",
+      "status": "conforme",
+      "metrics": {
+        "max_E": 5.447156221551631e-10
+      },
+      "tolerance": {
+        "profile": "P7",
+        "atol": 1e-06,
+        "rtol": 1e-06
+      },
+      "comparator": {
+        "tool": "mpmath",
+        "version": "1.4.1",
+        "method": "numerical dW'/dtheta at 35 dps"
+      },
+      "implementation": {
+        "entry": "AnalyticSrmFluxMap"
+      },
+      "conditions": [
+        "3 corrientes x 3 angulos"
+      ],
+      "notes": "Par como derivada de coenergia."
+    }
+  ]
+}
