@@ -1,0 +1,258 @@
+{
+  "wave": "21.5",
+  "environment": {
+    "date": "2026-12-12T16:55:53Z",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "python": "3.15.3",
+    "executable": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore/.controlcore/ivv-venv/bin/python"
+  },
+  "results": [
+    {
+      "experiment": "CC21-5-01",
+      "status": "conforme",
+      "metrics": {
+        "max_E": 0.00026385364155242846,
+        "max_abs": 3.885780586188048e-16,
+        "pass": true
+      },
+      "tolerance": {
+        "profile": "P1",
+        "atol": 1e-12,
+        "rtol": 1e-12
+      },
+      "comparator": {
+        "tool": "GNU Octave",
+        "version": "11.3.0",
+        "method": "sine-triangle duties"
+      },
+      "implementation": {
+        "entry": "sine_phase_duties"
+      },
+      "conditions": [
+        "23 angulos",
+        "m=0.8"
+      ],
+      "notes": "Duty SPWM."
+    },
+    {
+      "experiment": "CC21-5-02",
+      "status": "conforme",
+      "metrics": {
+        "max_E": 0.0,
+        "max_abs": 0.0,
+        "pass": true
+      },
+      "tolerance": {
+        "profile": "P1",
+        "atol": 1e-12,
+        "rtol": 1e-12
+      },
+      "comparator": {
+        "tool": "GNU Octave",
+        "version": "11.3.0",
+        "method": "six sectors table"
+      },
+      "implementation": {
+        "entry": "six_step_duties"
+      },
+      "conditions": [
+        "23 angulos",
+        "amplitud 1"
+      ],
+      "notes": "Conmutacion de seis pasos."
+    },
+    {
+      "experiment": "CC21-5-03",
+      "status": "conforme",
+      "metrics": {
+        "max_E": 0.00010305125977833163,
+        "max_abs": 2.220446049250313e-16,
+        "pass": true,
+        "limit_flags": true
+      },
+      "tolerance": {
+        "profile": "P1",
+        "atol": 1e-12,
+        "rtol": 1e-12
+      },
+      "comparator": {
+        "tool": "GNU Octave",
+        "version": "11.3.0",
+        "method": "atan2 and 2/sqrt(3) clamp"
+      },
+      "implementation": {
+        "entry": "voltage_to_svm"
+      },
+      "conditions": [
+        "8 puntos",
+        "Vbus=24"
+      ],
+      "notes": "Indice y limite lineal SVM."
+    },
+    {
+      "experiment": "CC21-5-04",
+      "status": "conforme",
+      "metrics": {
+        "phases": [
+          {
+            "value": 9.176,
+            "ref": 9.171230295605815,
+            "abs_error": 0.004769704394185226,
+            "E": 0.010289258797607198,
+            "atol": 0.005,
+            "rtol": 0.05,
+            "pass": true
+          },
+          {
+            "value": -2.152,
+            "ref": -2.128706287319572,
+            "abs_error": 0.023293712680428236,
+            "E": 0.20903349008310285,
+            "atol": 0.005,
+            "rtol": 0.05,
+            "pass": true
+          },
+          {
+            "value": -7.024,
+            "ref": -7.042524008286243,
+            "abs_error": 0.01852400828624301,
+            "E": 0.0518696423414266,
+            "atol": 0.005,
+            "rtol": 0.05,
+            "pass": true
+          }
+        ]
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "ngspice",
+        "version": "47",
+        "method": "switched legs at 20 kHz, average over 5 carrier periods"
+      },
+      "implementation": {
+        "entry": "ThreePhaseInverterModel"
+      },
+      "conditions": [
+        "Vbus=24",
+        "m=0.8",
+        "theta=0.3",
+        "promedio conmutado"
+      ],
+      "notes": "Promedio de conmutacion frente a modelo promediado."
+    },
+    {
+      "experiment": "CC21-5-05",
+      "status": "conforme",
+      "metrics": {
+        "current": {
+          "value": 19.999999958776957,
+          "ref": 19.8244,
+          "abs_error": 0.17559995877695656,
+          "E": 0.1762662451837511,
+          "atol": 0.005,
+          "rtol": 0.05,
+          "pass": true
+        },
+        "ripple": {
+          "value": 0.602800000000002,
+          "ref": 0.6000000000000001,
+          "abs_error": 0.002800000000001912,
+          "E": 0.08000000000005462,
+          "atol": 0.005,
+          "rtol": 0.05,
+          "pass": true
+        }
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "ngspice",
+        "version": "47",
+        "method": "switched buck at 100 kHz, average over 2 ms"
+      },
+      "implementation": {
+        "entry": "DcDcConverterModel"
+      },
+      "conditions": [
+        "buck",
+        "Vin=24",
+        "Vout=10",
+        "D=0.5",
+        "L=100uH"
+      ],
+      "notes": "Regimen y rizado de corriente."
+    },
+    {
+      "experiment": "CC21-5-06",
+      "status": "conforme",
+      "metrics": {
+        "value": 12.699334313268817,
+        "ref": 12.6258,
+        "abs_error": 0.07353431326881754,
+        "E": 0.11556729363783423,
+        "atol": 0.005,
+        "rtol": 0.05,
+        "pass": true
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "ngspice",
+        "version": "47",
+        "method": "six-pulse bridge, stiff 14 V load, 20 ms average"
+      },
+      "implementation": {
+        "entry": "RectifierModel"
+      },
+      "conditions": [
+        "Vpk=10",
+        "50 Hz",
+        "Rs=0.1",
+        "Vdc=14"
+      ],
+      "notes": "Corriente media del rectificador."
+    },
+    {
+      "experiment": "CC21-5-07",
+      "status": "conforme",
+      "metrics": {
+        "value": 42.33111437756273,
+        "ref": 42.33111437756273,
+        "abs_error": 0.0,
+        "E": 0.0,
+        "atol": 0.005,
+        "rtol": 0.05,
+        "pass": true
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "GNU Octave",
+        "version": "11.3.0",
+        "method": "Idc/(6 f C)"
+      },
+      "implementation": {
+        "entry": "RectifierModel"
+      },
+      "conditions": [
+        "C=1000uF",
+        "ripple_frequency=300 Hz"
+      ],
+      "notes": "Estimacion analitica de rizado."
+    }
+  ]
+}

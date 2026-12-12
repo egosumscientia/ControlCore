@@ -1,0 +1,20 @@
+* CC-IVV-21 5-06: three-phase six-pulse rectifier with stiff 14 V load
+.param Vpk=10 f=50 Rs=0.1 Vdc=14
+Va a n0 SIN(0 {Vpk} {f})
+Vb b n0 SIN(0 {Vpk} {f} 0 0 -120)
+Vc c n0 SIN(0 {Vpk} {f} 0 0 120)
+Ra a a1 {Rs}
+Rb b b1 {Rs}
+Rc c c1 {Rs}
+Rn0 n0 0 1e9
+D1 a1 bus DIDEAL
+D2 b1 bus DIDEAL
+D3 c1 bus DIDEAL
+D4 0 a1 DIDEAL
+D5 0 b1 DIDEAL
+D6 0 c1 DIDEAL
+.model DIDEAL D(IS=1e-12 RS=1e-3 N=0.001)
+Vload bus 0 DC {Vdc}
+.tran 2u 100m 80m
+.meas tran avg_idc AVG I(Vload) FROM=80m TO=100m
+.end

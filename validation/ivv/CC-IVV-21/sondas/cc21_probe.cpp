@@ -240,6 +240,19 @@ std::unique_ptr<PhysicalModel> build_model(const Args& args) {
         p.thermal = isothermal(2);
         return std::make_unique<StepperMotorModel>(p);
     }
+    if (model == "dcdc") {
+        controlcore::power::DcDcParameters p;
+        const std::string topology = args.text("topology", "buck");
+        p.topology = topology == "boost" ? controlcore::power::DcDcTopology::Boost
+                     : topology == "buckboost" ? controlcore::power::DcDcTopology::BuckBoost
+                                               : controlcore::power::DcDcTopology::Buck;
+        p.mode = controlcore::power::DcDcMode::Averaged;
+        p.inductance = args.number("l");
+        p.inductor_resistance = args.number("rl", 0.0);
+        p.switch_device = controlcore::power::reference_ideal_switch();
+        p.freewheel_device = controlcore::power::reference_ideal_switch();
+        return std::make_unique<controlcore::power::DcDcConverterModel>(p);
+    }
     if (model == "srm") {
         SrmParameters p;
         p.phase_count = args.integer("phases", 3);

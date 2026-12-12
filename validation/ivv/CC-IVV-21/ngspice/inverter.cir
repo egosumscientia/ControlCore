@@ -1,0 +1,16 @@
+* CC-IVV-21 5-04: averaged phase voltage of a switched three-phase leg pair
+.param Vdc=24 fsw=20000
+Vdc dc 0 DC {Vdc}
+Vtri tri 0 PULSE(0 1 0 {1/fsw} 0 0 {1/fsw})
+B1 l1 0 V = {Vdc}*(0.5+0.5*tanh((0.8822419613-V(tri))*1e5))
+B2 l2 0 V = {Vdc}*(0.5+0.5*tanh((0.4101646759-V(tri))*1e5))
+B3 l3 0 V = {Vdc}*(0.5+0.5*tanh((0.2071466713-V(tri))*1e5))
+Bn n 0 V = (V(l1)+V(l2)+V(l3))/3
+Bpa pa 0 V = V(l1)-V(n)
+Bpb pb 0 V = V(l2)-V(n)
+Bpc pc 0 V = V(l3)-V(n)
+.tran 0.05u 0.2m
+.meas tran avg_pa AVG V(pa) FROM=0.15m TO=0.2m
+.meas tran avg_pb AVG V(pb) FROM=0.15m TO=0.2m
+.meas tran avg_pc AVG V(pc) FROM=0.15m TO=0.2m
+.end
