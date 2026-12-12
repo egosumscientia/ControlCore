@@ -1,0 +1,104 @@
+{
+  "wave": "12",
+  "environment": {
+    "date": "2026-12-12T15:31:46Z",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "python": "3.15.3",
+    "executable": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore/.controlcore/ivv-venv/bin/python",
+    "cwd": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore"
+  },
+  "results": [
+    {
+      "experiment": "IVV-12-01",
+      "wave": "12",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "id_analytic": -0.11957108268556382,
+        "id_numeric": -0.11957104955676963,
+        "iq_numeric": 2.0000000019806135,
+        "rel_error": 2.770635963977684e-07
+      },
+      "tolerance": {
+        "profile": "P7",
+        "atol": 1e-06,
+        "rtol": 1e-06
+      },
+      "comparator": {
+        "tool": "SciPy SLSQP / MTPA analítico",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "control/controller.hpp mtpa_d_current",
+        "test": "test_control"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "MTPA analítico frente a optimización numérica.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-12-02",
+      "wave": "12",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "id": -3.54899734302818,
+        "iq": 1.0,
+        "violation": 0.0,
+        "V": 13.85640646055101
+      },
+      "tolerance": {
+        "profile": "P7",
+        "atol": 1e-06,
+        "rtol": 1e-06
+      },
+      "comparator": {
+        "tool": "SciPy SLSQP / restricciones",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "control/controller.hpp límites",
+        "test": "test_control"
+      },
+      "conditions": [
+        "C1",
+        "C5"
+      ],
+      "notes": "Óptimo con corriente y tensión restringidas.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-12-03",
+      "wave": "12",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "id_required": -3.5489973430281547,
+        "Imax": 4.0,
+        "speed_rpm": 1400.0
+      },
+      "tolerance": {
+        "profile": "P7",
+        "atol": 1e-06,
+        "rtol": 1e-06
+      },
+      "comparator": {
+        "tool": "elipse de tensión / brentq",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "control/controller.hpp debilitamiento",
+        "test": "test_control"
+      },
+      "conditions": [
+        "C1",
+        "C2"
+      ],
+      "notes": "Frontera de debilitamiento a 1400 rpm.",
+      "artifacts": []
+    }
+  ]
+}
