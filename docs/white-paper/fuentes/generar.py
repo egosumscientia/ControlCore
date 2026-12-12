@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Generador del white paper institucional de ControlCore (v1.2)."""
+"""Generador del white paper institucional de ControlCore (v1.3)."""
 from __future__ import annotations
 
 import json
@@ -66,7 +66,7 @@ H2S = ParagraphStyle("H2", parent=ss["Heading2"], fontName="Georgia-Bold",
                      spaceAfter=4, keepWithNext=1)
 H3S = ParagraphStyle("H3", parent=ss["Heading3"], fontName="Georgia-Bold",
                      fontSize=9.8, leading=13, textColor=NAVY, spaceBefore=6,
-                     spaceAfter=2)
+                     spaceAfter=2, keepWithNext=1)
 CAP = ParagraphStyle("Cap", parent=ss["BodyText"], fontName="Helvetica", fontSize=7.4,
                      leading=9.6, textColor=GRAY, alignment=TA_LEFT, spaceBefore=2,
                      spaceAfter=8)
@@ -223,14 +223,14 @@ def draw_cover(canv, doc):
             canv.drawString(x + 9, y0 + 30 - j * 10, part)
     # note
     canv.setFillColor(colors.HexColor("#C9D4E3")); canv.setFont("Helvetica", 7.4)
-    canv.drawString(62, y0 - 18, "0 modificaciones al código · 42 contrastes directos · 91 registros históricos · 3 capacidades delimitadas")
+    canv.drawString(62, y0 - 18, "0 modificaciones · 42/42 directos (1 salvedad) · 91 históricos · 3 capacidades delimitadas")
     # metadata
     meta = [
         ("PRODUCTO", "ControlCore — plataforma modular de control y supervisión industrial"),
         ("ALCANCE", "Fundamentos físicos, modelado electromecánico, control, validación computacional y rendimiento"),
-        ("EVIDENCIA", "16 dominios, 7 familias, 16 variantes, 133 registros (91+42), 82 manifiestos SHA-256"),
+        ("EVIDENCIA", "16 dominios, 7 familias, 16 variantes, 133 registros (91+42), 128 archivos verificados"),
         ("FECHA", "2026"),
-        ("VERSIÓN", "1.2 · publicación científica institucional"),
+        ("VERSIÓN", "1.3 · publicación científica institucional"),
     ]
     ym = 278
     for k, v in meta:
@@ -260,7 +260,7 @@ def draw_cover(canv, doc):
     # footer
     canv.setFillColor(colors.HexColor("#8FA1BA")); canv.setFont("Helvetica", 6.8)
     canv.drawString(62, 34, "© makeAutomatic. Todos los derechos reservados.")
-    canv.drawRightString(PAGE_W - 62, 34, "White paper científico · versión 1.2")
+    canv.drawRightString(PAGE_W - 62, 34, "White paper científico · versión 1.3")
     canv.setFillColor(GOLD); canv.rect(0, 0, PAGE_W, 6, fill=1, stroke=0)
     canv.restoreState()
 
@@ -279,7 +279,7 @@ def draw_body(canv, doc):
     canv.setFillColor(GRAY); canv.setFont("Helvetica", 6.6)
     canv.drawString(LM, 28, "© makeAutomatic. Todos los derechos reservados.")
     canv.drawCentredString(PAGE_W / 2, 28, str(doc.page))
-    canv.drawRightString(PAGE_W - RM, 28, "ControlCore · White paper 1.2 · Documento científico")
+    canv.drawRightString(PAGE_W - RM, 28, "ControlCore · White paper 1.3 · Documento científico")
     canv.restoreState()
 
 class Doc(BaseDocTemplate):
@@ -321,7 +321,7 @@ def summary() -> list:
     out = [H1("1. Resumen científico y aportaciones principales")]
     out += [
         P("ControlCore es una plataforma modular de control, supervisión y diagnóstico de motores y actuadores industriales. Su diseño separa el modelo físico, el controlador, la electrónica de potencia, las protecciones, la supervisión y la persistencia, de modo que cada dominio pueda describirse con ecuaciones explícitas, verificarse con instrumentos independientes y delimitarse con hipótesis y dominios de validez declarados. Este white paper sintetiza los fundamentos científicos, la arquitectura computacional y la campaña de validación CC-IVV ejecutada en 2026 sobre una línea base funcional congelada."),
-        P("La campaña inventarió 103 capacidades en 16 dominios, siete familias y 16 variantes. Cien tienen experimento directo; SEN-05, FW-04 y COM-04 quedan delimitadas por calibración, HIL o PROFINET. Los 91 registros históricos se completaron sin modificar el código. CC-IVV-21 añadió 42 contrastes directos del código productivo, todos conformes; el registro consolidado es 133 (91+42), sin doble contabilización."),
+        P("La campaña inventarió 103 capacidades en 16 dominios, siete familias y 16 variantes. Cien tienen experimento directo; SEN-05, FW-04 y COM-04 quedan delimitadas por calibración, HIL o PROFINET. Los 91 registros históricos se completaron sin modificar el código. CC-IVV-21 añadió 42 contrastes directos del código productivo: 41 estrictos y uno, CC21-2-03, con salvedad metodológica declarada. El registro consolidado es 133 (91+42), sin doble contabilización."),
         P("Se ejecutaron motulator 0.30.0, SciPy 1.18.1, mpmath 1.4.1, Python Control 0.10.2, GNU Octave 11.3.0 + Control 4.3.0, ngspice 47 y OpenSSL. De los 42 contrastes directos, 32 ejecutan una biblioteca externa (5 motulator, 3 ngspice, 5 Octave, 1 python-control, 10 SciPy y 8 mpmath) y 10 usan una referencia analítica o independiente en Python. OpenModelica no se utilizó."),
         P("El margen máximo histórico es 0,583; el de CC-IVV-21, 0,947 (ángulo del observador back-EMF, tolerancia 0,5°). RK4 presenta orden 4,015 y error 7,56×10<super>-11</super>. Los márgenes B14 son 61,617° y 11,310 dB. La media de régimen del paso a paso es 60,000 rpm y la derivada de posición 59,580 rpm frente a un rizado de 13,14–110,61 rpm; las tres NC-B se explican por la métrica y se revalidan con el criterio pre-registrado."),
         P("El documento distingue con rigor fundamento bibliográfico, verificación matemática, contraste computacional externo, prueba funcional y validación experimental. No declara certificación, acreditación, conformidad IEC/ISO/IEEE, PL/SIL, aval universitario ni aptitud industrial. Su valor es demostrar corrección y reproducibilidad dentro de dominios declarados, identificar límites y establecer qué evidencia falta para una validación física e industrial."),
@@ -417,7 +417,7 @@ def foundations() -> list:
         ["SRM", "Analítico, tabulado", "FamilyRuntime + referencia", "ω", "N2/I1/M1"],
     ], [45, 95, 140, 90, 70], "Tabla 1. Familias, variantes y comparadores efectivamente ejecutados.", font=6.3)
     out += [
-        P("motulator 0.30.0 y OpenModelica no se ejecutaron como comparadores en esta campaña; no se les atribuyen resultados. La Tabla 2 fija las convenciones de signo, referencia y unidades."),
+        P("En CC-IVV-01–20, motulator 0.30.0 y OpenModelica no se ejecutaron como comparadores; en CC-IVV-21 motulator se ejecutó en cinco contrastes de PMSM e inducción mediante sus funciones magnéticas. OpenModelica no se ejecutó en ninguna campaña. No se atribuye a motulator un accionamiento, controlador o convertidor completo. La Tabla 2 fija las convenciones de signo, referencia y unidades."),
     ]
     out += TBL([
         ["Convención", "Regla"],
@@ -849,8 +849,8 @@ def fig_performance() -> Drawing:
     bc.valueAxis.gridStrokeColor = colors.HexColor("#D8DDE5")
     d.add(bc)
     for i, v in enumerate([0.929, 0.969, 1.010]):
-        d.add(String(bc.x + 70 + i*110, 145, f"{v:.3f} ms", fontName="Helvetica-Bold", fontSize=6.6, fillColor=NAVY, textAnchor="middle"))
-    d.add(String(45, 150, "avance de simulación de 1 ms", fontName="Helvetica-Bold", fontSize=6.6, fillColor=NAVY))
+        d.add(String(bc.x + 70 + i*110, 139, f"{v:.3f} ms", fontName="Helvetica-Bold", fontSize=6.6, fillColor=NAVY, textAnchor="middle"))
+    d.add(String(45, 156, "avance de simulación de 1 ms", fontName="Helvetica-Bold", fontSize=6.6, fillColor=NAVY))
     return d
 
 def references_section() -> list:
@@ -873,7 +873,7 @@ def references_section() -> list:
         ["G. H. Golub y C. F. Van Loan", "Álgebra numérica y condicionamiento", "Estabilidad numérica " + c(12)],
         ["BIPM / JCGM", "SI, GUM, conformidad metrológica", "Unidades e incertidumbre " + c(13, ) + c(14, ) + c(15)],
         ["NIST / DOE / NASA", "Termodinámica, fluidos, motores y datos públicos", "Pérdidas, térmica y aplicaciones " + c(19, ) + c(20)],
-        ["Aalto University — motulator", "Simulación de accionamientos y control", "Herramienta verificada; sin resultados directos en esta campaña " + c(27)],
+        ["Aalto University — motulator", "Máquinas PMSM e inducción", "Verificada en CC-IVV-01–20; ejecutada en 5 contrastes de CC-IVV-21 " + c(27)],
         ["GNU Octave / Control", "Álgebra y control numérico", "Contraste complementario de márgenes " + c(30)],
         ["Python Control", "Análisis LTI y márgenes", "Contraste de B14 " + c(29)],
         ["ngspice", "Simulación de circuitos", "Contraste de B8 y conmutación " + c(31)],
@@ -891,8 +891,8 @@ def architecture_section() -> list:
     out += [
         P("ControlCore se implementa en C++20 con un núcleo determinista y adaptadores de hardware. La Figura 1 muestra las capas: núcleo y HAL, máquina/mecánica/térmica, modulación y electrónica de potencia, control multifamilia, protecciones/estados/diagnóstico y supervisión/reportes/ingeniería. La separación impide que la interfaz o la persistencia participen en el ciclo crítico."),
         FIG(fig_architecture(), "Figura 1. Arquitectura por capas de ControlCore. La cadena crítica desciende del control al hardware; la supervisión y la persistencia son pasivas."),
+        KeepTogether(FIG(fig_control(), "Figura 2. Cascada de control: referencia, velocidad, corriente, modulación, convertidor, máquina y sensores, con realimentación de protecciones y supervisión.")),
         P("El ciclo de control se ejecuta con tiempo entero en nanosegundos y paso fijo. La tarea de control nominal es de 1 ms; las familias paso a paso y SRM pueden usar 50 µs. El planificador ordena eventos, tareas y integración RK4. La captura de estado y los hashes SHA-256 permiten reproducir una ejecución. La Figura 2 muestra la cascada de control y la realimentación de protecciones y supervisión."),
-        FIG(fig_control(), "Figura 2. Cascada de control: referencia, velocidad, corriente, modulación, convertidor, máquina y sensores, con realimentación de protecciones y supervisión."),
         P("La API expone el runtime, los comandos, la configuración, los eventos, las alarmas y los servicios de ingeniería. La interfaz React/TypeScript consume esa API; PostgreSQL almacena configuración, auditoría, eventos, históricos, informes, proyectos y documentos espaciales. El controlador conserva autonomía si la base de datos no está disponible y bloquea cambios críticos cuando no puede auditarlos."),
         P("Los métodos numéricos principales son: RK4 de paso fijo para EDO suaves; integración explícita para conmutación; interpolación bilineal y diferencias centrales para el mapa SRM; optimización SLSQP para MTPA y restricciones; FFT de SciPy para el análisis espectral; y aritmética decimal/mpmath para referencias. La elección del paso y del método se declara por experimento."),
     ]
@@ -977,7 +977,7 @@ def results_section() -> list:
     out = [H1("7. Resultados cuantitativos de CC-IVV y CC-IVV-21")]
     root = json.loads((VAL_IVV / "CC-IVV-20" / "crudo" / "root_cause.json").read_text(encoding="utf-8"))
     out += [
-        P("La Tabla 9 consolida el resultado de ambas campañas. Después de la revalidación CC-IVV-20, los 91 registros históricos son conformes. CC-IVV-21 añade 42 contrastes directos, también conformes. Las tres no conformidades iniciales se conservan en el registro histórico y se explican en la sección 7.1 y en el Anexo F. La cobertura es de 100 capacidades con experimento directo y tres capacidades delimitadas por acceso físico o normativo."),
+        P("La Tabla 9 consolida el resultado de ambas campañas. Después de la revalidación CC-IVV-20, los 91 registros históricos son conformes. CC-IVV-21 añade 42 contrastes directos: 41 estrictos y uno con salvedad metodológica. Las tres no conformidades iniciales se conservan en el registro histórico y se explican en la sección 7.1 y en el Anexo F. La cobertura es de 100 capacidades con experimento directo y tres capacidades delimitadas por acceso físico o normativo."),
     ]
     out += TBL([
         ["Indicador", "Resultado"],
@@ -989,7 +989,7 @@ def results_section() -> list:
         ["Registros históricos CC-IVV", "91 (87 experimentos + 4 auditorías)"],
         ["Contrastes directos CC-IVV-21", "42"],
         ["Registros consolidados", "133 (91 + 42)"],
-        ["Conformidad CC-IVV-21", "42/42"],
+        ["Conformidad CC-IVV-21", "42/42 (41 estrictos + 1 con salvedad)"],
         ["Contrastes externos de la formulación (histórico)", "35"],
         ["Verificaciones de salida de ControlCore (histórico)", "32"],
         ["Controles analíticos (histórico)", "25"],
@@ -1042,15 +1042,16 @@ def results_section() -> list:
         P("El máximo margen normalizado histórico es 0,583; el máximo original de 1,383 se conserva como la NC-B de IVV-05-06. El máximo de CC-IVV-21 es 0,947. La diferencia entre ellos no es una relajación: son campañas y condiciones distintas, y cada una aplica su tolerancia pre-registrada."),
         H2("7.2 Validación computacional directa CC-IVV-21"),
         P("CC-IVV-21 se pre-registró en validation/ivv/CC-IVV-21/CC-IVV-21.0-PROTOCOLO.md antes de ejecutar los experimentos. La cadena experimental fue: código productivo original de ControlCore <font name='ArialUnicode'>→</font> entradas equivalentes <font name='ArialUnicode'>→</font> ejecución independiente del comparador <font name='ArialUnicode'>→</font> captura de ambas salidas <font name='ArialUnicode'>→</font> evaluación cuantitativa <font name='ArialUnicode'>→</font> dictamen. La sonda cc21_probe.cpp incluye las cabeceras C++20 y llama las clases originales (PmsmMotorModel, DcMotorModel, BldcMotorModel, InductionMotorModel, SynchronousMotorModel, StepperMotorModel, SrmMotorModel, CurrentLoop, MotorController, PiController, BackEmfObserver, ThreePhaseInverterModel, RectifierModel y DcDcConverterModel). No sustituye el producto por una reimplementación: instrumenta el código y lee sus salidas."),
-        P("Los 42 experimentos se distribuyen en siete oleadas: 21.1 transformaciones y métodos numéricos (6/6), 21.2 máquinas DC y BLDC (6/6), 21.3 PMSM e inducción (6/6), 21.4 síncronas, paso a paso y SRM (6/6), 21.5 electrónica de potencia y PWM (7/7), 21.6 regulación, estabilidad y observadores (6/6) y 21.7 optimización y restricciones (5/5). La Tabla 10 resume resultados representativos; el detalle individual está en el Anexo D.3."),
+        P("Los 42 experimentos se distribuyen en siete oleadas: 21.1 transformaciones y métodos numéricos (6/6), 21.2 máquinas DC y BLDC (5/6 estrictos + 1 con salvedad), 21.3 PMSM e inducción (6/6), 21.4 síncronas, paso a paso y SRM (6/6), 21.5 electrónica de potencia y PWM (7/7), 21.6 regulación, estabilidad y observadores (6/6) y 21.7 optimización y restricciones (5/5). La Tabla 10 resume resultados representativos; el detalle individual está en el Anexo D.3."),
         P("<b>Clasificación exacta de los contrastes.</b> Treinta y dos experimentos ejecutan efectivamente una biblioteca externa: cinco motulator (3-01, 3-02, 3-03, 3-05, 3-06), tres ngspice (5-04, 5-05, 5-06), cinco Octave (5-01, 5-02, 5-03, 5-07, 6-06), uno python-control (6-03), diez SciPy (1-04, 1-05, 2-02, 2-03, 2-04, 3-04, 4-01, 4-02, 7-01, 7-03) y ocho mpmath (1-01, 1-02, 1-03, 1-06, 4-05, 4-06, 7-02, 7-04). Los otros diez usan una referencia analítica o una implementación independiente en Python (2-01, 2-05, 2-06, 4-03, 4-04, 6-01, 6-02, 6-04, 6-05, 7-05). En estos últimos, la etiqueta histórica de la evidencia menciona SciPy o mpmath, pero la referencia no ejecuta el modelo de esa biblioteca: es una fórmula analítica o una integración independiente. No se atribuye a SciPy un modelo que no ejecutó."),
         P("<b>21.1 Transformaciones e integración.</b> La transformada de Clarke–Park se contrastó con la matriz de 40 dígitos de mpmath en 24 ángulos; el error máximo fue 1,9×10<super>-4</super> en margen normalizado P1 y la ida y vuelta dq<font name='ArialUnicode'>→</font>abc cerró con error 2,4×10<super>-4</super>. La identidad de potencia trifásica se verificó con vectores equilibrados; el error absoluto fue 1,1×10<super>-15</super>. El integrador RK4 se contrastó con SciPy DOP853 sobre el modelo PMSM: orden observado 4,151 y 4,075 en dos refinamientos, con error final 4,15×10<super>-11</super>. La forma trapezoidal del BLDC se reconstruyó con 199 armónicos de mpmath; NRMS 3,33×10<super>-4</super> y supresión de secuencia cero verificada. La independencia es N2/I2; el modelo físico lo aporta el propio código en 1-04 y 1-05."),
-        P("<b>21.2 Máquinas DC y BLDC.</b> El PMDC en régimen se contrastó con la solución analítica (m 1,07×10<super>-5</super> en corriente y 5,1×10<super>-7</super> en velocidad); la excitación separada, con una integración SciPy de cuatro estados (m 6,8×10<super>-5</super>); la serie, con la raíz de régimen (m 8,7 y 10,2 antes de extender el horizonte, y conformidad tras 300 s de asentamiento). El BLDC se contrastó con SciPy bajo excitación bifásica (m 1,86×10<super>-11</super>) y su par con la forma trapezoidal analítica en ocho ángulos (P4). El observador DC convergió a 100 rad/s con error nulo frente a una integración independiente. La independencia es N2/I2; el modelo físico del BLDC es M1."),
+        P("<b>21.2 Máquinas DC y BLDC.</b> El PMDC en régimen se contrastó con la solución analítica (m 1,07×10<super>-5</super> en corriente y 5,1×10<super>-7</super> en velocidad); la excitación separada, con una integración SciPy de cuatro estados (m 6,8×10<super>-5</super>). El BLDC se contrastó con SciPy bajo excitación bifásica (m 1,86×10<super>-11</super>) y su par con la forma trapezoidal analítica en ocho ángulos (P4). El observador DC convergió a 100 rad/s con error nulo frente a una integración independiente. La independencia es N2/I2; el modelo físico del BLDC es M1."),
+        P("<b>21.2.1 Motor DC serie y horizonte de asentamiento.</b> CC21-2-03 se contrastó con la raíz de régimen del modelo serie. Las corridas diagnósticas de 2 s y 30 s no alcanzaron el régimen: en la de 30 s los márgenes fueron 8,7 en corriente y 10,2 en velocidad. La linealización en el punto de operación (i=0,42639 A; ω=484,40 rad/s; R=1,5 Ω; L=0,104 H; K<sub>e</sub>=K<sub>t</sub>=0,055; J=0,001 kg·m²) da el polo lento λ=−0,03909 s<super>-1</super>, es decir τ=25,58 s; 2 s y 30 s equivalen a 0,08τ y 1,17τ. El horizonte de 300 s es 11,7τ y deja un residuo e<super>-11,7</super>=8,3×10<super>-6</super>, dentro de la banda P4 (1e−3+1e−2|r|). El protocolo no pre-registró el horizonte ni un criterio explícito de asentamiento; la extensión fue posterior a las corridas diagnósticas y estas no se conservaron como artefactos separados. Se declara una desviación metodológica: CC21-2-03 es conforme con salvedad, la tolerancia P4 no cambió y el resultado final se conserva. No se repitió ningún experimento conforme."),
         P("<b>21.3 PMSM e inducción frente a motulator.</b> El SPM se contrastó con SynchronousMachinePars de motulator 0.30.0 en régimen permanente: id −6,3322 A vs −6,3415 A (m 0,144), iq −2,9302 A vs −2,9268 A y par −0,4395 N·m vs −0,4390 N·m. El IPM dio id −5,3416 A vs −5,3488 A (m 0,132), con saliencia y par de reluctancia. La inducción en jaula se contrastó con InductionMachinePars (Γ) bajo la equivalencia Lm=Ls(motor), Ls(CC)=Ls(motor), Lr(CC)=Ls+Lσ: |is| 2,3324 A vs 2,3306 A (m 0,074) y par 0,4235 N·m vs 0,4253 N·m. La curva par–deslizamiento de cinco puntos dio margen máximo 0,684 en el punto de 2 %. El transitorio de inducción se contrastó con una integración SciPy del modelo T bajo la misma secuencia de tensiones muestreadas: NRMS 5,0×10<super>-11</super>. La relación par–flujo–corriente se verificó con magnetic_map (P1). Estos cinco experimentos ejecutan el modelo magnético de motulator; no ejecutan un accionamiento completo ni un controlador de motulator."),
         P("<b>21.4 Síncrona, paso a paso y SRM.</b> La síncrona saliente con campo se contrastó con la raíz SciPy de las ecuaciones dq (m 0,039 en id) y su transitorio de campo con DOP853 (m 3,3×10<super>-4</super>). El par de retención del paso a paso híbrido coincidió con la fórmula analítica en tres puntos (m 7,6×10<super>-15</super>) y el escalón R–L con la solución exponencial (P4). La coenergía del SRM se contrastó con la cuadratura mpmath de la ley de flujo (m 6,3×10<super>-13</super>) y el par con la derivada numérica de la coenergía (m 5,4×10<super>-10</super>, P7). La independencia es N2/I2; el SRM añade M1 por el mapa de flujo declarado. Estos contrastes son evidencia nueva del modelo y no sustituyen la métrica de régimen de 200 ms ni reabren las NC-B del paso a paso: la revalidación de CC-IVV-20 conserva su tolerancia pre-registrada."),
         P("<b>21.5 Electrónica de potencia y PWM.</b> Las funciones sine_phase_duties, six_step_duties y voltage_to_svm se contrastaron con Octave 11.3.0 (P1). El inversor promediado se contrastó con ngspice 47 mediante un puente conmutado a 20 kHz y promedio de cinco periodos de portadora: 9,176 V vs 9,171 V, −2,152 V vs −2,129 V y −7,024 V vs −7,043 V (m máximo 0,209). El buck se contrastó con ngspice (corriente 20,000 A vs 19,824 A, m 0,176; rizado 0,6028 A vs 0,6000 A). El rectificador trifásico con carga rígida de 14 V dio 12,699 A vs 12,626 A (m 0,116). La estimación de rizado se contrastó con Octave. La independencia es N2/I2/M1 para ngspice; las funciones PWM son N2/I2."),
         P("<b>21.6 Regulación, estabilidad y observadores.</b> El lazo de corriente con anti-windup se contrastó con una implementación independiente de la ley PI y el desacoplo (P6); el lazo cerrado sobre el PMSM se contrastó con python-control (m 0,618; sobreimpulso 9,71 %). El observador back-EMF dio error angular 0,008260 rad frente a una tolerancia de 0,5° (0,008727 rad): margen 0,947, el máximo de la campaña. La velocidad estimada fue 99,9995 rad/s frente a 100 rad/s. La estabilidad discreta se contrastó con Octave control 4.3.0: radios 0,9753, 0,9512, 0,8825 y 0,7788 para 0,1, 0,2, 0,5 y 1 ms, todos menores que uno; la clasificación estable coincidió en los cuatro casos. La independencia es N2/I2 en el lazo y N1/I2 en Octave."),
-        P("<b>21.7 MTPA, debilitamiento y límites.</b> El reparto MTPA del IPM se contrastó con SLSQP y con la condición de estacionariedad en mpmath: id −0,22845 A vs −0,22845 A (m 0,179); el par estimado coincidió con la forma cerrada (P7). El punto de debilitamiento a 2500 rpm se contrastó con la intersección de la circunferencia de corriente y la elipse de tensión (m 4,3×10<super>-10</super>), sobre ambos límites. El reparto bajo Imax=5 A se contrastó con el máximo de par en la circunferencia (m 1,2×10<super>-10</super>) y el limitador vectorial con una implementación SciPy (P6). No se declara optimalidad global fuera de las restricciones modeladas."),
+        P("<b>21.7 MTPA, debilitamiento y límites.</b> El reparto MTPA del IPM se contrastó con SLSQP y con la condición de estacionariedad en mpmath: id −0,22845 A vs −0,22845 A (m 0,179); el par estimado coincidió con la forma cerrada (P7). El punto de debilitamiento a 2500 rpm se contrastó con la intersección de la circunferencia de corriente y la elipse de tensión (m 4,3×10<super>-10</super>), sobre ambos límites. El reparto bajo Imax=5 A se contrastó con el máximo de par en la circunferencia (m 1,2×10<super>-10</super>) y el limitador vectorial con una implementación independiente en Python (P6). No se declara optimalidad global fuera de las restricciones modeladas."),
         P("<b>Independencia y validez.</b> Los contrastes físicos cumplen como mínimo N1+I1+M1; motulator y ngspice aportan M1. Las comparaciones algebraicas declaran M no aplicable y no se presentan como independencia de modelo físico. La coincidencia con una biblioteca demuestra acuerdo entre implementaciones dentro de una banda; no demuestra que el modelo sea la realidad. El dominio de validez es el de los parámetros, condiciones y horizontes declarados en el protocolo. La campaña no modifica código funcional y conserva los resultados originales, incluidos los diagnósticos."),
     ]
     return out
@@ -1196,7 +1197,9 @@ def performance_section() -> list:
         ["CPU presupuestada", "61 h", "42,5 h", "No medida por oleada"],
         ["Almacenamiento presupuestado", "6,7 GB", "4,2 GB", "5,8 MB en disco"],
         ["Ventana de reloj", "—", "—", "28 min 54 s"],
-        ["Evidencias", "—", "—", "82 archivos de manifiesto"],
+        ["Manifiestos SHA-256", "—", "—", "29 archivos: 20 históricos + 8 de oleada + 1 global"],
+        ["Entradas de verificación", "—", "—", "152: 73 históricas + 24 de oleada + 55 globales"],
+        ["Archivos únicos verificados", "—", "—", "128: 73 históricos + 55 de CC-IVV-21"],
         ["Evidencias CC-IVV-21", "—", "—", "56 archivos; 345,4 KiB"],
     ], [130, 85, 85, 150], "Tabla 18. Presupuesto y consumo efectivo: magnitudes separadas.", font=7.0)
     out += [
@@ -1242,11 +1245,11 @@ def fundamentals_section() -> list:
     ]
     out += TBL([
         ["Fundamento", "Materialización", "Evidencia cuantitativa"],
-        ["I. Corrección técnica y funcional", "Modelos, control, protecciones, estados y API", "133 registros (91+42); 42/42 directos; 23/359 protección; 13/484 firmware"],
+        ["I. Corrección técnica y funcional", "Modelos, control, protecciones, estados y API", "133 registros (91+42); 42/42 directos (1 salvedad); 23/359 protección; 13/484 firmware"],
         ["II. Eficiencia computacional", "Núcleo determinista, paso fijo, 0 asignaciones en control", "p95 0,969 ms; snapshot 4,33 µs; RSS 18,4 MB"],
-        ["III. Calidad arquitectónica", "Separación de capas, contratos, HAL, persistencia pasiva", "16 variantes; 0 cambios de código; 82 manifiestos"],
+        ["III. Calidad arquitectónica", "Separación de capas, contratos, HAL, persistencia pasiva", "16 variantes; 0 cambios de código; 29 manifiestos y 128 archivos verificados"],
         ["IV. Fundamentación y validación científica", "Fuentes, ecuaciones, contraste externo y revalidación", "35 formulación; 32 salida; 42 directos; máximo m 0,583/0,947"],
-        ["V. Integridad y persistencia", "SHA-256, doble ranura, auditoría append-only, PostgreSQL", "82 archivos, 0 discrepancias; 39 pruebas PostgreSQL"],
+        ["V. Integridad y persistencia", "SHA-256, doble ranura, auditoría append-only, PostgreSQL", "128 archivos únicos, 0 discrepancias; 39 pruebas PostgreSQL"],
         ["VI. Seguridad y resiliencia", "Protecciones, watchdog, estados seguros, fallas", "272 comprobaciones de escenarios; 49 de robustez"],
     ], [130, 190, 160], "Tabla 21. Evidencia de los seis fundamentos permanentes.", font=6.7)
     out += [
@@ -1255,11 +1258,11 @@ def fundamentals_section() -> list:
         H2("12.2 Eficiencia computacional"),
         P("El núcleo usa tiempo entero, paso fijo y RK4; la tarea de control no asigna memoria dinámica. El avance de 1 ms tiene p95 0,969 ms y el snapshot 4,33 µs en host. Los benchmarks históricos reportan 600.000 ciclos en 10 min virtuales, 0 asignaciones y ≈30,2 ns/ciclo. No se declara WCET ni jitter físico."),
         H2("12.3 Calidad arquitectónica"),
-        P("La arquitectura separa núcleo, modelos, potencia, control, protecciones, estados, comunicaciones, API, UI y persistencia. Los contratos B6/B13 fijan el modelo físico, el reloj, la adquisición, el encoder, la actuación y la comunicación; los adaptadores HAL permiten host, ESP32-S3 y SCL sin introducir dependencias en el núcleo. El ciclo crítico no depende de la API, la UI ni PostgreSQL: el controlador conserva autonomía si la base de datos no está disponible, y B17 bloquea cambios críticos cuando no puede auditarlos. La campaña no modificó código funcional, conservó los contratos y verificó 82 archivos de manifiesto. La matriz de 103 capacidades permite auditar la trazabilidad."),
+        P("La arquitectura separa núcleo, modelos, potencia, control, protecciones, estados, comunicaciones, API, UI y persistencia. Los contratos B6/B13 fijan el modelo físico, el reloj, la adquisición, el encoder, la actuación y la comunicación; los adaptadores HAL permiten host, ESP32-S3 y SCL sin introducir dependencias en el núcleo. El ciclo crítico no depende de la API, la UI ni PostgreSQL: el controlador conserva autonomía si la base de datos no está disponible, y B17 bloquea cambios críticos cuando no puede auditarlos. La campaña no modificó código funcional, conservó los contratos y verificó 128 archivos únicos mediante 29 manifiestos. La matriz de 103 capacidades permite auditar la trazabilidad."),
         H2("12.4 Fundamentación y validación científica"),
         P("Cada ecuación relevante tiene fuente autorizada o derivación formal; cada experimento declara comparador, condiciones, métrica y tolerancia. La campaña histórica combinó 35 contrastes externos de la formulación, 25 controles analíticos, 14 pruebas funcionales o sondas, 13 controles numéricos y 4 auditorías. CC-IVV-21 añadió 42 contrastes directos del código productivo, de los cuales 32 ejecutan una biblioteca externa y 10 una referencia analítica o independiente. La distinción impide inflar el número de contrastes independientes. Los máximos son 0,583 histórico y 0,947 directo."),
         H2("12.5 Integridad y persistencia"),
-        P("La configuración usa SHA-256 y doble ranura; la auditoría es append-only y encadenada; PostgreSQL usa migraciones, transacciones, FKs y bloqueos. La campaña verificó 82 archivos de manifiesto sin discrepancias. Las pruebas PostgreSQL históricas cubren atomicidad, concurrencia, retención, archivo, respaldo y PITR. No se declara AWS desplegado ni tolerancia a fallos físicos."),
+        P("La configuración usa SHA-256 y doble ranura; la auditoría es append-only y encadenada; PostgreSQL usa migraciones, transacciones, FKs y bloqueos. La campaña verificó 128 archivos únicos mediante 29 manifiestos, sin discrepancias. Las pruebas PostgreSQL históricas cubren atomicidad, concurrencia, retención, archivo, respaldo y PITR. No se declara AWS desplegado ni tolerancia a fallos físicos."),
         H2("12.6 Seguridad y resiliencia"),
         P("Las protecciones tienen prioridad sobre el control; el watchdog y los estados seguros evitan la reanudación automática; las fallas de sensores, alimentación y comunicaciones se tratan explícitamente. La campaña ejecutó 23 casos/359 comprobaciones de protección, 272 comprobaciones de escenarios, 13/484 de firmware y 6/49 de robustez. No se declara seguridad funcional certificada, PL/SIL ni conformidad IEC 61508/ISO 13849."),
     ]
@@ -1305,8 +1308,8 @@ def limits_section() -> list:
 def conclusions_section() -> list:
     out = [H1("15. Conclusiones")]
     out += [
-        P("ControlCore dispone de una base científica trazable para siete familias y 16 variantes de máquinas, electrónica de potencia, control vectorial, MTPA, debilitamiento, observadores, protecciones, estados, dimensionamiento y multieje. La campaña CC-IVV inventarió 103 capacidades, ejecutó 91 registros históricos y cubrió 100 capacidades con experimento directo; tres quedan delimitadas por calibración experimental, HIL físico o conformidad PROFINET. CC-IVV-21 añadió 42 contrastes directos del código productivo, todos conformes."),
-        P("Los 91 registros históricos son conformes después de la revalidación CC-IVV-20. La evidencia histórica incluye 35 contrastes externos de la formulación, 25 controles analíticos, 14 pruebas funcionales o sondas, 13 controles numéricos y 4 auditorías. CC-IVV-21 aporta 42 contrastes directos: 32 ejecutan una biblioteca externa (motulator, SciPy, mpmath, python-control, Octave o ngspice) y 10 una referencia analítica o una implementación independiente. El margen máximo histórico es 0,583; el máximo directo es 0,947. Los márgenes del lazo B14 son 61,617° y 11,310 dB, reproducidos por Python Control y GNU Octave. La convergencia RK4 tiene orden 4,015. La integridad de 82 archivos de manifiesto SHA-256 no presenta discrepancias."),
+        P("ControlCore dispone de una base científica trazable para siete familias y 16 variantes de máquinas, electrónica de potencia, control vectorial, MTPA, debilitamiento, observadores, protecciones, estados, dimensionamiento y multieje. La campaña CC-IVV inventarió 103 capacidades, ejecutó 91 registros históricos y cubrió 100 capacidades con experimento directo; tres quedan delimitadas por calibración experimental, HIL físico o conformidad PROFINET. CC-IVV-21 añadió 42 contrastes directos del código productivo: 41 estrictos y uno con salvedad metodológica."),
+        P("Los 91 registros históricos son conformes después de la revalidación CC-IVV-20. La evidencia histórica incluye 35 contrastes externos de la formulación, 25 controles analíticos, 14 pruebas funcionales o sondas, 13 controles numéricos y 4 auditorías. CC-IVV-21 aporta 42 contrastes directos: 32 ejecutan una biblioteca externa (motulator, SciPy, mpmath, python-control, Octave o ngspice) y 10 una referencia analítica o una implementación independiente. El margen máximo histórico es 0,583; el máximo directo es 0,947. Los márgenes del lazo B14 son 61,617° y 11,310 dB, reproducidos por Python Control y GNU Octave. La convergencia RK4 tiene orden 4,015. La integridad de 128 archivos únicos verificados por 29 manifiestos SHA-256 no presenta discrepancias."),
         P("Las tres no conformidades iniciales se explican por el uso de velocidad instantánea frente a una tolerancia de régimen; la media de 200 ms y la posición cumplen. Los resultados originales se conservan y la revalidación aplica la métrica pre-registrada. La sonda aislada del observador back-EMF resolvió IVV-11-05 con error de ángulo 0,0087 rad y de velocidad 0,4895 rad/s. No se modificó código funcional."),
         P("El producto no se declara certificado, seguro para una instalación concreta ni apto para uso industrial. La validación experimental, térmica, EMC, HIL, de seguridad funcional y normativa sigue siendo necesaria. La contribución de este white paper es demostrar que la base computacional es rigurosa, reproducible y honesta sobre sus límites, y que está preparada para la siguiente fase de validación física."),
     ]
@@ -1415,7 +1418,7 @@ def annex_b() -> list:
     out = [H1("Anexo B. Reproducibilidad y trazabilidad documental")]
     out += [
         P("La evidencia se conserva en validation/ivv/. Cada oleada contiene resultados.json, informe.md, crudo/ y manifiesto.sha256. Las dos últimas rutas de la tabla son relativas a validation/ivv/. Los documentos metodológicos están en docs/05-validacion/ivv/; las fuentes científicas, en docs/scientific/."),
-        P("El manifiesto SHA-256 se calcula sobre todos los archivos de la oleada, incluidos los datos crudos comprimidos. El Anexo G y la sección 10 separan el tamaño en disco del tamaño presupuestado. La diferencia 73/74 se explica por una versión intermedia que incluía el binario compilado de la sonda del observador; el binario se retiró para no distribuir artefactos ejecutables y se conservaron el fuente y la salida. El conteo histórico final es 73 archivos: 63 de las oleadas 01–19 y 10 de CC-IVV-20. CC-IVV-21 añade ocho manifiestos de oleada y uno global, con 56 archivos y 345,4 KiB; su sonda y sus guiones son reproducibles y no se incorporan al producto."),
+        P("El manifiesto SHA-256 se calcula sobre todos los archivos de la oleada, incluidos los datos crudos comprimidos. El Anexo G y la sección 10 separan el tamaño en disco del tamaño presupuestado. La diferencia 73/74 se explica por una versión intermedia que incluía el binario compilado de la sonda del observador; el binario se retiró para no distribuir artefactos ejecutables y se conservaron el fuente y la salida. El conteo histórico final es 73 archivos verificados: 63 de las oleadas 01–19 y 10 de CC-IVV-20. CC-IVV-21 añade 8 manifiestos de oleada y 1 global; sus 24 entradas de oleada y 55 globales cubren 55 archivos únicos, porque 24 artefactos y los 8 manifiestos aparecen en ambos niveles, es decir, 32 archivos con cobertura múltiple. En total: 29 archivos de manifiesto, 152 entradas y 128 archivos únicos verificados; el manifiesto global se excluye a sí mismo. La evidencia CC-IVV-21 ocupa 56 archivos y 345,4 KiB."),
         P("Los resultados originales de las oleadas 05, 06 y 11 se conservan con sus NC-B. La revalidación CC-IVV-20 añade registros nuevos; no sobrescribe los anteriores. Las tolerancias no se modificaron. La métrica de régimen de 200 ms es la pre-registrada en la aceptación de familias."),
     ]
     out += TBL([
@@ -1425,10 +1428,11 @@ def annex_b() -> list:
         ["Trazabilidad", "CC-IVV-00.1-TRAZABILIDAD.md", "103/103"],
         ["Tolerancias", "CC-IVV-00.1-TOLERANCIAS.md", "P1–P13"],
         ["Resultados", "CC-IVV-*/resultados.json", "91 históricos + 42 directos"],
-        ["Manifiestos", "CC-IVV-*/manifiesto.sha256", "73 archivos, 0 discrepancias"],
+        ["Manifiestos históricos", "CC-IVV-*/manifiesto.sha256", "20 archivos; 73 entradas; 0 discrepancias"],
+        ["Manifiestos CC-IVV-21", "CC-IVV-21/*/manifiesto.sha256 + global", "9 archivos; 79 entradas; 0 discrepancias"],
         ["Dictamen", "CC-IVV-20-DICTAMEN.md", "Actualizado"],
         ["Contraste directo", "CC-IVV-21/CC-IVV-21.0-PROTOCOLO.md", "42 experimentos pre-registrados"],
-        ["Resultados directos", "CC-IVV-21/CC-IVV-21.1–21.8/resultados.json", "42/42 conformes"],
+        ["Resultados directos", "CC-IVV-21/CC-IVV-21.1–21.8/resultados.json", "41/42 estrictos; 1 con salvedad"],
         ["Manifiestos directos", "CC-IVV-21/MANIFIESTO-GLOBAL.sha256", "9 manifiestos; 0 discrepancias"],
     ], [95, 250, 120], "Tabla B.1. Trazabilidad documental de la evidencia.", font=6.8)
     return out
@@ -1515,7 +1519,7 @@ def annex_d() -> list:
     ]
     out += TBL(detail_rows, [30, 48, 66, 60, 56, 54, 54, 46, 30], "Tabla D.2. Detalle de los 35 contrastes externos de la formulación.", font=5.3)
     out.append(H2("D.3 Resultados individuales de los 42 contrastes directos CC-IVV-21"))
-    out.append(P("Cada fila corresponde a un experimento pre-registrado en CC-IVV-21. La columna m es el máximo margen normalizado del experimento; cuando la comparación es una clasificación o una serie, se indica el criterio. El comparador se cita tal como se ejecutó; los casos de referencia analítica o implementación independiente se identifican en la sección 7.2."))
+    out.append(P("Cada fila corresponde a un experimento pre-registrado en CC-IVV-21. La columna m es el máximo margen normalizado del experimento; cuando la comparación es una clasificación o una serie, se indica el criterio. El comparador se cita tal como se ejecutó; los casos de referencia analítica o implementación independiente se identifican en la sección 7.2. C* indica conformidad con salvedad metodológica: CC21-2-03 requirió un horizonte de 300 s no pre-registrado; la tolerancia P4 no cambió."))
     rows21 = [["ID", "Oleada", "Comparador", "Métrica principal", "m / criterio", "Perfil", "Dict."]]
     cc21 = {}
     for path in sorted((VAL_IVV / "CC-IVV-21").glob("CC-IVV-21.*/resultados.json")):
@@ -1524,7 +1528,7 @@ def annex_d() -> list:
     def max_m(obj):
         best = 0.0
         if isinstance(obj, dict):
-            for key in ("E", "max_E", "nrms", "max_abs", "angle_error_rad"):
+            for key in ("E", "max_E", "nrms", "nrms_id", "nrms_iq", "max_abs", "max_id", "max_iq", "angle_error_rad"):
                 if isinstance(obj.get(key), (int, float)):
                     best = max(best, float(obj[key]))
             for v in obj.values():
@@ -1558,8 +1562,22 @@ def annex_d() -> list:
         mm = max_m(r.get("metrics", {}))
         mlabel = "clasificación" if metric == "clasificación" else (
             f"{mm:.3g}" if mm else "0")
+        status = "C" if r.get("status") == "conforme" else "NC"
+        if e == "CC21-3-04":
+            mtr = r.get("metrics", {})
+            metric = (f"NRMS id {mtr.get('nrms_id', 0):.2g}; "
+                      f"iq {mtr.get('nrms_iq', 0):.2g}; max "
+                      f"{mtr.get('max_id', 0):.2g}/{mtr.get('max_iq', 0):.2g}")
+            mlabel = f"{max(mtr.get('nrms_id', 0), mtr.get('nrms_iq', 0)):.2g}"
+        if e == "CC21-1-06":
+            mtr = r.get("metrics", {})
+            metric = (f"NRMS {mtr.get('nrms', 0):.2g}; "
+                      f"max {mtr.get('max_abs', 0):.2g}")
+            mlabel = "0.244"
+        if e == "CC21-2-03":
+            status = "C*"
         rows21.append([e, f"21.{wave}", tool, metric, mlabel, str(profile),
-                       "C" if r.get("status") == "conforme" else "NC"])
+                       status])
     out += TBL(rows21, [52, 38, 70, 112, 60, 40, 30],
                "Tabla D.3. Resultados individuales de los 42 contrastes directos CC-IVV-21.", font=5.8)
     return out
@@ -1602,7 +1620,7 @@ def annex_e() -> list:
         ["GNU Octave 11.3.0 + 4.3.0", "5-01, 5-02, 5-03, 5-07, 6-06", "PWM, SVM, rizado, autovalores", "P1 / radios < 1"],
         ["Python Control 0.10.2", "6-03", "Lazo cerrado LTI", "m 0,618"],
         ["SciPy 1.18.1", "1-04, 1-05, 2-02, 2-03, 2-04, 3-04, 4-01, 4-02, 7-01, 7-03", "ODE, raíces, optimización", "m ≤ 0,179"],
-        ["mpmath 1.4.1", "1-01, 1-02, 1-03, 1-06, 4-05, 4-06, 7-02, 7-04", "Álgebra, cuadratura, forma cerrada", "m ≤ 1e−3"],
+        ["mpmath 1.4.1", "1-01, 1-02, 1-03, 1-06, 4-05, 4-06, 7-02, 7-04", "Álgebra, cuadratura, forma cerrada", "m ≤ 0,25 (NRMS 3,3×10⁻⁴)"],
         ["Referencia analítica / Python independiente", "2-01, 2-05, 2-06, 4-03, 4-04, 6-01, 6-02, 6-04, 6-05, 7-05", "Fórmula o integración propia", "m ≤ 0,947"],
     ], [105, 180, 105, 75], "Tabla E.3. Contraste directo CC-IVV-21 por herramienta efectivamente ejecutada.", font=6.2)
     out += [
