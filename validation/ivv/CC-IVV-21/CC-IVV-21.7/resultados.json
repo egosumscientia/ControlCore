@@ -1,0 +1,207 @@
+{
+  "wave": "21.7",
+  "environment": {
+    "date": "2026-12-12T16:58:19Z",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "python": "3.15.3",
+    "executable": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore/.controlcore/ivv-venv/bin/python"
+  },
+  "results": [
+    {
+      "experiment": "CC21-7-01",
+      "status": "conforme",
+      "metrics": {
+        "id": {
+          "value": -0.22845308899568276,
+          "ref": -0.22845330908737488,
+          "abs_error": 2.2009169212133806e-07,
+          "E": 0.17916162583732667,
+          "atol": 1e-06,
+          "rtol": 1e-06,
+          "pass": true
+        },
+        "iq": {
+          "value": 2.478764447681521,
+          "ref": 2.478764427833704,
+          "abs_error": 1.9847817167573112e-08,
+          "E": 0.005705421444685965,
+          "atol": 1e-06,
+          "rtol": 1e-06,
+          "pass": true
+        }
+      },
+      "tolerance": {
+        "profile": "P7",
+        "atol": 1e-06,
+        "rtol": 1e-06
+      },
+      "comparator": {
+        "tool": "SciPy",
+        "version": "1.18.1",
+        "method": "SLSQP MTPA"
+      },
+      "implementation": {
+        "entry": "MotorController (torque mode)"
+      },
+      "conditions": [
+        "IPM",
+        "T*=0.3 N m",
+        "Imax=10"
+      ],
+      "notes": "Minimizacion de corriente con par prescrito."
+    },
+    {
+      "experiment": "CC21-7-02",
+      "status": "conforme",
+      "metrics": {
+        "value": 0.2999999999991274,
+        "ref": 0.2999999999991274,
+        "abs_error": 0.0,
+        "E": 0.0,
+        "atol": 1e-06,
+        "rtol": 1e-06,
+        "pass": true
+      },
+      "tolerance": {
+        "profile": "P7",
+        "atol": 1e-06,
+        "rtol": 1e-06
+      },
+      "comparator": {
+        "tool": "mpmath",
+        "version": "1.4.1",
+        "method": "closed-form torque at the allocated currents"
+      },
+      "implementation": {
+        "entry": "MotorController (torque mode)"
+      },
+      "conditions": [
+        "IPM",
+        "T*=0.3 N m"
+      ],
+      "notes": "Coherencia par-corriente."
+    },
+    {
+      "experiment": "CC21-7-03",
+      "status": "conforme",
+      "metrics": {
+        "id": {
+          "value": -7.2251157407407405,
+          "ref": -7.225115740740737,
+          "abs_error": 3.552713678800501e-15,
+          "E": 4.319347946926946e-10,
+          "atol": 1e-06,
+          "rtol": 1e-06,
+          "pass": true
+        },
+        "iq": {
+          "value": -6.908126143487695,
+          "ref": -6.9081261434876975,
+          "abs_error": 2.6645352591003757e-15,
+          "E": 3.3693636276839204e-10,
+          "atol": 1e-06,
+          "rtol": 1e-06,
+          "pass": true
+        },
+        "current_magnitude": 9.996224501352387
+      },
+      "tolerance": {
+        "profile": "P7",
+        "atol": 1e-06,
+        "rtol": 1e-06
+      },
+      "comparator": {
+        "tool": "SciPy",
+        "version": "1.18.1",
+        "method": "root of current-circle and voltage-ellipse intersection"
+      },
+      "implementation": {
+        "entry": "MotorController (speed mode)"
+      },
+      "conditions": [
+        "2500 rpm",
+        "Vbus=24",
+        "modulacion saturada"
+      ],
+      "notes": "Punto de debilitamiento sobre ambos limites."
+    },
+    {
+      "experiment": "CC21-7-04",
+      "status": "conforme",
+      "metrics": {
+        "id": {
+          "value": -0.8794876151145137,
+          "ref": -0.8794876151145139,
+          "abs_error": 2.220446049250313e-16,
+          "E": 1.1814103117221262e-10,
+          "atol": 1e-06,
+          "rtol": 1e-06,
+          "pass": true
+        },
+        "iq": {
+          "value": 4.9220424149798,
+          "ref": 4.9220424149798,
+          "abs_error": 0.0,
+          "E": 0.0,
+          "atol": 1e-06,
+          "rtol": 1e-06,
+          "pass": true
+        },
+        "torque": {
+          "value": 0.6101250288502699,
+          "ref": 0.6101250288502698,
+          "abs_error": 1.1102230246251565e-16,
+          "E": 6.895259714197012e-11,
+          "atol": 1e-06,
+          "rtol": 1e-06,
+          "pass": true
+        }
+      },
+      "tolerance": {
+        "profile": "P7",
+        "atol": 1e-06,
+        "rtol": 1e-06
+      },
+      "comparator": {
+        "tool": "mpmath",
+        "version": "1.4.1",
+        "method": "stationary point of torque on the current circle"
+      },
+      "implementation": {
+        "entry": "MotorController (torque mode)"
+      },
+      "conditions": [
+        "T*=5 N m",
+        "Imax=5"
+      ],
+      "notes": "Reparto bajo limite de corriente."
+    },
+    {
+      "experiment": "CC21-7-05",
+      "status": "conforme",
+      "metrics": {
+        "max_E": 2.0505711712977506e-15
+      },
+      "tolerance": {
+        "profile": "P6",
+        "atol": 0.02,
+        "rtol": 0.02
+      },
+      "comparator": {
+        "tool": "SciPy",
+        "version": "1.18.1",
+        "method": "independent PI with vector voltage limit"
+      },
+      "implementation": {
+        "entry": "CurrentLoop"
+      },
+      "conditions": [
+        "vmax=0.5 V",
+        "referencias 5 A",
+        "100 pasos"
+      ],
+      "notes": "Saturacion vectorial y anti-windup en ambos ejes."
+    }
+  ]
+}
