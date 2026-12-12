@@ -1,0 +1,216 @@
+{
+  "05-06": {
+    "family": "stepper",
+    "variant": "hybrid",
+    "reference_rpm": 60,
+    "mean_rpm": 59.999969060000005,
+    "min_rpm": 13.138547,
+    "max_rpm": 110.614411,
+    "position_rad": 18.733563,
+    "position_rate_rpm": 59.57992350985423
+  },
+  "06-01": [
+    {
+      "family": "dc",
+      "variant": "pmdc",
+      "reference_rpm": 600,
+      "mean_rpm": 599.99999198,
+      "min_rpm": 599.999987,
+      "max_rpm": 599.999995,
+      "position_rad": 159.180132,
+      "position_rate_rpm": 597.0000113976877
+    },
+    {
+      "family": "dc",
+      "variant": "separately_excited",
+      "reference_rpm": 600,
+      "mean_rpm": 599.99999198,
+      "min_rpm": 599.999987,
+      "max_rpm": 599.999995,
+      "position_rad": 159.180132,
+      "position_rate_rpm": 597.0000113976877
+    },
+    {
+      "family": "dc",
+      "variant": "shunt",
+      "reference_rpm": 600,
+      "mean_rpm": 600.000180145,
+      "min_rpm": 600.00009,
+      "max_rpm": 600.000316,
+      "position_rad": 159.094065,
+      "position_rate_rpm": 597.0002023836203
+    },
+    {
+      "family": "dc",
+      "variant": "series",
+      "reference_rpm": 600,
+      "mean_rpm": 599.9998747899999,
+      "min_rpm": 599.999797,
+      "max_rpm": 599.99993,
+      "position_rad": 158.679405,
+      "position_rate_rpm": 596.999915904722
+    },
+    {
+      "family": "bldc",
+      "variant": "trapezoidal",
+      "reference_rpm": 600,
+      "mean_rpm": 599.99802115,
+      "min_rpm": 575.819494,
+      "max_rpm": 620.38156,
+      "position_rad": 160.397412,
+      "position_rate_rpm": 596.935983364082
+    },
+    {
+      "family": "pmsm",
+      "variant": "spm",
+      "reference_rpm": 600,
+      "mean_rpm": 600.0,
+      "min_rpm": 600.0,
+      "max_rpm": 600.0,
+      "position_rad": 162.206304,
+      "position_rate_rpm": 596.999008721546
+    },
+    {
+      "family": "pmsm",
+      "variant": "ipm",
+      "reference_rpm": 600,
+      "mean_rpm": 600.0,
+      "min_rpm": 600.0,
+      "max_rpm": 600.0,
+      "position_rad": 162.206375,
+      "position_rate_rpm": 596.9993429469271
+    },
+    {
+      "family": "induction",
+      "variant": "squirrel_cage",
+      "reference_rpm": 500,
+      "mean_rpm": 503.54394873999996,
+      "min_rpm": 503.131655,
+      "max_rpm": 503.990763,
+      "position_rad": 140.110933,
+      "position_rate_rpm": 501.0261429665036
+    },
+    {
+      "family": "induction",
+      "variant": "wound_rotor",
+      "reference_rpm": 500,
+      "mean_rpm": 503.54394873999996,
+      "min_rpm": 503.131655,
+      "max_rpm": 503.990763,
+      "position_rad": 140.110933,
+      "position_rate_rpm": 501.0261429665036
+    },
+    {
+      "family": "synchronous",
+      "variant": "salient",
+      "reference_rpm": 500,
+      "mean_rpm": 500.21030159000003,
+      "min_rpm": 500.136844,
+      "max_rpm": 500.240796,
+      "position_rad": 140.615937,
+      "position_rate_rpm": 497.70943352994107
+    },
+    {
+      "family": "synchronous",
+      "variant": "cylindrical",
+      "reference_rpm": 500,
+      "mean_rpm": 500.2132940849999,
+      "min_rpm": 500.13975,
+      "max_rpm": 500.243637,
+      "position_rad": 140.615816,
+      "position_rate_rpm": 497.7123460653991
+    },
+    {
+      "family": "stepper",
+      "variant": "hybrid",
+      "reference_rpm": 60,
+      "mean_rpm": 59.999969060000005,
+      "min_rpm": 13.138547,
+      "max_rpm": 110.614411,
+      "position_rad": 18.733563,
+      "position_rate_rpm": 59.57992350985423
+    },
+    {
+      "family": "stepper",
+      "variant": "permanent_magnet",
+      "reference_rpm": 60,
+      "mean_rpm": 59.999969060000005,
+      "min_rpm": 13.138547,
+      "max_rpm": 110.614411,
+      "position_rad": 18.733563,
+      "position_rate_rpm": 59.57992350985423
+    },
+    {
+      "family": "stepper",
+      "variant": "variable_reluctance",
+      "reference_rpm": 60,
+      "mean_rpm": 59.999999849999995,
+      "min_rpm": 59.964397,
+      "max_rpm": 60.039178,
+      "position_rad": 19.697945,
+      "position_rate_rpm": 59.70000591441718
+    },
+    {
+      "family": "srm",
+      "variant": "analytic_map",
+      "reference_rpm": 90,
+      "mean_rpm": 91.54803232999998,
+      "min_rpm": 91.39635,
+      "max_rpm": 91.666472,
+      "position_rad": 23.251253,
+      "position_rate_rpm": 91.09040590383479
+    },
+    {
+      "family": "srm",
+      "variant": "tabulated_map",
+      "reference_rpm": 90,
+      "mean_rpm": 92.62569555500001,
+      "min_rpm": 92.396236,
+      "max_rpm": 92.80833,
+      "position_rad": 22.088776,
+      "position_rate_rpm": 92.16303064280264
+    }
+  ],
+  "11-06": [
+    {
+      "family": "dc",
+      "variant": "pmdc",
+      "reference_rpm": 600,
+      "mean_rpm": 599.99999198,
+      "min_rpm": 599.999987,
+      "max_rpm": 599.999995,
+      "position_rad": 159.180132,
+      "position_rate_rpm": 597.0000113976877
+    },
+    {
+      "family": "bldc",
+      "variant": "trapezoidal",
+      "reference_rpm": 600,
+      "mean_rpm": 599.99802115,
+      "min_rpm": 575.819494,
+      "max_rpm": 620.38156,
+      "position_rad": 160.397412,
+      "position_rate_rpm": 596.935983364082
+    },
+    {
+      "family": "stepper",
+      "variant": "hybrid",
+      "reference_rpm": 60,
+      "mean_rpm": 59.999969060000005,
+      "min_rpm": 13.138547,
+      "max_rpm": 110.614411,
+      "position_rad": 18.733563,
+      "position_rate_rpm": 59.57992350985423
+    },
+    {
+      "family": "srm",
+      "variant": "analytic_map",
+      "reference_rpm": 90,
+      "mean_rpm": 91.54803232999998,
+      "min_rpm": 91.39635,
+      "max_rpm": 91.666472,
+      "position_rad": 23.251253,
+      "position_rate_rpm": 91.09040590383479
+    }
+  ]
+}

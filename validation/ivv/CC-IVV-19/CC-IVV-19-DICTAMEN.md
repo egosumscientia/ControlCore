@@ -1,3 +1,5 @@
+> **Actualización CC-IVV-20:** las tres NC-B fueron revalidadas con la métrica de régimen de 200 ms y `IVV-11-05` se resolvió con una sonda aislada. Dictamen actualizado: [`../CC-IVV-20/CC-IVV-20-DICTAMEN.md`](../CC-IVV-20/CC-IVV-20-DICTAMEN.md). Este documento conserva el estado original de CC-IVV-19.
+
 # CC-IVV — Dictamen científico consolidado
 
 **Proyecto:** ControlCore · **Empresa:** makeAutomatic

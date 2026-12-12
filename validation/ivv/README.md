@@ -41,3 +41,14 @@
 Cada oleada conserva `resultados.json`, `crudo/` y `manifiesto.sha256`. No se
 declara validación experimental, HIL, conformidad normativa, PL/SIL ni aptitud
 industrial.
+
+## CC-IVV-20 — Cierre de discrepancias
+
+- Las tres NC-B (`IVV-05-06`, `IVV-06-01`, `IVV-11-06`) se debían a comparar
+  velocidad instantánea contra una tolerancia de régimen. La media de 200 ms y
+  la posición cumplen; se revalidaron con la métrica original y pasan a C.
+- `IVV-11-05` se resolvió con una sonda C++ aislada del observador back-EMF:
+  error de ángulo 0,0087 rad y de velocidad 0,4895 rad/s.
+- Octave 11.3.0 + control 4.3.0 reprodujo los márgenes de python-control.
+  OpenModelica no se usó por ausencia de una brecha que lo requiriera.
+- Dictamen actualizado: [`CC-IVV-20/CC-IVV-20-DICTAMEN.md`](CC-IVV-20/CC-IVV-20-DICTAMEN.md).

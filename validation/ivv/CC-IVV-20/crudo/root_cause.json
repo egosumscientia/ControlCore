@@ -1,0 +1,32 @@
+{
+  "hybrid": {
+    "family": "stepper",
+    "variant": "hybrid",
+    "reference_rpm": 60,
+    "mean_rpm": 59.999969060000005,
+    "min_rpm": 13.138547,
+    "max_rpm": 110.614411,
+    "position_rad": 18.733563,
+    "position_rate_rpm": 59.57992350985423
+  },
+  "permanent_magnet": {
+    "family": "stepper",
+    "variant": "permanent_magnet",
+    "reference_rpm": 60,
+    "mean_rpm": 59.999969060000005,
+    "min_rpm": 13.138547,
+    "max_rpm": 110.614411,
+    "position_rad": 18.733563,
+    "position_rate_rpm": 59.57992350985423
+  },
+  "variable_reluctance": {
+    "family": "stepper",
+    "variant": "variable_reluctance",
+    "reference_rpm": 60,
+    "mean_rpm": 59.999999849999995,
+    "min_rpm": 59.964397,
+    "max_rpm": 60.039178,
+    "position_rad": 19.697945,
+    "position_rate_rpm": 59.70000591441718
+  }
+}

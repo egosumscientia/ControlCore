@@ -112,3 +112,13 @@ La campaña fue ejecutada con comparadores independientes y evidencia en
 No se declara validación experimental, HIL, conformidad normativa, PL/SIL ni
 aptitud industrial. El white paper definitivo no se elabora hasta la aceptación
 del dictamen.
+
+## 8. CC-IVV-20 — Cierre de discrepancias
+
+La campaña de cierre revalidó las tres NC-B con la media de régimen de 200 ms
+pre-registrada y resolvió `IVV-11-05` con una sonda C++ aislada del observador
+back-EMF. Resultado: 91/91 experimentos conformes; 3 capacidades permanecen
+bloqueadas/parciales por acceso físico o normativo (SEN-05, FW-04, COM-04).
+Octave 11.3.0 + control 4.3.0 confirmó los márgenes de python-control;
+OpenModelica no fue necesario. Dictamen actualizado:
+[`CC-IVV-20-DICTAMEN.md`](../../../validation/ivv/CC-IVV-20/CC-IVV-20-DICTAMEN.md).

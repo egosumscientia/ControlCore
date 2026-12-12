@@ -1,0 +1,444 @@
+{
+  "wave": "20",
+  "environment": {
+    "date": "2026-12-12T15:55:59Z",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "python": "3.15.3",
+    "executable": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore/.controlcore/ivv-venv/bin/python",
+    "cwd": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore"
+  },
+  "results": [
+    {
+      "experiment": "IVV-20-01",
+      "wave": "20",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "root_cause": {
+          "hybrid": {
+            "family": "stepper",
+            "variant": "hybrid",
+            "reference_rpm": 60,
+            "mean_rpm": 59.999969060000005,
+            "min_rpm": 13.138547,
+            "max_rpm": 110.614411,
+            "position_rad": 18.733563,
+            "position_rate_rpm": 59.57992350985423
+          },
+          "permanent_magnet": {
+            "family": "stepper",
+            "variant": "permanent_magnet",
+            "reference_rpm": 60,
+            "mean_rpm": 59.999969060000005,
+            "min_rpm": 13.138547,
+            "max_rpm": 110.614411,
+            "position_rad": 18.733563,
+            "position_rate_rpm": 59.57992350985423
+          },
+          "variable_reluctance": {
+            "family": "stepper",
+            "variant": "variable_reluctance",
+            "reference_rpm": 60,
+            "mean_rpm": 59.999999849999995,
+            "min_rpm": 59.964397,
+            "max_rpm": 60.039178,
+            "position_rad": 19.697945,
+            "position_rate_rpm": 59.70000591441718
+          }
+        }
+      },
+      "tolerance": {
+        "profile": "P4",
+        "atol": 0.5,
+        "rtol": 0.01
+      },
+      "comparator": {
+        "tool": "FamilyRuntime / media 100 ms y posición",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "stepper hybrid/PM/VR",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1",
+        "C3"
+      ],
+      "notes": "Causa raíz: rizado instantáneo de velocidad; media y posición conformes.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-20-02",
+      "wave": "20",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "revalidation": {
+          "05-06": {
+            "family": "stepper",
+            "variant": "hybrid",
+            "reference_rpm": 60,
+            "mean_rpm": 59.999969060000005,
+            "min_rpm": 13.138547,
+            "max_rpm": 110.614411,
+            "position_rad": 18.733563,
+            "position_rate_rpm": 59.57992350985423
+          },
+          "06-01": [
+            {
+              "family": "dc",
+              "variant": "pmdc",
+              "reference_rpm": 600,
+              "mean_rpm": 599.99999198,
+              "min_rpm": 599.999987,
+              "max_rpm": 599.999995,
+              "position_rad": 159.180132,
+              "position_rate_rpm": 597.0000113976877
+            },
+            {
+              "family": "dc",
+              "variant": "separately_excited",
+              "reference_rpm": 600,
+              "mean_rpm": 599.99999198,
+              "min_rpm": 599.999987,
+              "max_rpm": 599.999995,
+              "position_rad": 159.180132,
+              "position_rate_rpm": 597.0000113976877
+            },
+            {
+              "family": "dc",
+              "variant": "shunt",
+              "reference_rpm": 600,
+              "mean_rpm": 600.000180145,
+              "min_rpm": 600.00009,
+              "max_rpm": 600.000316,
+              "position_rad": 159.094065,
+              "position_rate_rpm": 597.0002023836203
+            },
+            {
+              "family": "dc",
+              "variant": "series",
+              "reference_rpm": 600,
+              "mean_rpm": 599.9998747899999,
+              "min_rpm": 599.999797,
+              "max_rpm": 599.99993,
+              "position_rad": 158.679405,
+              "position_rate_rpm": 596.999915904722
+            },
+            {
+              "family": "bldc",
+              "variant": "trapezoidal",
+              "reference_rpm": 600,
+              "mean_rpm": 599.99802115,
+              "min_rpm": 575.819494,
+              "max_rpm": 620.38156,
+              "position_rad": 160.397412,
+              "position_rate_rpm": 596.935983364082
+            },
+            {
+              "family": "pmsm",
+              "variant": "spm",
+              "reference_rpm": 600,
+              "mean_rpm": 600.0,
+              "min_rpm": 600.0,
+              "max_rpm": 600.0,
+              "position_rad": 162.206304,
+              "position_rate_rpm": 596.999008721546
+            },
+            {
+              "family": "pmsm",
+              "variant": "ipm",
+              "reference_rpm": 600,
+              "mean_rpm": 600.0,
+              "min_rpm": 600.0,
+              "max_rpm": 600.0,
+              "position_rad": 162.206375,
+              "position_rate_rpm": 596.9993429469271
+            },
+            {
+              "family": "induction",
+              "variant": "squirrel_cage",
+              "reference_rpm": 500,
+              "mean_rpm": 503.54394873999996,
+              "min_rpm": 503.131655,
+              "max_rpm": 503.990763,
+              "position_rad": 140.110933,
+              "position_rate_rpm": 501.0261429665036
+            },
+            {
+              "family": "induction",
+              "variant": "wound_rotor",
+              "reference_rpm": 500,
+              "mean_rpm": 503.54394873999996,
+              "min_rpm": 503.131655,
+              "max_rpm": 503.990763,
+              "position_rad": 140.110933,
+              "position_rate_rpm": 501.0261429665036
+            },
+            {
+              "family": "synchronous",
+              "variant": "salient",
+              "reference_rpm": 500,
+              "mean_rpm": 500.21030159000003,
+              "min_rpm": 500.136844,
+              "max_rpm": 500.240796,
+              "position_rad": 140.615937,
+              "position_rate_rpm": 497.70943352994107
+            },
+            {
+              "family": "synchronous",
+              "variant": "cylindrical",
+              "reference_rpm": 500,
+              "mean_rpm": 500.2132940849999,
+              "min_rpm": 500.13975,
+              "max_rpm": 500.243637,
+              "position_rad": 140.615816,
+              "position_rate_rpm": 497.7123460653991
+            },
+            {
+              "family": "stepper",
+              "variant": "hybrid",
+              "reference_rpm": 60,
+              "mean_rpm": 59.999969060000005,
+              "min_rpm": 13.138547,
+              "max_rpm": 110.614411,
+              "position_rad": 18.733563,
+              "position_rate_rpm": 59.57992350985423
+            },
+            {
+              "family": "stepper",
+              "variant": "permanent_magnet",
+              "reference_rpm": 60,
+              "mean_rpm": 59.999969060000005,
+              "min_rpm": 13.138547,
+              "max_rpm": 110.614411,
+              "position_rad": 18.733563,
+              "position_rate_rpm": 59.57992350985423
+            },
+            {
+              "family": "stepper",
+              "variant": "variable_reluctance",
+              "reference_rpm": 60,
+              "mean_rpm": 59.999999849999995,
+              "min_rpm": 59.964397,
+              "max_rpm": 60.039178,
+              "position_rad": 19.697945,
+              "position_rate_rpm": 59.70000591441718
+            },
+            {
+              "family": "srm",
+              "variant": "analytic_map",
+              "reference_rpm": 90,
+              "mean_rpm": 91.54803232999998,
+              "min_rpm": 91.39635,
+              "max_rpm": 91.666472,
+              "position_rad": 23.251253,
+              "position_rate_rpm": 91.09040590383479
+            },
+            {
+              "family": "srm",
+              "variant": "tabulated_map",
+              "reference_rpm": 90,
+              "mean_rpm": 92.62569555500001,
+              "min_rpm": 92.396236,
+              "max_rpm": 92.80833,
+              "position_rad": 22.088776,
+              "position_rate_rpm": 92.16303064280264
+            }
+          ],
+          "11-06": [
+            {
+              "family": "dc",
+              "variant": "pmdc",
+              "reference_rpm": 600,
+              "mean_rpm": 599.99999198,
+              "min_rpm": 599.999987,
+              "max_rpm": 599.999995,
+              "position_rad": 159.180132,
+              "position_rate_rpm": 597.0000113976877
+            },
+            {
+              "family": "bldc",
+              "variant": "trapezoidal",
+              "reference_rpm": 600,
+              "mean_rpm": 599.99802115,
+              "min_rpm": 575.819494,
+              "max_rpm": 620.38156,
+              "position_rad": 160.397412,
+              "position_rate_rpm": 596.935983364082
+            },
+            {
+              "family": "stepper",
+              "variant": "hybrid",
+              "reference_rpm": 60,
+              "mean_rpm": 59.999969060000005,
+              "min_rpm": 13.138547,
+              "max_rpm": 110.614411,
+              "position_rad": 18.733563,
+              "position_rate_rpm": 59.57992350985423
+            },
+            {
+              "family": "srm",
+              "variant": "analytic_map",
+              "reference_rpm": 90,
+              "mean_rpm": 91.54803232999998,
+              "min_rpm": 91.39635,
+              "max_rpm": 91.666472,
+              "position_rad": 23.251253,
+              "position_rate_rpm": 91.09040590383479
+            }
+          ]
+        }
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "media de régimen 200 ms pre-registrada",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "IVV-05-06, IVV-06-01, IVV-11-06",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Revalidación con la métrica de régimen original; resultados originales preservados.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-20-03",
+      "wave": "20",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "probe": {
+          "position": "0.000591094",
+          "speed": "62.831730285",
+          "true_speed": "62.831853072",
+          "angle_error": "0.008694123",
+          "speed_error": "0.489455056",
+          "valid_samples": "29999",
+          "confidence": "1.000000",
+          "observable": "1"
+        },
+        "angle_error": 0.008694123,
+        "speed_error": 0.489455056
+      },
+      "tolerance": {
+        "profile": "P4",
+        "atol": 0.05,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "sonda C++ aislada BackEmfObserver",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "control/observers.hpp",
+        "output": "observer_probe"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Observador back-EMF contra PMSM sintético; resuelve IVV-11-05.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-20-04",
+      "wave": "20",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "octave": {
+          "gm_db": "11.309568804702",
+          "pm_deg": "61.617417733195",
+          "wg": "99.261030049412",
+          "wp": "33.280988428433"
+        },
+        "python_control": {
+          "pm": 61.617417733195,
+          "gm": 11.309568799846
+        }
+      },
+      "tolerance": {
+        "profile": "P6",
+        "atol": 0.5,
+        "rtol": 0.02
+      },
+      "comparator": {
+        "tool": "GNU Octave 11.3.0 + control 4.3.0",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "B14 lazo de velocidad",
+        "output": "Octave"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Contraste complementario de márgenes; OpenModelica no fue necesario.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-20-05",
+      "wave": "20",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "planned": 91,
+        "executed": 91,
+        "missing": [],
+        "external_tools": [
+          "C++",
+          "FamilyRuntime",
+          "Octave",
+          "OpenSSL",
+          "SciPy",
+          "Vitest",
+          "motulator",
+          "mpmath",
+          "ngspice",
+          "pytest",
+          "python-control"
+        ],
+        "manifests_checked": 74,
+        "manifest_mismatches": [],
+        "capabilities": 103,
+        "blocked_capabilities": [
+          "SEN-05",
+          "FW-04",
+          "COM-04"
+        ],
+        "incomplete_fields": {
+          "comparator": [],
+          "metrics": [],
+          "tolerance": [],
+          "conditions": []
+        }
+      },
+      "tolerance": {
+        "profile": "P13",
+        "atol": 0,
+        "rtol": 0
+      },
+      "comparator": {
+        "tool": "auditoría de plan, resultados y manifiestos",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "docs IVV + validation/ivv",
+        "output": "auditoría"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Correspondencia pre-registro/ejecución, herramientas, manifiestos y cobertura.",
+      "artifacts": []
+    }
+  ]
+}

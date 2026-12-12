@@ -1,0 +1,1 @@
+position=0.000591094 speed=62.831730285 true_speed=62.831853072 angle_error=0.008694123 speed_error=0.489455056 valid_samples=29999/29999 confidence=1.000000 observable=1
