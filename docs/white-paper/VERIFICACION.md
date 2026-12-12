@@ -9,7 +9,7 @@
 | Comprobación | Resultado |
 | --- | --- |
 | Portada azul marino, acentos dorados, tipografía serif e identificación institucional | Verificada |
-| Cuatro indicadores científicos en portada | 103, 100, 133, 42/42; sin línea inferior ni notas |
+| Cuatro indicadores en portada | 103, 100, 133, 42/42; sin línea inferior ni notas |
 | Páginas del PDF | 41 |
 | Índice paginado | Verificado contra las páginas reales |
 | Marcadores PDF | 28 |
@@ -20,7 +20,7 @@
 | Referencias bibliográficas | 35, etiquetadas C/T/N/H |
 | Encabezados y pies institucionales | Verificados |
 | Copyright | Presente en portada y pies |
-| Resumen científico | Ocupa una sola página; sin página casi vacía |
+| Resumen ejecutivo | Ocupa una sola página; sin página casi vacía |
 | Figura 2 | Cascada de control y leyenda en la página 12 |
 | «3.5.1 Máquina DC» | Encabezado y ecuación en la página 7 |
 | Figura 3 | Leyenda distingue 35 contrastes de formulación y 42 directos |
@@ -30,7 +30,7 @@
 | Glifos | Signo menos en superíndices y flechas verificados |
 | Inspección visual | 41 páginas sin recortes, solapamientos ni ecuaciones ilegibles |
 
-## 2. Verificación científica y numérica
+## 2. Verificación técnica y numérica
 
 | Indicador | Valor |
 | --- | --- |
@@ -107,7 +107,7 @@ estabilidad asintótica a ningún radio igual o superior a uno.
 
 El documento no declara validación experimental, HIL, EMC, térmica, seguridad
 funcional, certificación, acreditación, conformidad IEC/ISO/IEEE, PL/SIL, aval
-universitario ni aptitud industrial. No se atribuye revisión científica humana
+universitario ni aptitud industrial. No se atribuye revisión humana
 externa. Las capacidades SEN-05, FW-04 y COM-04 permanecen delimitadas por
 acceso físico o normativo. Las variantes DC shunt, inducción de rotor bobinado,
 paso a paso PM, paso a paso VR y SRM de mapa tabulado se declaran informativas

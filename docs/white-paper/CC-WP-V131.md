@@ -2,7 +2,7 @@
 
 **Proyecto:** ControlCore · **Empresa:** makeAutomatic
 
-**Documento:** White paper científico y tecnológico, versión 1.3.1
+**Documento:** White paper técnico y tecnológico, versión 1.3.1
 
 **Línea base:** `50b4f6031629e6b98f3a2eaee4465b02acfe7032`
 
@@ -14,7 +14,7 @@
 
 La portada conserva los cuatro indicadores **103 / 100 / 133 / 42/42** y no
 incluye línea inferior, notas, asteriscos ni textos compensatorios. El 42/42
-identifica los contrastes directos ejecutados. El cuerpo científico mantiene
+identifica los contrastes directos ejecutados. El cuerpo técnico mantiene
 la distinción **41 C + 1 C\***: 41 conformidades estrictas y CC21-2-03 con
 salvedad metodológica. No se presenta una conformidad estricta del 100 %. La
 Tabla 9 y la Tabla 21 conservan la expresión cualificada.
@@ -64,7 +64,19 @@ metodológica declarada y el dictamen C\* de CC21-2-03.
 | Frases prohibidas | Ausentes |
 | Inspección visual | Portada, página 19, página 31 y paginación completa verificadas |
 
-## 5. Archivos actualizados
+## 5. Adecuación terminológica
+
+La portada usa el título «ControlCore — Fundamentos, modelado electromecánico,
+control de accionamientos industriales y validación computacional
+independiente» y el subtítulo «White paper · 2026». Se aplicaron las
+sustituciones contextuales: White paper, Documento técnico, Resumen ejecutivo,
+Aportaciones tecnológicas, Fundamentos físicos y matemáticos, Referentes
+técnicos e institucionales, Validación computacional internacional, Discusión
+de resultados y Referencias bibliográficas. Se conservó «Fundamentación y
+validación científica» como denominación oficial del fundamento IV. Metadatos,
+encabezados y pies se actualizaron; no se alteró el contenido técnico.
+
+## 6. Archivos actualizados
 
 `ControlCore-White-Paper-ES.pdf`, `fuentes/generar.py`, `README.md`,
 `VERIFICACION.md`, `manifiesto.sha256` y este registro.

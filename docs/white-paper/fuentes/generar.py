@@ -192,7 +192,7 @@ def draw_cover(canv, doc):
     canv.setStrokeColor(GOLD); canv.setLineWidth(1.4)
     canv.line(62, PAGE_H - 78, 62 + 128, PAGE_H - 78)
     # title
-    title = ("ControlCore — Fundamentos científicos, modelado "
+    title = ("ControlCore — Fundamentos, modelado "
              "electromecánico, control de accionamientos industriales "
              "y validación computacional independiente")
     st = ParagraphStyle("CoverTitle", fontName="Georgia-Bold", fontSize=25.5,
@@ -201,7 +201,7 @@ def draw_cover(canv, doc):
     p.drawOn(canv, 62, PAGE_H - 118 - h)
     y = PAGE_H - 118 - h - 26
     canv.setFillColor(GOLD); canv.setFont("Georgia-Italic", 12.5)
-    canv.drawString(62, y, "White paper científico · 2026")
+    canv.drawString(62, y, "White paper · 2026")
     canv.setFillColor(colors.HexColor("#DDE5F0")); canv.setFont("Helvetica", 8.8)
     canv.drawString(62, y - 16, "makeAutomatic · ControlCore")
     # indicators
@@ -230,7 +230,7 @@ def draw_cover(canv, doc):
         ("ALCANCE", "Fundamentos físicos, modelado electromecánico, control, validación computacional y rendimiento"),
         ("EVIDENCIA", "16 dominios, 7 familias, 16 variantes, 133 registros (91+42), 128 archivos verificados"),
         ("FECHA", "2026"),
-        ("VERSIÓN", "1.3.1 · publicación científica institucional"),
+        ("VERSIÓN", "1.3.1 · publicación técnica institucional"),
     ]
     ym = 278
     for k, v in meta:
@@ -251,7 +251,7 @@ def draw_cover(canv, doc):
     canv.setFillColor(colors.HexColor("#102846")); canv.setStrokeColor(GOLD); canv.setLineWidth(1.2)
     canv.roundRect(62, 92, PAGE_W - 124, 62, 3, fill=1, stroke=1)
     canv.setFillColor(GOLD); canv.rect(62, 92, 3, 62, fill=1, stroke=0)
-    dt = ("Documento científico de makeAutomatic. La evidencia es computacional, numérica, "
+    dt = ("Documento técnico de makeAutomatic. La evidencia es computacional, numérica, "
           "funcional y de rendimiento. No constituye certificación, acreditación, aval institucional, "
           "conformidad normativa, validación instrumental ni validación industrial.")
     dp = Paragraph(dt, ParagraphStyle("CoverNote", fontName="Georgia", fontSize=7.4,
@@ -260,7 +260,7 @@ def draw_cover(canv, doc):
     # footer
     canv.setFillColor(colors.HexColor("#8FA1BA")); canv.setFont("Helvetica", 6.8)
     canv.drawString(62, 34, "© makeAutomatic. Todos los derechos reservados.")
-    canv.drawRightString(PAGE_W - 62, 34, "White paper científico · versión 1.3.1")
+    canv.drawRightString(PAGE_W - 62, 34, "White paper · versión 1.3.1")
     canv.setFillColor(GOLD); canv.rect(0, 0, PAGE_W, 6, fill=1, stroke=0)
     canv.restoreState()
 
@@ -268,7 +268,7 @@ def draw_body(canv, doc):
     canv.saveState()
     # header
     canv.setFillColor(NAVY); canv.setFont("Helvetica-Bold", 6.6)
-    canv.drawString(LM, PAGE_H - 38, "C O N T R O L C O R E   ·   W H I T E   P A P E R   C I E N T Í F I C O")
+    canv.drawString(LM, PAGE_H - 38, "C O N T R O L C O R E   ·   W H I T E   P A P E R")
     canv.setFillColor(GRAY); canv.setFont("Helvetica", 6.6)
     canv.drawRightString(PAGE_W - RM, PAGE_H - 38, "makeAutomatic · 2026")
     canv.setStrokeColor(GOLD); canv.setLineWidth(0.9)
@@ -279,15 +279,15 @@ def draw_body(canv, doc):
     canv.setFillColor(GRAY); canv.setFont("Helvetica", 6.6)
     canv.drawString(LM, 28, "© makeAutomatic. Todos los derechos reservados.")
     canv.drawCentredString(PAGE_W / 2, 28, str(doc.page))
-    canv.drawRightString(PAGE_W - RM, 28, "ControlCore · White paper 1.3.1 · Documento científico")
+    canv.drawRightString(PAGE_W - RM, 28, "ControlCore · White paper 1.3.1 · Documento técnico")
     canv.restoreState()
 
 class Doc(BaseDocTemplate):
     def __init__(self, filename, **kw):
         super().__init__(filename, pagesize=A4, leftMargin=LM, rightMargin=RM,
                          topMargin=TM, bottomMargin=BM,
-                         title="ControlCore — Fundamentos científicos, modelado electromecánico, control de accionamientos industriales y validación computacional independiente",
-                         author="makeAutomatic", subject="White paper científico y tecnológico",
+                         title="ControlCore — Fundamentos, modelado electromecánico, control de accionamientos industriales y validación computacional independiente",
+                         author="makeAutomatic", subject="White paper técnico y tecnológico",
                          creator="makeAutomatic", keywords="ControlCore, motores eléctricos, control vectorial, validación computacional, accionamientos industriales")
         cover_frame = Frame(0, 0, PAGE_W, PAGE_H, id="cover", leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0)
         body_frame = Frame(LM, BM, PAGE_W - LM - RM, PAGE_H - TM - BM, id="body",
@@ -318,16 +318,16 @@ def bullets(items: list[str]) -> list:
                                                bulletIndent=0, spaceAfter=2)) for x in items]
 
 def summary() -> list:
-    out = [H1("1. Resumen científico y aportaciones principales")]
+    out = [H1("1. Resumen ejecutivo")]
     out += [
-        P("ControlCore es una plataforma modular de control, supervisión y diagnóstico de motores y actuadores industriales. Su diseño separa el modelo físico, el controlador, la electrónica de potencia, las protecciones, la supervisión y la persistencia, de modo que cada dominio pueda describirse con ecuaciones explícitas, verificarse con instrumentos independientes y delimitarse con hipótesis y dominios de validez declarados. Este white paper sintetiza los fundamentos científicos, la arquitectura computacional y la campaña de validación CC-IVV ejecutada en 2026 sobre una línea base funcional congelada."),
+        P("ControlCore es una plataforma modular de control, supervisión y diagnóstico de motores y actuadores industriales. Su diseño separa el modelo físico, el controlador, la electrónica de potencia, las protecciones, la supervisión y la persistencia, de modo que cada dominio pueda describirse con ecuaciones explícitas, verificarse con instrumentos independientes y delimitarse con hipótesis y dominios de validez declarados. Este white paper sintetiza los fundamentos técnicos, la arquitectura computacional y la campaña de validación CC-IVV ejecutada en 2026 sobre una línea base funcional congelada."),
         P("La campaña inventarió 103 capacidades en 16 dominios, siete familias y 16 variantes. Cien tienen experimento directo; SEN-05, FW-04 y COM-04 quedan delimitadas por calibración, HIL o PROFINET. Los 91 registros históricos se completaron sin modificar el código. CC-IVV-21 añadió 42 contrastes directos del código productivo: 41 estrictos y uno, CC21-2-03, con salvedad metodológica declarada. El registro consolidado es 133 (91+42), sin doble contabilización."),
         P("Se ejecutaron motulator 0.30.0, SciPy 1.18.1, mpmath 1.4.1, Python Control 0.10.2, GNU Octave 11.3.0 + Control 4.3.0, ngspice 47 y OpenSSL. De los 42 contrastes directos, 32 ejecutan una biblioteca externa (5 motulator, 3 ngspice, 5 Octave, 1 python-control, 10 SciPy y 8 mpmath) y 10 usan una referencia analítica o independiente en Python. OpenModelica no se utilizó."),
         P("El margen máximo histórico es 0,583; el de CC-IVV-21, 0,947 (ángulo del observador back-EMF, tolerancia 0,5°). RK4 presenta orden 4,015 y error 7,56×10<super>-11</super>. Los márgenes B14 son 61,617° y 11,310 dB. La media de régimen del paso a paso es 60,000 rpm y la derivada de posición 59,580 rpm frente a un rizado de 13,14–110,61 rpm; las tres NC-B se explican por la métrica y se revalidan con el criterio pre-registrado."),
         P("El documento distingue con rigor fundamento bibliográfico, verificación matemática, contraste computacional externo, prueba funcional y validación experimental. No declara certificación, acreditación, conformidad IEC/ISO/IEEE, PL/SIL, aval universitario ni aptitud industrial. Su valor es demostrar corrección y reproducibilidad dentro de dominios declarados, identificar límites y establecer qué evidencia falta para una validación física e industrial."),
     ]
     out.append(Paragraph("<b>Palabras clave:</b> motores eléctricos; accionamientos industriales; control vectorial; MTPA; electrónica de potencia; validación computacional; incertidumbre; reproducibilidad; sistemas multieje.", KEY))
-    out.append(H2("Aportaciones principales"))
+    out.append(H2("Aportaciones tecnológicas"))
     out += bullets([
         "Un marco unificado para siete familias y 16 variantes de máquinas, electrónica de potencia, control, protecciones y supervisión, con ecuaciones, unidades SI e hipótesis explícitas.",
         "Una metodología de validación que separa evidencia interna E3-S, contraste externo E3-C y validación experimental E4–E6, y distingue independencia numérica, de implementación y de modelo físico.",
@@ -343,16 +343,16 @@ def intro() -> list:
     out = [H1("2. Introducción, propósito y aportación tecnológica")]
     out += [
         P("La automatización industrial exige algo más que un controlador que produzca la salida esperada en un banco de pruebas. Requiere modelos cuyas hipótesis puedan auditarse, protecciones que no dependan de la aplicación, estados seguros ante fallas y evidencia reproducible de que el comportamiento observado corresponde al diseño. ControlCore se concibe como una plataforma para construir y verificar ese conjunto de propiedades antes de la integración física."),
-        P("El producto reúne un núcleo C++20 determinista, una biblioteca de modelos electromecánicos, electrónica de potencia emulada, control multifamilia, supervisión y protecciones, una capa de comunicaciones industriales, una API y una interfaz de supervisión, persistencia PostgreSQL, reportes e ingeniería de accionamientos. La arquitectura completa se describe en la documentación del repositorio; este documento se concentra en los fundamentos científicos y en la evidencia que los sostiene."),
-        P("La aportación tecnológica no es una única ecuación ni un algoritmo aislado. Es la integración verificable de un ciclo completo —modelo, control, actuación, realimentación, protección, diagnóstico y persistencia— con separación de responsabilidades y trazabilidad científica. El control vectorial, el MTPA, el debilitamiento de campo, los observadores, el frenado, las protecciones y el dimensionamiento se estudian dentro de esa cadena, no como piezas independientes."),
+        P("El producto reúne un núcleo C++20 determinista, una biblioteca de modelos electromecánicos, electrónica de potencia emulada, control multifamilia, supervisión y protecciones, una capa de comunicaciones industriales, una API y una interfaz de supervisión, persistencia PostgreSQL, reportes e ingeniería de accionamientos. La arquitectura completa se describe en la documentación del repositorio; este documento se concentra en los fundamentos técnicos y en la evidencia que los sostiene."),
+        P("La aportación tecnológica no es una única ecuación ni un algoritmo aislado. Es la integración verificable de un ciclo completo —modelo, control, actuación, realimentación, protección, diagnóstico y persistencia— con separación de responsabilidades y trazabilidad técnica. El control vectorial, el MTPA, el debilitamiento de campo, los observadores, el frenado, las protecciones y el dimensionamiento se estudian dentro de esa cadena, no como piezas independientes."),
         P("El documento se organiza en tres capas. La primera desarrolla los fundamentos físicos y matemáticos. La segunda describe la arquitectura computacional y la metodología de validación. La tercera presenta los resultados cuantitativos, el benchmarking internacional, el rendimiento, los seis fundamentos de calidad, las limitaciones y las conclusiones. Los anexos contienen la matriz de 103 capacidades, los 91 registros históricos, los 42 contrastes directos, las comparativas, las discrepancias y el detalle de rendimiento."),
         P("Una advertencia de alcance: la evidencia es computacional, numérica, funcional y de rendimiento en host. No sustituye ensayos físicos, térmicos, EMC, HIL ni evaluaciones de seguridad funcional. Las conclusiones se limitan a los dominios y condiciones declarados."),
     ]
     return out
 
 def foundations() -> list:
-    out = [H1("3. Fundamentos físicos, matemáticos y científicos")]
-    out.append(P("Esta sección sigue la secuencia referencia científica, principio físico, formulación, hipótesis, método numérico, implementación conceptual, contraste, resultado y dominio de validez. Las ecuaciones se numeran y las variables se definen en el texto y en el Anexo A. Todas las magnitudes se expresan en unidades SI."))
+    out = [H1("3. Fundamentos físicos y matemáticos")]
+    out.append(P("Esta sección sigue la secuencia referencia técnica, principio físico, formulación, hipótesis, método numérico, implementación conceptual, contraste, resultado y dominio de validez. Las ecuaciones se numeran y las variables se definen en el texto y en el Anexo A. Todas las magnitudes se expresan en unidades SI."))
 
     out.append(H2("3.1 Álgebra, transformadas Clarke/Park y potencia"))
     out += [
@@ -854,12 +854,12 @@ def fig_performance() -> Drawing:
     return d
 
 def references_section() -> list:
-    out = [H1("4. Referentes científicos e institucionales internacionales")]
+    out = [H1("4. Referentes técnicos e institucionales internacionales")]
     out += [
-        P("ControlCore se apoya en literatura de máquinas eléctricas, electrónica de potencia, control, mecánica, métodos numéricos y metrología. La Tabla 3 distingue la fuente científica del instrumento computacional. Ninguna institución citada patrocina, avala ni certifica el producto; su mención identifica el origen del conocimiento o la herramienta de contraste."),
+        P("ControlCore se apoya en literatura de máquinas eléctricas, electrónica de potencia, control, mecánica, métodos numéricos y metrología. La Tabla 3 distingue la fuente técnica del instrumento computacional. Ninguna institución citada patrocina, avala ni certifica el producto; su mención identifica el origen del conocimiento o la herramienta de contraste."),
     ]
     out += TBL([
-        ["Referente", "Contribución científica", "Papel en ControlCore"],
+        ["Referente", "Contribución técnica", "Papel en ControlCore"],
         ["J. L. Kirtley (MIT)", "Máquinas eléctricas, transformadas, par y potencia", "Fundamento de DC, PMSM, inducción, síncrona y SRM " + c(1)],
         ["D. J. Perreault (MIT)", "Electrónica de potencia, convertidores, SVM, pérdidas", "Fundamento de B8 y modulación " + c(2)],
         ["K. J. Åström y R. M. Murray", "Realimentación, estabilidad, PID y anti-windup", "Fundamento de B14, márgenes y robustez " + c(3)],
@@ -879,7 +879,7 @@ def references_section() -> list:
         ["ngspice", "Simulación de circuitos", "Contraste de B8 y conmutación " + c(31)],
         ["SciPy", "ODE, optimización, FFT, estadística", "Contraste numérico transversal " + c(28)],
         ["mpmath", "Precisión arbitraria", "Valores de referencia " + c(32)],
-    ], [128, 170, 170], "Tabla 3. Referentes científicos y herramientas de contraste, con su papel efectivo.", font=6.6)
+    ], [128, 170, 170], "Tabla 3. Referentes técnicos y herramientas de contraste, con su papel efectivo.", font=6.6)
     out += [
         P("La literatura se utilizó para fijar formas estándar, hipótesis y dominios; no se trasladaron datos de fabricante ni resultados de otros productos. Las fuentes comerciales sin texto accesible se citan por edición y sección cuando la cadena de contraste lo permite; las normas IEC/ISO se mantienen como familias de referencia y no como base de conformidad, porque no se dispone de edición y texto para todas ellas."),
         P("La distinción entre fuente y herramienta es deliberada. Kirtley o Perreault explican por qué una ecuación es correcta; ngspice o SciPy permiten comprobar si una implementación concreta la reproduce. Una cita bibliográfica no es un contraste computacional y una herramienta no es un aval institucional."),
@@ -1077,7 +1077,7 @@ def fig_tools() -> Drawing:
     return d
 
 def benchmarking_section() -> list:
-    out = [H1("8. Benchmarking científico internacional")]
+    out = [H1("8. Validación computacional internacional")]
     out += [
         P("La Tabla 12 registra las herramientas efectivamente utilizadas, su versión verificada, licencia, papel y número de experimentos en los que participaron, sumando la campaña histórica y CC-IVV-21. Las cifras de participación pueden solaparse: un experimento puede usar mpmath y SciPy a la vez. La campaña histórica aporta 35 contrastes externos de la formulación; CC-IVV-21 aporta 42 contrastes directos, de los cuales 32 ejecutan una biblioteca externa y 10 usan una referencia analítica o una implementación independiente en Python."),
     ]
@@ -1271,11 +1271,11 @@ def fundamentals_section() -> list:
     return out
 
 def discussion_section() -> list:
-    out = [H1("13. Discusión científica")]
+    out = [H1("13. Discusión de resultados")]
     out += [
         P("La campaña permite afirmar que, dentro de los dominios y condiciones declarados, los modelos y algoritmos de ControlCore reproducen formas estándar, conservan magnitudes y energía, mantienen márgenes de estabilidad y se comportan de forma determinista. No permite afirmar que el producto sea seguro, apto para una instalación industrial o conforme a una norma. La diferencia entre ambas afirmaciones es el núcleo de este white paper."),
         P("El resultado más relevante no es un número aislado, sino la coherencia de la cadena de evidencia. Las transformadas se contrastan con identidades exactas; los circuitos con ngspice y balances; las máquinas con ecuaciones de régimen y snapshots de FamilyRuntime; el control con python-control y Octave; las protecciones con suites C++ y fallas; la integridad con SHA-256 y PostgreSQL. Cada eslabón tiene un nivel de evidencia y una independencia declarada."),
-        P("Las tres NC-B iniciales ilustran el valor del método. Una lectura apresurada habría concluido que el paso a paso perdía velocidad. El análisis de la velocidad instantánea, la media de régimen y la derivada de posición mostró que el movimiento cumplía y que la métrica era incorrecta para un requisito de régimen. La revalidación no cambió el código ni la tolerancia: cambió la métrica por la que estaba pre-registrada. Los resultados originales se conservaron. Esta es la conducta científica esperada: no ocultar la discrepancia, identificar la causa y separar el fenómeno físico de la medición."),
+        P("Las tres NC-B iniciales ilustran el valor del método. Una lectura apresurada habría concluido que el paso a paso perdía velocidad. El análisis de la velocidad instantánea, la media de régimen y la derivada de posición mostró que el movimiento cumplía y que la métrica era incorrecta para un requisito de régimen. La revalidación no cambió el código ni la tolerancia: cambió la métrica por la que estaba pre-registrada. Los resultados originales se conservaron. Esta es la conducta metodológica esperada: no ocultar la discrepancia, identificar la causa y separar el fenómeno físico de la medición."),
         P("La distinción entre 35 contrastes externos de la formulación, 25 controles analíticos, 14 pruebas funcionales o sondas, 13 controles numéricos y 4 auditorías evita una conclusión inflada. Los 91 registros históricos no son 91 validaciones independientes. CC-IVV-21 añade 42 contrastes directos, pero tampoco son 42 validaciones experimentales: 32 ejecutan una biblioteca y 10 una referencia analítica o independiente. La mayor parte de la evidencia sigue siendo computacional; no hay evidencia experimental física. El white paper no convierte la cantidad de registros en una garantía de calidad."),
         P("La comparación internacional mejoró con CC-IVV-21. motulator 0.30.0 se ejecutó en cinco experimentos de PMSM e inducción mediante sus funciones magnéticas; no se ejecutó un accionamiento completo de motulator ni se le atribuye control o modulación. OpenModelica no se utilizó. Las herramientas ejecutadas tienen independencia numérica y de implementación, pero comparten literatura y supuestos. La coincidencia con una herramienta no demuestra que el modelo sea la realidad; demuestra que dos implementaciones independientes coinciden dentro de una banda. La validación experimental sigue siendo el eslabón ausente."),
         P("En términos de ingeniería, el producto está preparado para una siguiente fase: identificación de parámetros de fabricante, HIL, ensayos térmicos y EMC, análisis de riesgos y evaluación normativa. La campaña no autoriza a omitir esos pasos. Su aportación es reducir la incertidumbre computacional antes de gastar recursos en el banco físico."),
@@ -1300,9 +1300,9 @@ def limits_section() -> list:
         ["motulator", "Ejecutado en 5 contrastes de PMSM e inducción", "Solo modelo magnético, no accionamiento completo"],
         ["OpenModelica", "No utilizado", "Sin resultados atribuidos"],
         ["Variantes sin contraste individual", "Shunt, rotor bobinado, PM, VR, mapa tabulado", "Se declaran informativas; no se extrapola conformidad"],
-    ], [95, 220, 145], "Tabla 22. Delimitaciones del alcance científico y tecnológico.", font=6.8)
+    ], [95, 220, 145], "Tabla 22. Delimitaciones del alcance técnico y tecnológico.", font=6.8)
     out += [
-        P("No se declara certificación, acreditación, conformidad IEC/ISO/IEEE, PL/SIL, aval universitario ni aptitud industrial. No se atribuye revisión científica humana externa. La publicación y el uso comercial corresponden a makeAutomatic; este documento no sustituye un proceso de certificación."),
+        P("No se declara certificación, acreditación, conformidad IEC/ISO/IEEE, PL/SIL, aval universitario ni aptitud industrial. No se atribuye revisión humana externa. La publicación y el uso comercial corresponden a makeAutomatic; este documento no sustituye un proceso de certificación."),
         P("Las validaciones pendientes para una aplicación industrial son: identificación de parámetros de fabricante; ensayos térmicos y de pérdidas; EMC; HIL con hardware real; análisis de riesgos conforme a la norma aplicable; evaluación de seguridad funcional; y validación en la instalación. Cada una exige instrumentación, condiciones controladas y evidencia propia."),
     ]
     return out
@@ -1310,7 +1310,7 @@ def limits_section() -> list:
 def conclusions_section() -> list:
     out = [H1("15. Conclusiones")]
     out += [
-        P("ControlCore dispone de una base científica trazable para siete familias y 16 variantes de máquinas, electrónica de potencia, control vectorial, MTPA, debilitamiento, observadores, protecciones, estados, dimensionamiento y multieje. La campaña CC-IVV inventarió 103 capacidades, ejecutó 91 registros históricos y cubrió 100 capacidades con experimento directo; tres quedan delimitadas por calibración experimental, HIL físico o conformidad PROFINET. CC-IVV-21 añadió 42 contrastes directos del código productivo: 41 estrictos y uno con salvedad metodológica."),
+        P("ControlCore dispone de una base técnica trazable para siete familias y 16 variantes de máquinas, electrónica de potencia, control vectorial, MTPA, debilitamiento, observadores, protecciones, estados, dimensionamiento y multieje. La campaña CC-IVV inventarió 103 capacidades, ejecutó 91 registros históricos y cubrió 100 capacidades con experimento directo; tres quedan delimitadas por calibración experimental, HIL físico o conformidad PROFINET. CC-IVV-21 añadió 42 contrastes directos del código productivo: 41 estrictos y uno con salvedad metodológica."),
         P("Los 91 registros históricos son conformes después de la revalidación CC-IVV-20. La evidencia histórica incluye 35 contrastes externos de la formulación, 25 controles analíticos, 14 pruebas funcionales o sondas, 13 controles numéricos y 4 auditorías. CC-IVV-21 aporta 42 contrastes directos: 32 ejecutan una biblioteca externa (motulator, SciPy, mpmath, python-control, Octave o ngspice) y 10 una referencia analítica o una implementación independiente. El margen máximo histórico es 0,583; el máximo directo es 0,947. Los márgenes del lazo B14 son 61,617° y 11,310 dB, reproducidos por Python Control y GNU Octave. La convergencia RK4 tiene orden 4,015. La integridad de 128 archivos únicos verificados por 29 manifiestos SHA-256 no presenta discrepancias."),
         P("Las tres no conformidades iniciales se explican por el uso de velocidad instantánea frente a una tolerancia de régimen; la media de 200 ms y la posición cumplen. Los resultados originales se conservan y la revalidación aplica la métrica pre-registrada. La sonda aislada del observador back-EMF resolvió IVV-11-05 con error de ángulo 0,0087 rad y de velocidad 0,4895 rad/s. No se modificó código funcional."),
         P("El producto no se declara certificado, seguro para una instalación concreta ni apto para uso industrial. La validación experimental, térmica, EMC, HIL, de seguridad funcional y normativa sigue siendo necesaria. La contribución de este white paper es demostrar que la base computacional es rigurosa, reproducible y honesta sobre sus límites, y que está preparada para la siguiente fase de validación física."),
@@ -1318,7 +1318,7 @@ def conclusions_section() -> list:
     return out
 
 def bibliography_section() -> list:
-    out = [H1("16. Bibliografía científica")]
+    out = [H1("16. Referencias bibliográficas")]
     refs = [
         ("J. L. Kirtley, <i>MIT 6.685 Electric Machines</i>, Class Notes 4, 6, 7, 9 y 10, MIT OpenCourseWare, otoño 2013."),
         ("D. J. Perreault, <i>MIT 6.622 Power Electronics</i>, lecciones 5–8, 15–17, 20 y 23, MIT OpenCourseWare, primavera 2023."),
@@ -1419,7 +1419,7 @@ def annex_a() -> list:
 def annex_b() -> list:
     out = [H1("Anexo B. Reproducibilidad y trazabilidad documental")]
     out += [
-        P("La evidencia se conserva en validation/ivv/. Cada oleada contiene resultados.json, informe.md, crudo/ y manifiesto.sha256. Las dos últimas rutas de la tabla son relativas a validation/ivv/. Los documentos metodológicos están en docs/05-validacion/ivv/; las fuentes científicas, en docs/scientific/."),
+        P("La evidencia se conserva en validation/ivv/. Cada oleada contiene resultados.json, informe.md, crudo/ y manifiesto.sha256. Las dos últimas rutas de la tabla son relativas a validation/ivv/. Los documentos metodológicos están en docs/05-validacion/ivv/; las fuentes, en docs/scientific/."),
         P("El manifiesto SHA-256 se calcula sobre todos los archivos de la oleada, incluidos los datos crudos comprimidos. El Anexo G y la sección 10 separan el tamaño en disco del tamaño presupuestado. La diferencia 73/74 se explica por una versión intermedia que incluía el binario compilado de la sonda del observador; el binario se retiró para no distribuir artefactos ejecutables y se conservaron el fuente y la salida. El conteo histórico final es 73 archivos verificados: 63 de las oleadas 01–19 y 10 de CC-IVV-20. CC-IVV-21 añade 8 manifiestos de oleada y 1 global. Los 8 manifiestos de oleada contienen 24 entradas; el global contiene 55. En conjunto son 79 entradas y 55 archivos únicos: la diferencia de 24 son entradas redundantes, porque esos 24 artefactos aparecen en su manifiesto de oleada y en el global. Los 24 artefactos tienen cobertura múltiple; los 8 manifiestos de oleada son archivos distintos, listados solo en el global, y no son entradas redundantes. En total: 29 archivos de manifiesto, 152 entradas (73 históricas + 79 de CC-IVV-21) y 128 archivos únicos verificados (73 + 55); el manifiesto global se excluye a sí mismo. La evidencia CC-IVV-21 ocupa 56 archivos y 345,4 KiB."),
         P("Los resultados originales de las oleadas 05, 06 y 11 se conservan con sus NC-B. La revalidación CC-IVV-20 añade registros nuevos; no sobrescribe los anteriores. Las tolerancias no se modificaron. La métrica de régimen de 200 ms es la pre-registrada en la aceptación de familias."),
     ]
@@ -1631,7 +1631,7 @@ def annex_e() -> list:
     return out
 
 def annex_f() -> list:
-    out = [H1("Anexo F. Discrepancias científicas y revalidaciones")]
+    out = [H1("Anexo F. Discrepancias técnicas y revalidaciones")]
     out += [
         P("Las tres NC-B originales se documentan sin ocultarlas. La Tabla F.1 registra la causa, la revalidación y el estado final. Los resultados originales permanecen en CC-IVV-05, CC-IVV-06 y CC-IVV-11."),
     ]

@@ -1,7 +1,7 @@
-# ControlCore — White paper científico y tecnológico
+# ControlCore — White paper técnico y tecnológico
 
 **Empresa:** makeAutomatic
-**Documento:** ControlCore — Fundamentos científicos, modelado electromecánico, control de accionamientos industriales y validación computacional independiente
+**Documento:** ControlCore — Fundamentos, modelado electromecánico, control de accionamientos industriales y validación computacional independiente
 **Versión:** 1.3.1
 **Año:** 2026
 **Línea base:** `50b4f6031629e6b98f3a2eaee4465b02acfe7032`
@@ -13,7 +13,7 @@
 | [`ControlCore-White-Paper-ES.pdf`](ControlCore-White-Paper-ES.pdf) | Publicación institucional, 41 páginas |
 | [`fuentes/generar.py`](fuentes/generar.py) | Fuente reproducible del documento |
 | [`fuentes/requirements.txt`](fuentes/requirements.txt) | Dependencias de generación |
-| [`VERIFICACION.md`](VERIFICACION.md) | Registro de verificación científica, bibliográfica y editorial |
+| [`VERIFICACION.md`](VERIFICACION.md) | Registro de verificación técnica, bibliográfica y editorial |
 | [`CC-WP-V131.md`](CC-WP-V131.md) | Corrección editorial WP13-01–03 de la versión 1.3.1 |
 | [`CC-WP-V13.md`](CC-WP-V13.md) | Resolución de los ocho hallazgos WP12-01–08 |
 | [`CC-WP-V12.md`](CC-WP-V12.md) | Registro de cambios de la versión 1.2 |
@@ -40,6 +40,6 @@ Las figuras y tablas se generan a partir de `validation/ivv/`, `docs/05-validaci
 
 ## Alcance
 
-El documento es una publicación científica institucional. No declara certificación, acreditación, conformidad IEC/ISO/IEEE, PL/SIL, aval universitario ni aptitud industrial. Las capacidades SEN-05 (calibración experimental), FW-04 (HIL físico) y COM-04 (conformidad PROFINET) permanecen delimitadas por acceso físico o normativo.
+El documento es una publicación técnica institucional. No declara certificación, acreditación, conformidad IEC/ISO/IEEE, PL/SIL, aval universitario ni aptitud industrial. Las capacidades SEN-05 (calibración experimental), FW-04 (HIL físico) y COM-04 (conformidad PROFINET) permanecen delimitadas por acceso físico o normativo.
 
 © makeAutomatic. Todos los derechos reservados.
