@@ -76,7 +76,15 @@ de resultados y Referencias bibliográficas. Se conservó «Fundamentación y
 validación científica» como denominación oficial del fundamento IV. Metadatos,
 encabezados y pies se actualizaron; no se alteró el contenido técnico.
 
-## 6. Archivos actualizados
+## 6. Identidad corporativa
+
+El encabezado superior de la portada es **«ControlCore by makeAutomatic»**.
+El encabezado de página usa **«ControlCore · White paper»**. Se eliminaron las
+transformaciones tipográficas a mayúsculas y el espaciado automático; ambas
+marcas conservan su escritura exacta en portada, encabezados, pies, metadatos
+y cuerpo.
+
+## 7. Archivos actualizados
 
 `ControlCore-White-Paper-ES.pdf`, `fuentes/generar.py`, `README.md`,
 `VERIFICACION.md`, `manifiesto.sha256` y este registro.

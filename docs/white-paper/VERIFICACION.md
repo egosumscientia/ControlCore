@@ -20,6 +20,7 @@
 | Referencias bibliográficas | 35, etiquetadas C/T/N/H |
 | Encabezados y pies institucionales | Verificados |
 | Copyright | Presente en portada y pies |
+| Identidad corporativa | «ControlCore by makeAutomatic» en portada; «ControlCore · White paper» en encabezados; sin mayúsculas forzadas |
 | Resumen ejecutivo | Ocupa una sola página; sin página casi vacía |
 | Figura 2 | Cascada de control y leyenda en la página 12 |
 | «3.5.1 Máquina DC» | Encabezado y ecuación en la página 7 |

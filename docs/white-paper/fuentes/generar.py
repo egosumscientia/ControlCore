@@ -188,7 +188,7 @@ def draw_cover(canv, doc):
     # institutional mark
     canv.setFillColor(GOLD)
     canv.setFont("Helvetica-Bold", 8.2)
-    canv.drawString(62, PAGE_H - 68, "M A K E A U T O M A T I C   ·   C O N T R O L C O R E")
+    canv.drawString(62, PAGE_H - 68, "ControlCore by makeAutomatic")
     canv.setStrokeColor(GOLD); canv.setLineWidth(1.4)
     canv.line(62, PAGE_H - 78, 62 + 128, PAGE_H - 78)
     # title
@@ -268,7 +268,7 @@ def draw_body(canv, doc):
     canv.saveState()
     # header
     canv.setFillColor(NAVY); canv.setFont("Helvetica-Bold", 6.6)
-    canv.drawString(LM, PAGE_H - 38, "C O N T R O L C O R E   ·   W H I T E   P A P E R")
+    canv.drawString(LM, PAGE_H - 38, "ControlCore · White paper")
     canv.setFillColor(GRAY); canv.setFont("Helvetica", 6.6)
     canv.drawRightString(PAGE_W - RM, PAGE_H - 38, "makeAutomatic · 2026")
     canv.setStrokeColor(GOLD); canv.setLineWidth(0.9)
