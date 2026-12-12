@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Generador del white paper institucional de ControlCore (v1.0)."""
+"""Generador del white paper institucional de ControlCore (v1.1)."""
 from __future__ import annotations
 
 import json
@@ -117,6 +117,22 @@ def EQ(text: str, num: int) -> Table:
     ]))
     return t
 
+def EQBLOCK(lines: list[str], num: int) -> Table:
+    rows = []
+    for i, line in enumerate(lines):
+        rows.append([Paragraph(line, EQS),
+                     Paragraph(f"({num})" if i == len(lines)//2 else "", EQN)])
+    t = Table(rows, colWidths=[PAGE_W - LM - RM - 38, 34])
+    t.setStyle(TableStyle([
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 2),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+        ("TOPPADDING", (0, 0), (-1, -1), 2),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+    ]))
+    return KeepTogether(t)
+
+
 def TBL(data, widths, caption: str, *, header=True, font=7.1, align_center=None,
         repeat=1, zebra=True) -> list:
     rows = []
@@ -207,14 +223,14 @@ def draw_cover(canv, doc):
             canv.drawString(x + 9, y0 + 30 - j * 10, part)
     # note
     canv.setFillColor(colors.HexColor("#C9D4E3")); canv.setFont("Helvetica", 7.4)
-    canv.drawString(62, y0 - 18, "0 modificaciones al código funcional · 35 contrastes externos directos · 3 capacidades con alcance físico o normativo delimitado")
+    canv.drawString(62, y0 - 18, "0 modificaciones al código · 35 contrastes externos de formulación · 32 verificaciones de salida · 3 capacidades delimitadas")
     # metadata
     meta = [
         ("PRODUCTO", "ControlCore — plataforma modular de control y supervisión industrial"),
         ("ALCANCE", "Fundamentos físicos, modelado electromecánico, control, validación computacional y rendimiento"),
         ("EVIDENCIA", "16 dominios, 7 familias, 16 variantes, 91 registros, 73 manifiestos SHA-256"),
         ("FECHA", "2026"),
-        ("VERSIÓN", "1.0 · publicación científica institucional"),
+        ("VERSIÓN", "1.1 · publicación científica institucional"),
     ]
     ym = 278
     for k, v in meta:
@@ -244,7 +260,7 @@ def draw_cover(canv, doc):
     # footer
     canv.setFillColor(colors.HexColor("#8FA1BA")); canv.setFont("Helvetica", 6.8)
     canv.drawString(62, 34, "© makeAutomatic. Todos los derechos reservados.")
-    canv.drawRightString(PAGE_W - 62, 34, "White paper científico · versión 1.0")
+    canv.drawRightString(PAGE_W - 62, 34, "White paper científico · versión 1.1")
     canv.setFillColor(GOLD); canv.rect(0, 0, PAGE_W, 6, fill=1, stroke=0)
     canv.restoreState()
 
@@ -263,7 +279,7 @@ def draw_body(canv, doc):
     canv.setFillColor(GRAY); canv.setFont("Helvetica", 6.6)
     canv.drawString(LM, 28, "© makeAutomatic. Todos los derechos reservados.")
     canv.drawCentredString(PAGE_W / 2, 28, str(doc.page))
-    canv.drawRightString(PAGE_W - RM, 28, "ControlCore · White paper 1.0 · Documento científico")
+    canv.drawRightString(PAGE_W - RM, 28, "ControlCore · White paper 1.1 · Documento científico")
     canv.restoreState()
 
 class Doc(BaseDocTemplate):
@@ -304,8 +320,8 @@ def bullets(items: list[str]) -> list:
 def summary() -> list:
     out = [H1("1. Resumen científico y aportaciones principales")]
     out += [
-        P("ControlCore es una plataforma modular de control, supervisión y diagnóstico de motores y actuaciones industriales. Su diseño separa el modelo físico, el controlador, la electrónica de potencia, las protecciones, la supervisión y la persistencia, de modo que cada dominio pueda describirse con ecuaciones explícitas, verificarse con instrumentos independientes y delimitarse con hipótesis y dominios de validez declarados. Este white paper sintetiza los fundamentos científicos, la arquitectura computacional y la campaña de validación CC-IVV ejecutada en 2026 sobre una línea base funcional congelada."),
-        P("La campaña inventarió 103 capacidades tecnológicas en 16 dominios, siete familias de máquinas y 16 variantes. Cien capacidades disponen de experimento directo; tres quedan delimitadas por calibración experimental, HIL físico o conformidad normativa PROFINET. Los 91 registros planificados —87 experimentos científicos y cuatro registros de auditoría— se completaron sin modificar el código funcional. La evidencia se clasifica en 35 contrastes externos directos, 25 controles analíticos, 14 pruebas funcionales o sondas, 13 controles numéricos e invariantes y cuatro auditorías. Esta distinción evita presentar los 91 registros como 91 contrastes independientes."),
+        P("ControlCore es una plataforma modular de control, supervisión y diagnóstico de motores y actuadores industriales. Su diseño separa el modelo físico, el controlador, la electrónica de potencia, las protecciones, la supervisión y la persistencia, de modo que cada dominio pueda describirse con ecuaciones explícitas, verificarse con instrumentos independientes y delimitarse con hipótesis y dominios de validez declarados. Este white paper sintetiza los fundamentos científicos, la arquitectura computacional y la campaña de validación CC-IVV ejecutada en 2026 sobre una línea base funcional congelada."),
+        P("La campaña inventarió 103 capacidades tecnológicas en 16 dominios, siete familias de máquinas y 16 variantes. Cien capacidades disponen de experimento directo; tres quedan delimitadas por calibración experimental, HIL físico o conformidad normativa PROFINET. Los 91 registros planificados —87 experimentos científicos y cuatro registros de auditoría— se completaron sin modificar el código funcional. La evidencia se clasifica en 35 contrastes externos de la formulación, 25 controles analíticos, 14 pruebas funcionales o sondas, 13 controles numéricos e invariantes y cuatro auditorías. Treinta y dos registros verifican una salida de ControlCore; ningún experimento combina en el mismo lazo una salida de runtime con una herramienta externa, lo que se declara como limitación metodológica."),
         P("Los comparadores externos efectivamente utilizados fueron mpmath 1.4.1, SciPy 1.18.1, Python Control 0.10.2, GNU Octave 11.3.0 con Control 4.3.0, ngspice 47 y OpenSSL. motulator 0.30.0 se verificó como herramienta disponible, pero no produjo resultados directos en esta campaña; OpenModelica no se utilizó. La campaña no atribuye resultados a herramientas no ejecutadas."),
         P("El margen normalizado máximo corregido es 0,583, inferior al límite 1,0. La convergencia RK4 presenta orden observado 4,015 y error 7,56×10<super>−11</super> en el paso más fino. Los márgenes del lazo B14 son 61,617° y 11,310 dB, reproducidos por Python Control y GNU Octave. La revalidación del paso a paso híbrido demostró una media de régimen de 60,000 rpm y una velocidad derivada de posición de 59,580 rpm frente a un rizado instantáneo de 13,14–110,61 rpm; las tres no conformidades iniciales se explican por la métrica empleada y quedan revalidadas con el criterio pre-registrado."),
         P("El documento distingue con rigor fundamento bibliográfico, verificación matemática, contraste computacional externo, prueba funcional y validación experimental. No declara certificación, acreditación, conformidad IEC/ISO/IEEE, PL/SIL, aval universitario ni aptitud industrial. Su valor es demostrar corrección y reproducibilidad dentro de dominios declarados, identificar límites y establecer qué evidencia falta para una validación física e industrial."),
@@ -376,8 +392,12 @@ def foundations() -> list:
         P("La red térmica agrupada de n nodos se escribe"),
         EQ("C<sub>i</sub> dT<sub>i</sub>/dt = P<sub>i</sub> + Σ<sub>j</sub>G<sub>ij</sub>(T<sub>j</sub>−T<sub>i</sub>) + G<sub>amb,i</sub>(T<sub>amb</sub>−T<sub>i</sub>)", 10),
         P("con capacidades C<sub>i</sub> positivas, conductancias simétricas y temperatura ambiente T<sub>amb</sub>. Las pérdidas se agrupan en cobre, hierro y mecánicas:"),
-        EQ("P<sub>Cu</sub> = R i<super>2</super>,   P<sub>Fe</sub> = h|ω<sub>e</sub>| + eω<sub>e</sub><super>2</super>,   P<sub>mec</sub> = cω<super>2</super>", 11),
-        P("El equilibrio de un nodo con pérdida constante P y conductancia al ambiente G es ΔT=P/G. La verificación IVV-04-04 reprodujo el equilibrio de dos nodos con error relativo 3,5×10<super>−6</super>. Los coeficientes térmicos son parámetros agrupados a identificar; no se declaran valores de fabricante. La base termodinámica es DOE-HDBK-1012, vol. 2, ecuación (2-6) " + c(19) + ", y la pérdida de cobre se contrasta con Perreault, lección 16 " + c(2) + "."),
+        EQBLOCK([
+            "P<sub>Cu,DC</sub> = R i<super>2</super> + R<sub>f</sub>i<sub>f</sub><super>2</super>",
+            "P<sub>Cu,3φ</sub> = (3/2)[R<sub>s</sub>(i<sub>d</sub><super>2</super>+i<sub>q</sub><super>2</super>) + R<sub>r</sub>(i<sub>dr</sub><super>2</super>+i<sub>qr</sub><super>2</super>)]",
+            "P<sub>Fe</sub> = h|ω<sub>e</sub>| + eω<sub>e</sub><super>2</super>,   P<sub>mec</sub> = cω<super>2</super>",
+        ], 11),
+        P("El factor 3/2 de la ecuación (11) corresponde a la transformada de Park de amplitud invariante y se aplica a las pérdidas trifásicas en dq. En una máquina DC se usa P<sub>Cu</sub>=Ri<super>2</super> más R<sub>f</sub>i<sub>f</sub><super>2</super>; en magnitudes de fase se usa ΣR i<sub>k</sub><super>2</super>. No se aplica el factor 3/2 a la rama de campo ni a una máquina DC. El equilibrio de un nodo con pérdida constante P y conductancia al ambiente G es ΔT=P/G. La verificación IVV-04-04 reprodujo el equilibrio de dos nodos con error relativo 3,5×10<super>−6</super>. Los coeficientes térmicos son parámetros agrupados a identificar; no se declaran valores de fabricante. La base termodinámica es DOE-HDBK-1012, vol. 2, ecuación (2-6) " + c(19) + ", y la pérdida de cobre se contrasta con Perreault, lección 16 " + c(2) + "."),
         P("Hipótesis: parámetros concentrados, conductancias constantes en el dominio y pérdidas no negativas. No se modela refrigeración por flujo, dependencia de la temperatura de las pérdidas de hierro ni acoplamiento electromagnético detallado. El modelo es adecuado para protección térmica y dimensionamiento, no para un estudio térmico experimental."),
     ]
 
@@ -386,15 +406,27 @@ def foundations() -> list:
         P("La biblioteca B7 implementa siete familias electromagnéticas y 16 variantes: DC (PMDC, excitación independiente, shunt y serie), BLDC trapezoidal, PMSM (SPM e IPM), inducción (jaula y rotor bobinado), síncrona (saliente y cilíndrica), paso a paso (imán permanente, reluctancia variable e híbrido) y SRM (mapa analítico y tabulado). Cada familia comparte el contrato de modelo físico, la mecánica y la red térmica, pero conserva sus ecuaciones y variables de estado."),
     ]
     out += TBL([
-        ["Familia", "Variantes", "Estados principales", "Contraste principal"],
-        ["DC", "PMDC, independiente, shunt, serie", "i, i<sub>f</sub>, ω, θ, T", "OpenModelica/SciPy; régimen analítico"],
-        ["BLDC", "Trapezoidal", "i<sub>a</sub>, i<sub>b</sub>, i<sub>c</sub>, ω, θ", "SciPy/ngspice; six-step"],
-        ["PMSM", "SPM, IPM", "i<sub>d</sub>, i<sub>q</sub>, ω, θ", "motulator (verificado); modelo dq"],
-        ["Inducción", "Jaula, bobinado", "ψ<sub>ds</sub>, ψ<sub>qs</sub>, ψ<sub>dr</sub>, ψ<sub>qr</sub>", "motulator (verificado); V/f"],
-        ["Síncrona", "Saliente, cilíndrica", "ψ<sub>d</sub>, ψ<sub>q</sub>, ψ<sub>f</sub>, ω, θ", "OpenModelica/SciPy; campo"],
-        ["Paso a paso", "PM, VR, híbrido", "i<sub>k</sub>, ω, θ", "SciPy; microstepping"],
-        ["SRM", "Analítico, tabulado", "i<sub>k</sub>, ω, θ; ψ(i,θ)", "SciPy; coenergía"],
-    ], [50, 110, 170, 140], "Tabla 1. Familias, variantes y estados principales de la biblioteca de máquinas.", font=6.9)
+        ["Familia", "Variantes", "Comparador ejecutado", "Magnitud contrastada", "Independencia"],
+        ["DC", "PMDC, independiente, shunt, serie", "FamilyRuntime + ecuación de régimen", "i, ω a 600 rpm", "N2/I1/M1"],
+        ["BLDC", "Trapezoidal", "FamilyRuntime + referencia de velocidad", "ω, par", "N2/I1/M1"],
+        ["PMSM", "SPM, IPM", "FamilyRuntime + ecuación dq", "i<sub>q</sub>, tensión", "N2/I1/M1"],
+        ["Inducción", "Jaula, bobinado", "FamilyRuntime + V/f", "ω", "N2/I1/M1"],
+        ["Síncrona", "Saliente, cilíndrica", "FamilyRuntime + V<sub>f</sub>/R<sub>f</sub>", "i<sub>f</sub>", "N2/I1/M1"],
+        ["Paso a paso", "PM, VR, híbrido", "FamilyRuntime + cinemática", "media y posición", "N2/I1/M1"],
+        ["SRM", "Analítico, tabulado", "FamilyRuntime + referencia", "ω", "N2/I1/M1"],
+    ], [45, 95, 140, 90, 70], "Tabla 1. Familias, variantes y comparadores efectivamente ejecutados.", font=6.3)
+    out += [
+        P("motulator 0.30.0 y OpenModelica no se ejecutaron como comparadores en esta campaña; no se les atribuyen resultados. La Tabla 2 fija las convenciones de signo, referencia y unidades."),
+    ]
+    out += TBL([
+        ["Convención", "Regla"],
+        ["Par electromagnético", "T<sub>e</sub> positivo en el sentido de ω positiva; la carga resistente se opone."],
+        ["Ángulo eléctrico", "θ<sub>e</sub> = pθ<sub>m</sub>; Park de amplitud invariante; potencia con factor 3/2."],
+        ["Lado de carga", "T<sub>carga</sub> referida al motor; el par externo se declara en el eje motor."],
+        ["Unidades", "SI: A, V, Wb, H, Ω, N·m, rad/s, rad, K, W, J."],
+        ["Notación", "Minúscula para magnitudes instantáneas; mayúscula para límites y constantes; subíndices d/q y α/β."],
+        ["Temperatura", "K en ecuaciones; °C en la interfaz cuando se indica."],
+    ], [110, 330], "Tabla 2. Convenciones de signo, referencia, unidades y notación.", font=6.8)
     out += [
         P("Las ecuaciones de cada familia se presentan a continuación. La notación completa está en el Anexo A. Todas las formas conservan el factor 3/2 de Park de amplitud invariante cuando corresponde."),
         H3("3.5.1 Máquina DC"),
@@ -424,7 +456,7 @@ def foundations() -> list:
         H3("3.5.7 SRM"),
         EQ("ψ = L(θ)i<sub>sat</sub>tanh(i/i<sub>sat</sub>),   L(θ) = L<sub>min</sub> + (L<sub>max</sub>−L<sub>min</sub>)(1+cos(N<sub>r</sub>θ))/2", 24),
         EQ("W′(i,θ) = ∫<sub>0</sub><super>i</super>ψ(i′,θ)di′,   T<sub>e</sub> = ∂W′/∂θ", 25),
-        P("El mapa analítico usa log cosh estable; el tabulado interpola bilinealmente y calcula derivadas y coenergía numéricas. La variante tabulada exige rejilla de corriente creciente, contiene el cero y rechaza corrientes fuera de dominio. La verificación IVV-02-03 comparó la coenergía y el par con una derivada mpmath; el margen máximo fue 2,7×10<super>−9</super>."),
+        P("El mapa analítico usa log cosh estable; el tabulado interpola bilinealmente y calcula derivadas y coenergía numéricas. La variante tabulada exige rejilla de corriente creciente, contiene el cero y rechaza corrientes fuera de dominio. IVV-02-03: coenergía y par frente a mpmath; margen máximo 2,7×10<super>−9</super>."),
     ]
     return out
 
@@ -432,8 +464,8 @@ def foundations2() -> list:
     out = [H2("3.6 Modulación, PWM y conmutación")]
     out += [
         P("La modulación convierte una referencia de tensión en tiempos de encendido. En SPWM, la fundamental de fase pico es"),
-        EQ("V<sub>1</sub> = m V<sub>bus</sub>/2,   0 ≤ m ≤ 2/√3", 26),
-        P("En six-step, la fundamental es 2V<sub>bus</sub>/π. La modulación vectorial reparte el vector en dos vectores activos y uno nulo; el límite lineal es V<sub>bus</sub>/√3. El tiempo muerto introduce un error medio"),
+        EQ("V<sub>1</sub> = m V<sub>bus</sub>/2,   m = 2V<sub>1</sub>/V<sub>bus</sub>", 26),
+        P("En SPWM el rango lineal es 0 ≤ m ≤ 1; en SVPWM con inyección de secuencia cero se extiende hasta m ≤ 2/√3. ControlCore define m como tensión de fase pico dividida por V<sub>bus</sub>/2 y fija k<sub>SVM</sub>=2/√3; el límite físico de fase pico es V<sub>bus</sub>/√3. En six-step, la fundamental es 2V<sub>bus</sub>/π. La modulación vectorial reparte el vector en dos vectores activos y uno nulo. El tiempo muerto introduce un error medio"),
         EQ("ΔV<sub>dead</sub> = V<sub>bus</sub>t<sub>dead</sub>f<sub>sw</sub>", 27),
         P("La verificación IVV-08-01 contrastó SPWM con m=0,8 (fundamental 9,605 V frente a 9,600 V; margen 0,0090), IVV-08-02 six-step (15,2789 V frente a 15,2789 V; margen 2,2×10<super>−7</super>) y IVV-08-04 el error de dead time (11,52 V frente a 11,52 V). En el puente H, IVV-03-04 contrastó la tensión diferencial media (14,4477 V frente a 14,4 V; margen 0,0582)."),
         P("Hipótesis: portadora triangular, muestreo síncrono, conmutación ideal y ausencia de sobremodulación. El modelo promediado no reproduce rizado; el modelo explícito sí, con un coste de paso menor. La verificación con ngspice usa dispositivos ideales; no sustituye la caracterización de un semiconductor."),
@@ -455,8 +487,8 @@ def foundations2() -> list:
         EQ("u(t) = K<sub>p</sub>e(t) + K<sub>i</sub>∫e(τ)dτ,   e = r − y", 31),
         P("Con saturación u<sub>sat</sub>=sat(u), la corrección de seguimiento es"),
         EQ("I<sub>k+1</sub> = I<sub>k</sub> + K<sub>i</sub>e<sub>k</sub>Δt + (u<sub>sat,k</sub>−u<sub>k</sub>)Δt/T<sub>t</sub>", 32),
-        P("donde T<sub>t</sub> es el tiempo de seguimiento. La verificación IVV-10-01 reprodujo los márgenes del lazo B14 con bus de 24 V: margen de fase 61,617° y margen de ganancia 11,310 dB, con error 0,017° y 0,010 dB frente a los valores de referencia. IVV-10-02 verificó la estabilidad discreta a 1 ms (radio espectral 1,00000000001, integrador en el límite) e IVV-10-04 midió sobreimpulso 5,77 % y asentamiento 0,093 s."),
-        P("La sintonización se contrastó con IMC y Ziegler–Nichols independientes; los algoritmos producen ganancias distinguibles. El anti-windup se contrastó con una planta de segundo orden: el sobreimpulso fue 1,042 con corrección y 3,651 sin ella. La referencia de control es Åström–Murray, §5.3, §10.3 y §11.3–11.5, ecuaciones (11.4) y (11.16)–(11.18) " + c(3) + "."),
+        P("donde T<sub>t</sub> es el tiempo de seguimiento. La verificación IVV-10-01 reprodujo los márgenes del lazo B14 con bus de 24 V: margen de fase 61,617° y margen de ganancia 11,310 dB, con error 0,017° y 0,010 dB frente a los valores de referencia. IVV-10-02 evaluó la matriz de lazo cerrado PI+planta+retardo discretizada por ZOH a 1 ms; el radio espectral 1,00000000001 corresponde al polo z=1 del integrador más redondeo de doble precisión, por lo que la estabilidad es marginal en el integrador y no se declara asintótica e IVV-10-04 midió sobreimpulso 5,77 % y asentamiento 0,093 s."),
+        P("La sintonización se contrastó con IMC y Ziegler–Nichols independientes; los algoritmos producen ganancias distinguibles. El anti-windup se contrastó con una planta de segundo orden: el sobreimpulso fue 1,042 con corrección y 3,651 sin ella. La referencia de control es Åström–Murray " + c(3) + ", §5.3, §10.3 y §11.3–11.5."),
     ]
 
     out.append(H2("3.9 Control vectorial, FOC y desacoplo"))
@@ -473,7 +505,7 @@ def foundations2() -> list:
         EQ("i<sub>d</sub><super>*</super> = λ/(2(L<sub>q</sub>−L<sub>d</sub>)) − √(λ<super>2</super>/(4(L<sub>q</sub>−L<sub>d</sub>)<super>2</super>) + i<sub>q</sub><super>2</super>)", 35),
         P("El punto debe satisfacer las restricciones de corriente y tensión:"),
         EQ("i<sub>d</sub><super>2</super>+i<sub>q</sub><super>2</super> ≤ I<sub>max</sub><super>2</super>,   v<sub>d</sub><super>2</super>+v<sub>q</sub><super>2</super> ≤ (V<sub>bus</sub>/√3)<super>2</super>", 36),
-        P("IVV-09-02 comprobó el MTPA y el círculo de corriente; IVV-12-01 contrastó la fórmula con SLSQP (error relativo 2,77×10<super>−9</super>); IVV-12-02 resolvió la asignación con restricciones y IVV-12-03 la frontera de debilitamiento a 1400 rpm. La optimización se apoya en Nocedal–Wright " + c(11) + " y en el álgebra numérica de Golub–Van Loan " + c(12) + "."),
+        P("IVV-09-02 comprobó el MTPA y el círculo de corriente; IVV-12-01 contrastó la fórmula con SLSQP (error relativo 2,77×10<super>−7</super>); IVV-12-02 resolvió la asignación con restricciones y IVV-12-03 la frontera de debilitamiento a 1400 rpm. La optimización se apoya en Nocedal–Wright " + c(11) + " y en el álgebra numérica de Golub–Van Loan " + c(12) + "."),
     ]
 
     out.append(H2("3.11 Estabilidad y robustez"))
@@ -486,10 +518,10 @@ def foundations2() -> list:
     out.append(H2("3.12 Observadores y estimación de estados"))
     out += [
         P("El observador de fem en el marco αβ estima el vector de fem y de él extrae ángulo y velocidad mediante un PLL. Para el modelo v=Ri+Ldi/dt+e, con e=ωλ[−sin θ, cos θ], la dinámica del observador es"),
-        EQ("dî/dt = (v − Rî − ê)/L + k<sub>i</sub>(i−î),   dê/dt = k<sub>e</sub>(i−î)", 38),
+        EQ("L dî/dt = v − Rî − ê + Lk<sub>i</sub>(i−î)<br/>dê/dt = ω̂Jê + k<sub>e</sub>(i−î),   J = [0 −1; 1 0]", 38),
         P("El PLL normaliza el vector de fem y aplica"),
-        EQ("θ̂′ = ω̂ + k<sub>p</sub>e<sub>θ</sub> + k<sub>i</sub>∫e<sub>θ</sub>dt,   e<sub>θ</sub> = −ê<sub>α</sub>sin θ̂ + ê<sub>β</sub>cos θ̂", 39),
-        P("La sonda aislada CC-IVV-20 alimentó el observador con un PMSM sintético a 62,832 rad/s. El error máximo de ángulo fue 0,0087 rad y el de velocidad 0,4895 rad/s (0,78 %), con 29.999/29.999 muestras válidas. La estimación no sustituye la realimentación física; el observador declara invalidez en standstill y no se autoriza sensorless sin condiciones."),
+        EQ("ω̂<sub>k+1</sub> = ω̂<sub>k</sub> + k<sub>i</sub>e<sub>θ</sub>Δt,   θ̂<sub>k+1</sub> = θ̂<sub>k</sub> + (ω̂<sub>k</sub> + k<sub>p</sub>e<sub>θ</sub>)Δt<br/>e<sub>θ</sub> = (−ê<sub>α</sub>cos θ̂ − ê<sub>β</sub>sin θ̂)/|ê|", 39),
+        P("Con e=ωλ[−sin θ, cos θ], el error e<sub>θ</sub> se anula cuando θ̂=θ; la implementación usa una forma compleja backward-Euler con acoplamiento de velocidad y corrige θ̂−π cuando la velocidad es negativa. La sonda aislada CC-IVV-20 alimentó el observador con un PMSM sintético a 62,832 rad/s. El error máximo de ángulo fue 0,0087 rad y el de velocidad 0,4895 rad/s (0,78 %), con 29.999/29.999 muestras válidas. La estimación no sustituye la realimentación física; el observador declara invalidez en standstill y no se autoriza sensorless sin condiciones."),
     ]
 
     out.append(H2("3.13 Protecciones, restricciones físicas y estados operativos"))
@@ -506,7 +538,8 @@ def foundations2() -> list:
         EQ("T<sub>motor</sub> = T<sub>carga</sub>/(rη) en motorización,   T<sub>motor</sub> = T<sub>carga</sub>η/r en regeneración", 41),
         EQ("P = Tω,   T<sub>rms</sub> = √(ΣT<sub>i</sub><super>2</super>Δt<sub>i</sub>/ΣΔt<sub>i</sub>)", 42),
         P("La incertidumbre se propaga con la ley de propagación de GUM:"),
-        EQ("u<sub>c</sub><super>2</super> = Σ(∂f/∂x<sub>i</sub>)<super>2</super>u<sub>i</sub><super>2</super> + 2ΣΣ(∂f/∂x<sub>i</sub>)(∂f/∂x<sub>j</sub>)u<sub>ij</sub>", 43),
+        EQ("u<sub>c</sub><super>2</super> = Σ<sub>i</sub>(∂f/∂x<sub>i</sub>)<super>2</super>u<sub>i</sub><super>2</super> + 2Σ<sub>i&lt;j</sub>(∂f/∂x<sub>i</sub>)(∂f/∂x<sub>j</sub>)u<sub>ij</sub>", 43),
+        P("con u<sub>i</sub><super>2</super>=u<super>2</super>(x<sub>i</sub>), u<sub>ij</sub>=u(x<sub>i</sub>,x<sub>j</sub>), Σ<sub>i</sub> de 1 a n y Σ<sub>i&lt;j</sub> sobre i=1,…,n−1 y j=i+1,…,n. Así cada covarianza se cuenta una sola vez."),
         P("La verificación IVV-17-01 calculó un par de 2,724 N·m y una potencia de 327,15 W para un transportador de 100 kg; IVV-17-05 propagó tres incertidumbres independientes y obtuvo u<sub>c</sub>=0,02291. Las ocho aplicaciones (transportador, bomba, ventilador, compresor, elevación, posicionamiento, bobinado y multieje) se evaluaron con leyes de carga deterministas. El multieje usa referencias offset+ratio·master y parada de grupo ante falla."),
         P("Las referencias son Lynch–Park §9.2.2 para perfiles y engranajes " + c(4) + ", JCGM 100 §5.1.2 y §5.2.2 para incertidumbre " + c(14) + ", y DOE para bombas, ventiladores y compresores " + c(19) + "."),
     ]
@@ -520,7 +553,7 @@ def foundations2() -> list:
     out.append(H2("3.16 Dominio de validez y límites de los modelos"))
     out += [
         P("Los modelos son adecuados para control, protección, dimensionamiento y análisis de tendencias dentro de los dominios declarados. No incluyen saturación magnética de PM/BLDC/PMSM/inducción, efecto piel, saturación de fuga, devanados amortiguadores, pérdidas de hierro que realimenten las ecuaciones eléctricas, refrigeración por flujo ni mapas de fabricante. La fricción seca está regularizada; no se declara stiction exacta. Los parámetros son virtuales o de referencia, no datos de fabricante."),
-        P("En consecuencia, las conclusiones son condicionales a los parámetros y al dominio. La validación experimental, la identificación de parámetros y la caracterización térmica/EMC son pasos separados. El Anexo F y la sección 16 detallan las limitaciones."),
+        P("En consecuencia, las conclusiones son condicionales a los parámetros y al dominio. La validación experimental, la identificación de parámetros y la caracterización térmica/EMC son pasos separados. El Anexo F y la sección 14 detallan las limitaciones."),
     ]
     return out
 
@@ -560,7 +593,7 @@ def evidence_class(e: str, r: dict) -> str:
     if e.startswith("IVV-19"):
         return "Auditoría"
     if any(x in tl for x in ("mpmath", "scipy", "python-control", "ngspice", "octave", "openssl")):
-        return "Contraste externo directo"
+        return "Contraste externo de formulación"
     if any(x in tl for x in ("suite", "pytest", "vitest", "familyruntime", "sonda")):
         return "Prueba funcional / sonda"
     if any(x in tl for x in ("analítica", "analítico", "referencia", "ecuación", "balance", "cinemática", "gum", "rss", "ley de", "serie de fourier", "elipse", "constante")):
@@ -599,6 +632,36 @@ def metric_summary(r: dict) -> str:
         return "Q1–Q4"
     if "probe" in m:
         return "sonda C++ válida"
+    if "identity_rel_error" in m:
+        return "errores 0; 0"
+    if "max_wrap_error_rad" in m:
+        return f"error {m['max_wrap_error_rad']:.2e}"
+    if "distance_rel_error" in m:
+        return f"error {m['distance_rel_error']:.2e}"
+    if "match_openssl" in m:
+        return "hash idéntico" if m["match_openssl"] else "hash distinto"
+    if "initial_energy_j" in m and "relative_residual" in m:
+        return f"residual {m['relative_residual']:.2e}"
+    if "final_energy_j" in m:
+        return f"energía final {m['final_energy_j']:.2e} J"
+    if "overshoot_antiwindup" in m:
+        return f"sobreimpulso {m['overshoot_antiwindup']:.3f} vs {m['overshoot_no_antiwindup']:.3f}"
+    if "pm_nominal" in m:
+        return f"PM {m['pm_nominal']:.3f}°; GM {m['gm_nominal']:.3f} dB"
+    if "pm_p05" in m:
+        return f"p05 PM {m['pm_p05']:.3f}°; GM {m['gm_p05']:.3f} dB"
+    if "id" in m and "iq" in m and "violation" in m:
+        return f"id {m['id']:.3f}; iq {m['iq']:.3f}; viol {m['violation']:.1e}"
+    if "sha_a" in m:
+        return "hash idéntico" if m.get("equal") else "hash distinto"
+    if "advance_ms" in m:
+        return f"p95 {m['advance_ms']['p95']:.3f} ms; snapshot {m['snapshot_ms']['p95']*1000:.2f} µs"
+    if "torque_em_nm" in m:
+        return f"T {m['torque_em_nm']:.3f} N·m; P {m['p_mech_w']:.2f} W"
+    if "armature_current" in m:
+        return f"i {m['armature_current']:.3f} A"
+    if "power_signs" in m:
+        return "Q1–Q4"
     if "iq" in m and "iq_ref" in m:
         return f"iq {m['iq']:.5f} A; ref {m['iq_ref']:.5f} A"
     if "torque_em_nm" in m:
@@ -674,7 +737,7 @@ def fig_classes() -> Drawing:
     bc = VerticalBarChart()
     bc.x = 45; bc.y = 35; bc.width = 395; bc.height = 120
     bc.data = [[35, 25, 14, 13, 4]]
-    bc.categoryAxis.categoryNames = ["Externo\ndirecto", "Analítico", "Funcional\n/ sonda", "Numérico\n/ invariante", "Auditoría"]
+    bc.categoryAxis.categoryNames = ["Externo\nde formulación", "Analítico", "Funcional\n/ sonda", "Numérico\n/ invariante", "Auditoría"]
     bc.categoryAxis.labels.fontName = "Helvetica"; bc.categoryAxis.labels.fontSize = 6.0
     bc.valueAxis.valueMin = 0; bc.valueAxis.valueMax = 40; bc.valueAxis.valueStep = 10
     bc.valueAxis.labels.fontName = "Helvetica"; bc.valueAxis.labels.fontSize = 6.2
@@ -884,9 +947,10 @@ def methodology_section() -> list:
         ["P9–P13", "Protocolo, integridad, geometría, contrato, documentación", "byte a byte, SHA-256, 1 px, pass/fail, 100 %"],
     ], [58, 235, 175], "Tabla 7. Perfiles de tolerancia pre-registrados.", font=6.9)
     out += [
-        P("La campaña ejecutó 91 registros: 87 experimentos en 18 oleadas y cuatro registros de auditoría. No son 91 contrastes internacionales independientes. La Figura 3 clasifica la evidencia: 35 contrastes externos directos, 25 controles analíticos, 14 pruebas funcionales o sondas, 13 controles numéricos o invariantes y cuatro auditorías. La Figura 4 muestra la distribución por oleada."),
+        P("La campaña ejecutó 91 registros: 87 experimentos en 18 oleadas y cuatro registros de auditoría. No son 91 contrastes internacionales independientes. La Figura 3 clasifica la evidencia: 35 contrastes externos de la formulación, 25 controles analíticos, 14 pruebas funcionales o sondas, 13 controles numéricos o invariantes y cuatro auditorías. La Figura 4 muestra la distribución por oleada."),
         FIG(fig_classes(), "Figura 3. Clases de evidencia de los 91 registros. Solo 35 corresponden a contraste externo directo."),
         FIG(fig_waves(), "Figura 4. Experimentos por oleada (01–18). Las oleadas 03, 07 y 08 concentran la electrónica de potencia; 05 y 06, las máquinas."),
+        P("La clasificación por comparador no es la única dimensión. Por comparador: 35 contrastes externos de la formulación (26 matemáticos o numéricos, 8 físicos de circuitos y 1 de integridad), 25 controles analíticos, 14 pruebas funcionales o sondas, 13 controles numéricos o invariantes y 4 auditorías. Por objeto verificado: 32 registros comprueban una salida de ControlCore (FamilyRuntime, suites C++/API/UI o sonda aislada) y 59 una formulación o método. Los dos ejes no se suman. Ningún experimento combina en el mismo lazo una salida de runtime con una herramienta externa; esta separación es una limitación metodológica declarada. La auditoría CC-IVV-20 conserva la etiqueta externo_directo para los 35 registros; en este documento se denominan externos de la formulación para no atribuirles una salida de runtime."),
     ]
     out += [
         P("La preservación es parte del método. Cada oleada conserva resultados JSON, datos crudos, informe y manifiesto SHA-256. Las revalidaciones se registran aparte. La campaña no modificó código funcional: los únicos cambios fueron documentación, scripts de validación y evidencia. La Tabla 8 resume las oleadas."),
@@ -923,7 +987,8 @@ def results_section() -> list:
         ["Experimentos científicos", "87"],
         ["Registros de auditoría", "4"],
         ["Registros totales", "91"],
-        ["Contrastes externos directos", "35"],
+        ["Contrastes externos de la formulación", "35"],
+        ["Verificaciones de salida de ControlCore", "32"],
         ["Controles analíticos", "25"],
         ["Pruebas funcionales / sondas", "14"],
         ["Controles numéricos / invariantes", "13"],
@@ -1052,12 +1117,12 @@ def precision_section() -> list:
         ["Máquinas", "PMSM, iq", "0,038", "Dentro de TP-B"],
         ["Control", "PM / GM", "61,617° / 11,310 dB", "Dentro de TC"],
         ["Control", "Sobreimpulso / asentamiento", "5,77 % / 0,093 s", "Dentro de TC"],
-        ["MTPA", "Error relativo id", "2,77×10⁻⁹", "Dentro de TO"],
+        ["MTPA", "Error relativo id", "2,77×10⁻⁷", "Dentro de TO"],
         ["Energía", "Residual RC", "2,2×10⁻⁴", "Conservación"],
         ["Frenado", "Residual RC", "8,8×10⁻⁴", "Conservación"],
     ], [85, 150, 120, 120], "Tabla 15. Errores y márgenes representativos por dominio.", font=6.7)
     out += [
-        P("La estabilidad se evaluó con márgenes continuos y discretos, barrido paramétrico ±20 %, Monte Carlo de 300 muestras y retardo de 1 ms. El mínimo margen de fase fue 48,788° y el de ganancia 7,610 dB; la Monte Carlo dio p05 de 51,686° y 8,301 dB. El radio espectral discreto fue 1,00000000001, con el integrador en el límite; el retardo de 1 ms mantuvo radio 0,99999999993. Estos resultados no son una garantía de estabilidad global ni de robustez física."),
+        P("La estabilidad se evaluó con márgenes continuos y discretos, barrido paramétrico ±20 %, Monte Carlo de 300 muestras y retardo de 1 ms. El mínimo margen de fase fue 48,788° y el de ganancia 7,610 dB; la Monte Carlo dio p05 de 51,686° y 8,301 dB. El radio espectral discreto fue 1,00000000001: la matriz evaluada es la del lazo cerrado PI+planta+retardo discretizada por ZOH a 1 ms, el polo z=1 es el integrador y el exceso 1e−11 es redondeo de doble precisión. Se declara estabilidad marginal en el integrador, no asintótica; el retardo de 1 ms mantuvo radio 0,99999999993. Estos resultados no son una garantía de estabilidad global ni de robustez física."),
         P("La conservación energética se comprobó en la descarga RC, el frenado y el acoplamiento multieje. Los residuales relativos fueron 2,2×10<super>−4</super>, 8,8×10<super>−4</super> y una energía final de 1,9×10<super>−21</super> J en el multieje sin excitación. La incertidumbre se declara con U=2u<sub>c</sub>; no se oculta la incertidumbre del comparador."),
     ]
     return out
@@ -1066,6 +1131,7 @@ def performance_section() -> list:
     out = [H1("10. Rendimiento, eficiencia y recursos computacionales")]
     out += [
         P("El rendimiento se midió en host, no en hardware objetivo. La Tabla 16 recoge la campaña CC-IVV-18: avance de simulación de 1 ms y captura de estado en un proceso FamilyRuntime. La Figura 8 muestra la latencia de avance. El snapshot es dos órdenes de magnitud más rápido que el avance y no domina el coste."),
+        P("Condiciones de medición: Mac mini Mac14,3, Apple M2, 8 GiB de RAM, macOS 27.2.1, Python 3.15.3, extensión pybind11 compilada con -O2; proceso único, 500 muestras por operación, cronometraje con time.perf_counter_ns() y sin calentamiento explícito. Se reportan p50, p95 y máximo. El máximo de 1,010 ms para un avance de 1 ms es latencia de reloj en host, no un plazo de tiempo real: no se declara WCET, jitter físico ni garantía de tiempo real duro. La API, PostgreSQL y los informes se midieron por separado en las condiciones de la Tabla 17."),
     ]
     out += TBL([
         ["Indicador", "p50", "p95", "Máximo"],
@@ -1143,22 +1209,22 @@ def fundamentals_section() -> list:
         ["I. Corrección técnica y funcional", "Modelos, control, protecciones, estados y API", "91/91 registros conformes; 23/359 protección; 13/484 firmware"],
         ["II. Eficiencia computacional", "Núcleo determinista, paso fijo, 0 asignaciones en control", "p95 0,969 ms; snapshot 4,33 µs; RSS 18,4 MB"],
         ["III. Calidad arquitectónica", "Separación de capas, contratos, HAL, persistencia pasiva", "16 variantes; 0 cambios de código; 73 manifiestos"],
-        ["IV. Fundamentación y validación científica", "Fuentes, ecuaciones, contraste externo y revalidación", "35 contrastes externos; 25 analíticos; máximo m 0,583"],
+        ["IV. Fundamentación y validación científica", "Fuentes, ecuaciones, contraste externo y revalidación", "35 formulación; 32 salida; 25 analíticos; máximo m 0,583"],
         ["V. Integridad y persistencia", "SHA-256, doble ranura, auditoría append-only, PostgreSQL", "73 archivos, 0 discrepancias; 39 pruebas PostgreSQL"],
         ["VI. Seguridad y resiliencia", "Protecciones, watchdog, estados seguros, fallas", "272 comprobaciones de escenarios; 49 de robustez"],
     ], [130, 190, 160], "Tabla 21. Evidencia de los seis fundamentos permanentes.", font=6.7)
     out += [
-        H2("14.1 Corrección técnica y funcional"),
+        H2("12.1 Corrección técnica y funcional"),
         P("La corrección se demuestra con modelos que reproducen formas estándar, control que sigue referencias dentro de banda, protecciones que disparan y rearman con evidencia, y estados que no reanudan automáticamente. La campaña no encontró defectos funcionales nuevos en el alcance computacional; las tres NC-B fueron de métrica y se revalidaron. La corrección no se declara para hardware real ni para una instalación específica."),
-        H2("14.2 Eficiencia computacional"),
+        H2("12.2 Eficiencia computacional"),
         P("El núcleo usa tiempo entero, paso fijo y RK4; la tarea de control no asigna memoria dinámica. El avance de 1 ms tiene p95 0,969 ms y el snapshot 4,33 µs en host. Los benchmarks históricos reportan 600.000 ciclos en 10 min virtuales, 0 asignaciones y ≈30,2 ns/ciclo. No se declara WCET ni jitter físico."),
-        H2("14.3 Calidad arquitectónica"),
-        P("La arquitectura separa núcleo, modelos, potencia, control, protecciones, estados, comunicaciones, API, UI y persistencia. Las dependencias son explícitas; la persistencia no participa en el ciclo crítico. La campaña no modificó código funcional y conservó los contratos. La matriz de 103 capacidades y los 73 manifiestos permiten auditar la trazabilidad."),
-        H2("14.4 Fundamentación y validación científica"),
-        P("Cada ecuación relevante tiene fuente autorizada o derivación formal; cada experimento declara comparador, condiciones, métrica y tolerancia. La campaña combinó 35 contrastes externos directos, 25 controles analíticos, 14 pruebas funcionales o sondas, 13 controles numéricos y 4 auditorías. La distinción impide inflar el número de contrastes independientes. El máximo margen corregido es 0,583."),
-        H2("14.5 Integridad y persistencia"),
+        H2("12.3 Calidad arquitectónica"),
+        P("La arquitectura separa núcleo, modelos, potencia, control, protecciones, estados, comunicaciones, API, UI y persistencia. Los contratos B6/B13 fijan el modelo físico, el reloj, la adquisición, el encoder, la actuación y la comunicación; los adaptadores HAL permiten host, ESP32-S3 y SCL sin introducir dependencias en el núcleo. El ciclo crítico no depende de la API, la UI ni PostgreSQL: el controlador conserva autonomía si la base de datos no está disponible, y B17 bloquea cambios críticos cuando no puede auditarlos. La campaña no modificó código funcional, conservó los contratos y verificó 73 manifiestos. La matriz de 103 capacidades permite auditar la trazabilidad."),
+        H2("12.4 Fundamentación y validación científica"),
+        P("Cada ecuación relevante tiene fuente autorizada o derivación formal; cada experimento declara comparador, condiciones, métrica y tolerancia. La campaña combinó 35 contrastes externos de la formulación, 25 controles analíticos, 14 pruebas funcionales o sondas, 13 controles numéricos y 4 auditorías. La distinción impide inflar el número de contrastes independientes. El máximo margen corregido es 0,583."),
+        H2("12.5 Integridad y persistencia"),
         P("La configuración usa SHA-256 y doble ranura; la auditoría es append-only y encadenada; PostgreSQL usa migraciones, transacciones, FKs y bloqueos. La campaña verificó 73 archivos de manifiesto sin discrepancias. Las pruebas PostgreSQL históricas cubren atomicidad, concurrencia, retención, archivo, respaldo y PITR. No se declara AWS desplegado ni tolerancia a fallos físicos."),
-        H2("14.6 Seguridad y resiliencia"),
+        H2("12.6 Seguridad y resiliencia"),
         P("Las protecciones tienen prioridad sobre el control; el watchdog y los estados seguros evitan la reanudación automática; las fallas de sensores, alimentación y comunicaciones se tratan explícitamente. La campaña ejecutó 23 casos/359 comprobaciones de protección, 272 comprobaciones de escenarios, 13/484 de firmware y 6/49 de robustez. No se declara seguridad funcional certificada, PL/SIL ni conformidad IEC 61508/ISO 13849."),
     ]
     return out
@@ -1169,7 +1235,7 @@ def discussion_section() -> list:
         P("La campaña permite afirmar que, dentro de los dominios y condiciones declarados, los modelos y algoritmos de ControlCore reproducen formas estándar, conservan magnitudes y energía, mantienen márgenes de estabilidad y se comportan de forma determinista. No permite afirmar que el producto sea seguro, apto para una instalación industrial o conforme a una norma. La diferencia entre ambas afirmaciones es el núcleo de este white paper."),
         P("El resultado más relevante no es un número aislado, sino la coherencia de la cadena de evidencia. Las transformadas se contrastan con identidades exactas; los circuitos con ngspice y balances; las máquinas con ecuaciones de régimen y snapshots de FamilyRuntime; el control con python-control y Octave; las protecciones con suites C++ y fallas; la integridad con SHA-256 y PostgreSQL. Cada eslabón tiene un nivel de evidencia y una independencia declarada."),
         P("Las tres NC-B iniciales ilustran el valor del método. Una lectura apresurada habría concluido que el paso a paso perdía velocidad. El análisis de la velocidad instantánea, la media de régimen y la derivada de posición mostró que el movimiento cumplía y que la métrica era incorrecta para un requisito de régimen. La revalidación no cambió el código ni la tolerancia: cambió la métrica por la que estaba pre-registrada. Los resultados originales se conservaron. Esta es la conducta científica esperada: no ocultar la discrepancia, identificar la causa y separar el fenómeno físico de la medición."),
-        P("La distinción entre 35 contrastes externos directos, 25 controles analíticos, 14 pruebas funcionales o sondas, 13 controles numéricos y 4 auditorías evita una conclusión inflada. Los 91 registros no son 91 validaciones independientes. La mayor parte de la evidencia es computacional; una parte es funcional; no hay evidencia experimental física. El white paper no convierte la cantidad de registros en una garantía de calidad."),
+        P("La distinción entre 35 contrastes externos de la formulación, 25 controles analíticos, 14 pruebas funcionales o sondas, 13 controles numéricos y 4 auditorías evita una conclusión inflada. Los 91 registros no son 91 validaciones independientes. La mayor parte de la evidencia es computacional; una parte es funcional; no hay evidencia experimental física. El white paper no convierte la cantidad de registros en una garantía de calidad."),
         P("La comparación internacional también es limitada. motulator se verificó pero no se utilizó como comparador directo; OpenModelica no se utilizó. Las herramientas que sí se ejecutaron tienen independencia numérica y de implementación, pero comparten literatura y supuestos. La coincidencia con una herramienta no demuestra que el modelo sea la realidad; demuestra que dos implementaciones independientes coinciden dentro de una banda. La validación experimental sigue siendo el eslabón ausente."),
         P("En términos de ingeniería, el producto está preparado para una siguiente fase: identificación de parámetros de fabricante, HIL, ensayos térmicos y EMC, análisis de riesgos y evaluación normativa. La campaña no autoriza a omitir esos pasos. Su aportación es reducir la incertidumbre computacional antes de gastar recursos en el banco físico."),
     ]
@@ -1203,7 +1269,7 @@ def conclusions_section() -> list:
     out = [H1("15. Conclusiones")]
     out += [
         P("ControlCore dispone de una base científica trazable para siete familias y 16 variantes de máquinas, electrónica de potencia, control vectorial, MTPA, debilitamiento, observadores, protecciones, estados, dimensionamiento y multieje. La campaña CC-IVV inventarió 103 capacidades, ejecutó 91 registros y cubrió 100 capacidades con experimento directo; tres quedan delimitadas por calibración experimental, HIL físico o conformidad PROFINET."),
-        P("Los 91 registros son conformes después de la revalidación CC-IVV-20. La evidencia incluye 35 contrastes externos directos, 25 controles analíticos, 14 pruebas funcionales o sondas, 13 controles numéricos y 4 auditorías. El margen normalizado máximo corregido es 0,583. Los márgenes del lazo B14 son 61,617° y 11,310 dB, reproducidos por Python Control y GNU Octave. La convergencia RK4 tiene orden 4,015. La integridad de 73 manifiestos SHA-256 no presenta discrepancias."),
+        P("Los 91 registros son conformes después de la revalidación CC-IVV-20. La evidencia incluye 35 contrastes externos de la formulación, 25 controles analíticos, 14 pruebas funcionales o sondas, 13 controles numéricos y 4 auditorías. El margen normalizado máximo corregido es 0,583. Los márgenes del lazo B14 son 61,617° y 11,310 dB, reproducidos por Python Control y GNU Octave. La convergencia RK4 tiene orden 4,015. La integridad de 73 manifiestos SHA-256 no presenta discrepancias."),
         P("Las tres no conformidades iniciales se explican por el uso de velocidad instantánea frente a una tolerancia de régimen; la media de 200 ms y la posición cumplen. Los resultados originales se conservan y la revalidación aplica la métrica pre-registrada. La sonda aislada del observador back-EMF resolvió IVV-11-05 con error de ángulo 0,0087 rad y de velocidad 0,4895 rad/s. No se modificó código funcional."),
         P("El producto no se declara certificado, seguro para una instalación concreta ni apto para uso industrial. La validación experimental, térmica, EMC, HIL, de seguridad funcional y normativa sigue siendo necesaria. La contribución de este white paper es demostrar que la base computacional es rigurosa, reproducible y honesta sobre sus límites, y que está preparada para la siguiente fase de validación física."),
     ]
@@ -1248,8 +1314,29 @@ def bibliography_section() -> list:
         ("IEC, <i>IEC 60034 — Rotating electrical machines</i>; <i>IEC 61800 — Adjustable speed electrical power drive systems</i>, familias de referencia, edición no registrada."),
         ("IEC, <i>IEC 61508 — Functional safety</i>; ISO, <i>ISO 13849 — Safety-related parts of control systems</i>, familias de referencia, edición no registrada."),
     ]
+    TAGS = ["C","C","C","C","C","T","T","T","T","T","T","T","C","C","C","T","C","C","C","C","C","C","C","C","C","C","H","H","H","H","H","H","N","N","N"]
+    URLS = [
+        "https://ocw.mit.edu/courses/6-685-electric-machines-fall-2013/",
+        "https://ocw.mit.edu/courses/6-622-power-electronics-spring-2023/",
+        "https://fbswiki.org/", "https://modernrobotics.northwestern.edu/", "https://fncbook.com/",
+        "https://doi.org/10.1007/978-3-030-43881-4", "", "", "",
+        "https://doi.org/10.1109/9.376053", "https://doi.org/10.1007/978-0-387-40065-5",
+        "https://doi.org/10.56021/9781421407944", "https://www.bipm.org/en/publications/si-brochure",
+        "https://www.bipm.org/en/committees/jc/jcgm", "https://www.bipm.org/en/committees/jc/jcgm",
+        "https://www.bipm.org/en/committees/jc/jcgm", "", "https://www.itl.nist.gov/div898/handbook/",
+        "", "", "", "", "https://reference.opcfoundation.org/", "",
+        "https://www.rfc-editor.org/rfc/rfc8785", "https://www.postgresql.org/docs/18/",
+        "https://aalto-electric-drives.github.io/motulator/", "https://docs.scipy.org/doc/scipy/",
+        "https://python-control.readthedocs.io/", "https://gnu-octave.github.io/pkg-control/",
+        "https://ngspice.sourceforge.io/", "https://mpmath.org/",
+        "https://standards.ieee.org/ieee/754/6210/", "", "",
+    ]
+    out.append(P("Etiquetas: C consultada, T contextual, N norma, H herramienta. Los enlaces se incluyen cuando fueron verificados; una etiqueta no implica que toda la obra haya sido consultada.", SMALL))
     for i, ref in enumerate(refs, 1):
-        out.append(Paragraph(f'<a name="ref-{i}"/><b>[{i}]</b>&nbsp;{ref}', ParagraphStyle(
+        suffix = f' <font size="6.5" color="#5C6675">[{TAGS[i-1]}]</font>'
+        if URLS[i-1]:
+            suffix += f' <a href="{URLS[i-1]}"><font size="6.5" color="#0B1F3A">enlace</font></a>'
+        out.append(Paragraph(f'<a name="ref-{i}"/><b>[{i}]</b>&nbsp;{ref}{suffix}', ParagraphStyle(
             f"Ref{i}", parent=BODY, fontSize=8.2, leading=11.2, leftIndent=14,
             firstLineIndent=-14, spaceAfter=4)))
     out.append(Spacer(1, 6))
@@ -1258,7 +1345,7 @@ def bibliography_section() -> list:
 
 def annex_a() -> list:
     out = [H1("Anexo A. Glosario de símbolos, abreviaturas y unidades")]
-    out += [P("La Tabla A.1 reúne los símbolos principales. Las unidades son SI; los ángulos se expresan en radianes salvo indicación en grados. Los subíndices d/q se refieren al marco síncrono; α/β al marco estacionario.")]
+    out += [P("La Tabla A.1 reúne los símbolos principales. Las unidades son SI; los ángulos se expresan en radianes salvo indicación en grados. Los subíndices d/q se refieren al marco síncrono; α/β al marco estacionario. Se usa minúscula para magnitudes instantáneas y mayúscula para límites o constantes; T<sub>e</sub> denota par electromagnético, ω<sub>m</sub>/ω<sub>e</sub> velocidad mecánica/eléctrica y m el índice de modulación. La masa se denota m<sub>m</sub> cuando coincide con m. Las unidades compuestas usan el punto medio (N·m, rad/s); la temperatura se expresa en K en las ecuaciones y en °C en la interfaz cuando se indica.")]
     rows = [
         ["Símbolo", "Significado", "Unidad"],
         ["i<sub>a</sub>, i<sub>b</sub>, i<sub>c</sub>", "corrientes de fase", "A"],
@@ -1322,7 +1409,7 @@ def annex_d() -> list:
     out = [H1("Anexo D. Resultados individuales de experimentos y auditorías")]
     ids, recs = load_results()
     rows = [["ID", "Clase", "Orig.", "Final", "Comparador", "Resultado"]]
-    corrected = {"IVV-05-06", "IVV-06-01", "IVV-11-06", "IVV-11-05"}
+    corrected = {"IVV-05-06", "IVV-06-01", "IVV-11-06", "IVV-11-05", "IVV-19-02"}
     for e in ids:
         r = recs.get(e, {})
         cls = evidence_class(e, r)
@@ -1331,9 +1418,56 @@ def annex_d() -> list:
         tool = r.get("comparator", {}).get("tool", "—")
         if e == "IVV-11-05":
             tool = "Sonda C++ aislada; original B"
-        rows.append([e, cls, status, final, tool, metric_summary(r)])
-    out += [P("La tabla contiene los 91 registros planificados y conserva el estado original de cada uno. Las filas IVV-05-06, IVV-06-01 e IVV-11-06 se revalidan en el Anexo F; IVV-11-05 se resuelve con la sonda de CC-IVV-20. La columna Final refleja la clasificación después de la revalidación; la original se conserva. La clase distingue contraste externo, control analítico, prueba funcional, control numérico y auditoría.")]
+        result = metric_summary(r)
+        if e == "IVV-19-02":
+            tool = "Auditoría CC-IVV-20"
+            result = "0 NC tras revalidación"
+        if e == "IVV-19-04":
+            result = "Dictamen consolidado"
+        rows.append([e, cls, status, final, tool, result])
+    out += [P("La tabla contiene los 91 registros planificados y conserva el estado original de cada uno. Las filas IVV-05-06, IVV-06-01 e IVV-11-06 se revalidan en el Anexo F; IVV-11-05 se resuelve con la sonda de CC-IVV-20; IVV-19-02 conserva el NC-B de la auditoría previa y pasa a C tras la revalidación. La columna Final refleja la clasificación después de la revalidación; la original se conserva.")]
     out += TBL(rows, [48, 74, 26, 26, 120, 162], "Tabla D.1. Resultados individuales de los 91 registros.", font=5.6)
+    out.append(H2("D.2 Detalle cuantitativo de los 35 contrastes externos de la formulación"))
+    out.append(P("La tabla conserva la magnitud, el resultado de ControlCore o de la formulación, la referencia independiente, el error o margen y la tolerancia. Los valores proceden de los resultados originales de cada oleada; no se reconstruyen muestras."))
+    detail_rows = [
+        ["ID", "Dominio", "Comparador", "Magnitud", "ControlCore", "Referencia", "Error / m", "Tol.", "Dict."],
+        ["01-01", "Álgebra", "mpmath 1.4.1", "Identidad Park", "0", "0", "0", "1e−30", "C"],
+        ["01-02", "Ángulos", "mpmath 1.4.1", "Envoltura 2π", "1,6e−50", "0", "1,6e−50", "1e−30", "C"],
+        ["01-04", "Geometría", "mpmath 1.4.1", "Distancia afín", "1,4e−51", "0", "1,4e−51", "1e−9", "C"],
+        ["01-05", "Integridad", "OpenSSL SHA-256", "Hash", "hash", "OpenSSL", "igual", "exacto", "C"],
+        ["02-01", "Numérico", "SciPy DOP853", "Orden RK4", "4,015", "analítico", "7,56e−11", "4±0,2", "C"],
+        ["02-02", "Numérico", "SciPy Radau", "EDO conmutada", "1,648515", "1,648721", "1,25e−4", "5e−2", "C"],
+        ["02-03", "Numérico", "SciPy/mpmath", "Par SRM", "m 2,73e−9", "coenergía", "2,73e−9", "P4", "C"],
+        ["02-04", "Numérico", "mpmath 1.4.1", "Suma", "1,644929", "mpmath", "2,51e−17", "1e−12", "C"],
+        ["02-05", "Numérico", "SciPy optimize", "KKT", "x [0,0909;0,6364]", "analítico", "2,77e−9", "1e−6", "C"],
+        ["03-01", "Circuito", "ngspice 47", "Rectificador", "7,6367 V", "7,6394 V", "m 0,0064", "5 %", "C"],
+        ["03-02", "Circuito", "ngspice 47", "RC", "V(t)", "24e−t/RC", "NRMSE 5,55e−6", "10 %", "C"],
+        ["03-03", "Circuito", "ngspice 47", "Buck", "11,987 V", "12 V", "m 0,0186", "5 %", "C"],
+        ["03-04", "Circuito", "ngspice 47", "Puente H", "14,4477 V", "14,4 V", "m 0,0582", "5 %", "C"],
+        ["03-05", "Energía", "ngspice 47", "Descarga RC", "0,54096 J", "0,54144 J", "2,2e−4", "0,5 %", "C"],
+        ["04-03", "Mecánica", "SciPy/brentq", "Fricción", "2593,56", "2600", "0,00248", "1 %", "C"],
+        ["04-04", "Térmica", "SciPy solve_ivp", "Equilibrio", "317,149/313,149 K", "317,15/313,15 K", "3,5e−6", "1 %", "C"],
+        ["04-05", "Multieje", "SciPy solve_ivp", "Energía final", "1,886e−21 J", "0", "1,886e−21", "1e−9", "C"],
+        ["07-01", "Potencia", "ngspice 47", "Boost", "47,979 V", "48 V", "m 0,0072", "5 %", "C"],
+        ["07-02", "Falla", "ngspice 47", "Interruptor abierto", "ratio 7,49e−5", "0", "7,49e−5", "firma", "C"],
+        ["07-03", "Frenado", "ngspice 47", "Energía", "0,54096 J", "0,54144 J", "8,8e−4", "0,5 %", "C"],
+        ["07-04", "Bus", "SciPy solve_ivp", "Equilibrio", "47,57965 V", "47,57965 V", "3,4e−9", "1 %", "C"],
+        ["08-01", "PWM", "SciPy FFT", "SPWM", "9,6048 V", "9,6 V", "m 0,0090", "5 %", "C"],
+        ["08-02", "PWM", "SciPy FFT", "Six-step", "15,2789 V", "15,2789 V", "2,2e−7", "5 %", "C"],
+        ["08-03", "PWM", "SciPy", "Microstepping", "i(t)", "i<sub>ref</sub>", "NRMSE 0,0465", "10 %", "C"],
+        ["10-01", "Control", "python-control", "B14", "61,617°/11,310 dB", "61,6°/11,3 dB", "0,017°/0,010 dB", "2 %", "C"],
+        ["10-02", "Discreto", "python-control", "Radio espectral", "1,00000000001", "marginal", "1e−11", "z=1", "C"],
+        ["10-03", "Identificación", "SciPy OLS", "ARX", "a=0,9000; b=0,1000", "0,9; 0,1", "~1e−8", "1 %", "C"],
+        ["10-04", "Control", "python-control", "Escalón", "5,77 %; 0,093 s", "≤10 %; ≤2 s", "—", "TC", "C"],
+        ["12-01", "MTPA", "SciPy SLSQP", "id", "−0,11957105", "−0,11957108", "2,77e−7", "1e−6", "C"],
+        ["12-02", "MTPA", "SciPy SLSQP", "Restricciones", "id −3,549; iq 1", "KKT", "6,4e−9", "1e−6", "C"],
+        ["14-01", "Robustez", "python-control", "PM/GM", "48,788°/7,610 dB", "≥45°/≥6 dB", "—", "TC", "C"],
+        ["14-02", "Monte Carlo", "SciPy", "p05", "51,686°/8,301 dB", "≥45°/≥6 dB", "—", "P8", "C"],
+        ["14-03", "Retardo", "python-control", "Radio", "0,99999999993", "<1", "—", "P6", "C"],
+        ["14-04", "No lineal", "SciPy solve_ivp", "Velocidad", "0,999999998", "1,0", "1,7e−9", "2 %", "C"],
+        ["18-04", "Precisión", "mpmath 1.4.1", "Suma", "1,6449240669", "mpmath", "4,55e−17", "1e−12", "C"],
+    ]
+    out += TBL(detail_rows, [30, 48, 66, 60, 56, 54, 54, 46, 30], "Tabla D.2. Detalle de los 35 contrastes externos de la formulación.", font=5.3)
     return out
 
 def annex_e() -> list:
@@ -1353,6 +1487,15 @@ def annex_e() -> list:
         ["OpenModelica", "—", "No utilizado"],
     ]
     out += TBL(rows, [120, 245, 100], "Tabla E.1. Comparativas internacionales y experimentos asociados.", font=6.5)
+    out += TBL([
+        ["Herramienta", "Modelo / condiciones", "Resultado contrastado"],
+        ["mpmath 1.4.1", "Identidad Park, 50 dígitos", "error 0; potencia 0"],
+        ["SciPy 1.18.1", "RK4, Radau, SLSQP, FFT, OLS", "orden 4,015; errores 1e−4–1e−9"],
+        ["Python Control 0.10.2", "B14, T=1 ms, bus 24 V", "PM 61,617°; GM 11,310 dB"],
+        ["GNU Octave 11.3.0/4.3.0", "B14, bus 24 V", "PM 61,6174°; GM 11,3096 dB"],
+        ["ngspice 47", "Rectificador, buck, puente, boost", "m 0,0064–0,0186; energía 2,2e−4"],
+        ["OpenSSL", "SHA-256 de serialización", "hash idéntico"],
+    ], [95, 185, 185], "Tabla E.2. Condiciones y resultados de las comparativas internacionales.", font=6.5)
     out += [
         P("La independencia se declara en los ejes N/I/M. mpmath, SciPy, python-control y Octave son N2/I2; ngspice es N2/I2/M1; OpenSSL es N2/I2. La coincidencia de literatura se declara como riesgo residual. Las herramientas no se incorporan al producto."),
         P("Los resultados numéricos completos están en el Anexo D y en validation/ivv/. No se atribuye ningún resultado a motulator ni a OpenModelica. La verificación de motulator se limitó a versión, licencia y disponibilidad."),
@@ -1428,9 +1571,9 @@ def make_story(static_toc: bool = False) -> list:
             ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
             ("LINEBELOW", (0, 0), (-1, -1), 0.25, colors.HexColor("#D8DDE5")),
         ]))
-        toc_block = [Paragraph("Contenido", TOCTITLE), Spacer(1, 8), tt, PageBreak()]
+        toc_block = [PageBreak(), Paragraph("Contenido", TOCTITLE), Spacer(1, 8), tt, PageBreak()]
     else:
-        toc_block = [Paragraph("Contenido", TOCTITLE), Spacer(1, 8), Spacer(1, 500), PageBreak()]
+        toc_block = [PageBreak(), Paragraph("Contenido", TOCTITLE), Spacer(1, 8), Spacer(1, 500), PageBreak()]
     story = [NextPageTemplate("Body"), PageBreak()]
     story += summary()
     story += toc_block
