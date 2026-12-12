@@ -2,26 +2,27 @@
 
 **Empresa:** makeAutomatic
 **Documento:** ControlCore — Fundamentos científicos, modelado electromecánico, control de accionamientos industriales y validación computacional independiente
-**Versión:** 1.1
+**Versión:** 1.2
 **Año:** 2026
-**Línea base:** `6e696f5d1317552b1904dd7033ff24d89a883184`
+**Línea base:** `ebab882f93abd11afdbfc27b5e0de88d8a132bf7`
 
 ## Entregables
 
 | Archivo | Contenido |
 | --- | --- |
-| [`ControlCore-White-Paper-ES.pdf`](ControlCore-White-Paper-ES.pdf) | Publicación institucional, 36 páginas |
+| [`ControlCore-White-Paper-ES.pdf`](ControlCore-White-Paper-ES.pdf) | Publicación institucional, 40 páginas |
 | [`fuentes/generar.py`](fuentes/generar.py) | Fuente reproducible del documento |
 | [`fuentes/requirements.txt`](fuentes/requirements.txt) | Dependencias de generación |
 | [`VERIFICACION.md`](VERIFICACION.md) | Registro de verificación científica, bibliográfica y editorial |
+| [`CC-WP-V12.md`](CC-WP-V12.md) | Registro de cambios de la versión 1.2 |
 | [`CC-WP-01-21.md`](CC-WP-01-21.md) | Resolución individual de los 21 hallazgos de la revisión v1.0 |
 | [`manifiesto.sha256`](manifiesto.sha256) | Huellas SHA-256 de los entregables |
 
 ## Contenido
 
-El documento desarrolla los fundamentos de álgebra Clarke/Park, circuitos y electrónica de potencia, mecánica, térmica, siete familias y 16 variantes de máquinas, PWM, integración numérica, control PI/PID, FOC, MTPA, anti-windup, estabilidad, observadores, protecciones, dimensionamiento y multieje. Incluye 43 ecuaciones numeradas, ocho figuras, 32 tablas y 35 referencias. La versión 1.1 resuelve los 21 hallazgos CC-WP-01–21.
+El documento desarrolla los fundamentos de álgebra Clarke/Park, circuitos y electrónica de potencia, mecánica, térmica, siete familias y 16 variantes de máquinas, PWM, integración numérica, control PI/PID, FOC, MTPA, anti-windup, estabilidad, observadores, protecciones, dimensionamiento y multieje. Incluye 43 ecuaciones numeradas, ocho figuras, 35 tablas y 35 referencias. La versión 1.2 incorpora los 42 contrastes directos de CC-IVV-21 y resuelve las incidencias residuales de la 1.1.
 
-La evidencia CC-IVV se consolida con 103 capacidades inventariadas, 100 con experimento directo, 91 registros, 35 contrastes externos de la formulación, 25 controles analíticos, 14 pruebas funcionales o sondas, 13 controles numéricos y cuatro auditorías. Treinta y dos registros verifican una salida de ControlCore; no hay un experimento que combine runtime y herramienta externa. El margen normalizado máximo corregido es 0,583. Las tres NC-B iniciales se revalidaron con la métrica de régimen pre-registrada y el bloqueo IVV-11-05 se resolvió con una sonda C++ aislada. No se modificó código funcional.
+La evidencia consolidada es 133 registros: 91 históricos y 42 directos, sin doble contabilización. Los 42 directos comparan el código productivo con bibliotecas o referencias independientes; 32 ejecutan una biblioteca externa y 10 usan una referencia analítica o una implementación independiente en Python. El margen máximo histórico es 0,583 y el directo 0,947. Las tres NC-B se revalidaron con la métrica de régimen pre-registrada y el bloqueo IVV-11-05 se resolvió con una sonda C++ aislada. No se modificó código funcional.
 
 ## Generación
 
