@@ -310,6 +310,63 @@ void run_sim(const Args& args) {
     emit_sim(times, states, values, names);
 }
 
+void run_ac(const Args& args) {
+    auto model = build_model(args);
+    const std::string kind = args.text("model");
+    State state;
+    Inputs inputs;
+    model->initialize(state, inputs);
+    const auto x0 = args.array("x0");
+    for (std::size_t i = 0; i < x0.size() && i < state.size(); ++i) state[i] = x0[i];
+    const double h = args.number("h", 1.0e-4);
+    const int steps = std::max(1, args.integer("steps", 2000));
+    const int stride = std::max(1, args.integer("stride", 200));
+    const double vd = args.number("vd", 0.0);
+    const double vq = args.number("vq", 0.0);
+    const double vpk = args.number("vpk", 10.0);
+    const double freq = args.number("freq", 300.0);
+    const double load = args.number("load", 0.0);
+    const double vfield = args.number("vfield", 0.0);
+    controlcore::sim::Rk4Integrator rk4;
+    State next(state.size());
+    Outputs outputs;
+    std::vector<double> times;
+    std::vector<std::vector<double>> states, values;
+    std::vector<std::string> names;
+    for (const auto& q : model->schema().outputs) names.push_back(q.name);
+    for (int k = 0; k <= steps; ++k) {
+        const double t = k * h;
+        if (kind == "pmsm") {
+            const double theta_e = args.number("pp", 1) * state[3];
+            double a = 0.0, b = 0.0, c = 0.0;
+            controlcore::motors::dq_to_abc(vd, vq, theta_e, a, b, c);
+            inputs[0] = a; inputs[1] = b; inputs[2] = c; inputs[3] = load;
+        } else if (kind == "induction") {
+            const double base = freq * t;
+            inputs[0] = vpk * std::cos(base);
+            inputs[1] = vpk * std::cos(base - 2.0 * M_PI / 3.0);
+            inputs[2] = vpk * std::cos(base + 2.0 * M_PI / 3.0);
+            inputs[3] = 0.0; inputs[4] = 0.0; inputs[5] = freq; inputs[6] = load;
+        } else if (kind == "synchronous") {
+            const double base = freq * t;
+            inputs[0] = vpk * std::cos(base);
+            inputs[1] = vpk * std::cos(base - 2.0 * M_PI / 3.0);
+            inputs[2] = vpk * std::cos(base + 2.0 * M_PI / 3.0);
+            inputs[3] = vfield; inputs[4] = freq; inputs[5] = load;
+        }
+        if (k % stride == 0) {
+            model->outputs(t, state, inputs, outputs);
+            times.push_back(t);
+            states.push_back(state);
+            values.push_back(outputs);
+        }
+        if (k == steps) break;
+        rk4.step(*model, t, h, state, inputs, next);
+        state = next;
+    }
+    emit_sim(times, states, values, names);
+}
+
 void run_transforms(const Args& args) {
     using controlcore::motors::abc_to_dq;
     using controlcore::motors::dq_to_abc;
@@ -712,6 +769,7 @@ int main(int argc, char** argv) {
     const std::string scenario = argv[1];
     Args args(argc, argv);
     if (scenario == "sim") run_sim(args);
+    else if (scenario == "ac") run_ac(args);
     else if (scenario == "transforms") run_transforms(args);
     else if (scenario == "modulation") run_modulation(args);
     else if (scenario == "waveform") run_waveform(args);

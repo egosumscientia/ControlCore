@@ -1,0 +1,288 @@
+{
+  "wave": "21.3",
+  "environment": {
+    "date": "2026-12-12T16:52:31Z",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "python": "3.15.3",
+    "executable": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore/.controlcore/ivv-venv/bin/python"
+  },
+  "results": [
+    {
+      "experiment": "CC21-3-01",
+      "status": "conforme",
+      "metrics": {
+        "id": {
+          "value": -6.332192384601071,
+          "ref": -6.3414634146341475,
+          "abs_error": 0.0092710300330765,
+          "E": 0.14392738786676879,
+          "atol": 0.001,
+          "rtol": 0.01,
+          "pass": true
+        },
+        "iq": {
+          "value": -2.930248404447289,
+          "ref": -2.9268292682926846,
+          "abs_error": 0.0034191361546045407,
+          "E": 0.11296098496276073,
+          "atol": 0.001,
+          "rtol": 0.01,
+          "pass": true
+        },
+        "torque": {
+          "value": -0.4395372606670934,
+          "ref": -0.4390243902439027,
+          "abs_error": 0.0005128704231907033,
+          "E": 0.09514790656479105,
+          "atol": 0.001,
+          "rtol": 0.01,
+          "pass": true
+        }
+      },
+      "tolerance": {
+        "profile": "P4",
+        "atol": 0.001,
+        "rtol": 0.01
+      },
+      "comparator": {
+        "tool": "motulator",
+        "version": "0.30.0",
+        "model": "SynchronousMachinePars"
+      },
+      "implementation": {
+        "entry": "PmsmMotorModel"
+      },
+      "conditions": [
+        "SPM",
+        "omega_m=100.0",
+        "vd=-2.0",
+        "vq=6.0"
+      ],
+      "notes": "Regimen permanente con tension dq impuesta por el estator."
+    },
+    {
+      "experiment": "CC21-3-02",
+      "status": "conforme",
+      "metrics": {
+        "id": {
+          "value": -5.3416262114618736,
+          "ref": -5.348837209302326,
+          "abs_error": 0.007210997840452649,
+          "E": 0.13234012255205457,
+          "atol": 0.001,
+          "rtol": 0.01,
+          "pass": true
+        },
+        "iq": {
+          "value": -2.793027033343456,
+          "ref": -2.7906976744186047,
+          "abs_error": 0.0023293589248511992,
+          "E": 0.0805812017446513,
+          "atol": 0.001,
+          "rtol": 0.01,
+          "pass": true
+        },
+        "torque": {
+          "value": -0.40230012284904515,
+          "ref": -0.40205516495402926,
+          "abs_error": 0.00024495789501588483,
+          "E": 0.04879103176606388,
+          "atol": 0.001,
+          "rtol": 0.01,
+          "pass": true
+        }
+      },
+      "tolerance": {
+        "profile": "P4",
+        "atol": 0.001,
+        "rtol": 0.01
+      },
+      "comparator": {
+        "tool": "motulator",
+        "version": "0.30.0",
+        "model": "SynchronousMachinePars"
+      },
+      "implementation": {
+        "entry": "PmsmMotorModel"
+      },
+      "conditions": [
+        "IPM",
+        "omega_m=100.0",
+        "vd=-1.0",
+        "vq=5.0"
+      ],
+      "notes": "Regimen permanente con tension dq impuesta por el estator."
+    },
+    {
+      "experiment": "CC21-3-03",
+      "status": "conforme",
+      "metrics": {
+        "current": {
+          "value": 2.3324098415010805,
+          "ref": 2.3306141659265345,
+          "abs_error": 0.001795675574546074,
+          "E": 0.0738774421592155,
+          "atol": 0.001,
+          "rtol": 0.01,
+          "pass": true
+        },
+        "torque": {
+          "value": 0.4235284628391106,
+          "ref": 0.42531199884026016,
+          "abs_error": 0.001783536001149555,
+          "E": 0.33951937231342444,
+          "atol": 0.001,
+          "rtol": 0.01,
+          "pass": true
+        },
+        "slip": {
+          "value": 0.04999999252733559,
+          "ref": 0.05,
+          "abs_error": 7.472664410868024e-09,
+          "E": 4.981776273912016e-06,
+          "atol": 0.001,
+          "rtol": 0.01,
+          "pass": true
+        }
+      },
+      "tolerance": {
+        "profile": "P4",
+        "atol": 0.001,
+        "rtol": 0.01
+      },
+      "comparator": {
+        "tool": "motulator",
+        "version": "0.30.0",
+        "model": "InductionMachinePars (Gamma)"
+      },
+      "implementation": {
+        "entry": "InductionMotorModel"
+      },
+      "conditions": [
+        "jaula",
+        "omega_s=50",
+        "s=0.05",
+        "V=10"
+      ],
+      "notes": "Correspondencia Lm=Ls(mot), Lr=Ls+Lsigma."
+    },
+    {
+      "experiment": "CC21-3-04",
+      "status": "conforme",
+      "metrics": {
+        "nrms_id": 5.0243831063463404e-11,
+        "nrms_iq": 1.6650538320906174e-10,
+        "max_id": 8.912994786669515e-10,
+        "max_iq": 1.87611259860887e-09
+      },
+      "tolerance": {
+        "profile": "P3",
+        "atol": 1e-09,
+        "rtol": 1e-07,
+        "nrms": 1e-07
+      },
+      "comparator": {
+        "tool": "SciPy",
+        "version": "1.18.1",
+        "method": "independent T-model integration (DOP853)"
+      },
+      "implementation": {
+        "entry": "InductionMotorModel"
+      },
+      "conditions": [
+        "arranque desde flujo nulo",
+        "0.05 s",
+        "ws=50"
+      ],
+      "notes": "Serie corta de 2501 muestras; la referencia resuelve las mismas ecuaciones T de forma independiente."
+    },
+    {
+      "experiment": "CC21-3-05",
+      "status": "conforme",
+      "metrics": {
+        "value": -0.4395372606670934,
+        "ref": -0.4395372606670934,
+        "abs_error": 0.0,
+        "E": 0.0,
+        "atol": 1e-12,
+        "rtol": 1e-12,
+        "pass": true
+      },
+      "tolerance": {
+        "profile": "P1",
+        "atol": 1e-12,
+        "rtol": 1e-12
+      },
+      "comparator": {
+        "tool": "motulator",
+        "version": "0.30.0",
+        "method": "magnetic_map torque from the product currents"
+      },
+      "implementation": {
+        "entry": "PmsmMotorModel"
+      },
+      "conditions": [
+        "SPM",
+        "punto de 3-01"
+      ],
+      "notes": "Relacion par-flujo-corriente."
+    },
+    {
+      "experiment": "CC21-3-06",
+      "status": "conforme",
+      "metrics": {
+        "max_E": 0.6836798373459567,
+        "points": [
+          {
+            "slip": 0.02,
+            "torque": 0.17758208211222293,
+            "ref": 0.18350971919841216,
+            "E": 0.6836798373459567
+          },
+          {
+            "slip": 0.035,
+            "torque": 0.3060123713794689,
+            "ref": 0.30915497320605145,
+            "E": 0.28101349153381155
+          },
+          {
+            "slip": 0.05,
+            "torque": 0.4254320896275341,
+            "ref": 0.42531199884026016,
+            "E": 0.008891504036665015
+          },
+          {
+            "slip": 0.075,
+            "torque": 0.6048439247599597,
+            "ref": 0.5996036158466712,
+            "E": 0.3083972817174457
+          },
+          {
+            "slip": 0.1,
+            "torque": 0.7602604199391307,
+            "ref": 0.7521817119480803,
+            "E": 0.4030560473582566
+          }
+        ]
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.02
+      },
+      "comparator": {
+        "tool": "motulator",
+        "version": "0.30.0",
+        "method": "static magnetic map at five slips"
+      },
+      "implementation": {
+        "entry": "InductionMotorModel"
+      },
+      "conditions": [
+        "5 deslizamientos 2-10 %"
+      ],
+      "notes": "Curva par-deslizamiento."
+    }
+  ]
+}
