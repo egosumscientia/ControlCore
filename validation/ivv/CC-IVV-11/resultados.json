@@ -1,0 +1,186 @@
+{
+  "wave": "11",
+  "environment": {
+    "date": "2026-12-12T15:31:46Z",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "python": "3.15.3",
+    "executable": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore/.controlcore/ivv-venv/bin/python",
+    "cwd": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore"
+  },
+  "results": [
+    {
+      "experiment": "IVV-11-01",
+      "wave": "11",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "q_current_a": 0.004229,
+        "reference_a": 0.0041887902047863905,
+        "E": 0.28339128729978263
+      },
+      "tolerance": {
+        "profile": "P4",
+        "atol": 0.0001,
+        "rtol": 0.01
+      },
+      "comparator": {
+        "tool": "referencia de par/fricción",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "control/controller.hpp FOC PMSM",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "FOC PMSM a 600 rpm.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-11-02",
+      "wave": "11",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "speed_rpm": 503.995628,
+        "reference_rpm": 500.0,
+        "E": 0.1597931613677269
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "referencia V/f y velocidad",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "control/controller.hpp V/f",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "V/f de inducción a 500 rpm.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-11-03",
+      "wave": "11",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "field_current_a": 1.001092,
+        "reference_a": 1.0,
+        "E": 0.054600000000004645
+      },
+      "tolerance": {
+        "profile": "P4",
+        "atol": 0.01,
+        "rtol": 0.01
+      },
+      "comparator": {
+        "tool": "Vf/Rf y referencia de campo",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "control/controller.hpp síncrona",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Síncrona con campo a 500 rpm.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-11-04",
+      "wave": "11",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "d_current_a": 0.0,
+        "q_current_a": 0.004229,
+        "ratio": 0.0
+      },
+      "tolerance": {
+        "profile": "P6",
+        "atol": 0.001,
+        "rtol": 0.02
+      },
+      "comparator": {
+        "tool": "desacoplo dq / corriente d≈0",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "control/current_loop.hpp",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Desacoplo dq en SPM sin carga.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-11-05",
+      "wave": "11",
+      "status": "B",
+      "severity": null,
+      "metrics": {
+        "reason": "observadores no expuestos en FamilyRuntime"
+      },
+      "tolerance": {
+        "profile": "P4",
+        "atol": 0.001,
+        "rtol": 0.01
+      },
+      "comparator": {
+        "tool": "motulator 0.30.0 (referencia externa)",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "control/observers.hpp; bldc_sensorless.hpp",
+        "output": "no expuesto"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Requiere sonda C++ o API específica; se bloquea sin ampliar alcance.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-11-06",
+      "wave": "11",
+      "status": "NC-B",
+      "severity": null,
+      "metrics": {
+        "families": 4,
+        "failures": [
+          "stepper/hybrid"
+        ]
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "referencia de velocidad / banda TP-C",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "control DC/BLDC/stepper/SRM",
+        "output": "FamilyRuntime"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Control de las familias no vectoriales; el paso a paso híbrido falla la velocidad reportada.",
+      "artifacts": []
+    }
+  ]
+}
