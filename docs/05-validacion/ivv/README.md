@@ -91,3 +91,24 @@ Sin aprobación expresa, no se inicia CC-IVV-01.
 - No se declara conformidad IEC/ISO/IEEE, PL/SIL ni aval universitario.
 - No se declara que los 91 experimentos hayan sido ejecutados.
 - No se declara que las tolerancias sean resultados; son límites pre-registrados.
+
+## 7. Ejecución CC-IVV-01–19 (2026-12-12)
+
+La campaña fue ejecutada con comparadores independientes y evidencia en
+`validation/ivv/`.
+
+- Experimentos planificados: 91.
+- Experimentos 01–18 ejecutados: 87; registros de auditoría 19: 4.
+- Resultados 01–18: 83 conformes, 3 NC-B, 1 bloqueado.
+- Capacidades: 100 con experimento, 3 bloqueadas/parciales (SEN-05, FW-04, COM-04).
+- No conformidades: `IVV-05-06`, `IVV-06-01` e `IVV-11-06`, todas asociadas al
+  paso a paso híbrido/PM: reporta 97,3 rpm con referencia de 60 rpm, mientras la
+  posición media es compatible con ~60 rpm. No se modificó código.
+- Bloqueo: `IVV-11-05` (observadores/sensorless no expuestos en FamilyRuntime).
+- Artefactos: 98 archivos, 5,7 MB; ventana registrada 15:08–15:37 UTC.
+- Presupuesto: 42,5 h/4,2 GB no agotado; no se instrumentó CPU por oleada.
+- Dictamen: [`CC-IVV-19-DICTAMEN.md`](../../../validation/ivv/CC-IVV-19/CC-IVV-19-DICTAMEN.md).
+
+No se declara validación experimental, HIL, conformidad normativa, PL/SIL ni
+aptitud industrial. El white paper definitivo no se elabora hasta la aceptación
+del dictamen.

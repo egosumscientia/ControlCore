@@ -1,0 +1,143 @@
+{
+  "wave": "19",
+  "environment": {
+    "date": "2026-12-12T15:37:47Z",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "python": "3.15.3",
+    "executable": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore/.controlcore/ivv-venv/bin/python",
+    "cwd": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore"
+  },
+  "results": [
+    {
+      "experiment": "IVV-19-01",
+      "wave": "19",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "planned": 91,
+        "executed_01_18": 87,
+        "audit_records": 4,
+        "missing": [],
+        "capabilities": 103,
+        "with_experiment": 100,
+        "blocked_capabilities": [
+          "SEN-05",
+          "FW-04",
+          "COM-04"
+        ]
+      },
+      "tolerance": {
+        "profile": "P13",
+        "atol": 0,
+        "rtol": 0
+      },
+      "comparator": {
+        "tool": "auditoría del plan y matriz",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "CC-IVV-00-PLAN; CC-IVV-00.1-TRAZABILIDAD"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Cobertura de experimentos y capacidades.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-19-02",
+      "wave": "19",
+      "status": "NC-B",
+      "severity": null,
+      "metrics": {
+        "counts": {
+          "C": 83,
+          "NC-B": 3,
+          "B": 1
+        },
+        "nonconformities": [
+          "IVV-05-06",
+          "IVV-06-01",
+          "IVV-11-06"
+        ],
+        "blocked": [
+          "IVV-11-05"
+        ],
+        "informative": []
+      },
+      "tolerance": {
+        "profile": "P13",
+        "atol": 0,
+        "rtol": 0
+      },
+      "comparator": {
+        "tool": "auditoría de resultados",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "resultados CC-IVV"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "No conformidades y bloqueos preservados.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-19-03",
+      "wave": "19",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "claims": "sin certificación, PL/SIL, conformidad ni aptitud industrial",
+        "physical": "no ejecutada",
+        "normative": "bloqueada"
+      },
+      "tolerance": {
+        "profile": "P13",
+        "atol": 0,
+        "rtol": 0
+      },
+      "comparator": {
+        "tool": "auditoría de afirmaciones",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "informes de oleada"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Las conclusiones no exceden la evidencia.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-19-04",
+      "wave": "19",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "dictamen": "docs/05-validacion/ivv/CC-IVV-19-DICTAMEN.md",
+        "white_paper": "no elaborado por instrucción"
+      },
+      "tolerance": {
+        "profile": "P13",
+        "atol": 0,
+        "rtol": 0
+      },
+      "comparator": {
+        "tool": "makeAutomatic",
+        "independence": "N2/I1/M1"
+      },
+      "implementation": {
+        "source": "CC-IVV-19"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Dictamen consolidado para aceptación expresa.",
+      "artifacts": []
+    }
+  ]
+}

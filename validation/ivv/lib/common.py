@@ -100,8 +100,8 @@ def write_wave(wave: str, results: list[dict[str, Any]], report: str,
     (out / "resultados.json").write_text(
         json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     (out / "informe.md").write_text(report, encoding="utf-8")
-    files = sorted(p for p in out.iterdir() if p.is_file() and p.name != "manifiesto.sha256")
-    lines = [f"{sha256_file(p)}  {p.name}" for p in files]
+    files = sorted(p for p in out.rglob("*") if p.is_file() and p.name != "manifiesto.sha256")
+    lines = [f"{sha256_file(p)}  {p.relative_to(out)}" for p in files]
     (out / "manifiesto.sha256").write_text("\n".join(lines) + "\n", encoding="utf-8")
     return out
 
