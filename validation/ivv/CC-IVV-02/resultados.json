@@ -1,0 +1,175 @@
+{
+  "wave": "02",
+  "environment": {
+    "date": "2026-12-12T15:08:43Z",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "python": "3.15.3",
+    "executable": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore/.controlcore/ivv-venv/bin/python",
+    "cwd": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore"
+  },
+  "results": [
+    {
+      "experiment": "IVV-02-01",
+      "wave": "02",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "errors": [
+          3.3324105608301124e-07,
+          1.9976097331841913e-08,
+          1.2227420187471694e-09,
+          7.562883652667551e-11
+        ],
+        "orders": [
+          4.060219494162775,
+          4.030082802947158,
+          4.015039812839075
+        ],
+        "order_last": 4.015039812839075,
+        "sci_reference_error": 7.560818637841749e-11
+      },
+      "tolerance": {
+        "profile": "P3",
+        "atol": 1e-09,
+        "rtol": 1e-07,
+        "order": "4±0.2"
+      },
+      "comparator": {
+        "tool": "SciPy 1.18.1 DOP853 / solución analítica",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "sim/rk4.hpp",
+        "test": "test_simulation"
+      },
+      "conditions": [
+        "C1",
+        "C5"
+      ],
+      "notes": "Orden observado de RK4 y convergencia.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-02-02",
+      "wave": "02",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "rk4_value": 1.6485152126505591,
+        "radau_value": 1.6487212710094736,
+        "rel_error": 0.00012498071234827549
+      },
+      "tolerance": {
+        "profile": "P5",
+        "atol": 0.005,
+        "rtol": 0.05
+      },
+      "comparator": {
+        "tool": "SciPy Radau",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "sim/rk4.hpp + conmutación de modelo"
+      },
+      "conditions": [
+        "C3",
+        "C4"
+      ],
+      "notes": "Sistema conmutado; la banda TP-C es la aplicable.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-02-03",
+      "wave": "02",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "max_torque_E": 2.7284978327799864e-09,
+        "max_torque_abs_error": 4.338668313508265e-12
+      },
+      "tolerance": {
+        "profile": "P4",
+        "atol": 0.001,
+        "rtol": 0.01
+      },
+      "comparator": {
+        "tool": "SciPy/mpmath quadratura independiente",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "motors/srm/flux_map.hpp",
+        "test": "test_motors"
+      },
+      "conditions": [
+        "C1",
+        "C5"
+      ],
+      "notes": "Coenergía y par del mapa SRM analítico.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-02-04",
+      "wave": "02",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "float": 1.6449290668607264,
+        "mpmath": 1.6449290668607264,
+        "rel_error": 2.5104520604415812e-17
+      },
+      "tolerance": {
+        "profile": "P1",
+        "atol": 1e-12,
+        "rtol": 1e-12
+      },
+      "comparator": {
+        "tool": "mpmath 1.4.1",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "aritmética de doble precisión del núcleo"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "Pérdida de precisión en suma acumulada.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-02-05",
+      "wave": "02",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "x": [
+          0.09090908541002629,
+          0.6363636331761978
+        ],
+        "x_star": [
+          0.09090909090909091,
+          0.6363636363636364
+        ],
+        "kkt": 2.9343888186963612e-08,
+        "rel_error": 9.88770611408535e-09
+      },
+      "tolerance": {
+        "profile": "P7",
+        "atol": 1e-06,
+        "rtol": 1e-06
+      },
+      "comparator": {
+        "tool": "SciPy optimize / álgebra lineal",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "api/tuning_engine.py; api/sizing_engine.py"
+      },
+      "conditions": [
+        "C1"
+      ],
+      "notes": "KKT y optimalidad de un problema cuadrático.",
+      "artifacts": []
+    }
+  ]
+}
