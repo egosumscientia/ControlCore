@@ -1,0 +1,100 @@
+{
+  "wave": "21.8",
+  "environment": {
+    "date": "2026-12-12T16:59:14Z",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "python": "3.15.3",
+    "executable": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore/.controlcore/ivv-venv/bin/python"
+  },
+  "results": [
+    {
+      "experiment": "CC21-8-01",
+      "status": "conforme",
+      "metrics": {
+        "total": 42,
+        "conforming": 42,
+        "manifests": [
+          {
+            "wave": "1",
+            "files": 3,
+            "ok": true
+          },
+          {
+            "wave": "2",
+            "files": 3,
+            "ok": true
+          },
+          {
+            "wave": "3",
+            "files": 3,
+            "ok": true
+          },
+          {
+            "wave": "4",
+            "files": 3,
+            "ok": true
+          },
+          {
+            "wave": "5",
+            "files": 3,
+            "ok": true
+          },
+          {
+            "wave": "6",
+            "files": 3,
+            "ok": true
+          },
+          {
+            "wave": "7",
+            "files": 3,
+            "ok": true
+          }
+        ],
+        "benchmark": [
+          {
+            "scenario": "pmsm_20000",
+            "returncode": 0,
+            "wall_s": 0.013561166999352281,
+            "real_s": 0.01,
+            "max_rss_bytes": 1835008,
+            "steps": 20000
+          },
+          {
+            "scenario": "induction_10000",
+            "returncode": 0,
+            "wall_s": 0.00722949999908451,
+            "real_s": 0.0,
+            "max_rss_bytes": 1851392,
+            "steps": 10000
+          },
+          {
+            "scenario": "dc_10000",
+            "returncode": 0,
+            "wall_s": 0.013815415999488323,
+            "real_s": 0.01,
+            "max_rss_bytes": 1998848,
+            "steps": 10000
+          }
+        ],
+        "artifacts": 54,
+        "bytes": 347160,
+        "code_changes": ""
+      },
+      "tolerance": {
+        "criterion": "42/42 y manifiestos válidos"
+      },
+      "comparator": {
+        "tool": "auditoría interna"
+      },
+      "implementation": {
+        "entry": "todas las sondas"
+      },
+      "conditions": [
+        "7 oleadas",
+        "7 familias"
+      ],
+      "notes": "Consolidación y verificación de integridad."
+    }
+  ]
+}
