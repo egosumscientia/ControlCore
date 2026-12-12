@@ -1,0 +1,134 @@
+{
+  "wave": "14",
+  "environment": {
+    "date": "2026-12-12T15:31:49Z",
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "python": "3.15.3",
+    "executable": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore/.controlcore/ivv-venv/bin/python",
+    "cwd": "/Users/pauloenriquetorovalderrama/Documents/Projects/ControlCore"
+  },
+  "results": [
+    {
+      "experiment": "IVV-14-01",
+      "wave": "14",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "pm_nominal": 61.617417733195396,
+        "gm_nominal": 11.309568799845664,
+        "min_pm": 48.78845156343047,
+        "min_gm": 7.609738026141154,
+        "worst_delta_pm": 12.828966169764925,
+        "worst_delta_gm": 3.6998307737045097
+      },
+      "tolerance": {
+        "profile": "P6",
+        "atol": 0.5,
+        "rtol": 0.02
+      },
+      "comparator": {
+        "tool": "python-control / barrido ±20%",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "B14 lazo de velocidad",
+        "test": "test_motion"
+      },
+      "conditions": [
+        "C1",
+        "C4"
+      ],
+      "notes": "Robustez de márgenes ante R, L y J.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-14-02",
+      "wave": "14",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "pm_p05": 51.6857301767933,
+        "pm_p50": 61.59770508040586,
+        "gm_p05": 8.30122469427707,
+        "samples": 300
+      },
+      "tolerance": {
+        "profile": "P8",
+        "atol": 0,
+        "rtol": 1e-09
+      },
+      "comparator": {
+        "tool": "Monte Carlo SciPy / 300 muestras",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "B14 lazo de velocidad",
+        "test": "test_motion"
+      },
+      "conditions": [
+        "C4"
+      ],
+      "notes": "Cobertura del 5% inferior de márgenes.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-14-03",
+      "wave": "14",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "spectral_radius_delay": 0.9999999999266233,
+        "delay_s": 0.001
+      },
+      "tolerance": {
+        "profile": "P6",
+        "atol": 0.5,
+        "rtol": 0.02
+      },
+      "comparator": {
+        "tool": "python-control Padé/c2d",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "B14 lazo de velocidad",
+        "test": "test_motion"
+      },
+      "conditions": [
+        "C4"
+      ],
+      "notes": "Retardo de 1 ms y cuantización discreta.",
+      "artifacts": []
+    },
+    {
+      "experiment": "IVV-14-04",
+      "wave": "14",
+      "status": "C",
+      "severity": null,
+      "metrics": {
+        "final_speed": 0.9999999983414648,
+        "reference": 1.0
+      },
+      "tolerance": {
+        "profile": "P6",
+        "atol": 0.02,
+        "rtol": 0.02
+      },
+      "comparator": {
+        "tool": "SciPy solve_ivp / saturación y fricción",
+        "independence": "N2/I2/M1"
+      },
+      "implementation": {
+        "source": "motion/speed_loop.hpp; PI",
+        "test": "test_motion"
+      },
+      "conditions": [
+        "C3",
+        "C4",
+        "C5"
+      ],
+      "notes": "No linealidad de saturación y fricción.",
+      "artifacts": []
+    }
+  ]
+}
