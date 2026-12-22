@@ -132,3 +132,7 @@ Verificación: `make test-opcua-secure` (requiere las dependencias de
 escritura, rechazo de un certificado no incluido en el trust store y rechazo
 de un cliente sin seguridad. La conformidad formal OPC UA y la
 interoperabilidad con pilas de terceros no se declaran.
+
+### Marca de observación opcional
+
+GET /api/v1/state?include_observation_time=true conserva los permisos y el estado virtual e incorpora observed_at en UTC cuando la API termina de observar la instantánea. No representa la hora de una transición, medición física ni el reloj de simulación time_ns. Sin el parámetro se mantiene la respuesta anterior.

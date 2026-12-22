@@ -15,6 +15,7 @@ import threading
 import time
 import uuid
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
 
@@ -789,9 +790,13 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
     @app.get("/api/v1/state")
     def state(
         request: Request,
+        include_observation_time: bool = False,
         session: dict[str, Any] = Depends(require_role("operator")),
     ) -> dict[str, Any]:
-        return current_service(request).state()
+        snapshot = current_service(request).state()
+        if include_observation_time:
+            return {**snapshot, "observed_at": datetime.now(timezone.utc).isoformat()}
+        return snapshot
 
     @app.post("/api/v1/commands")
     def command(

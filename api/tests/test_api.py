@@ -349,3 +349,15 @@ def test_family_catalog_and_degraded_selection(client):
         ).status_code
         == 400
     )
+
+
+def test_optional_state_observation_time(client):
+    from datetime import datetime, timezone
+
+    auth = headers(login(client, "operator"))
+    assert "observed_at" not in client.get("/api/v1/state", headers=auth).json()
+    before = datetime.now(timezone.utc)
+    response = client.get("/api/v1/state?include_observation_time=true", headers=auth)
+    observed = datetime.fromisoformat(response.json()["observed_at"])
+    assert before <= observed <= datetime.now(timezone.utc)
+    assert "time_ns" in response.json()
