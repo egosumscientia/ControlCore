@@ -57,6 +57,9 @@ geometría de dominio, contrato de escena, física ni animación determinista:
   `getItemsBounds`, `getItemsViewport`, `getItemsClientBounds` y `_fitTarget` en
   `core/component.js`) para la cámara y el modo grabación. `core/renderer.js`
   no cambia en este bloque.
+- **CC-UX-C02**: criterios de legibilidad por densidad/escala y reserva de
+  colisión precisa para etiquetas, anotaciones y rótulos de área/nivel en
+  `_layoutLabels` (`core/renderer.js`). No modifica geometrías ni topología.
 
 `SHA256SUMS` registra las sumas vigentes únicamente de los archivos adaptados;
 los módulos no modificados conservan las sumas originales de B39.1. El titular,

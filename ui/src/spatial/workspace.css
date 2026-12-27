@@ -238,12 +238,47 @@ body.cc-presenting {
   align-items: start;
 }
 
-.cc-ws-body.is-library-collapsed {
-  --ws-left: 36px;
-}
-
 .cc-ws-body.is-inspector-collapsed {
   --ws-right: 36px;
+}
+
+.cc-ws-body.is-library-hidden {
+  grid-template-columns: minmax(0, 1fr) var(--ws-right);
+}
+
+.cc-ws-body.is-inspector-hidden {
+  grid-template-columns: var(--ws-left) minmax(0, 1fr);
+}
+
+.cc-ws-body.is-library-hidden.is-inspector-collapsed {
+  grid-template-columns: minmax(0, 1fr) 36px;
+}
+
+.cc-ws-body.is-library-hidden.is-inspector-hidden {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.cc-ws-panel-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.cc-ws-panel-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0.18rem 0.55rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.cc-ws-panel-toolbar button.is-active {
+  border-color: rgba(88, 166, 214, 0.5);
+  background: var(--accent-weak);
+  color: var(--text);
 }
 
 .cc-ws.is-presenting .cc-ws-body {
@@ -723,10 +758,8 @@ body.cc-presenting {
 }
 
 @media (max-width: 1024px) {
-  .cc-ws-body,
-  .cc-ws-body.is-library-collapsed,
-  .cc-ws-body.is-inspector-collapsed {
-    grid-template-columns: minmax(0, 1fr);
+  .cc-ws-body {
+    grid-template-columns: minmax(0, 1fr) !important;
   }
 
   .cc-ws-canvas {

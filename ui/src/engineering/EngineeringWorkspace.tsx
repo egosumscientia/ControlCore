@@ -97,10 +97,12 @@ export function EngineeringWorkspace({
   role = "technician",
   onMultiaxisFrame,
   onProjectSelect,
+  leftPanelVisible = true,
 }: {
   role?: string;
   onMultiaxisFrame?: (axes: Array<Record<string, any>>, meta: Record<string, any>) => void;
   onProjectSelect?: (context: { spatialId?: string; assetId?: string; label?: string } | null) => void;
+  leftPanelVisible?: boolean;
 }) {
   const [projects, setProjects] = useState<ProjectView[]>([]);
   const [selected, setSelected] = useState<ProjectView | null>(null);
@@ -338,8 +340,8 @@ export function EngineeringWorkspace({
       </header>
       {error ? <Banner tone="critical" title="Operación rechazada" detail={error} /> : null}
       {message ? <Banner tone="good" title="Ingeniería" detail={message} /> : null}
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(220px, 1fr) minmax(320px, 2fr)", gap: 16 }}>
-        <aside className="panel">
+      <div className={`engineering-split${leftPanelVisible ? "" : " is-left-hidden"}`}>
+        <aside className="panel engineering-projects-panel">
           <h3>Proyectos</h3>
           <div className="empty-state" hidden={projects.length > 0}>Sin proyectos.</div>
           <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
@@ -381,7 +383,7 @@ export function EngineeringWorkspace({
           </label>
         </aside>
 
-        <article className="panel">
+        <article className="panel engineering-editor-panel">
           {!selected || !draft ? (
             <div className="empty-state">Seleccione un proyecto para abrir su revisión vigente.</div>
           ) : (

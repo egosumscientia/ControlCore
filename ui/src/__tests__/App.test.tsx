@@ -218,7 +218,7 @@ describe("industrial UI", () => {
     );
     render(<App />);
     expect(
-      await screen.findByText("Pérdida de comunicación B19"),
+      await screen.findByText("Pérdida de comunicación"),
     ).toBeInTheDocument();
     expect(await screen.findByText("PostgreSQL no disponible")).toBeInTheDocument();
   });
@@ -277,7 +277,7 @@ describe("industrial UI", () => {
     const tab = await screen.findByRole("button", { name: "Laboratorio" });
     fireEvent.click(tab);
     expect(
-      await screen.findByText("Banco multifamilia B7/B8/B14–B16"),
+      await screen.findByText("Banco multifamilia virtual"),
     ).toBeInTheDocument();
     expect((await screen.findAllByText("DC permanent magnet")).length).toBeGreaterThan(0);
     expect(screen.queryByText("Simular pérdida de enlace")).toBeNull();

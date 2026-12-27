@@ -9,7 +9,7 @@ test("admin runs the multifamily virtual bench and observes family protection", 
   await uiLogin(page, "admin");
   await page.getByRole("button", { name: "Laboratorio", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Banco multifamilia B7/B8/B14–B16" }),
+    page.getByRole("heading", { name: "Banco multifamilia virtual" }),
   ).toBeVisible();
   await page.getByLabel("Motivo").fill("B17 Playwright family selection");
   await page.getByLabel("Autorización", { exact: true }).fill("AUTH-FAMILY-PW");

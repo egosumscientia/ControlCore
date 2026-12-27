@@ -357,3 +357,18 @@
   padding: 0.22rem 0.55rem;
   font-size: 0.74rem;
 }
+
+.reports-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.reports-heading-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

@@ -197,9 +197,9 @@ export function TuningPanel({ project, role = "technician" }: { project: Project
   };
 
   return (
-    <section className="panel" aria-label="Sintonización automática B44" style={{ marginTop: 16 }}>
+    <section className="panel" aria-label="Sintonización automática" style={{ marginTop: 16 }}>
       <header className="panel-header">
-        <div><h3>Sintonización automática B44</h3><p className="muted">Identificación · PI/PID · márgenes · solo propuesta</p></div>
+        <div><h3>Sintonización automática</h3><p className="muted">Identificación · PI/PID · márgenes · solo propuesta</p></div>
         {result?.results?.margins ? <Badge tone="good">PM {result.results.margins.phase_margin_deg?.value}°</Badge> : null}
       </header>
       {error ? <Banner tone="critical" title="Sintonización" detail={error} /> : null}

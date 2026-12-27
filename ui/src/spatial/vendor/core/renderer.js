@@ -578,15 +578,36 @@
       });
       for (const [id, node] of this.nodeMap) {
         const item = this.itemIndex.get(id);
-        if (!item || (item.kind !== "level" && item.kind !== "area")) continue;
-        const label = node.__parts?.label;
-        if (!label) continue;
-        const localX = Number(label.getAttribute("x"));
-        const localY = Number(label.getAttribute("y"));
-        if (!Number.isFinite(localX) || !Number.isFinite(localY)) continue;
-        const screen = toScreen(G.apply(item.transform, { x: localX, y: localY }));
-        const width = Math.max(28, (item.label || "").length * (item.kind === "level" ? 7.4 : 6.4));
-        addRect({ x: screen.x - width / 2, y: screen.y - 9, width, height: 18 });
+        if (!item) continue;
+        if (item.kind === "level" || item.kind === "area") {
+          const label = node.__parts?.label;
+          if (!label) continue;
+          const localX = Number(label.getAttribute("x"));
+          const localY = Number(label.getAttribute("y"));
+          if (!Number.isFinite(localX) || !Number.isFinite(localY)) continue;
+          const screen = toScreen(G.apply(item.transform, { x: localX, y: localY }));
+          const text = item.label || "";
+          if (item.kind === "level") {
+            const fontPx = 13;
+            addRect({ x: screen.x, y: screen.y - fontPx - 1, width: Math.max(32, text.length * 7.2 + 4), height: fontPx + 4 });
+          } else {
+            const fontPx = 10;
+            addRect({ x: screen.x, y: screen.y - fontPx / 2 - 2, width: Math.max(28, text.length * 5.9 + 4), height: fontPx + 4 });
+          }
+        } else if (item.kind === "annotation") {
+          if (!node.__parts?.text) continue;
+          const screen = toScreen(G.apply(item.transform, { x: 0, y: 0 }));
+          const text = item.label || "";
+          const fontPx = 12;
+          const width = Math.max(24, text.length * 6.7 + 4);
+          const linear = item.transform ? { a: item.transform.a, b: item.transform.b } : { a: 1, b: 0 };
+          const magnitude = Math.hypot(linear.a, linear.b) || 1;
+          if (Math.abs(linear.b / magnitude) > 0.05) {
+            addRect({ x: screen.x - fontPx / 2 - 2, y: screen.y - width, width: fontPx + 4, height: width + 2 });
+          } else {
+            addRect({ x: screen.x, y: screen.y - fontPx / 2 - 2, width, height: fontPx + 4 });
+          }
+        }
       }
       const entries = [];
       for (const [id, node] of this.nodeMap) {
@@ -599,11 +620,22 @@
         const priority = (entry) => entry.id === this.selectedItemId || entry.id === this.focusItemId ? 0 : 1;
         return priority(first) - priority(second) || first.id.localeCompare(second.id);
       });
+      // Criterio de legibilidad por densidad/escala: en vistas muy densas solo
+      // se muestran las etiquetas prioritarias (selección o foco); al ampliar o
+      // reducir la densidad reaparecen automáticamente.
+      const viewportArea = Math.max(1, this.viewport.width * this.viewport.height);
+      const labelsTooDense = entries.length > 16 && viewportArea / entries.length < 30000;
       let visible = 0;
       let hidden = 0;
       const industrial = (this.symbolLibrary.box || 16) >= 100;
       for (const { id, node, item } of entries) {
         const label = node.__parts.label;
+        const priority = id === this.selectedItemId || id === this.focusItemId;
+        if (labelsTooDense && !priority) {
+          label.style.display = "none";
+          hidden += 1;
+          continue;
+        }
         const anchor = toScreen(G.apply(item.transform, { x: 0, y: 0 }));
         const width = Math.max(24, (item.label || "").length * 6.4 + 4);
         const height = 14;
@@ -631,7 +663,6 @@
           { x: anchor.x - width / 2, y: anchor.y - 31, centered: true },
           { x: anchor.x - width / 2, y: anchor.y + 17, centered: true },
         );
-        const priority = id === this.selectedItemId || id === this.focusItemId;
         // La etiqueta hereda la rotación del equipo; la reserva de colisión usa
         // la dirección real del texto en pantalla, no un rectángulo horizontal fijo.
         const linear = item.transform ? { a: item.transform.a, b: item.transform.b } : { a: 1, b: 0 };
@@ -649,9 +680,13 @@
           const bounds = G.transformBounds(rotation, local);
           return { x: anchorX + bounds.x, y: anchorY + bounds.y, width: bounds.width, height: bounds.height };
         };
+        const padded = (candidate) => {
+          const rect = rectOf(candidate);
+          return { x: rect.x - 2, y: rect.y - 2, width: rect.width + 4, height: rect.height + 4 };
+        };
         let chosen = null;
         for (const candidate of candidates) {
-          const rect = rectOf(candidate);
+          const rect = padded(candidate);
           if (rect.x < 2 || rect.y < 2 ||
             rect.x + rect.width > this.viewport.width - 2 ||
             rect.y + rect.height > this.viewport.height - 2) continue;
@@ -663,7 +698,7 @@
         }
         if (!chosen && priority) {
           chosen = candidates.find((candidate) => candidate.centered) || candidates[0];
-          addRect(rectOf(chosen));
+          addRect(padded(chosen));
         }
         if (chosen) {
           const inverse = G.invert(item.transform);

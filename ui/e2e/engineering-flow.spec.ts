@@ -15,12 +15,12 @@ test("engineering project runs from creation to commissioning report", async ({ 
   await expect(workspace.getByText(new RegExp(`Proyecto ${projectId} creado`))).toBeVisible();
   await expect(workspace.locator("textarea")).toHaveCount(0);
 
-  const sizing = workspace.getByRole("region", { name: "Dimensionamiento B42" });
+  const sizing = workspace.getByRole("region", { name: "Dimensionamiento" });
   await expect(sizing).toBeVisible();
   await sizing.getByRole("button", { name: "Guardar estudio" }).click();
   await expect(sizing.getByText(/Estudio .* guardado/)).toBeVisible();
 
-  const applications = workspace.getByRole("region", { name: "Aplicaciones industriales B43" });
+  const applications = workspace.getByRole("region", { name: "Aplicaciones industriales" });
   await applications.getByRole("button", { name: "Crear aplicación" }).click();
   await expect(applications.getByText(/Aplicación .* creada/)).toBeVisible();
 
@@ -31,11 +31,11 @@ test("engineering project runs from creation to commissioning report", async ({ 
   await expect(applications.getByText(/Simulación multieje completada/)).toBeVisible();
   await expect(applications.getByText("Error máximo de relación")).toBeVisible();
 
-  const tuning = workspace.getByRole("region", { name: "Sintonización automática B44" });
+  const tuning = workspace.getByRole("region", { name: "Sintonización automática" });
   await tuning.getByRole("button", { name: "Crear y ajustar" }).click();
   await expect(tuning.getByText(/Sintonización .* creada/)).toBeVisible();
 
-  const sequences = workspace.getByRole("region", { name: "Secuencias SFC GRAFCET B45" });
+  const sequences = workspace.getByRole("region", { name: "Secuencias SFC GRAFCET" });
   await sequences.getByRole("button", { name: "Crear", exact: true }).click();
   await expect(sequences.getByText(/Secuencia .* creada/)).toBeVisible();
   await sequences.getByRole("button", { name: "Revisión", exact: true }).click();
@@ -56,7 +56,7 @@ test("engineering project runs from creation to commissioning report", async ({ 
   await sequences.getByRole("button", { name: "Scan" }).click();
   await expect(sequences.getByText(/t=1 ms/)).toBeVisible();
 
-  const reports = workspace.getByRole("region", { name: "Informes de ingeniería B40" });
+  const reports = workspace.getByRole("region", { name: "Informes de ingeniería" });
   const reportTitles = [
     "Expediente técnico del proyecto",
     "Memoria de cálculo electromecánico",
@@ -80,7 +80,7 @@ test("engineering project runs from creation to commissioning report", async ({ 
   await reports.getByRole("button", { name: "Exportar CSV" }).click();
   await download;
 
-  const commissioning = workspace.getByRole("region", { name: "Puesta en marcha virtual B46" });
+  const commissioning = workspace.getByRole("region", { name: "Puesta en marcha virtual" });
   await commissioning.getByRole("button", { name: "Añadir caso" }).click();
   await commissioning.getByRole("button", { name: "Crear", exact: true }).click();
   await expect(commissioning.getByText(/Protocolo .* creado/)).toBeVisible();
@@ -90,11 +90,11 @@ test("engineering project runs from creation to commissioning report", async ({ 
   await commissioning.getByRole("button", { name: "Ejecutar", exact: true }).click();
   await expect(commissioning.getByText("Ejecución virtual completada.")).toBeVisible();
   await expect(commissioning.getByText("pass").first()).toBeVisible();
-  await commissioning.getByRole("button", { name: "Informe B40" }).click();
-  await expect(commissioning.getByText(/Informe B40/)).toBeVisible();
+  await commissioning.getByRole("button", { name: "Informe de cierre" }).click();
+  await expect(commissioning.getByText(/Informe de cierre/)).toBeVisible();
 
   await page.getByRole("button", { name: "Estación gráfica" }).click();
-  await expect(page.getByText(/Multieje .* tramas publicadas en Estación 2D/)).toBeVisible();
+  await expect(page.getByText(/Multieje .* tramas publicadas en Estación gráfica/)).toBeVisible();
 
   await page.reload();
   await page.getByRole("button", { name: "Ingeniería" }).click();

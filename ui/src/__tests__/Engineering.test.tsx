@@ -57,10 +57,10 @@ describe("EngineeringWorkspace", () => {
     fireEvent.click(screen.getByRole("button", { name: "Crear proyecto" }));
     await waitFor(() => expect(mocks.engineeringCreate).toHaveBeenCalledTimes(1));
     expect(await screen.findByText(/Proyecto prj-001 creado/)).toBeInTheDocument();
-    expect(await screen.findByText("Aplicaciones industriales B43")).toBeInTheDocument();
-    expect(screen.getByText("Dimensionamiento B42")).toBeInTheDocument();
-    expect(screen.getByText("Sintonización automática B44")).toBeInTheDocument();
-    expect(screen.getByText("Secuencias SFC/GRAFCET B45")).toBeInTheDocument();
-    expect(screen.getByText("Puesta en marcha virtual B46")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Aplicaciones industriales" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Dimensionamiento" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Sintonización automática" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Secuencias SFC/GRAFCET" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Puesta en marcha virtual" })).toBeInTheDocument();
   });
 });

@@ -2,12 +2,13 @@
 
 **Proyecto:** ControlCore
 **Empresa:** makeAutomatic
-**Versión:** 1.1
+**Versión:** 1.2
 **Estado:** Completado técnicamente — aceptación definitiva pendiente del propietario
 **Fecha:** 2026-12-26
 **Línea base:** `a0e818c` (CC-UX-03B)
 **Referencia CC-UX-FINAL:** `8f99cde` (CC-UX-04)
 **Referencia CC-UX-C01:** `00e6f0a` (CC-UX-FINAL)
+**Referencia CC-UX-C02:** `abac448` (CC-UX-C01)
 
 ---
 
@@ -27,6 +28,7 @@ funcionalidades se conservan íntegramente.
 | CC-UX-04 | Validación y consolidación integral de las 14 vistas y los ocho proyectos; refinamientos mínimos justificados; compilación final, suite UI y E2E pertinentes; documentación consolidada. |
 | CC-UX-FINAL | Experiencia audiovisual de ingeniería: modo grabación a pantalla completa 16:9 con controles autoocultables y recuperables, firma permanente, cámara con encuadre inteligente y seguimiento opcional, telemetría integrada con datos reales y estados, respeto de movimiento reducido; validación de los ocho proyectos en 2D, 2.5D y Comparativa; integridad del renderizador actualizada. |
 | CC-UX-C01 | Consolidación funcional: 14 vistas reducidas a 8 mediante composición real (sin pestañas internas), preservando permisos individuales por rol, carga condicionada de datos, accesos contextuales y la experiencia gráfica/audiovisual. |
+| CC-UX-C02 | Refinamiento ergonómico: paneles laterales independientes y persistentes en Estación gráfica e Ingeniería, etiquetas legibles por densidad en la instalación genérica, prioridad de edición en Ingeniería, normalización de textos y diagnóstico documentado de la advertencia `spatial_id no verificado`. |
 
 ## 2. Refinamientos CC-UX-04
 
@@ -454,6 +456,160 @@ validación es de navegador de escritorio y no sustituye validación física ni
 aceptación normativa. Evidencias no versionadas en
 `.controlcore/ux-captures/cc-c01/1440-<vista>.png` (8 capturas representativas)
 y `{768,1024,1920}-<vista>.png`. Aceptación definitiva: propietario.
+
+## 14. CC-UX-C02 — Refinamiento ergonómico y visual
+
+### 14.1 Paneles laterales independientes
+
+Se incorporó un mecanismo compartido (`ui/src/usePanelPreferences.ts`) con
+preferencias persistentes por usuario y vista en `localStorage`
+(`controlcore.panels.v1:<vista>:<usuario>`), tolerante a almacenamiento no
+disponible. La navegación principal no participa: los paneles son controles
+locales de cada vista.
+
+- **Estación gráfica** (reutilizando los mecanismos de `SpatialWorkspace`):
+  - Panel izquierdo (Biblioteca): **visible u oculto completamente**; oculto
+    libera el espacio, sin franja residual. Recuperación mediante el botón
+    permanente «Biblioteca» de la barra superior de herramientas.
+  - Panel derecho (Propiedades y capas): **expandido, plegado u oculto**. El
+    estado plegado deja una franja vertical estrecha con icono y botón de
+    expansión; el estado oculto desaparece por completo. La barra superior
+    ofrece el control permanente «Propiedades» para ocultar y recuperar.
+  - El lienzo 2D se conserva montado mediante claves estables: cambiar paneles
+    no remonta el SVG, no pierde selección, reproducción, estado de simulación
+    ni el encuadre. La preferencia se restablece al volver de 2.5D/Comparativa.
+  - Presentación y grabación (CC-UX-FINAL) ocultan ambos paneles por estado
+    derivado temporal sin sobrescribir la preferencia guardada; al salir se
+    restauran. En presentación el lienzo ocupa todo el ancho disponible.
+- **Ingeniería** (composición `engineering-hub` adaptada sin duplicar lógica):
+  - Panel izquierdo (Proyectos y nuevo proyecto): visible u oculto
+    completamente; el editor se expande automáticamente. El formulario sigue
+    montado (estado controlado en `EngineeringWorkspace`).
+  - Panel derecho (Informes e históricos): expandido, plegado u oculto con
+    franja vertical de expansión y controles en el encabezado de informes. El
+    componente `ReportsPanel` permanece montado en los tres estados para
+    conservar filtros y documento generado; se añadió un hueco opcional de
+    acciones de cabecera (`headerActions`).
+  - Barra superior permanente de Ingeniería con «Proyectos» e «Informes e
+    históricos» para recuperar paneles ocultos.
+
+Medidas verificadas a 1440 px (ancho de lienzo/editor): Estación 578 px
+(expandido) → 818 px (izquierdo oculto) → 1102 px (derecho plegado) → 1146 px
+(ambos ocultos). Ingeniería: editor 479 px (expandido) → 755 px (izquierdo
+oculto) → 1112 px (derecho plegado) → 1166 px (ambos ocultos).
+
+### 14.2 Correcciones visuales residuales
+
+- **Etiquetas y anotaciones de la instalación genérica** (`core/renderer.js`,
+  `_layoutLabels`): reserva de colisión con anclaje correcto de rótulos de
+  nivel/área y anotaciones; margen de legibilidad de 2 px y criterio de
+  densidad/escala: cuando hay más de 16 equipos visibles y menos de 30 000 px²
+  de superficie de lienzo por equipo, se muestran solo las etiquetas
+  prioritarias (selección/foco). Al ampliar, la densidad baja y las etiquetas
+  reaparecen automáticamente. Resultado medido en la instalación de
+  demostración: **0 solapamientos** a 768, 1440 y 1920 px (8 rótulos de
+  estructura/anotación; con un equipo seleccionado, 9 sin solapes). Los ocho
+  proyectos industriales conservan sus etiquetas (3–4 equipos). No se
+  modificaron geometrías, topología ni física.
+- **Ingeniería prioriza edición:** la columna de trabajo pasa a 1,9fr frente a
+  1fr de informes desde 1280 px; el panel izquierdo parte de 260 px y el editor
+  recibe el resto (2,15fr vs 0,85fr). A 1024 px el espacio de trabajo ocupa todo
+  el ancho y los informes quedan debajo; con contexto externo, los informes se
+  priorizan arriba en pantallas estrechas. El panel derecho conserva scroll
+  propio y posición fija.
+- **Truncamientos:** hash de configuración completo en Estado operativo y
+  cabecera de Configuración (sin elipsis), marcador de escenario más corto
+  («Escenario declarado»), control de archivo más compacto y panel lateral de
+  proyectos ampliado a 260 px. Se conservan con `title` los identificadores
+  completos de correlación/contexto y la simulación abreviada del portafolio,
+  por densidad de tabla/tarjeta.
+- **Textos en español e identificadores:** se retiraron referencias internas de
+  desarrollo de los textos visibles (B19 en la alerta de comunicación, B7/B8/B14–B16
+  del banco multifamilia, B40/B42/B43/B44/B45/B46 en paneles de Ingeniería,
+  B7/B9 en etiquetas de modelo y el encabezado de fase del demostrador
+  espacial); etiquetas de precondición/evidencia y modelos de simulación se
+  muestran en español conservando sus valores técnicos (`sequence`, `tuning`,
+  `core_family`, `first_order`, etc.). Los mensajes de estación usan el nombre
+  vigente «Estación gráfica». Se conservan parámetros, identificadores de
+  informe, pasos, comandos, hashes y referencias técnicas para trazabilidad.
+- **Alarmas y eventos** no cambió su composición ni se añadieron registros.
+
+### 14.3 Diagnóstico de `spatial_id no verificado: spatial:CC-P04`
+
+**Evidencia verificable (lectura, sin modificar datos):**
+
+- `GET /api/v1/spatial/spatial%3ACC-P04` → **200** (el documento espacial existe).
+- `GET /api/v1/engineering/projects/prj-CC-P04` → `warnings: ["spatial_id no verificado: spatial:CC-P04"]`
+  con `installations[0].spatial_id = "spatial:CC-P04"`.
+- Los ocho proyectos instalados (`prj-CC-P01` … `prj-CC-P08`) emiten el mismo
+  tipo de advertencia para su respectivo `spatial:CC-Pxx`; no es específico de
+  CC-P04.
+- `api/portfolio_service.py` valida el proyecto al instalarlo con
+  `references.spatial_ids = [spatial_id]`; `create_project` valida con
+  `_reference_index(references)`. En lectura, `api/engineering_service.py`
+  `_view()` ejecuta `validate_project(payload)` **sin** `reference_index`, por
+  lo que `engineering_contract._reference_warnings` (líneas 409–418) añade la
+  advertencia «no verificado» a cualquier instalación con `spatial_id` cuando
+  no se aporta índice de referencias.
+
+**Causa demostrada:** la advertencia es un falso positivo de la ruta de lectura
+de proyectos de Ingeniería: el proyecto no guarda el índice de referencias y la
+vista no lo resuelve contra el almacén espacial antes de validar.
+
+**Corrección aplicada:** ninguna. Resolver el índice de referencias en lectura
+modifica `api/engineering_service.py`/`engineering_contract.py` (API),
+expresamente preservada por el alcance de CC-UX-C02. No se ocultó la
+advertencia ni se alteraron datos o mecanismos de integridad. Queda documentada
+como limitación residual; la corrección mínima propuesta para un bloque
+autorizado de API es resolver `reference_index` en `_view()` contra el almacén
+espacial/configuración y reportar como no verificado únicamente lo que no
+exista.
+
+### 14.4 Validación focalizada
+
+Navegador real Chrome 159 sobre la instancia operativa y entorno aislado con
+PostgreSQL 18.7 temporal:
+
+| Comprobación | Resultado |
+|---|---|
+| Ocho vistas a 768, 1024, 1440 y 1920 px | 32/32 sin desbordamiento ni errores de consola/HTTP/CSP; contraste AA 0 incumplimientos; 0 controles sin nombre accesible; marcadores de coexistencia completos |
+| Estación gráfica: 6 combinaciones (izquierdo visible/oculto × derecho expandido/plegado/oculto) | 6/6 sin desbordamiento; estado DOM/rail correcto y lienzo creciente (578 → 818 → 1102 → 1146 px) |
+| Ingeniería: 6 combinaciones | 6/6 sin desbordamiento; panel/rail/informes correctos y editor creciente (479 → 755 → 1112 → 1166 px) |
+| Conservación en Estación: SVG no remontado, selección, reproducción en curso y tiempo | Verificado por identidad de nodo, 1 seleccionado antes/después, reproducción avanzando (`t = 0,25 s → 1,77 s`) |
+| Conservación en Ingeniería: filtro de informe y contexto del proyecto | `R-ACT-03` y «Contexto: CC-P01 · Sistema de bombeo» persisten tras plegar, ocultar y recuperar |
+| Presentación/grabación | Paneles ausentes (0 biblioteca, 0 propiedades, 0 rail); al salir se restauran ambos paneles |
+| Persistencia por usuario y vista | Claves `spatial:technician` (E2E), `engineering:technician` y `admin` verificadas tras recargar |
+| Contextos Portafolio → Informes y Estación → Ver históricos con panel de informes oculto | Contexto conservado y visible al recuperar el panel (`CC-P01 · Sistema de bombeo`, `DC serie 4`); «Quitar contexto» funciona |
+| Solapamientos de etiquetas en demostración | 0 a 768, 1440 y 1920 px (vista general y con selección) |
+| Diagnóstico `spatial:CC-P04` | Causa demostrada en API `_view`; sin cambio de API/datos; warning conservado |
+
+| Prueba | Resultado |
+|---|---|
+| `npm run build` (compilación final) | Superada — 80 módulos |
+| `npm test -- --maxWorkers=1` | 25 archivos, 122/122 pruebas (nueva prueba de paneles, persistencia y no remontaje; polyfill de `localStorage` solo en jsdom) |
+| E2E focalizadas en entorno aislado | 21/21: `panels` 2, `consolidation` 4, `admin-safety` 2, `operator-flow`, `family-flow`, `engineering-flow`, `reports-flow` 2, `portfolio-flow`, `portfolio-reports` 2, `spatial-station`, `technician-config-audit`, `recording-mode` 2, `csp` |
+
+**Calidad y reutilización:** se comparte `usePanelPreferences` entre ambas
+vistas; se reutilizan los estilos de rail de `SpatialWorkspace` y la
+composición `engineering-hub`; `ReportsPanel` añade un hueco de acciones y
+`EngineeringWorkspace` una propiedad de visibilidad sin duplicar componentes;
+el renderizador amplía su algoritmo existente de etiquetas sin nuevo motor.
+`PROVENANCE.md` y `SHA256SUMS` actualizados solo para `core/renderer.js` y
+`PROVENANCE.md` (verificación SHA-256 9/9 OK). Sin dependencias nuevas ni
+cambios en API, núcleo, persistencia, permisos o seguridad.
+
+**Evidencias no versionadas:** `.controlcore/ux-captures/cc-c02/` —
+`estacion-expandido.png`, `estacion-izquierdo-oculto.png`,
+`estacion-derecho-plegado.png`, `estacion-paneles-ocultos.png`,
+`estacion-{768,1920}-paneles-ocultos.png`; `ingenieria-expandido.png`,
+`ingenieria-izquierdo-oculto.png`, `ingenieria-derecho-plegado.png`,
+`ingenieria-paneles-ocultos.png`; y `views/` con las 8 vistas × 4 anchos.
+**Limitaciones residuales:** advertencia de API documentada en §14.3 (fuera
+del alcance frontend); en Ingeniería las tablas extensas del editor mantienen
+desplazamiento horizontal cuando el espacio de trabajo es estrecho; las
+etiquetas de equipos se ocultan en la vista general muy densa por diseño y
+reaparecen al ampliar o seleccionar; validación de navegador de escritorio, sin
+sustituir validación física. Aceptación definitiva: propietario.
 
 ---
 

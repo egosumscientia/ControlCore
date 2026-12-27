@@ -63,6 +63,7 @@ import type {
   VisualProperty,
 } from "./types";
 import { BrandMark, Icon } from "../components";
+import { usePanelPreferences } from "../usePanelPreferences";
 import "./workspace.css";
 
 type ViewMode = "2d" | "iso" | "compare";
@@ -140,6 +141,7 @@ export interface SpatialWorkspaceProps {
   presentation?: boolean;
   onPresentationChange?: (presenting: boolean) => void;
   autoPlay?: boolean;
+  panelPreferencesScope?: string;
 }
 
 type Gesture = { ids: string[]; before: SpatialDocument; mode: "move" | "resize" } | null;
@@ -205,6 +207,7 @@ export function SpatialWorkspace({
   presentation: presentationProp,
   onPresentationChange,
   autoPlay = false,
+  panelPreferencesScope,
 }: SpatialWorkspaceProps) {
   const [current, setCurrent] = useState<SpatialDocument>(incoming);
   const [, setVersion] = useState(0);
@@ -216,14 +219,14 @@ export function SpatialWorkspace({
   const [rebind, setRebind] = useState<{ end: "from" | "to"; placementId: string; portId: string }>({ end: "from", placementId: "", portId: "" });
   const [libraryQuery, setLibraryQuery] = useState("");
   const [libraryGroup, setLibraryGroup] = useState("all");
-  const [libraryOpen, setLibraryOpen] = useState(true);
-  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [panelPreferences, setPanelPreferences] = usePanelPreferences(panelPreferencesScope);
   const [localPresentation, setLocalPresentation] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>("2d");
   const [viewportInfo, setViewportInfo] = useState({ scale: 1, lod: 3 });
   const [isoViewportInfo, setIsoViewportInfo] = useState({ scale: 1, lod: 3 });
   const presentation = presentationProp ?? localPresentation;
-  const panelsBeforePresentation = useRef({ library: true, inspector: true });
+  const libraryVisible = !presentation && panelPreferences.left;
+  const inspectorMode = presentation ? "hidden" : panelPreferences.right;
   const wasPresenting = useRef(false);
   const [recording, setRecording] = useState(false);
   const [recControlsVisible, setRecControlsVisible] = useState(false);
@@ -531,9 +534,6 @@ export function SpatialWorkspace({
   useEffect(() => {
     if (presentation) {
       if (!wasPresenting.current) {
-        panelsBeforePresentation.current = { library: libraryOpen, inspector: inspectorOpen };
-        setLibraryOpen(false);
-        setInspectorOpen(false);
         setRecording(false);
         setFollowEnabled(false);
         cameraModeRef.current = "overview";
@@ -553,8 +553,6 @@ export function SpatialWorkspace({
       setCameraMode("overview");
       clearRecordingTimers();
       cancelCameraAnimations();
-      setLibraryOpen(panelsBeforePresentation.current.library);
-      setInspectorOpen(panelsBeforePresentation.current.inspector);
     }
     wasPresenting.current = presentation;
     const timer = window.setTimeout(() => fitViews(), 90);
@@ -1398,6 +1396,30 @@ export function SpatialWorkspace({
             ))}
           </div>
         </div>
+        {viewMode === "2d" ? (
+          <div className="cc-ws-toolbar-section cc-ws-panel-toolbar" role="group" aria-label="Paneles laterales">
+            <button
+              type="button"
+              className={libraryVisible ? "is-active" : ""}
+              aria-pressed={libraryVisible}
+              onClick={() => setPanelPreferences((current) => ({ ...current, left: !current.left }))}
+              title={libraryVisible ? "Ocultar biblioteca" : "Mostrar biblioteca"}
+            >
+              <Icon name="layers" size={14} />
+              <span>Biblioteca</span>
+            </button>
+            <button
+              type="button"
+              className={inspectorMode === "expanded" ? "is-active" : ""}
+              aria-pressed={inspectorMode === "expanded"}
+              onClick={() => setPanelPreferences((current) => ({ ...current, right: current.right === "expanded" ? "hidden" : "expanded" }))}
+              title={inspectorMode === "expanded" ? "Ocultar propiedades" : "Mostrar propiedades"}
+            >
+              <Icon name="sliders" size={14} />
+              <span>Propiedades</span>
+            </button>
+          </div>
+        ) : null}
         <div className="cc-ws-toolbar-section">
           {viewMode === "2d" ? (
             <>
@@ -1459,19 +1481,19 @@ export function SpatialWorkspace({
       </div>
 
       {viewMode === "2d" ? (
-      <div className={`cc-ws-body${libraryOpen ? "" : " is-library-collapsed"}${inspectorOpen ? "" : " is-inspector-collapsed"}`}>
-        {libraryOpen ? (
-        <aside className="cc-ws-library" aria-label="Biblioteca de componentes">
+      <div className={`cc-ws-body${libraryVisible ? "" : " is-library-hidden"}${inspectorMode === "collapsed" ? " is-inspector-collapsed" : ""}${inspectorMode === "hidden" ? " is-inspector-hidden" : ""}`}>
+        {libraryVisible ? (
+        <aside key="library" className="cc-ws-library" aria-label="Biblioteca de componentes">
           <div className="cc-ws-panel-head">
             <h3>Biblioteca</h3>
             <button
               type="button"
               className="cc-ws-collapse"
-              onClick={() => setLibraryOpen(false)}
+              onClick={() => setPanelPreferences((current) => ({ ...current, left: false }))}
               aria-label="Ocultar biblioteca"
               title="Ocultar biblioteca"
             >
-              <Icon name="layers" size={14} />
+              <Icon name="x" size={14} />
             </button>
           </div>
           <label className="cc-ws-field">Buscar
@@ -1505,19 +1527,8 @@ export function SpatialWorkspace({
           {libraryEntries.length === 0 ? <p className="cc-ws-muted">Sin coincidencias.</p> : null}
           <p className="cc-ws-muted">{libraryEntries.length} componentes · inserción en el marco seleccionado</p>
         </aside>
-        ) : (
-          <button
-            type="button"
-            className="cc-ws-rail cc-ws-rail-left"
-            onClick={() => setLibraryOpen(true)}
-            aria-label="Mostrar biblioteca"
-            title="Mostrar biblioteca"
-          >
-            <Icon name="layers" size={16} />
-            <span>Biblioteca</span>
-          </button>
-        )}
-        <div className="cc-ws-canvas" style={{ height: canvasHeight }}>
+        ) : null}
+        <div key="canvas" className="cc-ws-canvas" style={{ height: canvasHeight }}>
           <div className="cc-ws-canvas-tag">
             <span className="cc-ws-canvas-title">{current.title || current.spatial_id}</span>
             <span className="cc-ws-canvas-mode">{modeLabel}</span>
@@ -1538,19 +1549,30 @@ export function SpatialWorkspace({
           />
           {presentationLegend}
         </div>
-        {inspectorOpen ? (
-        <aside className="cc-ws-sidebar" aria-label="Propiedades y capas">
+        {inspectorMode === "expanded" ? (
+        <aside key="inspector" className="cc-ws-sidebar" aria-label="Propiedades y capas">
           <div className="cc-ws-panel-head">
             <h3>Propiedades y capas</h3>
-            <button
-              type="button"
-              className="cc-ws-collapse"
-              onClick={() => setInspectorOpen(false)}
-              aria-label="Ocultar panel de propiedades"
-              title="Ocultar panel de propiedades"
-            >
-              <Icon name="sliders" size={14} />
-            </button>
+            <div className="cc-ws-panel-actions">
+              <button
+                type="button"
+                className="cc-ws-collapse"
+                onClick={() => setPanelPreferences((current) => ({ ...current, right: "collapsed" }))}
+                aria-label="Plegar panel de propiedades"
+                title="Plegar panel de propiedades"
+              >
+                <Icon name="chevronRight" size={14} />
+              </button>
+              <button
+                type="button"
+                className="cc-ws-collapse"
+                onClick={() => setPanelPreferences((current) => ({ ...current, right: "hidden" }))}
+                aria-label="Ocultar panel de propiedades"
+                title="Ocultar panel de propiedades"
+              >
+                <Icon name="x" size={14} />
+              </button>
+            </div>
           </div>
           <h3>Selección ({selection.length})</h3>
           {selection.length === 0 ? <p className="cc-ws-muted">Seleccione equipos, rutas o use la marquesina en vacío.</p> : null}
@@ -1813,18 +1835,19 @@ export function SpatialWorkspace({
           <div className="cc-ws-muted">{historyRef.current?.depth ?? 0}/100 pasos · {(historyRef.current?.estimateBytes() ?? 0) / 1024 | 0} KiB</div>
           {message ? <div role="status" className="cc-ws-message">{message}</div> : null}
         </aside>
-        ) : (
+        ) : inspectorMode === "collapsed" ? (
           <button
+            key="inspector-rail"
             type="button"
             className="cc-ws-rail cc-ws-rail-right"
-            onClick={() => setInspectorOpen(true)}
-            aria-label="Mostrar panel de propiedades"
-            title="Mostrar panel de propiedades"
+            onClick={() => setPanelPreferences((current) => ({ ...current, right: "expanded" }))}
+            aria-label="Expandir panel de propiedades"
+            title="Expandir panel de propiedades"
           >
             <Icon name="sliders" size={16} />
             <span>Propiedades</span>
           </button>
-        )}
+        ) : null}
       </div>
       ) : (
         <div className={`cc-ws-view-stage${viewMode === "compare" ? " is-compare" : ""}`}>

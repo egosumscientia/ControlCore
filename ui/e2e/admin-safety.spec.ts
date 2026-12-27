@@ -16,7 +16,7 @@ test("admin observes communication loss, acknowledges the alarm and safely reset
   await uiLogin(page, "admin");
   await page.getByRole("button", { name: "Laboratorio" }).click();
   await page.getByRole("button", { name: "Simular pérdida de enlace" }).click();
-  await expect(page.getByText("Pérdida de comunicación B19")).toBeVisible();
+  await expect(page.getByText("Pérdida de comunicación")).toBeVisible();
 
   await page.getByRole("button", { name: "Alarmas y eventos", exact: true }).click();
   const communicationRow = page
@@ -33,7 +33,7 @@ test("admin observes communication loss, acknowledges the alarm and safely reset
 
   await page.getByRole("button", { name: "Laboratorio" }).click();
   await page.getByRole("button", { name: "Reactivar enlace" }).click();
-  await expect(page.getByText("Pérdida de comunicación B19")).toHaveCount(0);
+  await expect(page.getByText("Pérdida de comunicación")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Sobrecorriente" }).click();
   await expectState(page, "FAULT");

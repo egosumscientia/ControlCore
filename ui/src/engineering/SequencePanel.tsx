@@ -333,9 +333,9 @@ export function SequencePanel({ project, role = "technician" }: { project: Proje
   const selectedStep = steps[stepIndex];
 
   return (
-    <section className="panel" aria-label="Secuencias SFC GRAFCET B45" style={{ marginTop: 16 }}>
+    <section className="panel" aria-label="Secuencias SFC GRAFCET" style={{ marginTop: 16 }}>
       <header className="panel-header">
-        <div><h3>Secuencias SFC/GRAFCET B45</h3><p className="muted">Editor gráfico · etapas, acciones, condiciones · compilación · runtime determinista</p></div>
+        <div><h3>Secuencias SFC/GRAFCET</h3><p className="muted">Editor gráfico · etapas, acciones, condiciones · compilación · runtime determinista</p></div>
         {selected ? <Badge tone={selected.status === "aprobado" ? "good" : "neutral"}>{selected.status}</Badge> : null}
       </header>
       {error ? <Banner tone="critical" title="Secuencias" detail={error} /> : null}

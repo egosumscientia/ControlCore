@@ -19,6 +19,7 @@ import { EngineeringWorkspace } from "./engineering/EngineeringWorkspace";
 import { ReportsPanel, type ReportContext } from "./reports";
 import { PortfolioPanel, type PortfolioEntry } from "./PortfolioPanel";
 import { SpatialWorkspace } from "./spatial/SpatialWorkspace";
+import { usePanelPreferences } from "./usePanelPreferences";
 import { INDUSTRIAL_CATALOG } from "./spatial/catalog";
 import { createDemoDocument } from "./spatial/demo/scenes";
 import { INDUSTRIAL_PROJECT_OPTIONS } from "./spatial/demo/industrial-projects";
@@ -179,6 +180,7 @@ export default function App() {
   const [spatialPresentation, setSpatialPresentation] = useState(false);
   const [reportsContext, setReportsContext] = useState<ReportContext | null>(null);
   const [reportsContextExternal, setReportsContextExternal] = useState(false);
+  const [engineeringPanels, setEngineeringPanels] = usePanelPreferences(user ? `engineering:${user.username}` : undefined);
   const [portfolioSim, setPortfolioSim] = useState<{ entry: PortfolioEntry; run: Record<string, any> } | null>(null);
   const [portfolioAlarm, setPortfolioAlarm] = useState<{ alarm_id: string; source: string; state: "active"; severity: "warning" | "info" | "trip" | "critical"; protection: boolean } | null>(null);
   const portfolioTimer = useRef<number | null>(null);
@@ -267,7 +269,7 @@ export default function App() {
     if (!telemetryRef.current) return;
     const motors = spatialDocument.bindings.equipment.filter((entry) => entry.role === "motor");
     if (!motors.length) {
-      setSpatialPersist("Multieje calculado; no hay motores vinculados en la Estación 2D.");
+      setSpatialPersist("Multieje calculado; no hay motores vinculados en la Estación gráfica.");
       return;
     }
     const trace = Array.isArray(meta.trace) && meta.trace.length
@@ -293,7 +295,7 @@ export default function App() {
       ingested += 1;
     }
     setTelemetryTick((value) => value + 1);
-    setSpatialPersist(`Multieje ${meta.applicationId ?? ""} · ${ingested} tramas publicadas en Estación 2D · ${String(meta.trace_sha256 ?? "").slice(0, 12)}…`);
+    setSpatialPersist(`Multieje ${meta.applicationId ?? ""} · ${ingested} tramas publicadas en Estación gráfica · ${String(meta.trace_sha256 ?? "").slice(0, 12)}…`);
   }, [spatialDocument]);
 
   const stopPortfolioSimulation = useCallback(() => {
@@ -684,7 +686,7 @@ export default function App() {
           {state && !state.communication_up ? (
             <Banner
               tone="warning"
-              title="Pérdida de comunicación B19"
+              title="Pérdida de comunicación"
               detail="Órdenes remotas inhibidas. Las protecciones locales permanecen activas."
             />
           ) : null}
@@ -851,28 +853,87 @@ export default function App() {
                 onSelectionChange={setSpatialSelection}
                 allowedModes={roleLevel >= 2 ? ["view", "edit", "operate", "simulate"] : ["view", "operate"]}
                 projects={INDUSTRIAL_PROJECT_OPTIONS}
+                panelPreferencesScope={user ? `spatial:${user.username}` : undefined}
               />
               </>
             ) : null}
             {effectiveTab === "engineering" ? (
-              <section
-                className={`engineering-hub${reportsContextExternal ? " is-contextual" : ""}`}
-                aria-label="Ingeniería y documentación"
-              >
-                <EngineeringWorkspace
-                  role={user.role}
-                  onMultiaxisFrame={onMultiaxisFrame}
-                  onProjectSelect={syncEngineeringReportsContext}
-                />
-                <div className="engineering-hub-reports">
-                  <ReportsPanel
+              <section className="engineering-view" aria-label="Ingeniería y documentación">
+                <div className="engineering-toolbar" role="toolbar" aria-label="Paneles laterales de ingeniería">
+                  <button
+                    type="button"
+                    className={engineeringPanels.left ? "is-active" : ""}
+                    aria-pressed={engineeringPanels.left}
+                    onClick={() => setEngineeringPanels((current) => ({ ...current, left: !current.left }))}
+                    title={engineeringPanels.left ? "Ocultar panel de proyectos" : "Mostrar panel de proyectos"}
+                  >
+                    <Icon name="code" size={14} />
+                    <span>Proyectos</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={engineeringPanels.right === "expanded" ? "is-active" : ""}
+                    aria-pressed={engineeringPanels.right === "expanded"}
+                    onClick={() => setEngineeringPanels((current) => ({ ...current, right: current.right === "expanded" ? "hidden" : "expanded" }))}
+                    title={engineeringPanels.right === "expanded" ? "Ocultar panel de informes" : "Mostrar panel de informes"}
+                  >
+                    <Icon name="report" size={14} />
+                    <span>Informes e históricos</span>
+                  </button>
+                </div>
+                <div className={`engineering-hub${reportsContextExternal ? " is-contextual" : ""} is-right-${engineeringPanels.right}`}>
+                  <EngineeringWorkspace
                     role={user.role}
-                    context={reportsContext}
-                    onClearContext={() => {
-                      setReportsContext(null);
-                      setReportsContextExternal(false);
-                    }}
+                    onMultiaxisFrame={onMultiaxisFrame}
+                    onProjectSelect={syncEngineeringReportsContext}
+                    leftPanelVisible={engineeringPanels.left}
                   />
+                  <div className={`engineering-hub-reports is-${engineeringPanels.right}`}>
+                    <div className="engineering-reports-content">
+                      <ReportsPanel
+                        role={user.role}
+                        context={reportsContext}
+                        onClearContext={() => {
+                          setReportsContext(null);
+                          setReportsContextExternal(false);
+                        }}
+                        headerActions={engineeringPanels.right === "expanded" ? (
+                          <>
+                            <button
+                              type="button"
+                              className="panel-control-button"
+                              onClick={() => setEngineeringPanels((current) => ({ ...current, right: "collapsed" }))}
+                              aria-label="Plegar panel de informes"
+                              title="Plegar panel de informes"
+                            >
+                              <Icon name="chevronRight" size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              className="panel-control-button"
+                              onClick={() => setEngineeringPanels((current) => ({ ...current, right: "hidden" }))}
+                              aria-label="Ocultar panel de informes"
+                              title="Ocultar panel de informes"
+                            >
+                              <Icon name="x" size={14} />
+                            </button>
+                          </>
+                        ) : undefined}
+                      />
+                    </div>
+                    {engineeringPanels.right === "collapsed" ? (
+                      <button
+                        type="button"
+                        className="engineering-panel-rail"
+                        onClick={() => setEngineeringPanels((current) => ({ ...current, right: "expanded" }))}
+                        aria-label="Expandir panel de informes e históricos"
+                        title="Expandir panel de informes e históricos"
+                      >
+                        <Icon name="report" size={16} />
+                        <span>Informes e históricos</span>
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
               </section>
             ) : null}

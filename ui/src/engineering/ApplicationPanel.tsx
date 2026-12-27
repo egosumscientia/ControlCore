@@ -404,9 +404,9 @@ export function ApplicationPanel({
   };
 
   return (
-    <section className="panel" aria-label="Aplicaciones industriales B43" style={{ marginTop: 16 }}>
+    <section className="panel" aria-label="Aplicaciones industriales" style={{ marginTop: 16 }}>
       <header className="panel-header">
-        <div><h3>Aplicaciones industriales B43</h3><p className="muted">Campos dinámicos por tipo · envolvente · multieje · vínculo con máquinas</p></div>
+        <div><h3>Aplicaciones industriales</h3><p className="muted">Campos dinámicos por tipo · envolvente · multieje · vínculo con máquinas</p></div>
         {result?.load_model?.law ? <Badge tone="neutral">{result.load_model.law}</Badge> : null}
       </header>
       {error ? <Banner tone="critical" title="Aplicaciones" detail={error} /> : null}

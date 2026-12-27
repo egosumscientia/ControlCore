@@ -92,7 +92,7 @@ function StatusPanel({ state }: { state: StateSnapshot }) {
         </div>
         <div>
           <dt>Hash de configuración</dt>
-          <dd className="mono ellipsis">{state.configuration_hash || "—"}</dd>
+          <dd className="mono">{state.configuration_hash || "—"}</dd>
         </div>
       </dl>
     </article>
@@ -685,7 +685,7 @@ export function ConfigPanel({
             {configuration.valid ? "Válida" : "Inválida"}
           </Badge>
           <span>Versión {configuration.version}</span>
-          <span className="mono ellipsis" title={configuration.hash}>{configuration.hash}</span>
+          <span className="mono config-hash" title={configuration.hash}>{configuration.hash}</span>
         </div>
       </header>
       {!configuration.repository_available || configuration.degraded ? (
@@ -1146,7 +1146,7 @@ export function FamilyPanel() {
       <section className="panel">
         <header className="panel-header">
           <div>
-            <h2><Icon name="layers" /> Banco multifamilia B7/B8/B14–B16</h2>
+            <h2><Icon name="layers" /> Banco multifamilia virtual</h2>
             <p className="muted">
               Siete familias y dieciséis variantes sobre planta y etapa de potencia simuladas.
               Ninguna lectura de este panel sustituye una validación física.

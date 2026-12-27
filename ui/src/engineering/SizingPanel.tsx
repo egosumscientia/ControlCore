@@ -221,9 +221,9 @@ export function SizingPanel({ project, role = "technician" }: { project: Project
   );
 
   return (
-    <section className="panel" aria-label="Dimensionamiento B42" style={{ marginTop: 16 }}>
+    <section className="panel" aria-label="Dimensionamiento" style={{ marginTop: 16 }}>
       <header className="panel-header">
-        <div><h3>Dimensionamiento B42</h3><p className="muted">Cálculo declarado · catálogo de componentes · validez e incertidumbre</p></div>
+        <div><h3>Dimensionamiento</h3><p className="muted">Cálculo declarado · catálogo de componentes · validez e incertidumbre</p></div>
         {result ? <Badge tone={result.selection?.status === "propuesta" ? "good" : "warning"}>{result.selection?.status ?? "sin selección"}</Badge> : null}
       </header>
       {error ? <Banner tone="critical" title="Dimensionamiento" detail={error} /> : null}

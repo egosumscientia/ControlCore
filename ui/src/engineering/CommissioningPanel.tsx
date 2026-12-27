@@ -164,7 +164,7 @@ export function CommissioningPanel({ project, role = "technician" }: { project: 
 
   const buildReport = () => {
     if (!run) return;
-    void mutate(async () => setReport(await api.engineeringCommissioningReport(run.run_id) as Record<string, any>), "Informe B40 generado.");
+    void mutate(async () => setReport(await api.engineeringCommissioningReport(run.run_id) as Record<string, any>), "Informe de cierre generado.");
   };
 
   const addCase = () => {
@@ -186,9 +186,9 @@ export function CommissioningPanel({ project, role = "technician" }: { project: 
   });
 
   return (
-    <section className="panel" aria-label="Puesta en marcha virtual B46" style={{ marginTop: 16 }}>
+    <section className="panel" aria-label="Puesta en marcha virtual" style={{ marginTop: 16 }}>
       <header className="panel-header">
-        <div><h3>Puesta en marcha virtual B46</h3><p className="muted">Protocolo · constructor de casos · fallas · criterios · evidencia · informe</p></div>
+        <div><h3>Puesta en marcha virtual</h3><p className="muted">Protocolo · constructor de casos · fallas · criterios · evidencia · informe</p></div>
         {run ? <Badge tone={run.verdict?.status === "pass" ? "good" : "warning"}>{run.verdict?.status ?? "sin veredicto"}</Badge> : null}
       </header>
       {error ? <Banner tone="critical" title="Puesta en marcha" detail={error} /> : null}
@@ -218,7 +218,7 @@ export function CommissioningPanel({ project, role = "technician" }: { project: 
                 <option value="project">project</option><option value="record_approved">record_approved</option>
               </select></td>
               <td><select value={item.record_type ?? ""} onChange={(event) => setPreconditions(preconditions.map((entry, position) => position === index ? { ...entry, record_type: event.target.value } : entry))}>
-                <option value="">—</option>{["sequence", "tuning", "application", "sizing"].map((kind) => <option key={kind} value={kind}>{kind}</option>)}
+                <option value="">—</option>{["sequence", "tuning", "application", "sizing"].map((kind) => <option key={kind} value={kind}>{{ sequence: "Secuencia", tuning: "Sintonización", application: "Aplicación", sizing: "Dimensionamiento" }[kind]}</option>)}
               </select></td>
               <td><input value={item.record_id ?? ""} onChange={(event) => setPreconditions(preconditions.map((entry, position) => position === index ? { ...entry, record_id: event.target.value } : entry))} /></td>
               <td><button type="button" className="ghost" onClick={() => setPreconditions(preconditions.filter((_, position) => position !== index))}>Quitar</button></td>
@@ -235,7 +235,7 @@ export function CommissioningPanel({ project, role = "technician" }: { project: 
         <button type="button" className="ghost" disabled={busy || !canWrite || !selected} onClick={() => status("en_revision")}>Revisión</button>
         <button type="button" className="ghost" disabled={busy || !canApprove || !selected} onClick={() => status("aprobado")}>Aprobar</button>
         <button type="button" disabled={busy || !selected} onClick={execute}>Ejecutar</button>
-        <button type="button" className="ghost" disabled={busy || !run} onClick={buildReport}>Informe B40</button>
+        <button type="button" className="ghost" disabled={busy || !run} onClick={buildReport}>Informe de cierre</button>
       </ActionRow>
       <div style={{ display: "grid", gridTemplateColumns: "260px 1fr", gap: 16 }}>
         <div>
@@ -258,13 +258,13 @@ export function CommissioningPanel({ project, role = "technician" }: { project: 
                 <TextField label="Identificador" value={current.case_id} onChange={(value) => updateCase((draft) => { draft.case_id = value; })} />
                 <SelectField label="Escenario" value={current.scenario_ref.id} onChange={(value) => updateCase((draft) => { draft.scenario_ref = { ...draft.scenario_ref, id: value }; })} options={[{ value: "", label: "Sin escenario" }, ...scenarios.map((item: any) => ({ value: item.id, label: `${item.id} · r${item.revision}` }))]} />
                 <TextField label="Revisión del escenario" value={current.scenario_ref.revision} onChange={(value) => updateCase((draft) => { draft.scenario_ref = { ...draft.scenario_ref, revision: value }; })} />
-                <SelectField label="Modelo de simulación" value={simulation.model ?? "core_family"} onChange={(value) => updateSimulation({ model: value })} options={[{ value: "core_family", label: "B7/B9 core_family" }, { value: "first_order", label: "first_order" }]} />
+                <SelectField label="Modelo de simulación" value={simulation.model ?? "core_family"} onChange={(value) => updateSimulation({ model: value })} options={[{ value: "core_family", label: "Familia de controladores" }, { value: "first_order", label: "Primer orden" }]} />
                 <ValueField label="Duración" value={String(simulation.duration_ms ?? "2000")} unit="ms" step="1" min="1" onChange={(value) => updateSimulation({ duration_ms: Number(value) })} />
                 <ValueField label="Período de muestreo" value={String(simulation.sample_period_ms ?? "10")} unit="ms" step="1" min="1" onChange={(value) => updateSimulation({ sample_period_ms: Number(value) })} />
                 {isCore ? (
                   <>
-                    <TextField label="Familia B7" value={String(simulation.family ?? "dc")} onChange={(value) => updateSimulation({ family: value })} />
-                    <TextField label="Variante B7" value={String(simulation.variant ?? "pmdc")} onChange={(value) => updateSimulation({ variant: value })} />
+                    <TextField label="Familia" value={String(simulation.family ?? "dc")} onChange={(value) => updateSimulation({ family: value })} />
+                    <TextField label="Variante" value={String(simulation.variant ?? "pmdc")} onChange={(value) => updateSimulation({ variant: value })} />
                   </>
                 ) : (
                   <>
@@ -299,17 +299,17 @@ export function CommissioningPanel({ project, role = "technician" }: { project: 
               <button type="button" className="ghost" onClick={() => updateCase((draft) => { draft.abort_conditions.push({ quantity: isCore ? "speed_rpm" : "output", op: "gt", value: "1000" }); })}>Añadir aborto</button>
               <h4>Evidencia requerida</h4>
               <div className="tag-list">
-                {["trace", "events", "alarms"].map((item) => (
+                {[["trace", "Traza"], ["events", "Eventos"], ["alarms", "Alarmas"]].map(([item, label]) => (
                   <label key={item} className="field" style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
                     <input type="checkbox" checked={current.evidence_required.includes(item)} onChange={(event) => updateCase((draft) => {
                       draft.evidence_required = event.target.checked
                         ? [...draft.evidence_required, item]
                         : draft.evidence_required.filter((entry) => entry !== item);
-                    })} /> {item}
+                    })} /> {label}
                   </label>
                 ))}
               </div>
-              <h4>{isCore ? "Comandos B7/B9" : "Entradas del modelo"}</h4>
+              <h4>{isCore ? "Comandos del modelo" : "Entradas del modelo"}</h4>
               <table className="entity-table">
                 <thead><tr><th>t (ms)</th>{isCore ? <><th>Comando</th><th>Referencia rpm</th></> : <th>Valor</th>}<th /></tr></thead>
                 <tbody>
@@ -367,7 +367,7 @@ export function CommissioningPanel({ project, role = "technician" }: { project: 
                   </tr>
                 ))}</tbody>
               </table>
-              {report ? <Banner tone="good" title="Informe B40" detail={`${report.report.report_id} · ${report.report.content_hash}`} /> : null}
+              {report ? <Banner tone="good" title="Informe de cierre generado" detail={`${report.report.report_id} · ${report.report.content_hash}`} /> : null}
             </>
           ) : null}
         </div>

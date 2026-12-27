@@ -144,10 +144,10 @@ export function SpatialDemo() {
     <main className="cc-demo">
       <header className="cc-demo__header">
         <div>
-          <p className="cc-demo__eyebrow">ControlCore · Fase VII · B39.1</p>
+          <p className="cc-demo__eyebrow">ControlCore · Estación espacial 2D</p>
           <h1>Estación espacial 2D</h1>
           <p className="cc-demo__subtitle">
-            Demostrador aislado: sin API, PostgreSQL ni núcleo C++20. Escena de contrato en milímetros y modelo y-arriba.
+            Demostrador de estación espacial: escena en milímetros con eje Y hacia arriba.
           </p>
         </div>
         <dl className="cc-demo__metrics">

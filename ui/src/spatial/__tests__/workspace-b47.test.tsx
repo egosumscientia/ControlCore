@@ -65,6 +65,46 @@ describe("B47.5 estación gráfica", () => {
     expect(screen.getByRole("button", { name: /Presentación/ })).toBeTruthy();
   });
 
+  it("mantiene paneles laterales independientes, persistentes y sin remontar el lienzo", async () => {
+    const scope = "test:spatial-panels";
+    const storageKey = `controlcore.panels.v1:${scope}`;
+    window.localStorage.removeItem(storageKey);
+    const spatial = createDemoDocument({ equipment: 12, routes: 8, levels: 1 });
+    const first = render(
+      <SpatialWorkspace document={spatial} catalog={INDUSTRIAL_CATALOG} mode="view" panelPreferencesScope={scope} />,
+    );
+    await waitFor(() => expect(window.document.querySelector(".cc-spatial-svg")).not.toBeNull());
+    const svg = window.document.querySelector(".cc-spatial-svg");
+    expect(window.document.querySelector(".cc-ws-library")).not.toBeNull();
+    expect(window.document.querySelector(".cc-ws-sidebar")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Biblioteca" }));
+    await waitFor(() => expect(window.document.querySelector(".cc-ws-library")).toBeNull());
+    expect(window.document.querySelector(".cc-spatial-svg")).toBe(svg);
+    expect(JSON.parse(window.localStorage.getItem(storageKey) || "{}").left).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Plegar panel de propiedades" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Expandir panel de propiedades" })).toBeTruthy());
+    expect(window.document.querySelector(".cc-ws-sidebar")).toBeNull();
+    expect(JSON.parse(window.localStorage.getItem(storageKey) || "{}").right).toBe("collapsed");
+    fireEvent.click(screen.getByRole("button", { name: "Expandir panel de propiedades" }));
+    await waitFor(() => expect(window.document.querySelector(".cc-ws-sidebar")).not.toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Ocultar panel de propiedades" }));
+    await waitFor(() => expect(window.document.querySelector(".cc-ws-sidebar")).toBeNull());
+    expect(screen.queryByRole("button", { name: "Expandir panel de propiedades" })).toBeNull();
+    expect(JSON.parse(window.localStorage.getItem(storageKey) || "{}").right).toBe("hidden");
+    fireEvent.click(screen.getByRole("button", { name: "Propiedades" }));
+    await waitFor(() => expect(window.document.querySelector(".cc-ws-sidebar")).not.toBeNull());
+    expect(window.document.querySelector(".cc-spatial-svg")).toBe(svg);
+    fireEvent.click(screen.getByRole("button", { name: "Plegar panel de propiedades" }));
+    first.unmount();
+    render(
+      <SpatialWorkspace document={spatial} catalog={INDUSTRIAL_CATALOG} mode="view" panelPreferencesScope={scope} />,
+    );
+    await waitFor(() => expect(window.document.querySelector(".cc-spatial-svg")).not.toBeNull());
+    expect(window.document.querySelector(".cc-ws-library")).toBeNull();
+    expect(screen.getByRole("button", { name: "Expandir panel de propiedades" })).toBeTruthy();
+    window.localStorage.removeItem(storageKey);
+  });
+
   it("integra en modo grabación únicamente la telemetría real disponible", async () => {
     const spatial = createPumpingProject();
     const telemetry = new SpatialTelemetryAdapter(spatial);

@@ -99,11 +99,11 @@ export function ReportsEngineeringPanel({ project }: { project: Project }) {
   };
 
   return (
-    <section className="panel" aria-label="Informes de ingeniería B40" style={{ marginTop: 16 }}>
+    <section className="panel" aria-label="Informes de ingeniería" style={{ marginTop: 16 }}>
       <header className="panel-header">
         <div>
-          <h3>Informes de ingeniería B40</h3>
-          <p className="muted">Nueve informes individuales R-ING-01 · vista previa · almacenamiento · CSV/PDF</p>
+          <h3>Informes de ingeniería</h3>
+          <p className="muted">Nueve informes individuales · vista previa · almacenamiento · CSV/PDF</p>
         </div>
         <Badge tone="info">{types.length} tipos</Badge>
       </header>

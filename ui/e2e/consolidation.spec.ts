@@ -31,7 +31,7 @@ test("admin sees eight consolidated views with coexisting functions", async ({ p
   await expect(page.getByRole("heading", { name: "Reportes e históricos" })).toBeVisible();
 
   await page.getByRole("button", { name: "Laboratorio", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Banco multifamilia B7/B8/B14–B16" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Banco multifamilia virtual" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Laboratorio de pruebas virtuales" })).toBeVisible();
 
   await page.getByRole("button", { name: "Administración", exact: true }).click();
@@ -69,7 +69,7 @@ test("technician consolidated permissions exclude users and lab fault injection"
   });
   await uiLogin(page, "technician");
   await page.getByRole("button", { name: "Laboratorio", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Banco multifamilia B7/B8/B14–B16" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Banco multifamilia virtual" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Laboratorio de pruebas virtuales" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Simular pérdida de enlace" })).toHaveCount(0);
   await page.getByRole("button", { name: "Administración", exact: true }).click();

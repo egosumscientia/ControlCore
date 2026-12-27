@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ApiError, api } from "./api";
 import { Badge, Banner, EmptyState, Icon } from "./components";
 import { formatTick, niceDomain } from "./format";
@@ -112,10 +112,12 @@ export function ReportsPanel({
   role,
   context,
   onClearContext,
+  headerActions,
 }: {
   role: string;
   context: ReportContext | null;
   onClearContext?: () => void;
+  headerActions?: ReactNode;
 }) {
   const [catalog, setCatalog] = useState<ReportCatalogEntry[]>([]);
   const [templates, setTemplates] = useState<ReportTemplate[]>([]);
@@ -251,14 +253,19 @@ export function ReportsPanel({
             Consulte qué ocurrió en un turno, equipo o instalación. Los valores sin datos se muestran como «Sin dato»; no se estiman.
           </p>
         </div>
-        {context && (context.spatialId || context.assetId) ? (
-          <div className="report-context">
-            <Badge tone="info">Contexto: {context.label || "equipo de la estación"}</Badge>
-            {onClearContext ? (
-              <button type="button" className="ghost" onClick={onClearContext}>
-                Quitar contexto
-              </button>
+        {context && (context.spatialId || context.assetId) || headerActions ? (
+          <div className="reports-heading-actions">
+            {context && (context.spatialId || context.assetId) ? (
+              <div className="report-context">
+                <Badge tone="info">Contexto: {context.label || "equipo de la estación"}</Badge>
+                {onClearContext ? (
+                  <button type="button" className="ghost" onClick={onClearContext}>
+                    Quitar contexto
+                  </button>
+                ) : null}
+              </div>
             ) : null}
+            {headerActions ? <div className="reports-heading-controls">{headerActions}</div> : null}
           </div>
         ) : null}
       </header>
@@ -328,7 +335,7 @@ export function ReportsPanel({
         ) : (
           <label>
             Escenario (opcional)
-            <input value={scenario} onChange={(event) => setScenario(event.target.value)} placeholder="Identificador declarado" />
+            <input value={scenario} onChange={(event) => setScenario(event.target.value)} placeholder="Escenario declarado" />
           </label>
         )}
         <label className="report-check">
