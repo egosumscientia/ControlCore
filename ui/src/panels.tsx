@@ -6,6 +6,7 @@ import {
   EmptyState,
   Icon,
   MeasurementCard,
+  MiniSparkline,
   Sparkline,
   toneForSeverity,
   type Tone,
@@ -43,117 +44,117 @@ const CONFIG_GROUPS: Record<string, { label: string; detail: string }> = {
   },
 };
 
-export function SupervisionPanel({
-  state,
-  alarms,
-}: {
-  state: StateSnapshot;
-  alarms: Alarm[];
-}) {
-  const activeAlarms = alarms.filter((alarm) => alarm.state !== "resolved");
+function StatusPanel({ state }: { state: StateSnapshot }) {
   return (
-    <section className="supervision-layout">
-      <article className="panel supervision-status">
-        <header className="panel-header">
-          <div>
-            <h2><Icon name="gauge" /> Estado operativo</h2>
-            <p className="muted">Estado y condiciones reportados por el núcleo de control.</p>
-          </div>
-          <span className={`state-pill state-pill-lg tone-${stateTone(state.state)}`}>
-            {state.state}
-          </span>
-        </header>
-        <div className="state-row">
-          <Badge tone={state.protections_clear ? "good" : "critical"}>
-            {state.protections_clear ? "Protecciones sin falla" : "Protección activa"}
-          </Badge>
-          <Badge tone={state.supervision_valid ? "good" : "critical"}>
-            {state.supervision_valid ? "Supervisión válida" : "Supervisión inválida"}
-          </Badge>
-          <Badge tone={state.enable_permitted ? "good" : "warning"}>
-            {state.enable_permitted ? "Potencia permitida" : "Potencia inhibida"}
-          </Badge>
+    <article className="panel supervision-status ops-status">
+      <header className="panel-header">
+        <div>
+          <h2><Icon name="gauge" /> Estado operativo</h2>
+          <p className="muted">Estado y condiciones reportados por el núcleo de control.</p>
         </div>
-        <dl className="detail-grid">
-          <div>
-            <dt>Falla</dt>
-            <dd>{state.fault_code}</dd>
-          </div>
-          <div>
-            <dt>Enclavamiento</dt>
-            <dd>{state.latched_id}</dd>
-          </div>
-          <div>
-            <dt>Configuración</dt>
-            <dd>
-              v{state.configuration_version} · {state.configuration_valid ? "válida" : "inválida"}
-            </dd>
-          </div>
-          <div>
-            <dt>Secuencia de comando</dt>
-            <dd>{state.command_sequence}</dd>
-          </div>
-          <div>
-            <dt>Parada confirmada</dt>
-            <dd>{state.stop_confirmed ? "sí" : state.stop_not_confirmed ? "no confirmada" : "—"}</dd>
-          </div>
-          <div>
-            <dt>Hash de configuración</dt>
-            <dd className="mono ellipsis">{state.configuration_hash || "—"}</dd>
-          </div>
-        </dl>
-      </article>
-
-      <article className="panel supervision-measures">
-        <header className="panel-header">
-          <div>
-            <h2><Icon name="activity" /> Variables de proceso</h2>
-            <p className="muted">Magnitudes medidas, unidad física y calidad de cada lectura.</p>
-          </div>
-        </header>
-        <div className="measurement-grid">
-          <MeasurementCard label="Velocidad" measurement={state.measurements.speed} icon="gauge" emphasis="primary" />
-          <MeasurementCard label="Referencia" measurement={state.measurements.reference} icon="sliders" />
-          <MeasurementCard label="Corriente" measurement={state.measurements.current} icon="bolt" emphasis="primary" />
-          <MeasurementCard label="Tensión de bus" measurement={state.measurements.bus_voltage} icon="bolt" emphasis="primary" />
-          <MeasurementCard label="Temperatura motor" measurement={state.measurements.motor_temperature} icon="thermometer" />
-          <MeasurementCard label="Temperatura potencia" measurement={state.measurements.power_temperature} icon="thermometer" />
+        <span className={`state-pill state-pill-lg tone-${stateTone(state.state)}`}>
+          {state.state}
+        </span>
+      </header>
+      <div className="state-row">
+        <Badge tone={state.protections_clear ? "good" : "critical"}>
+          {state.protections_clear ? "Protecciones sin falla" : "Protección activa"}
+        </Badge>
+        <Badge tone={state.supervision_valid ? "good" : "critical"}>
+          {state.supervision_valid ? "Supervisión válida" : "Supervisión inválida"}
+        </Badge>
+        <Badge tone={state.enable_permitted ? "good" : "warning"}>
+          {state.enable_permitted ? "Potencia permitida" : "Potencia inhibida"}
+        </Badge>
+      </div>
+      <dl className="detail-grid">
+        <div>
+          <dt>Falla</dt>
+          <dd>{state.fault_code}</dd>
         </div>
-      </article>
-
-      <article className="panel supervision-alarms">
-        <header className="panel-header">
-          <div>
-            <h2><Icon name="bell" /> Alarmas activas</h2>
-            <p className="muted">Condiciones anómalas presentes en este instante.</p>
-          </div>
-          <Badge tone={activeAlarms.length ? "warning" : "good"}>
-            {activeAlarms.length ? `${activeAlarms.length} activas` : "Sin alarmas"}
-          </Badge>
-        </header>
-        {activeAlarms.length === 0 ? (
-          <EmptyState
-            message="Sin alarmas activas"
-            detail="No hay condiciones anómalas señalizadas por el núcleo."
-            icon="bell"
-          />
-        ) : (
-          <ul className="alarm-list compact">
-            {activeAlarms.map((alarm) => (
-              <li key={alarm.id}>
-                <Badge tone={toneForSeverity(alarm.severity)}>{alarm.severity}</Badge>
-                <span className="mono">{alarm.code}</span>
-                <span className="alarm-state">{alarm.state}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </article>
-    </section>
+        <div>
+          <dt>Enclavamiento</dt>
+          <dd>{state.latched_id}</dd>
+        </div>
+        <div>
+          <dt>Configuración</dt>
+          <dd>
+            v{state.configuration_version} · {state.configuration_valid ? "válida" : "inválida"}
+          </dd>
+        </div>
+        <div>
+          <dt>Secuencia de comando</dt>
+          <dd>{state.command_sequence}</dd>
+        </div>
+        <div>
+          <dt>Parada confirmada</dt>
+          <dd>{state.stop_confirmed ? "sí" : state.stop_not_confirmed ? "no confirmada" : "—"}</dd>
+        </div>
+        <div>
+          <dt>Hash de configuración</dt>
+          <dd className="mono ellipsis">{state.configuration_hash || "—"}</dd>
+        </div>
+      </dl>
+    </article>
   );
 }
 
-export function ControlPanel({
+function ProcessMeasuresPanel({ state }: { state: StateSnapshot }) {
+  return (
+    <article className="panel supervision-measures ops-measures">
+      <header className="panel-header">
+        <div>
+          <h2><Icon name="activity" /> Variables de proceso</h2>
+          <p className="muted">Magnitudes medidas, unidad física y calidad de cada lectura.</p>
+        </div>
+      </header>
+      <div className="measurement-grid">
+        <MeasurementCard label="Velocidad" measurement={state.measurements.speed} icon="gauge" emphasis="primary" />
+        <MeasurementCard label="Referencia" measurement={state.measurements.reference} icon="sliders" />
+        <MeasurementCard label="Corriente" measurement={state.measurements.current} icon="bolt" emphasis="primary" />
+        <MeasurementCard label="Tensión de bus" measurement={state.measurements.bus_voltage} icon="bolt" emphasis="primary" />
+        <MeasurementCard label="Temperatura motor" measurement={state.measurements.motor_temperature} icon="thermometer" />
+        <MeasurementCard label="Temperatura potencia" measurement={state.measurements.power_temperature} icon="thermometer" />
+      </div>
+    </article>
+  );
+}
+
+function ActiveAlarmsPanel({ alarms }: { alarms: Alarm[] }) {
+  const activeAlarms = alarms.filter((alarm) => alarm.state !== "resolved");
+  return (
+    <article className="panel supervision-alarms ops-alarms">
+      <header className="panel-header">
+        <div>
+          <h2><Icon name="bell" /> Alarmas activas</h2>
+          <p className="muted">Condiciones anómalas presentes en este instante.</p>
+        </div>
+        <Badge tone={activeAlarms.length ? "warning" : "good"}>
+          {activeAlarms.length ? `${activeAlarms.length} activas` : "Sin alarmas"}
+        </Badge>
+      </header>
+      {activeAlarms.length === 0 ? (
+        <EmptyState
+          message="Sin alarmas activas"
+          detail="No hay condiciones anómalas señalizadas por el núcleo."
+          icon="bell"
+        />
+      ) : (
+        <ul className="alarm-list compact">
+          {activeAlarms.map((alarm) => (
+            <li key={alarm.id}>
+              <Badge tone={toneForSeverity(alarm.severity)}>{alarm.severity}</Badge>
+              <span className="mono">{alarm.code}</span>
+              <span className="alarm-state">{alarm.state}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </article>
+  );
+}
+
+function OperationOrdersPanel({
   state,
   role,
   lastResult,
@@ -175,6 +176,94 @@ export function ControlPanel({
     disable: ["READY", "ENABLED", "RUNNING", "STOPPING"].includes(state.state),
     reset: state.state === "FAULT",
   };
+  const labels: Record<string, string> = {
+    enable: "Habilitar",
+    start: "Arrancar",
+    stop: "Parar",
+    disable: "Deshabilitar",
+    reset: "Restablecer",
+  };
+  return (
+    <article className="panel control-orders ops-orders">
+      <header className="panel-header">
+        <div>
+          <h2><Icon name="sliders" /> Órdenes de operación</h2>
+          <p className="muted">
+            La orden se envía al núcleo de control; la interfaz no valida ni ejecuta control por sí misma.
+          </p>
+        </div>
+        <span className={`state-pill tone-${stateTone(state.state)}`}>{state.state}</span>
+      </header>
+
+      <div className="reference-panel">
+        <label htmlFor="reference">Referencia de velocidad</label>
+        <div className="reference-input">
+          <input
+            id="reference"
+            type="number"
+            min={-3000}
+            max={3000}
+            step={10}
+            value={reference}
+            onChange={(event) => setReference(Number(event.target.value))}
+          />
+          <span className="unit-tag">rpm</span>
+          <button type="button" className="ghost" onClick={() => setReference(-reference)}>
+            <Icon name="refresh" size={15} />
+            Invertir sentido
+          </button>
+        </div>
+      </div>
+
+      <div className="command-groups">
+        <div className="command-group">
+          <span className="command-group-title"><Icon name="power" size={14} /> Puesta en servicio</span>
+          <div className="command-buttons">
+            {(["enable", "start"] as const).map((type) => (
+              <button
+                key={type}
+                type="button"
+                className={type === "start" ? "command-button is-start" : "command-button is-enable"}
+                disabled={!canCommand || busy || !allowed[type]}
+                onClick={() => onCommand(type, type === "start" ? reference : 0)}
+              >
+                {labels[type]}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="command-group">
+          <span className="command-group-title"><Icon name="shield" size={14} /> Parada y seguridad</span>
+          <div className="command-buttons">
+            {(["stop", "disable", "reset"] as const).map((type) => (
+              <button
+                key={type}
+                type="button"
+                className={type === "reset" ? "ghost command-button" : "danger command-button"}
+                disabled={!canCommand || busy || !allowed[type]}
+                onClick={() => onCommand(type, 0)}
+              >
+                {labels[type]}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="stage-box">
+        <h3>Resultado de la última orden</h3>
+        <CommandStages result={lastResult} />
+        <p className="muted">
+          {lastResult
+            ? `${lastResult.type} · secuencia ${lastResult.sequence} · ${lastResult.reason || "sin rechazo"}`
+            : "Sin órdenes en esta sesión"}
+        </p>
+      </div>
+    </article>
+  );
+}
+
+function InterlocksPanel({ state }: { state: StateSnapshot }) {
   const conditions = [
     { label: "Estado READY", ok: state.state === "READY" },
     { label: "Configuración válida", ok: state.configuration_valid },
@@ -185,126 +274,121 @@ export function ControlPanel({
     { label: "Sin discrepancia de parada", ok: !state.stop_not_confirmed },
   ];
   const metConditions = conditions.filter((condition) => condition.ok).length;
-  const labels: Record<string, string> = {
-    enable: "Habilitar",
-    start: "Arrancar",
-    stop: "Parar",
-    disable: "Deshabilitar",
-    reset: "Restablecer",
+  return (
+    <article className="panel control-interlocks ops-interlocks">
+      <header className="panel-header">
+        <div>
+          <h2><Icon name="shield" /> Condiciones de habilitación</h2>
+          <p className="muted">Requisitos verificados antes de permitir potencia.</p>
+        </div>
+        <Badge tone={metConditions === conditions.length ? "good" : "warning"}>
+          {metConditions}/{conditions.length} cumplidas
+        </Badge>
+      </header>
+      <ul className="check-list">
+        {conditions.map((condition) => (
+          <Check key={condition.label} label={condition.label} ok={condition.ok} />
+        ))}
+      </ul>
+      <dl className="detail-grid">
+        <div>
+          <dt>Velocidad conocida</dt>
+          <dd>{state.speed_known ? "sí" : "no"}</dd>
+        </div>
+        <div>
+          <dt>Duty</dt>
+          <dd>{state.measurements.duty ? formatMeasurement(state.measurements.duty) : "—"}</dd>
+        </div>
+        <div>
+          <dt>Referencia aplicada</dt>
+          <dd>{state.reference_rpm.toFixed(0)} rpm</dd>
+        </div>
+        <div>
+          <dt>Objetivo</dt>
+          <dd>{state.target_rpm.toFixed(0)} rpm</dd>
+        </div>
+      </dl>
+    </article>
+  );
+}
+
+function InstantTrendsPanel({
+  history,
+  statuses,
+}: {
+  history: History;
+  statuses: Record<string, Measurement["status"]>;
+}) {
+  const recent = (points: TrendPoint[]) => points.slice(-60);
+  const series = [
+    { key: "speed", title: "Velocidad", unit: "rpm", color: "var(--series-1)", points: recent(history.speed) },
+    { key: "current", title: "Corriente", unit: "A", color: "var(--series-2)", points: recent(history.current) },
+    { key: "voltage", title: "Tensión de bus", unit: "V", color: "var(--series-3)", points: recent(history.voltage) },
+    { key: "motorTemperature", title: "Temperatura motor", unit: "°C", color: "var(--series-4)", points: recent(history.motorTemperature) },
+    { key: "powerTemperature", title: "Temperatura potencia", unit: "°C", color: "var(--series-5)", points: recent(history.powerTemperature) },
+  ];
+  return (
+    <article className="panel ops-trends">
+      <header className="panel-header">
+        <div>
+          <h2><Icon name="trend" /> Tendencias instantáneas</h2>
+          <p className="muted">Últimas muestras adquiridas, sin suavizado.</p>
+        </div>
+      </header>
+      <div className="mini-trend-grid">
+        {series.map((item) => (
+          <MiniSparkline
+            key={item.key}
+            title={item.title}
+            unit={item.unit}
+            points={item.points}
+            color={item.color}
+            status={statuses[item.key] ?? "unknown"}
+          />
+        ))}
+      </div>
+    </article>
+  );
+}
+
+export function OperationsCenterPanel({
+  state,
+  alarms,
+  role,
+  lastResult,
+  busy,
+  onCommand,
+  history,
+}: {
+  state: StateSnapshot;
+  alarms: Alarm[];
+  role: string;
+  lastResult: CommandResult | null;
+  busy: boolean;
+  onCommand: (type: string, reference: number) => void;
+  history: History;
+}) {
+  const statuses: Record<string, Measurement["status"]> = {
+    speed: state.measurements.speed.status,
+    current: state.measurements.current.status,
+    voltage: state.measurements.bus_voltage.status,
+    motorTemperature: state.measurements.motor_temperature.status,
+    powerTemperature: state.measurements.power_temperature.status,
   };
   return (
-    <section className="control-layout">
-      <article className="panel control-orders">
-        <header className="panel-header">
-          <div>
-            <h2><Icon name="sliders" /> Órdenes de operación</h2>
-            <p className="muted">
-              La orden se envía al núcleo de control; la interfaz no valida ni ejecuta control por sí misma.
-            </p>
-          </div>
-          <span className={`state-pill tone-${stateTone(state.state)}`}>{state.state}</span>
-        </header>
-
-        <div className="reference-panel">
-          <label htmlFor="reference">Referencia de velocidad</label>
-          <div className="reference-input">
-            <input
-              id="reference"
-              type="number"
-              min={-3000}
-              max={3000}
-              step={10}
-              value={reference}
-              onChange={(event) => setReference(Number(event.target.value))}
-            />
-            <span className="unit-tag">rpm</span>
-            <button type="button" className="ghost" onClick={() => setReference(-reference)}>
-              <Icon name="refresh" size={15} />
-              Invertir sentido
-            </button>
-          </div>
-        </div>
-
-        <div className="command-groups">
-          <div className="command-group">
-            <span className="command-group-title"><Icon name="power" size={14} /> Puesta en servicio</span>
-            <div className="command-buttons">
-              {(["enable", "start"] as const).map((type) => (
-                <button
-                  key={type}
-                  type="button"
-                  className={type === "start" ? "command-button is-start" : "command-button is-enable"}
-                  disabled={!canCommand || busy || !allowed[type]}
-                  onClick={() => onCommand(type, type === "start" ? reference : 0)}
-                >
-                  {labels[type]}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="command-group">
-            <span className="command-group-title"><Icon name="shield" size={14} /> Parada y seguridad</span>
-            <div className="command-buttons">
-              {(["stop", "disable", "reset"] as const).map((type) => (
-                <button
-                  key={type}
-                  type="button"
-                  className={type === "reset" ? "ghost command-button" : "danger command-button"}
-                  disabled={!canCommand || busy || !allowed[type]}
-                  onClick={() => onCommand(type, 0)}
-                >
-                  {labels[type]}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <div className="stage-box">
-          <h3>Resultado de la última orden</h3>
-          <CommandStages result={lastResult} />
-          <p className="muted">
-            {lastResult
-              ? `${lastResult.type} · secuencia ${lastResult.sequence} · ${lastResult.reason || "sin rechazo"}`
-              : "Sin órdenes en esta sesión"}
-          </p>
-        </div>
-      </article>
-
-      <article className="panel control-interlocks">
-        <header className="panel-header">
-          <div>
-            <h2><Icon name="shield" /> Condiciones de habilitación</h2>
-            <p className="muted">Requisitos verificados antes de permitir potencia.</p>
-          </div>
-          <Badge tone={metConditions === conditions.length ? "good" : "warning"}>
-            {metConditions}/{conditions.length} cumplidas
-          </Badge>
-        </header>
-        <ul className="check-list">
-          {conditions.map((condition) => (
-            <Check key={condition.label} label={condition.label} ok={condition.ok} />
-          ))}
-        </ul>
-        <dl className="detail-grid">
-          <div>
-            <dt>Velocidad conocida</dt>
-            <dd>{state.speed_known ? "sí" : "no"}</dd>
-          </div>
-          <div>
-            <dt>Duty</dt>
-            <dd>{state.measurements.duty ? formatMeasurement(state.measurements.duty) : "—"}</dd>
-          </div>
-          <div>
-            <dt>Referencia aplicada</dt>
-            <dd>{state.reference_rpm.toFixed(0)} rpm</dd>
-          </div>
-          <div>
-            <dt>Objetivo</dt>
-            <dd>{state.target_rpm.toFixed(0)} rpm</dd>
-          </div>
-        </dl>
-      </article>
+    <section className="ops-layout" aria-label="Centro de operación">
+      <StatusPanel state={state} />
+      <ProcessMeasuresPanel state={state} />
+      <OperationOrdersPanel
+        state={state}
+        role={role}
+        lastResult={lastResult}
+        busy={busy}
+        onCommand={onCommand}
+      />
+      <InterlocksPanel state={state} />
+      <ActiveAlarmsPanel alarms={alarms} />
+      <InstantTrendsPanel history={history} statuses={statuses} />
     </section>
   );
 }
@@ -793,7 +877,7 @@ export function AuditPanel({
         ) : access.length === 0 ? (
           <EmptyState message="Sin accesos registrados" icon="users" />
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap access-table-wrap">
             <table className="data-table access-table">
               <thead>
                 <tr>

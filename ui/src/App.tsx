@@ -8,10 +8,9 @@ import {
   AlarmsPanel,
   AuditPanel,
   ConfigPanel,
-  ControlPanel,
   EventsPanel,
   FamilyPanel,
-  SupervisionPanel,
+  OperationsCenterPanel,
   TrendsPanel,
   UsersPanel,
   type History,
@@ -38,20 +37,14 @@ import type {
 } from "./types";
 
 type Tab =
-  | "supervision"
-  | "control"
+  | "operations"
   | "trends"
-  | "alarms"
-  | "events"
-  | "config"
-  | "audit"
-  | "users"
-  | "family"
-  | "lab"
-  | "spatial"
+  | "incidents"
+  | "station"
   | "portfolio"
-  | "reports"
-  | "engineering";
+  | "engineering"
+  | "laboratory"
+  | "administration";
 
 const ROLE_LEVEL: Record<string, number> = {
   operator: 1,
@@ -73,41 +66,46 @@ const NAV_GROUPS: NavGroup[] = [
     id: "operation",
     label: "Operación",
     items: [
-      { id: "supervision", label: "Supervisión", minimum: 1, icon: "gauge" },
-      { id: "control", label: "Control", minimum: 1, icon: "sliders" },
+      { id: "operations", label: "Centro de operación", minimum: 1, icon: "gauge" },
       { id: "trends", label: "Tendencias", minimum: 1, icon: "trend" },
-      { id: "alarms", label: "Alarmas", minimum: 1, icon: "bell" },
-      { id: "events", label: "Eventos", minimum: 2, icon: "list" },
+      { id: "incidents", label: "Alarmas y eventos", minimum: 1, icon: "bell" },
     ],
   },
   {
     id: "assets",
     label: "Activos",
     items: [
-      { id: "spatial", label: "Estación 2D", minimum: 1, icon: "map" },
-      { id: "portfolio", label: "Portafolio", minimum: 1, icon: "grid" },
-      { id: "reports", label: "Reportes", minimum: 1, icon: "report" },
+      { id: "station", label: "Estación gráfica", minimum: 1, icon: "map" },
+      { id: "portfolio", label: "Portafolio industrial", minimum: 1, icon: "grid" },
     ],
   },
   {
-    id: "engineering",
+    id: "projects",
     label: "Proyectos",
     items: [
       { id: "engineering", label: "Ingeniería", minimum: 1, icon: "code" },
-      { id: "family", label: "Multifamilia", minimum: 2, icon: "layers" },
+      { id: "laboratory", label: "Laboratorio", minimum: 2, icon: "flask" },
     ],
   },
   {
-    id: "admin",
-    label: "Administración",
+    id: "management",
+    label: "Gestión",
     items: [
-      { id: "config", label: "Configuración", minimum: 2, icon: "settings" },
-      { id: "audit", label: "Auditoría", minimum: 2, icon: "shield" },
-      { id: "users", label: "Usuarios", minimum: 3, icon: "users" },
-      { id: "lab", label: "Laboratorio", minimum: 3, icon: "flask" },
+      { id: "administration", label: "Administración", minimum: 2, icon: "settings" },
     ],
   },
 ];
+
+const TAB_MINIMUM: Record<Tab, number> = {
+  operations: 1,
+  trends: 1,
+  incidents: 1,
+  station: 1,
+  portfolio: 1,
+  engineering: 1,
+  laboratory: 2,
+  administration: 2,
+};
 
 const EMPTY_HISTORY: History = {
   speed: [],
@@ -158,7 +156,7 @@ export default function App() {
   const [users, setUsers] = useState<User[]>([]);
   const [history, setHistory] = useState<History>(EMPTY_HISTORY);
   const [lastResult, setLastResult] = useState<CommandResult | null>(null);
-  const [tab, setTab] = useState<Tab>("supervision");
+  const [tab, setTab] = useState<Tab>("operations");
   const [navOpen, setNavOpen] = useState(() =>
     typeof window.matchMedia === "function"
       ? window.matchMedia("(min-width: 1101px)").matches
@@ -180,9 +178,11 @@ export default function App() {
   const [spatialSelection, setSpatialSelection] = useState<SpatialSelection[]>([]);
   const [spatialPresentation, setSpatialPresentation] = useState(false);
   const [reportsContext, setReportsContext] = useState<ReportContext | null>(null);
+  const [reportsContextExternal, setReportsContextExternal] = useState(false);
   const [portfolioSim, setPortfolioSim] = useState<{ entry: PortfolioEntry; run: Record<string, any> } | null>(null);
   const [portfolioAlarm, setPortfolioAlarm] = useState<{ alarm_id: string; source: string; state: "active"; severity: "warning" | "info" | "trip" | "critical"; protection: boolean } | null>(null);
   const portfolioTimer = useRef<number | null>(null);
+  const roleLevel = user ? ROLE_LEVEL[user.role] ?? 0 : 0;
   const spatialAdapter = useMemo(() => {
     const adapter = new SpatialTelemetryAdapter(spatialDocument);
     telemetryRef.current = adapter;
@@ -311,7 +311,7 @@ export default function App() {
     setSpatialMode("edit");
     setPortfolioAlarm(null);
     setSpatialPresentation(false);
-    setTab("spatial");
+    setTab("station");
   }, [stopPortfolioSimulation]);
 
   const applyPortfolioRun = useCallback((
@@ -328,7 +328,7 @@ export default function App() {
     setSpatialPersist(`${entry.code}: simulación ${run.run_id} · ${String(run.trace_sha256 || "").slice(0, 12)}…`);
     setPortfolioSim({ entry, run });
     setSpatialPresentation(present);
-    setTab("spatial");
+    setTab("station");
   }, [stopPortfolioSimulation]);
 
   const startPortfolioSimulation = useCallback((entry: PortfolioEntry, run: Record<string, any>, document: Parameters<typeof setSpatialDocument>[0]) => {
@@ -340,7 +340,7 @@ export default function App() {
   }, [applyPortfolioRun]);
 
   useEffect(() => {
-    if (tab !== "spatial" && spatialPresentation) setSpatialPresentation(false);
+    if (tab !== "station" && spatialPresentation) setSpatialPresentation(false);
   }, [spatialPresentation, tab]);
 
   const runPortfolioFault = useCallback((entry: PortfolioEntry, run: Record<string, any>) => {
@@ -358,7 +358,15 @@ export default function App() {
 
   const openPortfolioReports = useCallback((entry: PortfolioEntry) => {
     setReportsContext({ spatialId: entry.spatial_id, assetId: entry.project_id, label: `${entry.code} · ${entry.name}` });
-    setTab("reports");
+    setReportsContextExternal(true);
+    setTab("engineering");
+  }, []);
+
+  const syncEngineeringReportsContext = useCallback((context: { spatialId?: string; assetId?: string; label?: string } | null) => {
+    if (context) {
+      setReportsContext(context);
+      setReportsContextExternal(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -441,6 +449,16 @@ export default function App() {
     setState(null);
     setHealth(null);
     setAlarms([]);
+    setEvents([]);
+    setAudit([]);
+    setAccess([]);
+    setConfiguration(null);
+    setUsers([]);
+    setLastResult(null);
+    setReportsContext(null);
+    setReportsContextExternal(false);
+    setSpatialPresentation(false);
+    setTab("operations");
     setWsOnline(false);
     setHistory(EMPTY_HISTORY);
     try {
@@ -471,17 +489,27 @@ export default function App() {
   }, [stopRefresh, token]);
 
   useEffect(() => {
-    if (!token || !user) return;
+    if (!token || !user) return undefined;
+    const activeTab: Tab = roleLevel >= (TAB_MINIMUM[tab] ?? 1) ? tab : "operations";
+    const loadsEvents = activeTab === "incidents" && roleLevel >= 2;
+    const loadsAdministration = activeTab === "administration" && roleLevel >= 2;
+    if (!loadsEvents && !loadsAdministration) return undefined;
     const load = async () => {
       try {
-        if (tab === "config") setConfiguration(await api.configuration());
-        if (tab === "events") setEvents(await api.events(250));
-        if (tab === "audit") {
-          setAudit(await api.audit(250));
-          if (user.role === "admin") setAccess(await api.access());
+        if (loadsEvents) setEvents(await api.events(250));
+        if (loadsAdministration) {
+          const [nextConfiguration, nextAudit] = await Promise.all([
+            api.configuration(),
+            api.audit(250),
+          ]);
+          setConfiguration(nextConfiguration);
+          setAudit(nextAudit);
+          if (user.role === "admin") {
+            const [nextAccess, nextUsers] = await Promise.all([api.access(), api.users()]);
+            setAccess(nextAccess);
+            setUsers(nextUsers);
+          }
         }
-        if (tab === "users" && user.role === "admin") setUsers(await api.users());
-        if (tab === "alarms") setAlarms(await api.alarms());
       } catch (failure) {
         setError(failure instanceof Error ? failure.message : "Error de carga");
       }
@@ -489,7 +517,13 @@ export default function App() {
     void load();
     const poll = window.setInterval(() => void load(), 3000);
     return () => window.clearInterval(poll);
-  }, [tab, token, user]);
+  }, [roleLevel, tab, token, user]);
+
+  useEffect(() => {
+    if (user && roleLevel < (TAB_MINIMUM[tab] ?? 1)) {
+      setTab("operations");
+    }
+  }, [roleLevel, tab, user]);
 
   const runCommand = async (type: string, reference: number) => {
     setBusy(true);
@@ -526,14 +560,14 @@ export default function App() {
     return <LoginScreen onSubmit={login} error={loginError} />;
   }
 
-  const roleLevel = user ? ROLE_LEVEL[user.role] ?? 0 : 0;
+  const effectiveTab: Tab = roleLevel >= (TAB_MINIMUM[tab] ?? 1) ? tab : "operations";
   const visibleGroups = NAV_GROUPS.map((group) => ({
     ...group,
     items: group.items.filter((item) => roleLevel >= item.minimum),
   })).filter((group) => group.items.length > 0);
   const activeItem = NAV_GROUPS
     .flatMap((group) => group.items.map((item) => ({ ...item, group: group.label })))
-    .find((item) => item.id === tab);
+    .find((item) => item.id === effectiveTab);
   const activeGroup = activeItem?.group ?? "";
   const activeLabel = activeItem?.label ?? "";
   const activeAlarmCount = alarms.filter((alarm) => alarm.state !== "resolved").length;
@@ -562,15 +596,15 @@ export default function App() {
                     <li key={item.id}>
                       <button
                         type="button"
-                        className={tab === item.id ? "nav-item active" : "nav-item"}
+                        className={effectiveTab === item.id ? "nav-item active" : "nav-item"}
                         aria-label={item.label}
-                        aria-current={tab === item.id ? "page" : undefined}
+                        aria-current={effectiveTab === item.id ? "page" : undefined}
                         title={item.label}
                         onClick={() => selectTab(item.id)}
                       >
                         <span className="nav-icon"><Icon name={item.icon} /></span>
                         <span className="nav-label">{item.label}</span>
-                        {item.id === "alarms" && activeAlarmCount > 0 ? (
+                        {item.id === "incidents" && activeAlarmCount > 0 ? (
                           <span className="nav-count" aria-hidden="true">{activeAlarmCount}</span>
                         ) : null}
                       </button>
@@ -667,19 +701,18 @@ export default function App() {
             {!state ? (
               <div className="empty-state">Esperando estado del núcleo…</div>
             ) : null}
-            {state && tab === "supervision" ? (
-              <SupervisionPanel state={state} alarms={alarms} />
-            ) : null}
-            {state && tab === "control" ? (
-              <ControlPanel
+            {state && effectiveTab === "operations" ? (
+              <OperationsCenterPanel
                 state={state}
+                alarms={alarms}
                 role={user.role}
                 lastResult={lastResult}
                 busy={busy}
                 onCommand={(type, reference) => void runCommand(type, reference)}
+                history={history}
               />
             ) : null}
-            {tab === "trends" ? (
+            {effectiveTab === "trends" ? (
               <TrendsPanel
                 history={history}
                 statuses={{
@@ -691,58 +724,74 @@ export default function App() {
                 }}
               />
             ) : null}
-            {tab === "alarms" ? (
-              <AlarmsPanel
-                alarms={alarms}
-                busy={busy}
-                onAcknowledge={async (id) => {
-                  setBusy(true);
-                  try {
-                    await api.acknowledgeAlarm(id);
+            {effectiveTab === "incidents" ? (
+              <section
+                className={`incidents-layout${roleLevel >= 2 ? " has-events" : ""}`}
+                aria-label="Alarmas y eventos"
+              >
+                <AlarmsPanel
+                  alarms={alarms}
+                  busy={busy}
+                  onAcknowledge={async (id) => {
+                    setBusy(true);
+                    try {
+                      await api.acknowledgeAlarm(id);
+                      await refresh();
+                    } catch (failure) {
+                      setError(failure instanceof Error ? failure.message : "Error al reconocer");
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                />
+                {roleLevel >= 2 ? <EventsPanel events={events} /> : null}
+              </section>
+            ) : null}
+            {effectiveTab === "administration" ? (
+              <section className="admin-hub" aria-label="Administración">
+                <ConfigPanel
+                  configuration={configuration}
+                  role={user.role}
+                  onValidate={(updates) => api.validateConfiguration(updates).then((result) => ({
+                    valid: result.valid,
+                    issues: result.issues,
+                  }))}
+                  onApply={async (updates, reason, authorizationId, operational) => {
+                    await api.changeConfiguration(updates, reason, authorizationId, operational);
+                    const [nextConfiguration, nextAudit] = await Promise.all([
+                      api.configuration(),
+                      api.audit(250),
+                    ]);
+                    setConfiguration(nextConfiguration);
+                    setAudit(nextAudit);
+                    if (user.role === "admin") {
+                      const [nextAccess, nextUsers] = await Promise.all([api.access(), api.users()]);
+                      setAccess(nextAccess);
+                      setUsers(nextUsers);
+                    }
                     await refresh();
-                  } catch (failure) {
-                    setError(failure instanceof Error ? failure.message : "Error al reconocer");
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-              />
+                  }}
+                />
+                <div className={`admin-secondary${user.role === "admin" ? " has-users" : ""}`}>
+                  <AuditPanel audit={audit} access={access} role={user.role} />
+                  {user.role === "admin" ? (
+                    <UsersPanel
+                      users={users}
+                      busy={busy}
+                      onCreate={async (username, role, password) => {
+                        await api.createUser(username, role, password);
+                        setUsers(await api.users());
+                      }}
+                      onDeactivate={async (username) => {
+                        await api.deactivateUser(username);
+                        setUsers(await api.users());
+                      }}
+                    />
+                  ) : null}
+                </div>
+              </section>
             ) : null}
-            {tab === "events" ? <EventsPanel events={events} /> : null}
-            {tab === "config" ? (
-              <ConfigPanel
-                configuration={configuration}
-                role={user.role}
-                onValidate={(updates) => api.validateConfiguration(updates).then((result) => ({
-                  valid: result.valid,
-                  issues: result.issues,
-                }))}
-                onApply={async (updates, reason, authorizationId, operational) => {
-                  await api.changeConfiguration(updates, reason, authorizationId, operational);
-                  setConfiguration(await api.configuration());
-                  await refresh();
-                }}
-              />
-            ) : null}
-            {tab === "audit" ? (
-              <AuditPanel audit={audit} access={access} role={user.role} />
-            ) : null}
-            {tab === "users" ? (
-              <UsersPanel
-                users={users}
-                busy={busy}
-                onCreate={async (username, role, password) => {
-                  await api.createUser(username, role, password);
-                  setUsers(await api.users());
-                }}
-                onDeactivate={async (username) => {
-                  await api.deactivateUser(username);
-                  setUsers(await api.users());
-                }}
-              />
-            ) : null}
-            {tab === "family" ? <FamilyPanel /> : null}
-            {tab === "portfolio" ? (
+            {effectiveTab === "portfolio" ? (
               <PortfolioPanel
                 role={user?.role || "operator"}
                 onOpen={openPortfolioProject}
@@ -753,7 +802,7 @@ export default function App() {
                 onOpenReports={openPortfolioReports}
               />
             ) : null}
-            {tab === "spatial" ? (
+            {effectiveTab === "station" ? (
               <>
               <div className="row-actions" style={{ marginBottom: 8 }}>
                 <button type="button" onClick={() => void saveSpatial()} disabled={!user || ROLE_LEVEL[user.role] < 2}>Guardar revisión</button>
@@ -772,7 +821,8 @@ export default function App() {
                       assetId: binding?.functional_id,
                       label: selectedEquipment?.label,
                     });
-                    setTab("reports");
+                    setReportsContextExternal(true);
+                    setTab("engineering");
                   }}
                 >
                   Ver históricos del equipo
@@ -804,12 +854,33 @@ export default function App() {
               />
               </>
             ) : null}
-            {tab === "engineering" ? <EngineeringWorkspace role={user.role} onMultiaxisFrame={onMultiaxisFrame} /> : null}
-            {tab === "reports" ? (
-              <ReportsPanel role={user.role} context={reportsContext} />
+            {effectiveTab === "engineering" ? (
+              <section
+                className={`engineering-hub${reportsContextExternal ? " is-contextual" : ""}`}
+                aria-label="Ingeniería y documentación"
+              >
+                <EngineeringWorkspace
+                  role={user.role}
+                  onMultiaxisFrame={onMultiaxisFrame}
+                  onProjectSelect={syncEngineeringReportsContext}
+                />
+                <div className="engineering-hub-reports">
+                  <ReportsPanel
+                    role={user.role}
+                    context={reportsContext}
+                    onClearContext={() => {
+                      setReportsContext(null);
+                      setReportsContextExternal(false);
+                    }}
+                  />
+                </div>
+              </section>
             ) : null}
-            {tab === "lab" ? (
-              <section className="lab-layout" aria-label="Laboratorio de pruebas virtuales">
+            {effectiveTab === "laboratory" ? (
+              <section className="laboratory-hub" aria-label="Laboratorio virtual">
+                <FamilyPanel />
+                {roleLevel >= 3 ? (
+                <section className="lab-layout laboratory-link" aria-label="Pruebas de enlace y fallas virtuales">
                 <header className="panel-header lab-head">
                   <div>
                     <h2><Icon name="flask" /> Laboratorio de pruebas virtuales</h2>
@@ -937,6 +1008,8 @@ export default function App() {
                     </div>
                   </article>
                 </div>
+                </section>
+                ) : null}
               </section>
             ) : null}
             </main>

@@ -5,7 +5,7 @@ test("operator uses recording mode, recovers controls and exits with Escape", as
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(String(error)));
   await uiLogin(page, "operator");
-  await page.getByRole("button", { name: "Estación 2D" }).click();
+  await page.getByRole("button", { name: "Estación gráfica" }).click();
   await expect(page.locator(".cc-spatial-svg")).toBeVisible();
   await page.getByRole("button", { name: "Presentación" }).click();
   await expect(page.locator(".cc-ws.is-presenting")).toBeVisible();
@@ -46,7 +46,7 @@ test("operator uses recording mode, recovers controls and exits with Escape", as
 test("recording mode respects the reduced motion preference", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await uiLogin(page, "operator");
-  await page.getByRole("button", { name: "Estación 2D" }).click();
+  await page.getByRole("button", { name: "Estación gráfica" }).click();
   await page.getByRole("button", { name: "Presentación" }).click();
   await page.getByRole("button", { name: "Grabación" }).click();
   await page.mouse.move(600, 400);

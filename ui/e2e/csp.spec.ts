@@ -16,7 +16,7 @@ test("CSP is enforced in the browser and does not break the UI", async ({
   });
 
   await uiLogin(page, "operator");
-  await expect(page.getByRole("button", { name: "Supervisión" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Centro de operación" })).toBeVisible();
 
   const injected = await page.evaluate(() => {
     const script = document.createElement("script");

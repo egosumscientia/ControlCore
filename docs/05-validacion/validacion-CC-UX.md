@@ -1,12 +1,13 @@
 # Validación CC-UX — Renovación integral del frontend
 
-**Proyecto:** ControlCore  
-**Empresa:** makeAutomatic  
-**Versión:** 1.0  
-**Estado:** Completado técnicamente — aceptación definitiva pendiente del propietario  
-**Fecha:** 2026-12-26  
+**Proyecto:** ControlCore
+**Empresa:** makeAutomatic
+**Versión:** 1.1
+**Estado:** Completado técnicamente — aceptación definitiva pendiente del propietario
+**Fecha:** 2026-12-26
 **Línea base:** `a0e818c` (CC-UX-03B)
 **Referencia CC-UX-FINAL:** `8f99cde` (CC-UX-04)
+**Referencia CC-UX-C01:** `00e6f0a` (CC-UX-FINAL)
 
 ---
 
@@ -25,6 +26,7 @@ funcionalidades se conservan íntegramente.
 | CC-UX-03B | Representación electromecánica isométrica 2.5D ilustrativa, vista Comparativa 2D/2.5D sincronizada y modo de presentación inmersiva. |
 | CC-UX-04 | Validación y consolidación integral de las 14 vistas y los ocho proyectos; refinamientos mínimos justificados; compilación final, suite UI y E2E pertinentes; documentación consolidada. |
 | CC-UX-FINAL | Experiencia audiovisual de ingeniería: modo grabación a pantalla completa 16:9 con controles autoocultables y recuperables, firma permanente, cámara con encuadre inteligente y seguimiento opcional, telemetría integrada con datos reales y estados, respeto de movimiento reducido; validación de los ocho proyectos en 2D, 2.5D y Comparativa; integridad del renderizador actualizada. |
+| CC-UX-C01 | Consolidación funcional: 14 vistas reducidas a 8 mediante composición real (sin pestañas internas), preservando permisos individuales por rol, carga condicionada de datos, accesos contextuales y la experiencia gráfica/audiovisual. |
 
 ## 2. Refinamientos CC-UX-04
 
@@ -327,6 +329,131 @@ subcomponentes requeriría autorización.
 5. **Evidencias:** residen en `.controlcore/ux-captures/cc-ux-final/`
    (directorio ignorado por Git). La aceptación definitiva corresponde al
    propietario.
+
+## 13. CC-UX-C01 — Consolidación funcional y aprovechamiento del espacio
+
+### 13.1 Correspondencia 14 vistas → 8 vistas y permisos preservados
+
+El acceso mínimo histórico era: Supervisión 1, Control 1, Tendencias 1, Alarmas 1,
+Eventos 2, Estación 2D 1, Portafolio 1, Reportes 1, Ingeniería 1, Multifamilia 2,
+Configuración 2, Auditoría 2, Usuarios 3 y Laboratorio 3 (Operador 1, Técnico 2,
+Administrador 3). La consolidación conserva cada restricción individual:
+
+| Vista consolidada | Acceso mínimo de la vista | Funcionalidades integradas | Restricciones preservadas dentro de la vista |
+|---|---|---|---|
+| Centro de operación | 1 | Supervisión (estado, variables, alarmas activas) + Control (órdenes, condiciones de habilitación) + tendencias instantáneas compactas | Roles y disponibilidad de órdenes según estado reportado por el núcleo; mismas etapas de comando y confirmaciones. |
+| Tendencias | 1 | Tendencias | Sin cambios; historial y estados adquiridos por el mismo canal de supervisión. |
+| Alarmas y eventos | 1 | Alarmas + Eventos | **Eventos solo Técnico/Administrador (nivel ≥ 2)**: el Operador ve únicamente Alarmas, el panel de eventos no se monta y no se solicita `/api/v1/events`. Alarma y reconocimiento disponibles desde nivel 1 como antes. |
+| Estación gráfica | 1 | Estación 2D/2.5D/Comparativa (CC-UX-03/03B/FINAL intactas) | Modos de edición reservados a nivel ≥ 2; `Guardar revisión` deshabilitado para nivel < 2; mismas referencias de navegación y contextos. |
+| Portafolio industrial | 1 | Portafolio industrial permanente | Roles de escritura y acciones del portafolio sin cambios; «Informes» abre Ingeniería con contexto. |
+| Ingeniería | 1 | Ingeniería de proyectos + Reportes e históricos | Permisos de edición/aprobación de proyectos sin cambios; informes disponibles para los tres roles como antes; el contexto se sincroniza al abrir un proyecto y se puede quitar. |
+| Laboratorio | 2 | Banco multifamilia + Laboratorio de pruebas virtuales | **Laboratorio de enlaces y fallas solo Administrador (nivel ≥ 3)**: para Técnico solo se monta el banco multifamilia; las acciones de enlace/inyección no existen en el DOM ni se ejecutan. |
+| Administración | 2 | Configuración + Auditoría + Usuarios | Configuración y Auditoría disponibles desde nivel 2; **Usuarios solo Administrador (nivel ≥ 3)**: el panel no se monta y no se solicitan `/api/v1/users` ni `/api/v1/access`. Edición C1 de configuración sigue reservada a Administrador. |
+
+La navegación lateral se reorganizó en cuatro grupos: **Operación** (Centro de
+operación, Tendencias, Alarmas y eventos), **Activos** (Estación gráfica,
+Portafolio industrial), **Proyectos** (Ingeniería, Laboratorio) y **Gestión**
+(Administración). La insignia de alarmas activas permanece sobre el acceso a
+Alarmas y eventos. La firma **ControlCore by makeAutomatic**, los tokens y la
+identidad visual se conservan.
+
+### 13.2 Composición implementada
+
+- **Centro de operación:** cuadrícula adaptativa que sitúa Variables de proceso
+  en la cabecera, Estado operativo y Alarmas activas en la columna izquierda,
+  Órdenes de operación y Condiciones de habilitación en el centro/derecha, y
+  Tendencias instantáneas con cinco mini-gráficas reutilizando la adquisición
+  existente (últimas 60 muestras, sin suavizado). Se reutilizan los
+  subcomponentes extraídos de supervisión/control sin duplicar lógica.
+- **Alarmas y eventos:** composición conjunta; apilada hasta 1759 px y en dos
+  columnas desde 1760 px. Para Operador ocupa todo el ancho solo con Alarmas.
+- **Ingeniería:** espacio de trabajo de proyectos a la izquierda y panel
+  contextual «Reportes e históricos» a la derecha desde 1280 px (fijo al hacer
+  scroll y con scroll propio); apilado por debajo de 1280 px. Con acceso
+  contextual externo (Portafolio/Estación), los informes se priorizan arriba en
+  pantallas estrechas. Al seleccionar un proyecto se actualiza el contexto de
+  informes (proyecto, instalación/activo) y se ofrece «Quitar contexto».
+- **Laboratorio:** banco multifamilia como zona principal y, para
+  Administrador, zona claramente separada «Pruebas de enlace y fallas
+  virtuales» con encabezado y borde propios; copy de contexto de ejecución
+  conservado.
+- **Administración:** Configuración a ancho completo como área primaria (sus
+  tablas conservan todos los campos y la edición C1 restringida); debajo,
+  Auditoría y Usuarios coexisten en dos columnas para Administrador (una columna
+  para Técnico). Las tablas de Accesos limitan su altura con scroll interno
+  (cabecera fija) para no alargar la vista. Desde 1800 px los grupos de
+  Configuración se disponen en dos columnas manteniendo el ancho legible de
+  cada tabla.
+
+### 13.3 Integridad funcional, peticiones y contexto
+
+- Se eliminó la encuesta duplicada de alarmas de la antigua pestaña Alarmas
+  (el canal de supervisión ya las actualiza cada segundo).
+- La carga condicionada por rol se aplica antes de cada petición: el Operador
+  no solicita eventos, configuración, auditoría, accesos ni usuarios; el Técnico
+  no solicita accesos ni usuarios; el Administrador conserva todas sus cargas.
+- Un cambio de rol o sesión reconcilia la pestaña activa a Centro de operación,
+  y el cierre de sesión limpia eventos, auditoría, accesos, configuración,
+  usuarios, resultado de comando, contexto de informes y presentación.
+- Se conservan accesos contextuales: Portafolio → Informes, Estación gráfica →
+  Ver históricos del equipo, selección de proyecto de Ingeniería → contexto de
+  informes, y Portafolio → Estación gráfica.
+- No se modificaron API, núcleo científico, modelos, persistencia, protecciones
+  ni datos de proyectos instalados. Estación gráfica, Portafolio y CC-UX-FINAL
+  permanecen intactos salvo las referencias de navegación y el destino de los
+  accesos contextuales.
+
+### 13.4 Validación focalizada
+
+Navegador real Chrome 159, instancia local operativa (datos) y entorno aislado
+con PostgreSQL 18.7 temporal (permisos y estados vacíos):
+
+| Comprobación | Resultado |
+|---|---|
+| Ocho vistas a 768, 1024, 1440 y 1920 px | 32/32 sin desbordamiento horizontal de página |
+| Coexistencia de funcionalidades (marcadores por vista) | 8/8 vistas en los 4 anchos |
+| Contraste WCAG AA (texto visible) | 0 incumplimientos |
+| Controles interactivos sin nombre accesible | 0 |
+| Errores de consola, HTTP o violaciones CSP | 0 |
+| Anchos intermedios 1101, 1200, 1280, 1366, 1600, 1760 y 1800 px | Sin desbordamientos en las ocho vistas |
+| Permisos y ausencia de peticiones prohibidas por rol | E2E dedicadas: Operador y Técnico superadas |
+| Contextos: Portafolio → Informes (CC-P01), Estación → Ver históricos (equipo), Ingeniería → proyecto (CC-P01) y «Quitar contexto» | 3/3 activan contexto y restauran estado; a 1024 px los informes contextuales quedan visibles arriba |
+| Flujos preservados: operación, alarmas, multifamilia, ingeniería, reportes, portafolio, configuración/auditoría, estación y grabación | E2E focalizadas superadas |
+| Altura principal a 1440 px (referencia de aprovechamiento) | Centro 899 px, Tendencias 748, Alarmas y eventos 290, Estación 846, Portafolio 1363, Ingeniería 1270 (panel de informes fijo), Laboratorio 713, Administración 2600 (tablas completas) |
+
+| Prueba | Resultado |
+|---|---|
+| `npm run build` (compilación final) | Superada — 80 módulos |
+| `npm test` (Vitest, ejecución secuencial `--maxWorkers=1`) | 25 archivos, 121/121 pruebas |
+| E2E focalizadas en entorno aislado | 19/19 (`admin-safety` 2, `consolidation` 4, `csp`, `engineering-flow`, `family-flow`, `operator-flow`, `portfolio-flow`, `portfolio-reports` 2, `recording-mode` 2, `reports-flow` 2, `spatial-station`, `technician-config-audit`) + `portfolio-all` 1/1 en ejecución aislada independiente |
+
+**Nota de ejecución de Vitest:** la prueba preexistente
+`performance-render-b47.test.tsx` mide p95 de renderizado y umbrales de CPU;
+bajo carga concurrente del host superó ligeramente el umbral (33,6 ms frente a
+33 ms), mientras que ejecutada aislada o con `--maxWorkers=1` obtuvo 9,26 ms y
+108–170 FPS efectivos, con la suite completa 121/121. No se modificó la prueba
+ni el renderizador.
+
+**Calidad y reutilización:** se reutilizan `MeasurementCard`, `CommandStages`,
+`Badge`, `EmptyState`, `Icon`, `BrandMark`, `Sparkline` (intacto) y un nuevo
+`MiniSparkline` compacto justificado por la lectura sin ejes; se extrajeron los
+subpaneles de supervisión y control en `panels.tsx` sin duplicar lógica;
+`EngineeringWorkspace` expone un callback opcional de contexto sin alterar sus
+permisos; `ReportsPanel` añade contexto opcional con limpieza; `App.tsx`
+concentra la composición y la guarda de permisos. No se añadieron dependencias
+ni módulos duplicados. Riesgo residual: `App.tsx` mantiene la composición de
+las ocho vistas y debe seguir una guarda mínima por funcionalidad al añadir
+nuevas integraciones.
+
+**Limitaciones residuales:** las incidencias de CC-P08 (API/datos persistidos)
+se conservan fuera de alcance; En Ingeniería a 1440 px, el panel contextual derecho queda fijo y solo ocupa
+su contenido, mientras el espacio de proyectos mantiene la altura de su
+formulario; no se
+incorporaron pestañas internas ni se ocultó información en desplegables; la
+validación es de navegador de escritorio y no sustituye validación física ni
+aceptación normativa. Evidencias no versionadas en
+`.controlcore/ux-captures/cc-c01/1440-<vista>.png` (8 capturas representativas)
+y `{768,1024,1920}-<vista>.png`. Aceptación definitiva: propietario.
 
 ---
 

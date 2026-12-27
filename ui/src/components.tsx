@@ -404,6 +404,97 @@ export function Sparkline({
   );
 }
 
+export function MiniSparkline({
+  title,
+  unit,
+  points,
+  color,
+  status,
+}: {
+  title: string;
+  unit: string;
+  points: TrendPoint[];
+  color: string;
+  status: Measurement["status"];
+}) {
+  const width = 220;
+  const height = 52;
+  const padX = 2;
+  const padY = 5;
+  const finiteTimes = points.map((point) => point.time).filter(Number.isFinite);
+  const tMin = finiteTimes.length ? Math.min(...finiteTimes) : 0;
+  const tMax = finiteTimes.length ? Math.max(...finiteTimes) : 1;
+  const tRange = tMax - tMin;
+  const numericValues = points
+    .map((point) => point.value)
+    .filter((value): value is number => value !== null && Number.isFinite(value));
+  const domain = niceDomain(numericValues, 3);
+  const hasData = points.length >= 2 && numericValues.length >= 1;
+  const x = (time: number) =>
+    padX + (tRange > 0 ? ((time - tMin) / tRange) * (width - padX * 2) : (width - padX * 2) / 2);
+  const y = (value: number) =>
+    padY + (height - padY * 2) - ((value - domain.min) / (domain.max - domain.min || 1)) * (height - padY * 2);
+  const segments: string[] = [];
+  let current = "";
+  for (const point of points) {
+    if (point.value === null || !Number.isFinite(point.value) || !Number.isFinite(point.time)) {
+      if (current) {
+        segments.push(current);
+        current = "";
+      }
+      continue;
+    }
+    current += `${current ? " " : ""}${current ? "L" : "M"}${x(point.time).toFixed(1)},${y(point.value).toFixed(1)}`;
+  }
+  if (current) segments.push(current);
+  const latest = points.length ? points[points.length - 1] : null;
+  const decimals = unit === "rpm" ? 0 : 2;
+  const latestText = latest && latest.value !== null && Number.isFinite(latest.value)
+    ? latest.value.toFixed(decimals)
+    : "—";
+  const description = `${title}, ${unit}: ${numericValues.length} valores, mínimo ${numericValues.length ? Math.min(...numericValues).toFixed(decimals) : "sin datos"}, máximo ${numericValues.length ? Math.max(...numericValues).toFixed(decimals) : "sin datos"}`;
+  return (
+    <figure className={`mini-trend${hasData ? "" : " is-empty"}`} data-status={status}>
+      <figcaption>
+        <span className="mini-trend-title">
+          <span className="chart-series-swatch" style={{ background: color }} aria-hidden="true" />
+          <span className="mini-trend-title-text">{title}</span>
+        </span>
+        <span className="mini-trend-value">
+          {latestText}
+          <span className="mini-trend-unit">{unit}</span>
+        </span>
+        <span className={`measurement-status status-${status}`}>{statusLabel(status)}</span>
+      </figcaption>
+      {hasData ? (
+        <svg
+          className="mini-trend-svg"
+          viewBox={`0 0 ${width} ${height}`}
+          preserveAspectRatio="none"
+          role="img"
+          aria-label={description}
+        >
+          <line x1={padX} y1={height - padY} x2={width - padX} y2={height - padY} className="mini-trend-base" />
+          {segments.map((segment, index) => (
+            <path
+              key={index}
+              d={segment}
+              fill="none"
+              stroke={color}
+              strokeWidth="1.8"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          ))}
+        </svg>
+      ) : (
+        <div className="mini-trend-empty">Sin datos suficientes</div>
+      )}
+    </figure>
+  );
+}
+
 export function EmptyState({
   message,
   detail,

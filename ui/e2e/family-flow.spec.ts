@@ -7,7 +7,7 @@ test("admin runs the multifamily virtual bench and observes family protection", 
 }) => {
   const adminToken = await apiLogin(request, "admin");
   await uiLogin(page, "admin");
-  await page.getByRole("button", { name: "Multifamilia" }).click();
+  await page.getByRole("button", { name: "Laboratorio", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Banco multifamilia B7/B8/B14–B16" }),
   ).toBeVisible();

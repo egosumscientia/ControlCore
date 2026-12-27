@@ -3,7 +3,7 @@ import { uiLogin } from "./helpers";
 
 test("operator consults a shift report and downloads CSV", async ({ page }) => {
   await uiLogin(page, "operator");
-  await page.getByRole("button", { name: "Reportes" }).click();
+  await page.getByRole("button", { name: "Ingeniería", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Reportes e históricos" })).toBeVisible();
   await page.waitForTimeout(2500);
   await page.getByRole("button", { name: "Generar informe" }).click();
@@ -18,7 +18,7 @@ test("operator consults a shift report and downloads CSV", async ({ page }) => {
 
 test("supervisor consolidates an installation report", async ({ page }) => {
   await uiLogin(page, "technician");
-  await page.getByRole("button", { name: "Reportes" }).click();
+  await page.getByRole("button", { name: "Ingeniería", exact: true }).click();
   await page.getByLabel("Informe", { exact: true }).selectOption("R-ACT-03");
   await page.waitForTimeout(2500);
   await page.getByRole("button", { name: "Generar informe" }).click();

@@ -344,3 +344,16 @@
 .report-kpi .quality-parcial { color: var(--warning-text); }
 .report-kpi .quality-no_valida,
 .report-kpi .quality-no_calculable { color: var(--critical-text); }
+
+.report-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.report-context button {
+  min-height: 28px;
+  padding: 0.22rem 0.55rem;
+  font-size: 0.74rem;
+}

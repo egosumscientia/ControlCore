@@ -183,19 +183,30 @@ beforeEach(() => {
 });
 
 describe("industrial UI", () => {
-  it("shows supervision, gates navigation by role and reflects command stages", async () => {
+  it("shows the consolidated operations center, gates navigation by role and reflects command stages", async () => {
     render(<App />);
-    expect(await screen.findByText("Supervisión")).toBeInTheDocument();
-    expect(screen.queryAllByRole("button", { name: "Configuración" })).toHaveLength(0);
+    expect(await screen.findByRole("button", { name: "Centro de operación" })).toBeInTheDocument();
+    expect(screen.queryAllByRole("button", { name: "Administración" })).toHaveLength(0);
+    expect(screen.queryAllByRole("button", { name: "Laboratorio" })).toHaveLength(0);
     expect((await screen.findAllByText("READY")).length).toBeGreaterThan(0);
     expect(screen.getAllByText("DESCONOCIDA").length).toBeGreaterThan(0);
+    expect(await screen.findByText("Órdenes de operación")).toBeInTheDocument();
+    expect(screen.getByText("Condiciones de habilitación")).toBeInTheDocument();
+    expect(screen.getByText("Tendencias instantáneas")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText("Control"));
     const enable = await screen.findByRole("button", { name: "Habilitar" });
     expect(enable).toBeEnabled();
     fireEvent.click(enable);
     await waitFor(() => expect(mocks.command).toHaveBeenCalledWith("enable", 0));
     expect(await screen.findByText(/enable · secuencia 1/)).toBeInTheDocument();
+  });
+
+  it("keeps events restricted for operators inside the consolidated incidents view", async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Alarmas y eventos" }));
+    expect(await screen.findByRole("heading", { name: "Alarmas" })).toBeInTheDocument();
+    expect(screen.queryByText("Eventos y fallas")).toBeNull();
+    expect(mocks.events).not.toHaveBeenCalled();
   });
 
   it("shows communication loss and degraded PostgreSQL without inventing state", async () => {
@@ -227,14 +238,33 @@ describe("industrial UI", () => {
       parameters: [],
     });
     render(<App />);
-    const configTab = await screen.findByRole("button", { name: "Configuración" });
-    fireEvent.click(configTab);
+    const administrationTab = await screen.findByRole("button", { name: "Administración" });
+    fireEvent.click(administrationTab);
     expect(
       await screen.findByText("Persistencia central no disponible"),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Validar y aplicar" }),
     ).toBeDisabled();
+    expect(await screen.findByRole("heading", { name: "Auditoría de configuración" })).toBeInTheDocument();
+    expect(screen.queryByText("Gestión de usuarios")).toBeNull();
+    expect(mocks.users).not.toHaveBeenCalled();
+    expect(mocks.access).not.toHaveBeenCalled();
+  });
+
+  it("shows configuration, audit and users together for administrators", async () => {
+    mocks.me.mockResolvedValue({
+      username: "admin",
+      role: "admin",
+      role_level: 3,
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Administración" }));
+    expect(await screen.findByRole("heading", { name: "Configuración por criticidad" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Auditoría de configuración" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Gestión de usuarios" })).toBeInTheDocument();
+    await waitFor(() => expect(mocks.users).toHaveBeenCalled());
+    expect(mocks.access).toHaveBeenCalled();
   });
 
   it("shows the multifamily virtual bench for technicians", async () => {
@@ -244,12 +274,13 @@ describe("industrial UI", () => {
       role_level: 2,
     });
     render(<App />);
-    const tab = await screen.findByRole("button", { name: "Multifamilia" });
+    const tab = await screen.findByRole("button", { name: "Laboratorio" });
     fireEvent.click(tab);
     expect(
       await screen.findByText("Banco multifamilia B7/B8/B14–B16"),
     ).toBeInTheDocument();
     expect((await screen.findAllByText("DC permanent magnet")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Simular pérdida de enlace")).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: "Habilitar" }));
     await waitFor(() =>
       expect(mocks.familyCommand).toHaveBeenCalledWith("enable", 0),

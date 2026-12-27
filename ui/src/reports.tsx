@@ -111,9 +111,11 @@ function periodFor(preset: PeriodPreset, customStart: string, customEnd: string)
 export function ReportsPanel({
   role,
   context,
+  onClearContext,
 }: {
   role: string;
   context: ReportContext | null;
+  onClearContext?: () => void;
 }) {
   const [catalog, setCatalog] = useState<ReportCatalogEntry[]>([]);
   const [templates, setTemplates] = useState<ReportTemplate[]>([]);
@@ -249,8 +251,15 @@ export function ReportsPanel({
             Consulte qué ocurrió en un turno, equipo o instalación. Los valores sin datos se muestran como «Sin dato»; no se estiman.
           </p>
         </div>
-        {context?.spatialId ? (
-          <Badge tone="info">Contexto: {context.label || "equipo de la estación"}</Badge>
+        {context && (context.spatialId || context.assetId) ? (
+          <div className="report-context">
+            <Badge tone="info">Contexto: {context.label || "equipo de la estación"}</Badge>
+            {onClearContext ? (
+              <button type="button" className="ghost" onClick={onClearContext}>
+                Quitar contexto
+              </button>
+            ) : null}
+          </div>
         ) : null}
       </header>
 

@@ -16,11 +16,11 @@ test("operator opens, simulates and faults all eight portfolio projects", async 
     const card = cards.filter({ hasText: code });
     await card.getByRole("button", { name: "Abrir y editar" }).click();
     await expect(page.locator(".cc-spatial-svg")).toBeVisible();
-    await page.getByRole("button", { name: "Portafolio" }).click();
+    await page.getByRole("button", { name: "Portafolio industrial", exact: true }).click();
     await cards.filter({ hasText: code }).getByRole("button", { name: "Ejecutar simulación" }).click();
     await expect(page.locator(".cc-spatial-svg")).toBeVisible();
     await expect(page.getByText(new RegExp(`${code}: simulación run-${code}`))).toBeVisible({ timeout: 30_000 });
-    await page.getByRole("button", { name: "Portafolio" }).click();
+    await page.getByRole("button", { name: "Portafolio industrial", exact: true }).click();
     await page.getByRole("button", { name: "Detener simulación" }).click();
     await cards.filter({ hasText: code }).getByRole("button", { name: "Perturbación / falla" }).click();
     await expect(page.getByText(new RegExp(`${code}: falla`))).toBeVisible({ timeout: 30_000 });

@@ -18,7 +18,7 @@ test("admin observes communication loss, acknowledges the alarm and safely reset
   await page.getByRole("button", { name: "Simular pérdida de enlace" }).click();
   await expect(page.getByText("Pérdida de comunicación B19")).toBeVisible();
 
-  await page.getByRole("button", { name: "Alarmas" }).click();
+  await page.getByRole("button", { name: "Alarmas y eventos", exact: true }).click();
   const communicationRow = page
     .getByRole("row")
     .filter({ hasText: "communication_loss" })
@@ -38,7 +38,7 @@ test("admin observes communication loss, acknowledges the alarm and safely reset
   await page.getByRole("button", { name: "Sobrecorriente" }).click();
   await expectState(page, "FAULT");
   await page.getByRole("button", { name: "Limpiar fallas" }).click();
-  await page.getByRole("button", { name: "Control" }).click();
+  await page.getByRole("button", { name: "Centro de operación", exact: true }).click();
   await page.getByRole("button", { name: "Restablecer" }).click();
   await expect(page.getByText(/DISABLED|READY|RECOVERY/).first()).toBeVisible();
   await expect(page.getByText("RUNNING", { exact: true })).toHaveCount(0);
@@ -51,6 +51,6 @@ test("unauthenticated and operator access is restricted", async ({ page, request
   expect(anonymous.status()).toBe(401);
 
   await uiLogin(page, "operator");
-  await expect(page.getByRole("button", { name: "Configuración" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Usuarios" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Administración", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Laboratorio", exact: true })).toHaveCount(0);
 });

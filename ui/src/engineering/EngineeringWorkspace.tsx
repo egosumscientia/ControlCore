@@ -96,9 +96,11 @@ function newProject(form: typeof EMPTY_FORM) {
 export function EngineeringWorkspace({
   role = "technician",
   onMultiaxisFrame,
+  onProjectSelect,
 }: {
   role?: string;
   onMultiaxisFrame?: (axes: Array<Record<string, any>>, meta: Record<string, any>) => void;
+  onProjectSelect?: (context: { spatialId?: string; assetId?: string; label?: string } | null) => void;
 }) {
   const [projects, setProjects] = useState<ProjectView[]>([]);
   const [selected, setSelected] = useState<ProjectView | null>(null);
@@ -154,6 +156,13 @@ export function EngineeringWorkspace({
       const project = await api.engineeringProject(projectId) as ProjectView;
       setSelected(project);
       setDraft(structuredClone(project.document ?? {}));
+      const installation = Array.isArray(project.document?.installations) ? project.document.installations[0] : null;
+      const asset = Array.isArray(project.document?.assets) ? project.document.assets[0] : null;
+      onProjectSelect?.({
+        spatialId: typeof installation?.spatial_id === "string" && installation.spatial_id ? installation.spatial_id : undefined,
+        assetId: typeof asset?.asset_id === "string" && asset.asset_id ? asset.asset_id : undefined,
+        label: `${project.code} · ${project.name}`,
+      });
       setForm({
         project_id: project.project_id,
         code: project.document?.project?.code ?? project.code,

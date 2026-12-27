@@ -19,7 +19,7 @@ test("operator supervises and commands the virtual controller", async ({
   await expectState(page, "READY");
   await expect(page.getByText(/VÁLIDA|OBSOLETA|INVÁLIDA|DESCONOCIDA/).first()).toBeVisible();
 
-  await page.getByRole("button", { name: "Control" }).click();
+  await page.getByRole("button", { name: "Centro de operación", exact: true }).click();
   await page.getByRole("button", { name: "Habilitar", exact: true }).click();
   await expect(page.getByText("Resultado de la última orden")).toBeVisible();
   await expect(page.getByText("Verificado").first()).toBeVisible();
@@ -34,6 +34,6 @@ test("operator supervises and commands the virtual controller", async ({
   await expect(page.getByText("Tendencias de proceso")).toBeVisible();
   await expect(page.getByText("Velocidad", { exact: true }).first()).toBeVisible();
 
-  await page.getByRole("button", { name: "Alarmas" }).click();
+  await page.getByRole("button", { name: "Alarmas y eventos", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Alarmas" })).toBeVisible();
 });

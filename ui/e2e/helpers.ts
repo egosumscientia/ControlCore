@@ -52,7 +52,7 @@ export async function ensureReady(
 }
 
 export async function ensurePortfolioInstalled(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Portafolio" }).click();
+  await page.getByRole("button", { name: "Portafolio industrial", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Portafolio industrial permanente" }),
   ).toBeVisible();
@@ -73,7 +73,7 @@ export async function uiLogin(page: Page, username: string): Promise<void> {
   await page.getByLabel("Usuario").fill(username);
   await page.getByLabel("Contraseña").fill(`${username}-local`);
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByRole("button", { name: "Supervisión" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Centro de operación", exact: true })).toBeVisible();
 }
 
 export async function expectState(page: Page, state: string): Promise<void> {

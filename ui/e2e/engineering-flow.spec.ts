@@ -93,7 +93,7 @@ test("engineering project runs from creation to commissioning report", async ({ 
   await commissioning.getByRole("button", { name: "Informe B40" }).click();
   await expect(commissioning.getByText(/Informe B40/)).toBeVisible();
 
-  await page.getByRole("button", { name: "Estación 2D" }).click();
+  await page.getByRole("button", { name: "Estación gráfica" }).click();
   await expect(page.getByText(/Multieje .* tramas publicadas en Estación 2D/)).toBeVisible();
 
   await page.reload();
