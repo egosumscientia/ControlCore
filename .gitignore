@@ -10,6 +10,9 @@ ui/*.tsbuildinfo
 ui/test-results/
 ui/playwright-report/
 
+# macOS Finder metadata
+.DS_Store
+
 .venv/
 .controlcore/
 
