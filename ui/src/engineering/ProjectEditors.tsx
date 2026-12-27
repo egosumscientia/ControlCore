@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api } from "../api";
-import { Banner } from "../components";
+import { Banner, CheckboxGroup } from "../components";
 import { canonicalHash, bytesToBase64, sha256Hex } from "./hash";
 import { ActionRow, FieldGrid, TextField } from "./fields";
 
@@ -43,11 +43,13 @@ export function InstallationsEditor({ document, update }: DraftProps) {
                 {INSTALLATION_STATUSES.map((status) => <option key={status} value={status}>{status}</option>)}
               </select></td>
               <td>
-                <select multiple size={3} value={installation.asset_ids ?? []} onChange={(event) => update((draft) => {
-                  draft.installations[index].asset_ids = [...event.target.selectedOptions].map((option) => option.value);
-                })}>
-                  {assets.map((asset: any) => <option key={asset.asset_id} value={asset.asset_id}>{asset.name || asset.asset_id}</option>)}
-                </select>
+                <CheckboxGroup
+                  label="Equipos de la instalación"
+                  hideLabel
+                  options={assets.map((asset: any) => ({ value: asset.asset_id, label: asset.name || asset.asset_id }))}
+                  value={installation.asset_ids ?? []}
+                  onChange={(next) => update((draft) => { draft.installations[index].asset_ids = next; })}
+                />
               </td>
               <td><button type="button" className="ghost" disabled={installations.length <= 1} onClick={() => update((draft) => { draft.installations.splice(index, 1); })}>Quitar</button></td>
             </tr>
@@ -266,11 +268,15 @@ export function PermissionsEditor({ projectId, document, update, capabilities, r
           {permissions.map((item: any, index: number) => (
             <tr key={index}>
               <td><input value={item.subject ?? ""} onChange={(event) => update((draft) => { draft.permissions[index].subject = event.target.value; })} /></td>
-              <td><select multiple size={4} value={item.capabilities ?? []} onChange={(event) => update((draft) => {
-                draft.permissions[index].capabilities = [...event.target.selectedOptions].map((option) => option.value);
-              })}>
-                {capabilities.map((capability) => <option key={capability} value={capability}>{capability}</option>)}
-              </select></td>
+              <td>
+                <CheckboxGroup
+                  label="Capacidades delegadas"
+                  hideLabel
+                  options={capabilities.map((capability) => ({ value: capability, label: capability }))}
+                  value={item.capabilities ?? []}
+                  onChange={(next) => update((draft) => { draft.permissions[index].capabilities = next; })}
+                />
+              </td>
               <td><button type="button" className="ghost" onClick={() => update((draft) => { draft.permissions.splice(index, 1); })}>Quitar</button></td>
             </tr>
           ))}
@@ -343,22 +349,18 @@ export function ProjectScopeEditor({ document, update }: DraftProps) {
   const assets = document.assets ?? [];
   return (
     <FieldGrid columns={2}>
-      <label className="field">
-        <span>Instalaciones en alcance</span>
-        <select multiple size={3} value={scope.installation_ids ?? []} onChange={(event) => update((draft) => {
-          draft.scope.installation_ids = [...event.target.selectedOptions].map((option) => option.value);
-        })}>
-          {installations.map((item: any) => <option key={item.installation_id} value={item.installation_id}>{item.name || item.installation_id}</option>)}
-        </select>
-      </label>
-      <label className="field">
-        <span>Equipos en alcance</span>
-        <select multiple size={3} value={scope.asset_ids ?? []} onChange={(event) => update((draft) => {
-          draft.scope.asset_ids = [...event.target.selectedOptions].map((option) => option.value);
-        })}>
-          {assets.map((item: any) => <option key={item.asset_id} value={item.asset_id}>{item.name || item.asset_id}</option>)}
-        </select>
-      </label>
+      <CheckboxGroup
+        label="Instalaciones en alcance"
+        options={installations.map((item: any) => ({ value: item.installation_id, label: item.name || item.installation_id }))}
+        value={scope.installation_ids ?? []}
+        onChange={(next) => update((draft) => { draft.scope.installation_ids = next; })}
+      />
+      <CheckboxGroup
+        label="Equipos en alcance"
+        options={assets.map((item: any) => ({ value: item.asset_id, label: item.name || item.asset_id }))}
+        value={scope.asset_ids ?? []}
+        onChange={(next) => update((draft) => { draft.scope.asset_ids = next; })}
+      />
     </FieldGrid>
   );
 }

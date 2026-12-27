@@ -19,6 +19,9 @@ export function ReportsEngineeringPanel({ project }: { project: Project }) {
 
   const assets = useMemo(() => project.document?.assets ?? [], [project.document]);
   const selectedType = types.find((entry) => entry.report_type === reportType);
+  // The equipment filter belongs to the active project: a stale selection from
+  // another project must not be sent nor shown as "Proyecto completo".
+  const effectiveAssetId = assets.some((asset: any) => asset.asset_id === assetId) ? assetId : "";
 
   const loadSaved = async () => {
     try {
@@ -27,6 +30,11 @@ export function ReportsEngineeringPanel({ project }: { project: Project }) {
       setError(failure instanceof Error ? failure.message : "No fue posible listar informes guardados");
     }
   };
+
+  useEffect(() => {
+    setAssetId("");
+    setDocument(null);
+  }, [project.project_id]);
 
   useEffect(() => {
     let active = true;
@@ -49,7 +57,7 @@ export function ReportsEngineeringPanel({ project }: { project: Project }) {
   const preview = async () => {
     setBusy(true); setError(""); setMessage("");
     try {
-      const result = await api.engineeringReportPreview(project.project_id, reportType, assetId || undefined);
+      const result = await api.engineeringReportPreview(project.project_id, reportType, effectiveAssetId || undefined);
       setDocument(result.report as ReportDocument);
       setMessage("Vista previa generada; no almacenada.");
     } catch (failure) {
@@ -60,7 +68,7 @@ export function ReportsEngineeringPanel({ project }: { project: Project }) {
   const generate = async () => {
     setBusy(true); setError(""); setMessage("");
     try {
-      const result = await api.engineeringReportGenerate(project.project_id, reportType, assetId || undefined);
+      const result = await api.engineeringReportGenerate(project.project_id, reportType, effectiveAssetId || undefined);
       setDocument(result.report as ReportDocument);
       setMessage(`Informe ${selectedType?.title ?? reportType} generado y almacenado.`);
       await loadSaved();
@@ -118,7 +126,7 @@ export function ReportsEngineeringPanel({ project }: { project: Project }) {
         </label>
         <label className="field">
           <span>Equipo (opcional)</span>
-          <select value={assetId} onChange={(event) => setAssetId(event.target.value)}>
+          <select value={effectiveAssetId} onChange={(event) => setAssetId(event.target.value)}>
             <option value="">Proyecto completo</option>
             {assets.map((asset: any) => <option key={asset.asset_id} value={asset.asset_id}>{asset.name} ({asset.asset_id})</option>)}
           </select>

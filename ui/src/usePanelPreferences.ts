@@ -5,11 +5,13 @@ export type RightPanelState = "expanded" | "collapsed" | "hidden";
 export type PanelPreferences = {
   left: boolean;
   right: RightPanelState;
+  rightWidth: number;
 };
 
 export const DEFAULT_PANEL_PREFERENCES: PanelPreferences = {
   left: true,
   right: "expanded",
+  rightWidth: 320,
 };
 
 const STORAGE_PREFIX = "controlcore.panels.v1:";
@@ -17,11 +19,13 @@ const STORAGE_PREFIX = "controlcore.panels.v1:";
 function sanitize(value: unknown, defaults: PanelPreferences): PanelPreferences {
   if (!value || typeof value !== "object") return defaults;
   const raw = value as Record<string, unknown>;
+  const width = Number(raw.rightWidth);
   return {
     left: typeof raw.left === "boolean" ? raw.left : defaults.left,
     right: raw.right === "expanded" || raw.right === "collapsed" || raw.right === "hidden"
       ? raw.right
       : defaults.right,
+    rightWidth: Number.isFinite(width) && width > 0 ? width : defaults.rightWidth,
   };
 }
 

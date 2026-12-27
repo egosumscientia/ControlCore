@@ -77,45 +77,55 @@ test("spatial station panels hide, collapse, recover and persist per user", asyn
   expect(errors).toEqual([]);
 });
 
-test("engineering panels hide, collapse, recover and persist while keeping form state", async ({ page }) => {
+test("engineering panels hide, collapse, resize, recover and persist while keeping form state", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(String(error)));
   await uiLogin(page, "technician");
   await page.getByRole("button", { name: "Ingeniería", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Ingeniería de proyectos" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Reportes e históricos" })).toBeVisible();
-  const projectsPanel = page.locator(".engineering-projects-panel");
-  const editor = page.locator(".engineering-editor-panel");
-  await expect(projectsPanel).toBeVisible();
-  const editorWidth0 = (await editor.boundingBox())!.width;
+  await expect(page.locator(".engineering-projects-panel")).toHaveCount(0);
+  await expect(page.locator(".engineering-project-bar")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Nuevo proyecto", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Identificador", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Nuevo proyecto", exact: true }).click();
+  await expect(page.getByLabel("Identificador", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Cerrar formulario" }).click();
+  await expect(page.getByLabel("Identificador", { exact: true })).toHaveCount(0);
 
-  await page.locator(".engineering-toolbar").getByRole("button", { name: "Proyectos", exact: true }).click();
-  await expect(projectsPanel).toBeHidden();
-  const editorWidth1 = (await editor.boundingBox())!.width;
-  expect(editorWidth1).toBeGreaterThan(editorWidth0 + 100);
+  const editor = page.locator(".engineering-editor-panel");
+  const reports = page.locator(".engineering-hub-reports");
+  const resizer = page.getByRole("separator", { name: "Redimensionar panel de informes" });
+  await expect(resizer).toBeVisible();
+  const editorWidth0 = (await editor.boundingBox())!.width;
+  const reportsWidth0 = (await reports.boundingBox())!.width;
+  await resizer.focus();
+  await page.keyboard.press("ArrowLeft");
+  expect((await reports.boundingBox())!.width).toBeGreaterThan(reportsWidth0 + 10);
+  expect((await editor.boundingBox())!.width).toBeLessThan(editorWidth0 - 10);
+  const resizedWidth = (await reports.boundingBox())!.width;
 
   await page.getByRole("button", { name: "Plegar panel de informes" }).click();
   await expect(page.getByRole("button", { name: "Expandir panel de informes e históricos" })).toBeVisible();
   await expect(page.locator(".reports-panel")).toBeHidden();
-  const editorWidth2 = (await editor.boundingBox())!.width;
-  expect(editorWidth2).toBeGreaterThan(editorWidth1 + 100);
+  const editorWidthCollapsed = (await editor.boundingBox())!.width;
+  expect(editorWidthCollapsed).toBeGreaterThan(editorWidth0 + 200);
 
   await page.getByRole("button", { name: "Expandir panel de informes e históricos" }).click();
   await expect(page.getByRole("heading", { name: "Reportes e históricos" })).toBeVisible();
+  expect((await reports.boundingBox())!.width).toBeCloseTo(resizedWidth, 0);
   await page.getByRole("combobox", { name: "Informe", exact: true }).selectOption("R-ACT-03");
   await page.getByRole("button", { name: "Ocultar panel de informes" }).click();
   await expect(page.locator(".engineering-hub-reports")).toBeHidden();
   await page.locator(".engineering-toolbar").getByRole("button", { name: "Informes e históricos" }).click();
   await expect(page.getByRole("combobox", { name: "Informe", exact: true })).toHaveValue("R-ACT-03");
 
-  await page.locator(".engineering-toolbar").getByRole("button", { name: "Proyectos", exact: true }).click();
-  await expect(projectsPanel).toBeVisible();
-  await page.locator(".engineering-toolbar").getByRole("button", { name: "Proyectos", exact: true }).click();
   await page.getByRole("button", { name: "Plegar panel de informes" }).click();
   await page.reload();
   await page.getByRole("button", { name: "Ingeniería", exact: true }).click();
-  await expect(page.locator(".engineering-projects-panel")).toBeHidden();
   await expect(page.getByRole("button", { name: "Expandir panel de informes e históricos" })).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem("controlcore.panels.v1:engineering:technician"))).toContain('"right":"collapsed"');
+  const stored = await page.evaluate(() => localStorage.getItem("controlcore.panels.v1:engineering:technician"));
+  expect(stored).toContain('"right":"collapsed"');
+  expect(stored).toContain(`"rightWidth":${Math.round(resizedWidth)}`);
   expect(errors).toEqual([]);
 });

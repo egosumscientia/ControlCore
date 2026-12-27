@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { Badge, Banner } from "../components";
+import { Badge, Banner, CheckboxGroup } from "../components";
 import { ActionRow, FieldGrid, SelectField, TextField, ValueField } from "./fields";
 import "./engineering.css";
 
@@ -199,16 +199,18 @@ export function CommissioningPanel({ project, role = "technician" }: { project: 
         <ValueField label="Semilla" value={seed} unit="1" step="1" min="0" onChange={setSeed} />
         <TextField label="Ejes (separados por coma)" value={axisIds} onChange={setAxisIds} />
       </FieldGrid>
-      <label className="field"><span>Equipos en alcance</span>
-        <select multiple size={3} value={assetIds} onChange={(event) => setAssetIds([...event.target.selectedOptions].map((option) => option.value))}>
-          {assets.map((asset: any) => <option key={asset.asset_id} value={asset.asset_id}>{asset.name || asset.asset_id}</option>)}
-        </select>
-      </label>
-      <label className="field"><span>Roles autorizados</span>
-        <select multiple size={3} value={roles} onChange={(event) => setRoles([...event.target.selectedOptions].map((option) => option.value))}>
-          {["operador", "tecnico", "administrador"].map((item) => <option key={item} value={item}>{item}</option>)}
-        </select>
-      </label>
+      <CheckboxGroup
+        label="Equipos en alcance"
+        options={assets.map((asset: any) => ({ value: asset.asset_id, label: asset.name || asset.asset_id }))}
+        value={assetIds}
+        onChange={setAssetIds}
+      />
+      <CheckboxGroup
+        label="Roles autorizados"
+        options={["operador", "tecnico", "administrador"].map((item) => ({ value: item, label: item }))}
+        value={roles}
+        onChange={setRoles}
+      />
       <fieldset className="form-section"><legend>Precondiciones</legend>
         <table className="entity-table">
           <thead><tr><th>Tipo</th><th>Registro</th><th>Referencia</th><th /></tr></thead>

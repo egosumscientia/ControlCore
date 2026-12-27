@@ -30,6 +30,8 @@ vi.mock("../api", () => {
 });
 
 import { EngineeringWorkspace } from "../engineering/EngineeringWorkspace";
+import { ProjectScopeEditor } from "../engineering/ProjectEditors";
+import { CheckboxGroup } from "../components";
 
 describe("EngineeringWorkspace", () => {
   beforeEach(() => {
@@ -54,6 +56,8 @@ describe("EngineeringWorkspace", () => {
 
     render(<EngineeringWorkspace />);
     expect(await screen.findByText("Sin proyectos.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Crear proyecto" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Nuevo proyecto" }));
     fireEvent.click(screen.getByRole("button", { name: "Crear proyecto" }));
     await waitFor(() => expect(mocks.engineeringCreate).toHaveBeenCalledTimes(1));
     expect(await screen.findByText(/Proyecto prj-001 creado/)).toBeInTheDocument();
@@ -62,5 +66,50 @@ describe("EngineeringWorkspace", () => {
     expect(screen.getByRole("heading", { name: "Sintonización automática" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Secuencias SFC/GRAFCET" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Puesta en marcha virtual" })).toBeInTheDocument();
+  });
+
+  it("updates scope checkboxes individually and preserves the selection semantics", () => {
+    let next: Record<string, any> = {};
+    const document = {
+      scope: { installation_ids: ["inst-1"], asset_ids: ["a1"] },
+      installations: [{ installation_id: "inst-1", name: "Instalación 1" }],
+      assets: [{ asset_id: "a1", name: "Motor 1" }, { asset_id: "a2", name: "Motor 2" }],
+    };
+    render(
+      <ProjectScopeEditor
+        projectId="prj-1"
+        document={document}
+        update={(mutator) => {
+          next = structuredClone(document);
+          mutator(next);
+        }}
+        catalog={{}}
+        capabilities={[]}
+        role="admin"
+        onSaved={() => undefined}
+        onError={() => undefined}
+      />,
+    );
+    expect(screen.getByRole("checkbox", { name: "Motor 1" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Motor 2" })).not.toBeChecked();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Motor 2" }));
+    expect(next.scope.asset_ids).toEqual(["a1", "a2"]);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Motor 1" }));
+    expect(next.scope.asset_ids).toEqual([]);
+  });
+
+  it("exposes selected and disabled states in checkbox selectors", () => {
+    render(
+      <CheckboxGroup
+        label="Equipos"
+        options={[{ value: "a", label: "A" }, { value: "b", label: "B", disabled: true }]}
+        value={["a"]}
+        onChange={() => undefined}
+      />,
+    );
+    expect(screen.getByRole("checkbox", { name: "A" }).closest("label")).toHaveClass("is-selected");
+    const disabled = screen.getByRole("checkbox", { name: "B" });
+    expect(disabled).toBeDisabled();
+    expect(disabled.closest("label")).toHaveClass("is-disabled");
   });
 });

@@ -97,15 +97,12 @@ export function EngineeringWorkspace({
   role = "technician",
   onMultiaxisFrame,
   onProjectSelect,
-  leftPanelVisible = true,
-  onHideLeft,
 }: {
   role?: string;
   onMultiaxisFrame?: (axes: Array<Record<string, any>>, meta: Record<string, any>) => void;
   onProjectSelect?: (context: { spatialId?: string; assetId?: string; label?: string } | null) => void;
-  leftPanelVisible?: boolean;
-  onHideLeft?: () => void;
 }) {
+  const [creating, setCreating] = useState(false);
   const [projects, setProjects] = useState<ProjectView[]>([]);
   const [selected, setSelected] = useState<ProjectView | null>(null);
   const [draft, setDraft] = useState<Record<string, any> | null>(null);
@@ -158,6 +155,7 @@ export function EngineeringWorkspace({
     setError("");
     try {
       const project = await api.engineeringProject(projectId) as ProjectView;
+      setCreating(false);
       setSelected(project);
       setDraft(structuredClone(project.document ?? {}));
       const installation = Array.isArray(project.document?.installations) ? project.document.installations[0] : null;
@@ -342,65 +340,73 @@ export function EngineeringWorkspace({
       </header>
       {error ? <Banner tone="critical" title="Operación rechazada" detail={error} /> : null}
       {message ? <Banner tone="good" title="Ingeniería" detail={message} /> : null}
-      <div className={`engineering-split${leftPanelVisible ? "" : " is-left-hidden"}`}>
-        <aside className="engineering-projects-panel" aria-label="Proyectos de ingeniería">
-          <section className="panel engineering-side-card engineering-projects-list">
-            <header className="engineering-panel-head">
-              <div>
-                <h3>Proyectos existentes</h3>
-                <p className="muted">Seleccione un proyecto para revisar o editar su documento.</p>
-              </div>
-              {onHideLeft ? (
+      <div className="engineering-project-bar" role="group" aria-label="Selección de proyectos">
+        <div className="engineering-project-scroll">
+          {projects.length === 0 ? <span className="muted engineering-project-empty">Sin proyectos.</span> : null}
+          <ul className="engineering-project-list">
+            {projects.map((project) => (
+              <li key={project.project_id}>
                 <button
                   type="button"
-                  className="panel-control-button"
-                  onClick={onHideLeft}
-                  aria-label="Ocultar panel de proyectos"
-                  title="Ocultar panel de proyectos"
+                  className={`engineering-project-item${selected?.project_id === project.project_id ? " active" : ""}`}
+                  aria-current={selected?.project_id === project.project_id ? "true" : undefined}
+                  title={`${project.code} · ${project.name} · r${project.revision} · ${project.status}`}
+                  onClick={() => void open(project.project_id)}
                 >
-                  <Icon name="x" size={14} />
+                  <strong>{project.code}</strong>
+                  <span className="engineering-project-name">{project.name}</span>
+                  <span className="engineering-project-meta">r{project.revision} · {project.status}</span>
                 </button>
-              ) : null}
-            </header>
-            <div className="empty-state" hidden={projects.length > 0}>Sin proyectos.</div>
-            <ul className="engineering-project-list">
-              {projects.map((project) => (
-                <li key={project.project_id}>
-                  <button
-                    type="button"
-                    className={`tab engineering-project-item${selected?.project_id === project.project_id ? " active" : ""}`}
-                    onClick={() => void open(project.project_id)}
-                  >
-                    <span><strong>{project.code}</strong> · {project.name}</span>
-                    <span className="muted">r{project.revision} · {project.status}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-          <section className="panel engineering-side-card engineering-project-create">
-            <header className="engineering-panel-head">
-              <div>
-                <h3>Nuevo proyecto</h3>
-                <p className="muted">Cree un proyecto nuevo con un documento inicial vacío.</p>
-              </div>
-            </header>
-            <p className="engineering-form-label">Identidad del proyecto</p>
-            <FieldGrid columns={1}>
-              <TextField label="Identificador" value={form.project_id} onChange={(value) => setForm({ ...form, project_id: value })} />
-              <TextField label="Código" value={form.code} onChange={(value) => setForm({ ...form, code: value })} />
-              <TextField label="Nombre" value={form.name} onChange={(value) => setForm({ ...form, name: value })} />
-              <TextField label="Zona IANA" value={form.timezone} onChange={(value) => setForm({ ...form, timezone: value })} />
-            </FieldGrid>
-            <p className="engineering-form-label">Instalación y equipo inicial</p>
-            <FieldGrid columns={1}>
-              <TextField label="Instalación (ID)" value={form.installation_id} onChange={(value) => setForm({ ...form, installation_id: value })} />
-              <TextField label="Instalación (nombre)" value={form.installation_name} onChange={(value) => setForm({ ...form, installation_name: value })} />
-              <TextField label="Equipo (ID)" value={form.asset_id} onChange={(value) => setForm({ ...form, asset_id: value })} />
-              <TextField label="Equipo (nombre)" value={form.asset_name} onChange={(value) => setForm({ ...form, asset_name: value })} />
-              <TextField label="Familia" value={form.family} onChange={(value) => setForm({ ...form, family: value })} />
-              <TextField label="Variante" value={form.variant} onChange={(value) => setForm({ ...form, variant: value })} />
-            </FieldGrid>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <button
+          type="button"
+          className={`engineering-new-button${creating ? " is-open" : ""}`}
+          aria-expanded={creating}
+          aria-controls="engineering-create-panel"
+          onClick={() => setCreating((current) => !current)}
+        >
+          <Icon name="plus" size={15} />
+          <span>Nuevo proyecto</span>
+        </button>
+      </div>
+
+      {creating ? (
+        <section id="engineering-create-panel" className="panel engineering-create-panel" aria-label="Nuevo proyecto">
+          <header className="engineering-panel-head">
+            <div>
+              <h3>Nuevo proyecto</h3>
+              <p className="muted">Defina la identidad y la instalación/equipo inicial del proyecto.</p>
+            </div>
+            <button
+              type="button"
+              className="panel-control-button"
+              onClick={() => setCreating(false)}
+              aria-label="Cerrar formulario"
+              title="Cerrar formulario"
+            >
+              <Icon name="x" size={14} />
+            </button>
+          </header>
+          <p className="engineering-form-label">Identidad del proyecto</p>
+          <FieldGrid columns={4}>
+            <TextField label="Identificador" value={form.project_id} onChange={(value) => setForm({ ...form, project_id: value })} />
+            <TextField label="Código" value={form.code} onChange={(value) => setForm({ ...form, code: value })} />
+            <TextField label="Nombre" value={form.name} onChange={(value) => setForm({ ...form, name: value })} />
+            <TextField label="Zona IANA" value={form.timezone} onChange={(value) => setForm({ ...form, timezone: value })} />
+          </FieldGrid>
+          <p className="engineering-form-label">Instalación y equipo inicial</p>
+          <FieldGrid columns={4}>
+            <TextField label="Instalación (ID)" value={form.installation_id} onChange={(value) => setForm({ ...form, installation_id: value })} />
+            <TextField label="Instalación (nombre)" value={form.installation_name} onChange={(value) => setForm({ ...form, installation_name: value })} />
+            <TextField label="Equipo (ID)" value={form.asset_id} onChange={(value) => setForm({ ...form, asset_id: value })} />
+            <TextField label="Equipo (nombre)" value={form.asset_name} onChange={(value) => setForm({ ...form, asset_name: value })} />
+            <TextField label="Familia" value={form.family} onChange={(value) => setForm({ ...form, family: value })} />
+            <TextField label="Variante" value={form.variant} onChange={(value) => setForm({ ...form, variant: value })} />
+          </FieldGrid>
+          <div className="action-row engineering-create-actions">
             <button type="button" disabled={busy || !canWrite} onClick={() => void create()}>Crear proyecto</button>
             <label className="engineering-import">
               Importar bundle
@@ -409,8 +415,9 @@ export function EngineeringWorkspace({
                 if (file) void importBundle(file);
               }} />
             </label>
-          </section>
-        </aside>
+          </div>
+        </section>
+      ) : null}
 
         <article className="panel engineering-editor-panel">
           {!selected || !draft ? (
@@ -468,7 +475,6 @@ export function EngineeringWorkspace({
             </>
           )}
         </article>
-      </div>
       {selected ? <SizingPanel project={selected} role={role} /> : null}
       {selected ? <ApplicationPanel project={selected} role={role} onMultiaxisFrame={onMultiaxisFrame} /> : null}
       {selected ? <TuningPanel project={selected} role={role} /> : null}

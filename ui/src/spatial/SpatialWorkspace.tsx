@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ControlCoreSpatial2D } from "./ControlCoreSpatial2D";
 import {
   DocumentHistory,
@@ -63,8 +63,15 @@ import type {
   VisualProperty,
 } from "./types";
 import { BrandMark, Icon } from "../components";
-import { usePanelPreferences } from "../usePanelPreferences";
+import { DEFAULT_PANEL_PREFERENCES, usePanelPreferences, type PanelPreferences } from "../usePanelPreferences";
+import { PanelResizer, clampPanelWidth, useContainerWidth } from "../PanelResizer";
 import "./workspace.css";
+
+const SPATIAL_PANEL_DEFAULTS: PanelPreferences = { ...DEFAULT_PANEL_PREFERENCES, rightWidth: 320 };
+const SPATIAL_RIGHT_MIN = 240;
+const SPATIAL_RIGHT_MAX = 520;
+const SPATIAL_MAIN_MIN = 340;
+const SPATIAL_LIBRARY_WIDTH = 232;
 
 type ViewMode = "2d" | "iso" | "compare";
 type CameraMode = "overview" | "detail";
@@ -219,7 +226,7 @@ export function SpatialWorkspace({
   const [rebind, setRebind] = useState<{ end: "from" | "to"; placementId: string; portId: string }>({ end: "from", placementId: "", portId: "" });
   const [libraryQuery, setLibraryQuery] = useState("");
   const [libraryGroup, setLibraryGroup] = useState("all");
-  const [panelPreferences, setPanelPreferences] = usePanelPreferences(panelPreferencesScope);
+  const [panelPreferences, setPanelPreferences] = usePanelPreferences(panelPreferencesScope, SPATIAL_PANEL_DEFAULTS);
   const [localPresentation, setLocalPresentation] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>("2d");
   const [viewportInfo, setViewportInfo] = useState({ scale: 1, lod: 3 });
@@ -227,6 +234,13 @@ export function SpatialWorkspace({
   const presentation = presentationProp ?? localPresentation;
   const libraryVisible = !presentation && panelPreferences.left;
   const inspectorMode = presentation ? "hidden" : panelPreferences.right;
+  const [bodyRef, bodyWidth] = useContainerWidth<HTMLDivElement>();
+  const spatialRightMinMain = SPATIAL_MAIN_MIN + (libraryVisible ? SPATIAL_LIBRARY_WIDTH : 0);
+  const rightWidth = clampPanelWidth(panelPreferences.rightWidth, bodyWidth, {
+    min: SPATIAL_RIGHT_MIN,
+    max: SPATIAL_RIGHT_MAX,
+    minMain: spatialRightMinMain,
+  });
   const wasPresenting = useRef(false);
   const [recording, setRecording] = useState(false);
   const [recControlsVisible, setRecControlsVisible] = useState(false);
@@ -1489,7 +1503,11 @@ export function SpatialWorkspace({
         )}
       </div>
 
-      <div className={`cc-ws-body${libraryVisible ? "" : " is-library-hidden"}${inspectorMode === "collapsed" ? " is-inspector-collapsed" : ""}${inspectorMode === "hidden" ? " is-inspector-hidden" : ""}`}>
+      <div
+        ref={bodyRef}
+        className={`cc-ws-body${libraryVisible ? "" : " is-library-hidden"}${inspectorMode === "collapsed" ? " is-inspector-collapsed" : ""}${inspectorMode === "hidden" ? " is-inspector-hidden" : ""}`}
+        style={{ "--ws-right": `${rightWidth}px` } as CSSProperties}
+      >
         {libraryVisible ? (
         <aside key="library" className="cc-ws-library" aria-label="Biblioteca de componentes">
           <div className="cc-ws-panel-head">
@@ -1612,6 +1630,18 @@ export function SpatialWorkspace({
           </section>
         </div>
         )}
+        {inspectorMode === "expanded" && !presentation ? (
+          <PanelResizer
+            label="Redimensionar panel de propiedades"
+            width={rightWidth}
+            containerWidth={bodyWidth}
+            min={SPATIAL_RIGHT_MIN}
+            max={SPATIAL_RIGHT_MAX}
+            minMain={spatialRightMinMain}
+            defaultValue={SPATIAL_PANEL_DEFAULTS.rightWidth}
+            onResize={(width) => setPanelPreferences((current) => ({ ...current, rightWidth: width }))}
+          />
+        ) : null}
         {inspectorMode === "expanded" ? (
         <aside key="inspector" className="cc-ws-sidebar" aria-label="Propiedades y capas">
           <div className="cc-ws-panel-head">

@@ -39,6 +39,7 @@ const ICON_PATHS: Record<string, string> = {
   camera: "M4 7h3l2-3h6l2 3h3v12H4zM12 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z",
   chevronLeft: "M15 6l-6 6 6 6",
   chevronRight: "M9 6l6 6-6 6",
+  plus: "M12 5v14M5 12h14",
 };
 
 export function Icon({ name, size = 18 }: { name: string; size?: number }) {
@@ -81,6 +82,62 @@ export function BrandMark() {
 
 export function Badge({ tone, children }: { tone: Tone; children: React.ReactNode }) {
   return <span className={`badge badge-${tone}`}>{children}</span>;
+}
+
+export type CheckboxOption = {
+  value: string;
+  label: string;
+  disabled?: boolean;
+};
+
+export function CheckboxGroup({
+  label,
+  options,
+  value,
+  onChange,
+  disabled = false,
+  hideLabel = false,
+  className = "",
+}: {
+  label: string;
+  options: CheckboxOption[];
+  value: string[];
+  onChange: (next: string[]) => void;
+  disabled?: boolean;
+  hideLabel?: boolean;
+  className?: string;
+}) {
+  return (
+    <fieldset className={`multi-check${disabled ? " is-disabled" : ""}${className ? ` ${className}` : ""}`} disabled={disabled}>
+      <legend className={hideLabel ? "multi-check-sr" : undefined}>{label}</legend>
+      <div className="multi-check-options">
+        {options.length === 0 ? <span className="multi-check-empty">Sin opciones disponibles.</span> : null}
+        {options.map((option) => {
+          const checked = value.includes(option.value);
+          const optionDisabled = disabled || option.disabled;
+          return (
+            <label
+              key={option.value}
+              className={`multi-check-option${checked ? " is-selected" : ""}${optionDisabled ? " is-disabled" : ""}`}
+            >
+              <input
+                type="checkbox"
+                checked={checked}
+                disabled={optionDisabled}
+                onChange={(event) => {
+                  const next = event.target.checked
+                    ? [...value, option.value]
+                    : value.filter((item) => item !== option.value);
+                  onChange(next);
+                }}
+              />
+              <span>{option.label}</span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
 }
 
 export function Banner({

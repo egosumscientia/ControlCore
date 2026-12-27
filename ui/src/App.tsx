@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ApiError, api } from "./api";
 import { useSupervisionRefresh } from "./useSupervisionRefresh";
 import { Badge, Banner, BrandMark, Icon } from "./components";
@@ -19,7 +19,8 @@ import { EngineeringWorkspace } from "./engineering/EngineeringWorkspace";
 import { ReportsPanel, type ReportContext } from "./reports";
 import { PortfolioPanel, type PortfolioEntry } from "./PortfolioPanel";
 import { SpatialWorkspace } from "./spatial/SpatialWorkspace";
-import { usePanelPreferences } from "./usePanelPreferences";
+import { DEFAULT_PANEL_PREFERENCES, usePanelPreferences, type PanelPreferences } from "./usePanelPreferences";
+import { PanelResizer, clampPanelWidth, useContainerWidth } from "./PanelResizer";
 import { INDUSTRIAL_CATALOG } from "./spatial/catalog";
 import { createDemoDocument } from "./spatial/demo/scenes";
 import { INDUSTRIAL_PROJECT_OPTIONS } from "./spatial/demo/industrial-projects";
@@ -97,6 +98,14 @@ const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
+const ENGINEERING_PANEL_DEFAULTS: PanelPreferences = {
+  ...DEFAULT_PANEL_PREFERENCES,
+  rightWidth: 320,
+};
+const ENGINEERING_RIGHT_MIN = 260;
+const ENGINEERING_RIGHT_MAX = 620;
+const ENGINEERING_MAIN_MIN = 420;
+
 const TAB_MINIMUM: Record<Tab, number> = {
   operations: 1,
   trends: 1,
@@ -158,11 +167,6 @@ export default function App() {
   const [history, setHistory] = useState<History>(EMPTY_HISTORY);
   const [lastResult, setLastResult] = useState<CommandResult | null>(null);
   const [tab, setTab] = useState<Tab>("operations");
-  const [navOpen, setNavOpen] = useState(() =>
-    typeof window.matchMedia === "function"
-      ? window.matchMedia("(min-width: 1101px)").matches
-      : true,
-  );
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loginError, setLoginError] = useState("");
@@ -180,8 +184,17 @@ export default function App() {
   const [spatialPresentation, setSpatialPresentation] = useState(false);
   const [reportsContext, setReportsContext] = useState<ReportContext | null>(null);
   const [reportsContextExternal, setReportsContextExternal] = useState(false);
-  const [engineeringPanels, setEngineeringPanels] = usePanelPreferences(user ? `engineering:${user.username}` : undefined);
+  const [engineeringPanels, setEngineeringPanels] = usePanelPreferences(
+    user ? `engineering:${user.username}` : undefined,
+    ENGINEERING_PANEL_DEFAULTS,
+  );
   const [reportsHasDocument, setReportsHasDocument] = useState(false);
+  const [engineeringHubRef, engineeringHubWidth] = useContainerWidth<HTMLDivElement>();
+  const engineeringRightWidth = clampPanelWidth(engineeringPanels.rightWidth, engineeringHubWidth, {
+    min: ENGINEERING_RIGHT_MIN,
+    max: ENGINEERING_RIGHT_MAX,
+    minMain: ENGINEERING_MAIN_MIN,
+  });
   const [portfolioSim, setPortfolioSim] = useState<{ entry: PortfolioEntry; run: Record<string, any> } | null>(null);
   const [portfolioAlarm, setPortfolioAlarm] = useState<{ alarm_id: string; source: string; state: "active"; severity: "warning" | "info" | "trip" | "critical"; protection: boolean } | null>(null);
   const portfolioTimer = useRef<number | null>(null);
@@ -430,14 +443,6 @@ export default function App() {
     api.setToken(token);
   }, [token]);
 
-  useEffect(() => {
-    if (typeof window.matchMedia !== "function") return;
-    const media = window.matchMedia("(min-width: 1101px)");
-    const onChange = (event: MediaQueryListEvent) => setNavOpen(event.matches);
-    media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
-  }, []);
-
   const { refresh, stop: stopRefresh } = useSupervisionRefresh(
     token, applyState, setHealth, setAlarms, setError, setWsOnline,
   );
@@ -564,10 +569,9 @@ export default function App() {
   }
 
   const effectiveTab: Tab = roleLevel >= (TAB_MINIMUM[tab] ?? 1) ? tab : "operations";
-  const visibleGroups = NAV_GROUPS.map((group) => ({
-    ...group,
-    items: group.items.filter((item) => roleLevel >= item.minimum),
-  })).filter((group) => group.items.length > 0);
+  const visibleItems = NAV_GROUPS.flatMap((group) =>
+    group.items.filter((item) => roleLevel >= item.minimum),
+  );
   const activeItem = NAV_GROUPS
     .flatMap((group) => group.items.map((item) => ({ ...item, group: group.label })))
     .find((item) => item.id === effectiveTab);
@@ -578,77 +582,17 @@ export default function App() {
   const userInitials = user ? user.username.slice(0, 2).toUpperCase() : "—";
   const selectTab = (next: Tab) => {
     setTab(next);
-    if (typeof window.matchMedia === "function" && !window.matchMedia("(min-width: 1101px)").matches) {
-      setNavOpen(false);
-    }
   };
 
   return (
-    <div className={navOpen ? "app-shell" : "app-shell nav-collapsed"}>
-      <aside id="app-navigation" className="sidebar" aria-label="Navegación principal">
-        <div className="sidebar-brand">
-          <BrandMark />
-        </div>
-        {user ? (
-          <nav className="sidebar-nav" aria-label="Secciones">
-            {visibleGroups.map((group) => (
-              <div className="nav-group" key={group.id}>
-                <div className="nav-group-title">{group.label}</div>
-                <ul>
-                  {group.items.map((item) => (
-                    <li key={item.id}>
-                      <button
-                        type="button"
-                        className={effectiveTab === item.id ? "nav-item active" : "nav-item"}
-                        aria-label={item.label}
-                        aria-current={effectiveTab === item.id ? "page" : undefined}
-                        title={item.label}
-                        onClick={() => selectTab(item.id)}
-                      >
-                        <span className="nav-icon"><Icon name={item.icon} /></span>
-                        <span className="nav-label">{item.label}</span>
-                        {item.id === "incidents" && activeAlarmCount > 0 ? (
-                          <span className="nav-count" aria-hidden="true">{activeAlarmCount}</span>
-                        ) : null}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </nav>
-        ) : null}
-        <div className="sidebar-foot">
-          <span className="sidebar-foot-dot" aria-hidden="true" />
-          <span className="nav-label">Sistema local</span>
-        </div>
-      </aside>
-
-      {navOpen ? (
-        <button
-          type="button"
-          className="nav-backdrop"
-          aria-label="Cerrar navegación"
-          onClick={() => setNavOpen(false)}
-        />
-      ) : null}
-
-      <div className="workspace">
-        <header className="topbar">
-          <div className="topbar-title">
-            <button
-              type="button"
-              className="icon-button nav-toggle"
-              onClick={() => setNavOpen((open) => !open)}
-              aria-label={navOpen ? "Plegar navegación" : "Expandir navegación"}
-              aria-controls="app-navigation"
-              aria-expanded={navOpen}
-            >
-              <Icon name="menu" />
-            </button>
-            <div className="page-title" aria-live="polite">
-              {activeGroup ? `${activeGroup} / ${activeLabel}` : "ControlCore"}
-            </div>
+    <div className="app-shell">
+      <header className="app-header">
+        <div className="topbar">
+          <div className="topbar-brand">
+            <BrandMark />
+          </div>
+          <div className="page-title" aria-live="polite">
+            {activeGroup ? `${activeGroup} / ${activeLabel}` : "ControlCore"}
           </div>
           <div className="topbar-status" aria-label="Indicadores globales">
             <Badge tone={state ? stateTone(state.state) : "neutral"}>
@@ -680,8 +624,34 @@ export default function App() {
               <span>Salir</span>
             </button>
           </div>
-        </header>
+        </div>
+        {user ? (
+          <nav id="app-navigation" className="main-nav" aria-label="Navegación principal">
+            <ul className="main-nav-list">
+              {visibleItems.map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    className={`main-nav-item${effectiveTab === item.id ? " active" : ""}`}
+                    aria-label={item.label}
+                    aria-current={effectiveTab === item.id ? "page" : undefined}
+                    title={item.label}
+                    onClick={() => selectTab(item.id)}
+                  >
+                    <span className="nav-icon"><Icon name={item.icon} size={22} /></span>
+                    <span className="nav-label">{item.label}</span>
+                    {item.id === "incidents" && activeAlarmCount > 0 ? (
+                      <span className="nav-count" aria-hidden="true">{activeAlarmCount}</span>
+                    ) : null}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ) : null}
+      </header>
 
+      <div className="workspace">
         <div className="workspace-body">
           {error ? <Banner tone="critical" title="Error de operación" detail={error} /> : null}
           {state && !state.communication_up ? (
@@ -860,18 +830,8 @@ export default function App() {
             ) : null}
             {effectiveTab === "engineering" ? (
               <section className="engineering-view" aria-label="Ingeniería y documentación">
-                <div className="engineering-toolbar" role="toolbar" aria-label="Paneles laterales de ingeniería">
-                  <span className="engineering-toolbar-label">Paneles</span>
-                  <button
-                    type="button"
-                    className={engineeringPanels.left ? "is-active" : ""}
-                    aria-pressed={engineeringPanels.left}
-                    onClick={() => setEngineeringPanels((current) => ({ ...current, left: !current.left }))}
-                    title={engineeringPanels.left ? "Ocultar panel de proyectos" : "Mostrar panel de proyectos"}
-                  >
-                    <Icon name="code" size={14} />
-                    <span>Proyectos</span>
-                  </button>
+                <div className="engineering-toolbar" role="toolbar" aria-label="Panel de reportes e históricos">
+                  <span className="engineering-toolbar-label">Panel derecho</span>
                   <button
                     type="button"
                     className={engineeringPanels.right === "expanded" ? "is-active" : ""}
@@ -905,14 +865,28 @@ export default function App() {
                     </button>
                   </div>
                 </div>
-                <div className={`engineering-hub${reportsContextExternal ? " is-contextual" : ""} is-right-${engineeringPanels.right}${reportsHasDocument ? "" : " is-reports-empty"}`}>
+                <div
+                  className={`engineering-hub${reportsContextExternal ? " is-contextual" : ""} is-right-${engineeringPanels.right}${reportsHasDocument ? "" : " is-reports-empty"}`}
+                  ref={engineeringHubRef}
+                  style={{ "--eng-right-w": `${engineeringRightWidth}px` } as CSSProperties}
+                >
                   <EngineeringWorkspace
                     role={user.role}
                     onMultiaxisFrame={onMultiaxisFrame}
                     onProjectSelect={syncEngineeringReportsContext}
-                    leftPanelVisible={engineeringPanels.left}
-                    onHideLeft={() => setEngineeringPanels((current) => ({ ...current, left: false }))}
                   />
+                  {engineeringPanels.right === "expanded" ? (
+                    <PanelResizer
+                      label="Redimensionar panel de informes"
+                      width={engineeringRightWidth}
+                      containerWidth={engineeringHubWidth}
+                      min={ENGINEERING_RIGHT_MIN}
+                      max={ENGINEERING_RIGHT_MAX}
+                      minMain={ENGINEERING_MAIN_MIN}
+                      defaultValue={ENGINEERING_PANEL_DEFAULTS.rightWidth}
+                      onResize={(width) => setEngineeringPanels((current) => ({ ...current, rightWidth: width }))}
+                    />
+                  ) : null}
                   <div className={`engineering-hub-reports is-${engineeringPanels.right}${reportsHasDocument ? "" : " is-empty"}`}>
                     <div className="engineering-reports-content">
                       <ReportsPanel
