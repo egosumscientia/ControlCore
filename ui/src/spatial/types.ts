@@ -378,6 +378,10 @@ export interface SpatialComponentLike {
   setEditing(enabled: boolean): void;
   fit(padding?: number): SpatialComponentLike;
   fitBounds(bounds: RectMm, padding?: number): SpatialComponentLike;
+  getFitViewport(padding?: number): { scale: number; tx: number; ty: number } | null;
+  getItemsBounds(ids: string[]): RectMm | null;
+  getItemsViewport(ids: string[], options?: { padding?: number; maxZoomFactor?: number }): { scale: number; tx: number; ty: number } | null;
+  getItemsClientBounds(ids: string[]): RectMm | null;
   fitLevel(levelId: string): SpatialComponentLike;
   fitArea(areaId: string): SpatialComponentLike;
   navigateLevel(direction: number): SpatialComponentLike;
@@ -447,4 +451,10 @@ export interface ControlCoreSpatial2DHandle {
   renderNow(): void;
   panBy(dx: number, dy: number): void;
   hitTestWorld(x: number, y: number): SceneItem | null;
+  getViewport(): ViewportState;
+  setViewport(viewport: Partial<ViewportState>): void;
+  getFitViewport(padding?: number): { scale: number; tx: number; ty: number } | null;
+  getItemsBounds(ids: string[]): RectMm | null;
+  getItemsViewport(ids: string[], options?: { padding?: number; maxZoomFactor?: number }): { scale: number; tx: number; ty: number } | null;
+  getItemsClientBounds(ids: string[]): RectMm | null;
 }

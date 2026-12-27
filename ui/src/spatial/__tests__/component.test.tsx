@@ -3,6 +3,8 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ControlCoreSpatial2D } from "../ControlCoreSpatial2D";
 import { createDemoDocument, demoCatalog } from "../demo/scenes";
+import { createPumpingProject } from "../demo/industrial-projects";
+import { INDUSTRIAL_CATALOG } from "../catalog";
 import type { ControlCoreSpatial2DHandle, SpatialDocument } from "../types";
 
 describe("ControlCoreSpatial2D", () => {
@@ -25,6 +27,21 @@ describe("ControlCoreSpatial2D", () => {
     expect(ref.current?.getStats().totalItems).toBeGreaterThan(0);
     ref.current?.setLayerVisibility("connection", false);
     expect(ref.current?.getLayers().find((layer) => layer.layer_id === "connection")?.visible).toBe(false);
+  });
+
+  it("expone encuadre general y de selección reutilizando los límites de escena", async () => {
+    const project = createPumpingProject();
+    const ref = createRef<ControlCoreSpatial2DHandle>();
+    render(<ControlCoreSpatial2D ref={ref} document={project} catalog={INDUSTRIAL_CATALOG} height={600} />);
+    await waitFor(() => expect(window.document.querySelector(".cc-spatial-svg")).not.toBeNull());
+    const fit = ref.current?.getFitViewport(48);
+    expect(fit?.scale).toBeGreaterThan(0);
+    const bounds = ref.current?.getItemsBounds(["motor-1", "pump-1"]);
+    expect(bounds?.width).toBeGreaterThan(0);
+    const detail = ref.current?.getItemsViewport(["motor-1", "pump-1"], { padding: 0.2, maxZoomFactor: 3.2 });
+    expect(detail?.scale).toBeGreaterThan(fit!.scale);
+    ref.current?.setViewport(detail!);
+    expect(ref.current?.getViewport().scale).toBeCloseTo(detail!.scale, 4);
   });
 
   it("selecciona varios elementos y los refleja en el DOM", async () => {

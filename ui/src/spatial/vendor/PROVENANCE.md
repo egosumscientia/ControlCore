@@ -39,3 +39,26 @@ B39.1 en `SHA256SUMS`.
 flujo: grupo de movimiento, partes declaradas por el símbolo, transformaciones
 visuales por parche y rutas animadas individuales. No se altera la geometría, el
 contrato de escena ni el dominio; la animación sigue siendo presentación pura.
+
+## Adaptaciones posteriores autorizadas (programa CC-UX)
+
+Las modificaciones siguientes son exclusivamente de presentación, se realizaron
+sobre copias adaptadas ya registradas en la tabla «Correspondencia» y no tocan
+geometría de dominio, contrato de escena, física ni animación determinista:
+
+- **CC-UX-03** (`4a95553`): refinamiento gráfico del renderizado SVG, símbolos,
+  etiquetas, magnitudes, estilos y ayuda de lectura (`core/renderer.js`,
+  `core/component.js`, `core/styles.css`).
+- **CC-UX-03B** (`a0e818c`): soporte de proyección isométrica ilustrativa 2.5D y
+  paneles comparativos sincronizados (`core/renderer.js`, `core/component.js`).
+- **CC-UX-04** (`8f99cde`): reserva de colisión de etiquetas según la rotación
+  real del equipo en `_layoutLabels` (`core/renderer.js`).
+- **CC-UX-FINAL**: helpers de encuadre y seguimiento (`getFitViewport`,
+  `getItemsBounds`, `getItemsViewport`, `getItemsClientBounds` y `_fitTarget` en
+  `core/component.js`) para la cámara y el modo grabación. `core/renderer.js`
+  no cambia en este bloque.
+
+`SHA256SUMS` registra las sumas vigentes únicamente de los archivos adaptados;
+los módulos no modificados conservan las sumas originales de B39.1. El titular,
+el origen y las comprobaciones de integridad de partida se conservan sin
+cambios en este documento.

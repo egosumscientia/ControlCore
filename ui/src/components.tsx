@@ -36,6 +36,7 @@ const ICON_PATHS: Record<string, string> = {
   download: "M12 3v12M7 10l5 5 5-5M4 21h16",
   lock: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",
   file: "M6 3h9l4 4v14H6zM15 3v4h4M9 12h6M9 16h6",
+  camera: "M4 7h3l2-3h6l2 3h3v12H4zM12 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z",
 };
 
 export function Icon({ name, size = 18 }: { name: string; size?: number }) {

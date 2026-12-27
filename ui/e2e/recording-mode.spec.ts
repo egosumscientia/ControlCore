@@ -1,0 +1,57 @@
+import { expect, test } from "@playwright/test";
+import { uiLogin } from "./helpers";
+
+test("operator uses recording mode, recovers controls and exits with Escape", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(String(error)));
+  await uiLogin(page, "operator");
+  await page.getByRole("button", { name: "Estación 2D" }).click();
+  await expect(page.locator(".cc-spatial-svg")).toBeVisible();
+  await page.getByRole("button", { name: "Presentación" }).click();
+  await expect(page.locator(".cc-ws.is-presenting")).toBeVisible();
+  await page.getByRole("button", { name: "Grabación" }).click();
+  await expect(page.locator("#cc-spatial-workspace.is-recording")).toBeVisible();
+  await expect(page.locator(".cc-ws-rec-title-main")).toContainText("Instalación industrial de demostración");
+  await expect(page.locator(".cc-ws-rec-signature .brand-lockup")).toHaveAttribute("aria-label", "ControlCore by makeAutomatic");
+  await expect(page.locator(".cc-ws-rec-telemetry")).toBeVisible();
+  await expect(page.locator(".cc-ws-rec-bar")).toHaveCount(0);
+  const viewport = page.viewportSize()!;
+  const box = await page.locator(".cc-ws.is-recording .cc-spatial-svg").boundingBox();
+  expect(Math.round(box?.width || 0)).toBe(viewport.width);
+  expect(Math.round(box?.height || 0)).toBe(viewport.height);
+  await page.mouse.move(viewport.width * 0.5, viewport.height * 0.55);
+  await expect(page.locator(".cc-ws-rec-bar")).toBeVisible();
+  await page.locator(".cc-ws-rec-bar").getByRole("button", { name: "2.5D", exact: true }).click();
+  await expect(page.locator(".cc-ws-view-stage")).toBeVisible();
+  const detalle = page.locator(".cc-ws-rec-bar").getByRole("button", { name: "Detalle", exact: true });
+  await expect(detalle).toHaveAttribute("aria-pressed", "false");
+  await detalle.click();
+  await expect(detalle).toHaveAttribute("aria-pressed", "true");
+  const general = page.locator(".cc-ws-rec-bar").getByRole("button", { name: "General", exact: true });
+  await general.click();
+  await expect(general).toHaveAttribute("aria-pressed", "true");
+  await page.locator(".cc-ws-rec-bar").getByRole("button", { name: "Comparativa", exact: true }).click();
+  await expect(page.locator(".cc-ws-pane")).toHaveCount(2);
+  await page.mouse.move(viewport.width * 0.5, viewport.height * 0.75);
+  await expect(page.locator(".cc-ws-rec-bar")).toHaveCount(0, { timeout: 4000 });
+  await expect(page.locator(".cc-ws-rec-title")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".cc-ws.is-recording")).toHaveCount(0);
+  await expect(page.locator(".cc-ws-present-bar")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".cc-ws.is-presenting")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("recording mode respects the reduced motion preference", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await uiLogin(page, "operator");
+  await page.getByRole("button", { name: "Estación 2D" }).click();
+  await page.getByRole("button", { name: "Presentación" }).click();
+  await page.getByRole("button", { name: "Grabación" }).click();
+  await page.mouse.move(600, 400);
+  await expect(page.locator(".cc-ws-rec-bar")).toBeVisible();
+  await expect(page.locator(".cc-ws-rec-bar").getByRole("button", { name: "Seguir", exact: true })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+});

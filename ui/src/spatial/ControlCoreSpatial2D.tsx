@@ -191,6 +191,24 @@ export const ControlCoreSpatial2D = forwardRef<ControlCoreSpatial2DHandle, Contr
       hitTestWorld(x, y) {
         return componentRef.current?.hitTestWorld({ x, y }) || null;
       },
+      getViewport() {
+        return componentRef.current?.getViewport() || { scale: 1, tx: 0, ty: 0, lod: 3, width: 0, height: 0 };
+      },
+      setViewport(viewport) {
+        componentRef.current?.setViewport(viewport);
+      },
+      getFitViewport(padding) {
+        return componentRef.current?.getFitViewport(padding) ?? null;
+      },
+      getItemsBounds(ids) {
+        return componentRef.current?.getItemsBounds(ids) ?? null;
+      },
+      getItemsViewport(ids, options) {
+        return componentRef.current?.getItemsViewport(ids, options) ?? null;
+      },
+      getItemsClientBounds(ids) {
+        return componentRef.current?.getItemsClientBounds(ids) ?? null;
+      },
     }), []);
 
     return (

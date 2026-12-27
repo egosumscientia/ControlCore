@@ -238,8 +238,7 @@
       return { ...this.renderer.viewport };
     }
 
-    fit(padding = 48) {
-      if (!this.scene) return this;
+    _fitTarget(padding = 48) {
       const { width, height } = this.renderer.viewport;
       let bounds = this.scene.bounds;
       const visibleLayer = (id) => {
@@ -266,8 +265,72 @@
       ));
       const tx = (width - bounds.width * scale) / 2 - bounds.x * scale;
       const ty = (height - bounds.height * scale) / 2 - bounds.y * scale;
+      return { scale, tx, ty };
+    }
+
+    fit(padding = 48) {
+      if (!this.scene) return this;
       this._fitted = true;
-      return this.setViewport({ scale, tx, ty });
+      return this.setViewport(this._fitTarget(padding));
+    }
+
+    getFitViewport(padding = 48) {
+      if (!this.scene) return null;
+      return this._fitTarget(padding);
+    }
+
+    getItemsBounds(ids) {
+      const list = Array.isArray(ids) ? ids : [ids];
+      let union = null;
+      for (const id of list) {
+        const item = this.renderer.itemIndex.get(id);
+        if (!item || !item.bounds) continue;
+        union = union ? G.unionBounds(union, item.bounds) : { ...item.bounds };
+      }
+      return union;
+    }
+
+    getItemsViewport(ids, options = {}) {
+      const union = this.getItemsBounds(ids);
+      if (!union || union.width <= 0 || union.height <= 0) return null;
+      const { width, height } = this.renderer.viewport;
+      const padding = Number.isFinite(options.padding) ? Math.min(0.4, Math.max(0, options.padding)) : 0.16;
+      const padX = Math.max(24, width * padding);
+      const padY = Math.max(24, height * padding);
+      const factor = Number.isFinite(options.maxZoomFactor) ? Math.max(1, options.maxZoomFactor) : 3.2;
+      const overview = this._fitTarget(48);
+      const scale = clampScale(Math.min(
+        Math.max(1, width - padX * 2) / Math.max(union.width, 1e-6),
+        Math.max(1, height - padY * 2) / Math.max(union.height, 1e-6),
+        overview.scale * factor,
+      ));
+      const cx = union.x + union.width / 2;
+      const cy = union.y + union.height / 2;
+      return { scale, tx: width / 2 - cx * scale, ty: height / 2 - cy * scale };
+    }
+
+    getItemsClientBounds(ids) {
+      if (!this.svg) return null;
+      const list = Array.isArray(ids) ? ids : [ids];
+      const base = this.svg.getBoundingClientRect();
+      if (!base || base.width <= 0 || base.height <= 0) return null;
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (const id of list) {
+        const node = this.renderer.nodeMap.get(id);
+        const target = node && node.__parts && node.__parts.symbolGroup ? node.__parts.symbolGroup : node;
+        if (!target || typeof target.getBoundingClientRect !== "function") continue;
+        const rect = target.getBoundingClientRect();
+        if (!rect || (rect.width === 0 && rect.height === 0)) continue;
+        minX = Math.min(minX, rect.left - base.left);
+        minY = Math.min(minY, rect.top - base.top);
+        maxX = Math.max(maxX, rect.right - base.left);
+        maxY = Math.max(maxY, rect.bottom - base.top);
+      }
+      if (!Number.isFinite(minX) || !Number.isFinite(minY)) return null;
+      return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
     }
 
     fitBounds(bounds, padding = 40) {

@@ -36,9 +36,11 @@ import { validateRelationRules } from "./composition";
 import {
   SpatialTelemetryAdapter,
   buildCommandIntent,
+  formatReadingValue,
   type CommandIntent,
   type CommandRole,
   type SpatialAlarm,
+  type TelemetryReading,
 } from "./dynamics";
 import { AnimationEngine, AnimationPlayer, animationPatches, readingsFromSnapshot } from "./animation";
 import {
@@ -60,10 +62,59 @@ import type {
   VisualBinding,
   VisualProperty,
 } from "./types";
-import { Icon } from "../components";
+import { BrandMark, Icon } from "../components";
 import "./workspace.css";
 
 type ViewMode = "2d" | "iso" | "compare";
+type CameraMode = "overview" | "detail";
+type CameraViewport = { scale: number; tx: number; ty: number };
+
+const CAMERA_TWEEN_MS = 650;
+const REC_CONTROLS_IDLE_MS = 1500;
+const REC_HINT_MS = 2800;
+const REC_TELEMETRY_LIMIT = 4;
+
+const QUANTITY_LABELS: Record<string, string> = {
+  shaft_speed_rpm: "Velocidad de eje",
+  flow_l_min: "Caudal",
+  velocity_mm_s: "Velocidad",
+  position_mm: "Posición X",
+  position_y_mm: "Posición Y",
+  pressure_bar: "Presión",
+  operating_state: "Estado",
+};
+
+const REC_STATUS_LABELS: Record<string, string> = {
+  valid: "válida",
+  stale: "obsoleta",
+  invalid: "inválida",
+  unknown: "sin datos",
+};
+
+function quantityLabel(quantity: string): string {
+  return QUANTITY_LABELS[quantity] || quantity.replace(/_/g, " ");
+}
+
+function easeInOutCubic(t: number): number {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+function interpolateViewport(from: CameraViewport, to: CameraViewport, t: number): CameraViewport {
+  return {
+    scale: from.scale * Math.pow(to.scale / from.scale, t),
+    tx: from.tx + (to.tx - from.tx) * t,
+    ty: from.ty + (to.ty - from.ty) * t,
+  };
+}
+
+function overviewFitPadding(recording: boolean): number {
+  return recording ? 96 : 48;
+}
+
+function detailPadding(viewMode: ViewMode, recording: boolean): number {
+  if (recording) return viewMode === "compare" ? 0.15 : 0.19;
+  return viewMode === "compare" ? 0.12 : 0.16;
+}
 
 export interface SpatialWorkspaceProps {
   document: SpatialDocument;
@@ -174,6 +225,23 @@ export function SpatialWorkspace({
   const presentation = presentationProp ?? localPresentation;
   const panelsBeforePresentation = useRef({ library: true, inspector: true });
   const wasPresenting = useRef(false);
+  const [recording, setRecording] = useState(false);
+  const [recControlsVisible, setRecControlsVisible] = useState(false);
+  const [recHintVisible, setRecHintVisible] = useState(false);
+  const [cameraMode, setCameraMode] = useState<CameraMode>("overview");
+  const [followEnabled, setFollowEnabled] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      : false,
+  );
+  const cameraModeRef = useRef<CameraMode>("overview");
+  const cameraFocusRef = useRef<string[]>([]);
+  const cameraAnimationsRef = useRef<{ "2d"?: number; iso?: number }>({});
+  const recHideTimerRef = useRef<number | null>(null);
+  const recHintTimerRef = useRef<number | null>(null);
+  const recBarRef = useRef<HTMLDivElement | null>(null);
+  const recKeyboardRef = useRef(false);
   const [routeForm, setRouteForm] = useState({ fromPlacement: "", fromPort: "", toPlacement: "", toPort: "" });
   const [relationForm, setRelationForm] = useState({ kind: "coupling" as RelationKind, toPlacement: "", ratio: 1, unit: "ratio", sign: 1 as 1 | -1 });
   const [bindingForm, setBindingForm] = useState({
@@ -191,19 +259,33 @@ export function SpatialWorkspace({
   const component2DRef = useRef<ControlCoreSpatial2DHandle | null>(null);
   const componentIsoRef = useRef<ControlCoreSpatial2DHandle | null>(null);
   const selectionMirror = useRef<SpatialSelection[]>([]);
+  const cancelCameraAnimations = () => {
+    for (const key of ["2d", "iso"] as const) {
+      const frame = cameraAnimationsRef.current[key];
+      if (frame !== undefined) window.cancelAnimationFrame(frame);
+    }
+    cameraAnimationsRef.current = {};
+  };
   const applyPatchesToViews = (patches: Parameters<ControlCoreSpatial2DHandle["applyPatches"]>[0]) => {
     component2DRef.current?.applyPatches(patches);
     componentIsoRef.current?.applyPatches(patches);
   };
   const fitViews = () => {
+    cancelCameraAnimations();
+    cameraFocusRef.current = [];
+    cameraModeRef.current = "overview";
+    setCameraMode("overview");
+    setFollowEnabled(false);
     component2DRef.current?.fit();
     componentIsoRef.current?.fit();
   };
   const zoomInViews = () => {
+    cancelCameraAnimations();
     component2DRef.current?.zoomIn();
     componentIsoRef.current?.zoomIn();
   };
   const zoomOutViews = () => {
+    cancelCameraAnimations();
     component2DRef.current?.zoomOut();
     componentIsoRef.current?.zoomOut();
   };
@@ -230,6 +312,165 @@ export function SpatialWorkspace({
   onChangeRef.current = onChange;
   const selectionRef = useRef(selection);
   selectionRef.current = selection;
+
+  const activeCameraViews = () => {
+    const views: Array<{ key: "2d" | "iso"; handle: ControlCoreSpatial2DHandle | null }> = [];
+    if (viewMode !== "iso") views.push({ key: "2d", handle: component2DRef.current });
+    if (viewMode !== "2d") views.push({ key: "iso", handle: componentIsoRef.current });
+    return views;
+  };
+  const animateHandle = (key: "2d" | "iso", handle: ControlCoreSpatial2DHandle, target: CameraViewport, duration: number) => {
+    const existing = cameraAnimationsRef.current[key];
+    if (existing !== undefined) window.cancelAnimationFrame(existing);
+    const from = handle.getViewport();
+    if (duration <= 0 || reducedMotion) {
+      delete cameraAnimationsRef.current[key];
+      handle.setViewport(target);
+      return;
+    }
+    const started = performance.now();
+    const step = (now: number) => {
+      const progress = Math.min(1, Math.max(0, (now - started) / duration));
+      handle.setViewport(interpolateViewport(from, target, easeInOutCubic(progress)));
+      if (progress < 1) cameraAnimationsRef.current[key] = window.requestAnimationFrame(step);
+      else delete cameraAnimationsRef.current[key];
+    };
+    cameraAnimationsRef.current[key] = window.requestAnimationFrame(step);
+  };
+  const resolveCameraTargetIds = (selectionList: SpatialSelection[]) => {
+    const placementIds = new Set(current.placements.map((placement) => placement.placement_id));
+    const selected = new Set<string>();
+    for (const entry of selectionList) {
+      if (placementIds.has(entry.item_id)) selected.add(entry.item_id);
+      const route = current.routes.find((candidate) => candidate.route_id === entry.item_id);
+      if (route) {
+        if (route.from.kind === "port" && placementIds.has(route.from.placement_id)) selected.add(route.from.placement_id);
+        if (route.to.kind === "port" && placementIds.has(route.to.placement_id)) selected.add(route.to.placement_id);
+      }
+    }
+    if (selected.size) {
+      const neighbours = new Set(selected);
+      const link = (from: string, to: string) => {
+        if (!placementIds.has(from) || !placementIds.has(to)) return;
+        if (selected.has(from)) neighbours.add(to);
+        if (selected.has(to)) neighbours.add(from);
+      };
+      for (const route of current.routes) {
+        if (route.from.kind === "port" && route.to.kind === "port") link(route.from.placement_id, route.to.placement_id);
+      }
+      for (const relation of current.relations || []) link(relation.from.placement_id, relation.to.placement_id);
+      return [...neighbours];
+    }
+    const animated = new Set((current.bindings.visual || []).map((binding) => binding.spatial_id));
+    const moving = [...animated].filter((id) => placementIds.has(id));
+    return moving.length ? moving : [...placementIds];
+  };
+  const detailTargetFor = (handle: ControlCoreSpatial2DHandle, ids: string[], padding: number) => {
+    const target = handle.getItemsViewport(ids, { padding, maxZoomFactor: 3.2 });
+    if (!target) return null;
+    const overview = handle.getFitViewport(overviewFitPadding(recording));
+    if (!overview) return target;
+    const minScale = overview.scale * 1.18;
+    if (target.scale >= minScale) return target;
+    const viewport = handle.getViewport();
+    const width = viewport.width || 0;
+    const height = viewport.height || 0;
+    if (width <= 0 || height <= 0 || target.scale <= 0) return target;
+    const scale = Math.min(minScale, overview.scale * 3.2);
+    const cx = (width / 2 - target.tx) / target.scale;
+    const cy = (height / 2 - target.ty) / target.scale;
+    return { scale, tx: width / 2 - cx * scale, ty: height / 2 - cy * scale };
+  };
+  const focusDetail = (animate = true) => {
+    const ids = resolveCameraTargetIds(selectionRef.current);
+    cameraFocusRef.current = ids;
+    cameraModeRef.current = "detail";
+    setCameraMode("detail");
+    const padding = detailPadding(viewMode, recording);
+    for (const { key, handle } of activeCameraViews()) {
+      if (!handle) continue;
+      const target = detailTargetFor(handle, ids, padding);
+      if (target) animateHandle(key, handle, target, animate && !reducedMotion ? CAMERA_TWEEN_MS : 0);
+    }
+  };
+  const goOverview = () => {
+    cameraFocusRef.current = [];
+    cameraModeRef.current = "overview";
+    setCameraMode("overview");
+    setFollowEnabled(false);
+    for (const { key, handle } of activeCameraViews()) {
+      if (!handle) continue;
+      const target = handle.getFitViewport(overviewFitPadding(recording));
+      if (target) animateHandle(key, handle, target, reducedMotion ? 0 : CAMERA_TWEEN_MS);
+    }
+  };
+  const toggleFollow = () => {
+    if (reducedMotion) return;
+    if (followEnabled) {
+      setFollowEnabled(false);
+      return;
+    }
+    setFollowEnabled(true);
+    if (cameraModeRef.current !== "detail") focusDetail(true);
+  };
+  const clearRecordingTimers = () => {
+    if (recHideTimerRef.current !== null) {
+      window.clearTimeout(recHideTimerRef.current);
+      recHideTimerRef.current = null;
+    }
+    if (recHintTimerRef.current !== null) {
+      window.clearTimeout(recHintTimerRef.current);
+      recHintTimerRef.current = null;
+    }
+  };
+  const scheduleRecordingHide = useCallback(() => {
+    if (recHideTimerRef.current !== null) window.clearTimeout(recHideTimerRef.current);
+    recHideTimerRef.current = window.setTimeout(() => {
+      recHideTimerRef.current = null;
+      const bar = recBarRef.current;
+      let busy = false;
+      try {
+        busy = Boolean(bar && (bar.matches(":hover") || (recKeyboardRef.current && bar.contains(document.activeElement))));
+      } catch {
+        busy = false;
+      }
+      if (busy) {
+        scheduleRecordingHide();
+        return;
+      }
+      setRecControlsVisible(false);
+    }, REC_CONTROLS_IDLE_MS);
+  }, []);
+  const revealRecordingControls = useCallback(() => {
+    if (!recording) return;
+    setRecControlsVisible(true);
+    setRecHintVisible(false);
+    scheduleRecordingHide();
+  }, [recording, scheduleRecordingHide]);
+  const enterRecording = useCallback(() => setRecording(true), []);
+  const exitRecording = useCallback(() => {
+    cameraFocusRef.current = [];
+    cameraModeRef.current = "overview";
+    setCameraMode("overview");
+    setRecording(false);
+    setRecControlsVisible(false);
+    setRecHintVisible(false);
+    setFollowEnabled(false);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return undefined;
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => {
+      setReducedMotion(media.matches);
+      if (media.matches) setFollowEnabled(false);
+    };
+    update();
+    if (typeof media.addEventListener === "function") media.addEventListener("change", update);
+    return () => {
+      if (typeof media.removeEventListener === "function") media.removeEventListener("change", update);
+    };
+  }, []);
 
   useEffect(() => {
     if (incoming.integrity.digest === lastEmitted.current.integrity.digest && incoming.revision === lastEmitted.current.revision) return;
@@ -293,10 +534,25 @@ export function SpatialWorkspace({
         panelsBeforePresentation.current = { library: libraryOpen, inspector: inspectorOpen };
         setLibraryOpen(false);
         setInspectorOpen(false);
+        setRecording(false);
+        setFollowEnabled(false);
+        cameraModeRef.current = "overview";
+        setCameraMode("overview");
+        cameraFocusRef.current = [];
       }
       document.body.classList.add("cc-presenting");
     } else if (wasPresenting.current) {
       document.body.classList.remove("cc-presenting");
+      document.body.classList.remove("cc-recording");
+      setRecording(false);
+      setRecControlsVisible(false);
+      setRecHintVisible(false);
+      setFollowEnabled(false);
+      cameraFocusRef.current = [];
+      cameraModeRef.current = "overview";
+      setCameraMode("overview");
+      clearRecordingTimers();
+      cancelCameraAnimations();
       setLibraryOpen(panelsBeforePresentation.current.library);
       setInspectorOpen(panelsBeforePresentation.current.inspector);
     }
@@ -307,7 +563,51 @@ export function SpatialWorkspace({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [presentation]);
 
-  useEffect(() => () => { document.body.classList.remove("cc-presenting"); }, []);
+  useEffect(() => () => {
+    document.body.classList.remove("cc-presenting");
+    document.body.classList.remove("cc-recording");
+    clearRecordingTimers();
+    cancelCameraAnimations();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (recording) {
+      document.body.classList.add("cc-recording");
+      setRecControlsVisible(false);
+      setRecHintVisible(true);
+      setFollowEnabled(false);
+      cameraModeRef.current = "overview";
+      setCameraMode("overview");
+      cameraFocusRef.current = [];
+      if (recHintTimerRef.current !== null) window.clearTimeout(recHintTimerRef.current);
+      recHintTimerRef.current = window.setTimeout(() => {
+        recHintTimerRef.current = null;
+        setRecHintVisible(false);
+      }, REC_HINT_MS);
+      const fitTimer = window.setTimeout(() => {
+        cancelCameraAnimations();
+        for (const { handle } of activeCameraViews()) {
+          if (!handle) continue;
+          const target = handle.getFitViewport(overviewFitPadding(true));
+          if (target) handle.setViewport(target);
+          else handle.fit();
+        }
+      }, 140);
+      return () => window.clearTimeout(fitTimer);
+    }
+    document.body.classList.remove("cc-recording");
+    clearRecordingTimers();
+    setRecControlsVisible(false);
+    setRecHintVisible(false);
+    setFollowEnabled(false);
+    if (presentation) {
+      const fitTimer = window.setTimeout(() => fitViews(), 110);
+      return () => window.clearTimeout(fitTimer);
+    }
+    return undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recording]);
 
   useEffect(() => {
     const player = playerRef.current;
@@ -353,9 +653,38 @@ export function SpatialWorkspace({
   }, [mode, onModeChange, viewMode]);
 
   useEffect(() => {
+    cameraModeRef.current = "overview";
+    setCameraMode("overview");
+    cameraFocusRef.current = [];
+    setFollowEnabled(false);
+  }, [current.spatial_id]);
+
+  useEffect(() => {
     const timer = window.setTimeout(() => {
-      if (viewMode !== "iso") component2DRef.current?.fit();
-      if (viewMode !== "2d") componentIsoRef.current?.fit();
+      cancelCameraAnimations();
+      const detailIds = cameraModeRef.current === "detail" ? cameraFocusRef.current : [];
+      if (detailIds.length) {
+        const padding = detailPadding(viewMode, recording);
+        if (viewMode !== "iso") {
+          const handle = component2DRef.current;
+          const target = handle ? detailTargetFor(handle, detailIds, padding) : null;
+          if (target && handle) handle.setViewport(target);
+          else handle?.fit();
+        }
+        if (viewMode !== "2d") {
+          const handle = componentIsoRef.current;
+          const target = handle ? detailTargetFor(handle, detailIds, padding) : null;
+          if (target && handle) handle.setViewport(target);
+          else handle?.fit();
+        }
+      } else {
+        for (const handle of [viewMode !== "iso" ? component2DRef.current : null, viewMode !== "2d" ? componentIsoRef.current : null]) {
+          if (!handle) continue;
+          const target = recording ? handle.getFitViewport(overviewFitPadding(true)) : null;
+          if (target) handle.setViewport(target);
+          else handle.fit();
+        }
+      }
       const ids = selectionRef.current.map((entry) => entry.item_id);
       if (ids.length) {
         if (viewMode !== "iso") component2DRef.current?.setSelection(ids);
@@ -366,6 +695,42 @@ export function SpatialWorkspace({
     // Refit and mirror selection when switching representation or project.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewMode, current.spatial_id]);
+
+  const selectionKey = selection.map((entry) => entry.item_id).join("|");
+  useEffect(() => {
+    if (!presentation || !recording) return;
+    if (cameraModeRef.current !== "detail" || !selectionKey) return;
+    focusDetail(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectionKey, presentation, recording]);
+
+  useEffect(() => {
+    if (!presentation || !recording || !followEnabled || reducedMotion) return undefined;
+    let frame = 0;
+    let last = 0;
+    const tick = (now: number) => {
+      frame = window.requestAnimationFrame(tick);
+      if (now - last < 80) return;
+      last = now;
+      const ids = resolveCameraTargetIds(selectionRef.current);
+      for (const { key, handle } of activeCameraViews()) {
+        if (!handle || cameraAnimationsRef.current[key] !== undefined) continue;
+        const bounds = handle.getItemsClientBounds(ids);
+        if (!bounds || bounds.width <= 0 || bounds.height <= 0) continue;
+        const viewport = handle.getViewport();
+        const width = viewport.width || 0;
+        const height = viewport.height || 0;
+        if (width <= 0 || height <= 0) continue;
+        const dx = width / 2 - (bounds.x + bounds.width / 2);
+        const dy = height / 2 - (bounds.y + bounds.height / 2);
+        if (Math.abs(dx) < 2 && Math.abs(dy) < 2) continue;
+        handle.setViewport({ tx: viewport.tx + dx * 0.35, ty: viewport.ty + dy * 0.35 });
+      }
+    };
+    frame = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presentation, recording, followEnabled, reducedMotion, viewMode, current]);
 
   const scaleText = (scale: number) => `1:${scale > 0 ? Math.max(1, Math.round((1 / scale) / 0.264583)) : 1}`;
   const activeScale = viewMode === "iso" ? isoViewportInfo.scale : viewportInfo.scale;
@@ -542,11 +907,6 @@ export function SpatialWorkspace({
         if (event.shiftKey) redo(); else undo();
         return;
       }
-      if (event.key === "Escape" && presentation) {
-        event.preventDefault();
-        changePresentation(false);
-        return;
-      }
       if (event.key === "Delete" && selectionRef.current.length) {
         event.preventDefault();
         run(() => deletePlacements(current, selectionRef.current.map((entry) => entry.item_id)));
@@ -564,7 +924,29 @@ export function SpatialWorkspace({
     };
     node.addEventListener("keydown", onKey as EventListener);
     return () => node.removeEventListener("keydown", onKey as EventListener);
-  }, [changePresentation, current, presentation, redo, run, undo]);
+  }, [current, redo, run, undo]);
+
+  useEffect(() => {
+    if (!presentation && !recording) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (recording) {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          exitRecording();
+          return;
+        }
+        recKeyboardRef.current = true;
+        revealRecordingControls();
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        changePresentation(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [changePresentation, exitRecording, presentation, recording, revealRecordingControls]);
 
   const rotate = (delta: number) => run(() => rotatePlacements(current, selectedIds, delta, options));
   const align = (mode: AlignMode) => run(() => alignPlacements(current, selectedIds, mode));
@@ -759,15 +1141,97 @@ export function SpatialWorkspace({
   const viewportText = presentation
     ? ""
     : `${Math.round(playback.rate * 100) / 100}×`;
+  const viewLabel = viewMode === "2d" ? "Plano 2D" : viewMode === "iso" ? "Isométrico 2.5D" : "Comparativa 2D y 2.5D";
+  const recordingTelemetry = (() => {
+    const bySpatial = new Map<string, TelemetryReading[]>();
+    for (const reading of readings) {
+      const list = bySpatial.get(reading.spatial_id) || [];
+      list.push(reading);
+      bySpatial.set(reading.spatial_id, list);
+    }
+    const placementIds = new Set(current.placements.map((entry) => entry.placement_id));
+    const selectedEquipment = [...new Set(selection.map((entry) => entry.item_id).filter((id) => placementIds.has(id)))];
+    const observed = selectedEquipment.length
+      ? selectedEquipment
+      : selection.length
+        ? []
+        : [...bySpatial.entries()]
+          .filter(([id, list]) => placementIds.has(id) && list.some((reading) => reading.status !== "unknown"))
+          .map(([id]) => id);
+    const labelFor = (id: string) => {
+      const placement = current.placements.find((entry) => entry.placement_id === id);
+      const label = placement?.metadata?.label;
+      return typeof label === "string" && label ? label : id;
+    };
+    const rows = observed.slice(0, REC_TELEMETRY_LIMIT).map((id) => ({
+      id,
+      label: labelFor(id),
+      readings: (bySpatial.get(id) || []).map((reading) => ({
+        key: `${id}:${reading.quantity}`,
+        label: quantityLabel(reading.quantity),
+        value: reading.status === "valid" || reading.status === "stale" ? formatReadingValue(reading) : "—",
+        status: reading.status,
+        statusLabel: REC_STATUS_LABELS[reading.status] || "sin datos",
+      })),
+    }));
+    const empty = !telemetry
+      ? "Telemetría no asociada"
+      : selection.length
+        ? "Selección sin lecturas asociadas"
+        : "Sin lecturas disponibles";
+    return { rows, more: Math.max(0, observed.length - rows.length), empty };
+  })();
+  const cameraControls = (
+    <div className="segmented-control cc-ws-camera-controls" role="group" aria-label="Cámara y encuadre">
+      <button
+        type="button"
+        className={cameraMode === "overview" ? "is-active" : ""}
+        aria-pressed={cameraMode === "overview"}
+        onClick={goOverview}
+        title="Recuperar el encuadre general"
+      >
+        General
+      </button>
+      <button
+        type="button"
+        className={cameraMode === "detail" ? "is-active" : ""}
+        aria-pressed={cameraMode === "detail"}
+        onClick={() => focusDetail(true)}
+        title="Encuadrar la selección y su mecanismo conectado"
+      >
+        Detalle
+      </button>
+      <button
+        type="button"
+        className={followEnabled ? "is-active" : ""}
+        aria-pressed={followEnabled}
+        disabled={reducedMotion}
+        onClick={toggleFollow}
+        title={reducedMotion ? "Seguimiento no disponible con movimiento reducido" : "Seguir visualmente el mecanismo en movimiento"}
+      >
+        Seguir
+      </button>
+    </div>
+  );
   return (
     <section
-      className={`cc-ws${presentation ? " is-presenting" : ""}`}
+      className={`cc-ws${presentation ? " is-presenting" : ""}${recording ? " is-recording" : ""}${recording && recControlsVisible ? " is-controls-visible" : ""}`}
       id="cc-spatial-workspace"
       tabIndex={0}
       aria-label="Editor de estación espacial"
+      onPointerMove={recording ? () => { recKeyboardRef.current = false; revealRecordingControls(); } : undefined}
+      onPointerDown={recording ? () => { recKeyboardRef.current = false; revealRecordingControls(); } : undefined}
+      onPointerDownCapture={() => cancelCameraAnimations()}
+      onWheelCapture={() => {
+        cancelCameraAnimations();
+        if (recording) revealRecordingControls();
+      }}
     >
-      {presentation ? (
-        <div className="cc-ws-present-bar">
+      {presentation && (!recording || recControlsVisible) ? (
+        <div
+          className={`cc-ws-present-bar${recording ? " cc-ws-rec-bar" : ""}`}
+          ref={recording ? recBarRef : undefined}
+        >
           <div className="cc-ws-present-title">
             <span className="cc-ws-present-brand">ControlCore</span>
             <span className="cc-ws-present-doc">{current.title || current.spatial_id}</span>
@@ -820,10 +1284,84 @@ export function SpatialWorkspace({
               </select>
             </label>
             <span className="cc-ws-time" aria-live="polite">t = {(playback.sim_time_ms / 1000).toFixed(2)} s</span>
+            {cameraControls}
+            {recording ? (
+              <button type="button" className="ghost" onClick={exitRecording} title="Salir del modo grabación">
+                Salir de grabación
+              </button>
+            ) : (
+              <button type="button" className="ghost" onClick={enterRecording} title="Modo grabación: oculta controles y amplía la superficie">
+                <Icon name="camera" size={14} />
+                Grabación
+              </button>
+            )}
             <button type="button" className="ghost" onClick={() => changePresentation(false)}>
               Salir de presentación
             </button>
           </div>
+        </div>
+      ) : null}
+
+      {presentation && recording ? (
+        <div className="cc-ws-rec-chrome">
+          {!recControlsVisible ? (
+            <div className="cc-ws-rec-title">
+              <span className="cc-ws-rec-title-main">{current.title || current.spatial_id}</span>
+              <span className="cc-ws-rec-title-sub">
+                <span>{viewLabel}</span>{" "}
+                <span>{modeLabel}</span>
+              </span>
+            </div>
+          ) : null}
+          <div className="cc-ws-rec-signature">
+            <BrandMark />
+          </div>
+          <aside className="cc-ws-rec-telemetry" aria-label="Telemetría integrada">
+            <header className="cc-ws-rec-tel-head">
+              <span className="cc-ws-rec-tel-title">Telemetría</span>{" "}
+              <span className="cc-ws-rec-tel-context">{modeLabel}</span>{" "}
+              <span className="cc-ws-rec-tel-time">
+                <span>{playback.playing ? "en reproducción" : "en pausa"}</span>{" "}
+                <span>t = {(playback.sim_time_ms / 1000).toFixed(2)} s</span>
+              </span>
+            </header>
+            {recordingTelemetry.rows.length ? (
+              <ul className="cc-ws-rec-tel-list">
+                {recordingTelemetry.rows.map((row) => (
+                  <li key={row.id} className="cc-ws-rec-tel-item">
+                    <span className="cc-ws-rec-tel-name" title={row.label}>{row.label}</span>
+                    <span className="cc-ws-rec-tel-readings">
+                      {row.readings.length ? row.readings.map((reading) => (
+                        <span
+                          key={reading.key}
+                          className={`cc-ws-rec-reading is-${reading.status}`}
+                          title={`${reading.label}: ${reading.value}, ${reading.statusLabel}`}
+                        >
+                          <span className="cc-ws-rec-qty">{reading.label}</span>
+                          <span className="cc-ws-rec-value">{reading.value}</span>
+                          <span className="cc-ws-rec-state"><i aria-hidden="true" />{reading.statusLabel}</span>
+                        </span>
+                      )) : (
+                        <span className="cc-ws-rec-reading is-unknown">
+                          <span className="cc-ws-rec-state"><i aria-hidden="true" />sin datos</span>
+                        </span>
+                      )}
+                    </span>
+                  </li>
+                ))}
+                {recordingTelemetry.more ? (
+                  <li className="cc-ws-rec-tel-more">+{recordingTelemetry.more} componentes observados</li>
+                ) : null}
+              </ul>
+            ) : (
+              <p className="cc-ws-rec-tel-empty">{recordingTelemetry.empty}</p>
+            )}
+          </aside>
+          {recHintVisible && !recControlsVisible ? (
+            <div className="cc-ws-rec-hint" role="status">
+              Modo grabación. Mueva el puntero para mostrar controles. Esc para salir.
+            </div>
+          ) : null}
         </div>
       ) : null}
 

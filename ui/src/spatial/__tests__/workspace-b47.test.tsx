@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { SpatialWorkspace } from "../SpatialWorkspace";
 import { INDUSTRIAL_CATALOG } from "../catalog";
 import { createDemoDocument } from "../demo/scenes";
+import { createPumpingProject } from "../demo/industrial-projects";
+import { SpatialTelemetryAdapter } from "../dynamics";
 
 describe("B47.5 estación gráfica", () => {
   it("muestra biblioteca por grupos, búsqueda y previsualización", async () => {
@@ -35,5 +37,61 @@ describe("B47.5 estación gráfica", () => {
     expect(screen.getByRole("option", { name: "Diseño" })).toBeTruthy();
     expect(screen.getByRole("option", { name: "Simulación" })).toBeTruthy();
     expect(screen.getByRole("option", { name: "Supervisión" })).toBeTruthy();
+  });
+
+  it("modo grabación: oculta controles, los recupera al interactuar y sale con Escape", async () => {
+    const spatial = createDemoDocument({ equipment: 12, routes: 8, levels: 1 });
+    render(<SpatialWorkspace document={spatial} catalog={INDUSTRIAL_CATALOG} mode="view" />);
+    fireEvent.click(screen.getByRole("button", { name: /Presentación/ }));
+    const grabacion = await screen.findByRole("button", { name: "Grabación" });
+    fireEvent.click(grabacion);
+    await waitFor(() => expect(window.document.querySelector(".cc-ws.is-recording .cc-ws-rec-chrome")).not.toBeNull());
+    expect(window.document.querySelector(".cc-ws-rec-title-main")?.textContent).toContain("Instalación industrial de demostración");
+    expect(window.document.querySelector(".cc-ws-rec-signature .brand-lockup")?.getAttribute("aria-label")).toBe("ControlCore by makeAutomatic");
+    expect(screen.queryByRole("button", { name: "Salir de grabación" })).toBeNull();
+    const root = window.document.getElementById("cc-spatial-workspace")!;
+    fireEvent.pointerMove(root);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salir de grabación" })).toBeTruthy());
+    expect(screen.getByRole("button", { name: "General" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Detalle" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Seguir" })).toBeTruthy();
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Salir de grabación" })).toBeNull());
+    expect(screen.getByRole("button", { name: "Grabación" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "General" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Seguir" }).getAttribute("aria-pressed")).toBe("false");
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Grabación" })).toBeNull());
+    expect(screen.getByRole("button", { name: /Presentación/ })).toBeTruthy();
+  });
+
+  it("integra en modo grabación únicamente la telemetría real disponible", async () => {
+    const spatial = createPumpingProject();
+    const telemetry = new SpatialTelemetryAdapter(spatial);
+    telemetry.ingest({
+      sequence: 1,
+      timestamp_ms: 1000,
+      values: [
+        { spatial_id: "motor-1", quantity: "shaft_speed_rpm", value: 1450, unit: "rpm", status: "valid" },
+        { spatial_id: "pump-1", quantity: "shaft_speed_rpm", value: 1450, unit: "rpm", status: "valid" },
+        { spatial_id: "pump-1", quantity: "flow_l_min", value: 12, unit: "L/min", status: "valid" },
+      ],
+    });
+    render(<SpatialWorkspace document={spatial} catalog={INDUSTRIAL_CATALOG} mode="simulate" presentation telemetry={telemetry} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Grabación" }));
+    const rows = await waitFor(() => {
+      const list = [...window.document.querySelectorAll(".cc-ws-rec-tel-item")].map((node) => node.textContent || "");
+      expect(list.length).toBeGreaterThan(0);
+      return list;
+    });
+    const text = rows.join(" | ");
+    expect(text).toContain("Motor PMSM SPM");
+    expect(text).toContain("1450 rpm");
+    expect(text).toContain("válida");
+    expect(text).toContain("Bomba centrífuga");
+    expect(text).toContain("12 L/min");
+    const header = window.document.querySelector(".cc-ws-rec-tel-head")?.textContent || "";
+    expect(header).toContain("Simulación");
+    expect(header).toMatch(/t = [\d.]+ s/);
   });
 });

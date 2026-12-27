@@ -174,9 +174,9 @@ export class SpatialTelemetryAdapter {
     if (!readings.length) return "";
     const first = readings[0];
     if (first.status === "unknown" || first.value === null) return "— sin datos";
-    if (first.status === "stale") return `obsoleto · ${formatValue(first)}`;
+    if (first.status === "stale") return `obsoleto · ${formatReadingValue(first)}`;
     if (first.status === "invalid") return `inválido · —`;
-    return formatValue(first);
+    return formatReadingValue(first);
   }
 
   patches(now = Date.now()): Array<{ id: string; patch: Partial<SceneItem> }> {
@@ -200,8 +200,8 @@ export class SpatialTelemetryAdapter {
       else if (readings.some((entry) => entry.status === "valid")) status = "ok";
       const first = readings[0];
       const label = first.status === "unknown" || first.value === null ? "— sin datos"
-        : first.status === "stale" ? `obsoleto · ${formatValue(first)}`
-        : first.status === "invalid" ? "inválido · —" : formatValue(first);
+        : first.status === "stale" ? `obsoleto · ${formatReadingValue(first)}`
+        : first.status === "invalid" ? "inválido · —" : formatReadingValue(first);
       return { id, patch: { status, dynamic_label: label, dynamic_state: status } };
     });
   }
@@ -211,10 +211,12 @@ export class SpatialTelemetryAdapter {
   }
 }
 
-function formatValue(reading: TelemetryReading): string {
+/** Formato discreto y uniforme de una lectura; no altera el valor almacenado. */
+export function formatReadingValue(reading: TelemetryReading): string {
   if (reading.value === null) return "—";
   const rounded = Math.abs(reading.value) >= 100 ? Math.round(reading.value) : Math.round(reading.value * 10) / 10;
-  return `${rounded} ${reading.unit}`.trim();
+  const unit = reading.unit && reading.unit !== "1" ? ` ${reading.unit}` : "";
+  return `${rounded}${unit}`.trim();
 }
 
 export type CommandRole = "operator" | "technician" | "admin" | "none";
