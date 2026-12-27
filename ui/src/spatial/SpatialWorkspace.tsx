@@ -60,6 +60,7 @@ import type {
   VisualBinding,
   VisualProperty,
 } from "./types";
+import { Icon } from "../components";
 import "./workspace.css";
 
 export interface SpatialWorkspaceProps {
@@ -83,28 +84,45 @@ export interface SpatialWorkspaceProps {
   sequences?: Array<{ id: string; label: string }>;
   scenarios?: Array<{ id: string; label: string }>;
   onProjectLoad?: (projectId: string) => void;
+  presentation?: boolean;
+  onPresentationChange?: (presenting: boolean) => void;
+  autoPlay?: boolean;
 }
 
 type Gesture = { ids: string[]; before: SpatialDocument; mode: "move" | "resize" } | null;
 
-const PREVIEW_COLORS: Record<string, string> = { body: "#3a4a5a", stroke: "#c7d5e2", contrast: "#7bbde6", muted: "#8d9dac", none: "none", transparent: "none" };
+const PREVIEW_CATEGORY_COLORS: Record<string, string> = {
+  motor: "#63b3e8", drive: "#e0b25e", supply: "#e58a8a", sensor: "#8fd0f2",
+  controller: "#b3a6ee", load: "#6bd1c3", protection: "#efb44f", connectivity: "#9fb2c4",
+  transmission: "#c49aee", fluid: "#4fc9dc", conveying: "#7bd69b", air: "#84c8ee",
+  lifting: "#e8c15c", pneumatic: "#a6c4dd", winding: "#e39ac9", motion: "#9cc0e0",
+};
+const PREVIEW_NEUTRAL = "#9fb2c4";
+const PREVIEW_STROKE = "#d6e4f0";
+const PREVIEW_CONTRAST = "#f4fbff";
 
-function previewColor(value: string | undefined, fallback: string): string {
+function previewColor(value: string | undefined, fallback: string, body: string): string {
   if (!value) return fallback;
-  return PREVIEW_COLORS[value] || value;
+  if (value === "body") return body;
+  if (value === "stroke") return PREVIEW_STROKE;
+  if (value === "contrast") return PREVIEW_CONTRAST;
+  if (value === "none" || value === "transparent") return "none";
+  return value;
 }
 
-function SymbolPreview({ primitives, label }: { primitives: SymbolPrimitive[]; label: string }) {
+function SymbolPreview({ primitives, label, category }: { primitives: SymbolPrimitive[]; label: string; category?: string }) {
+  const body = (category && PREVIEW_CATEGORY_COLORS[category]) || PREVIEW_NEUTRAL;
   return (
-    <svg viewBox="-400 -300 800 600" role="img" aria-label={label} className="cc-ws-preview">
+    <svg viewBox="-380 -280 760 560" role="img" aria-label={label} className="cc-ws-preview">
       {primitives.map((primitive, index) => {
-        if (primitive.type === "rect") return <rect key={index} x={primitive.x} y={primitive.y} width={primitive.width} height={primitive.height} rx={primitive.rx || 0} fill={previewColor(primitive.fill, "#3a4a5a")} stroke={previewColor(primitive.stroke, "#c7d5e2")} strokeWidth={primitive.strokeWidth || 8} />;
-        if (primitive.type === "circle") return <circle key={index} cx={primitive.cx} cy={primitive.cy} r={primitive.r} fill={previewColor(primitive.fill, "#3a4a5a")} stroke={previewColor(primitive.stroke, "#c7d5e2")} strokeWidth={primitive.strokeWidth || 8} />;
-        if (primitive.type === "line") return <line key={index} x1={primitive.x1} y1={primitive.y1} x2={primitive.x2} y2={primitive.y2} stroke={previewColor(primitive.stroke, "#c7d5e2")} strokeWidth={primitive.strokeWidth || 8} />;
-        if (primitive.type === "polyline") return <polyline key={index} points={primitive.points.map((point) => point.join(",")).join(" ")} fill="none" stroke={previewColor(primitive.stroke, "#c7d5e2")} strokeWidth={primitive.strokeWidth || 8} />;
-        if (primitive.type === "polygon") return <polygon key={index} points={primitive.points.map((point) => point.join(",")).join(" ")} fill={previewColor(primitive.fill, "#3a4a5a")} stroke={previewColor(primitive.stroke, "#c7d5e2")} strokeWidth={primitive.strokeWidth || 8} />;
-        if (primitive.type === "path") return <path key={index} d={primitive.d} fill={previewColor(primitive.fill, "none")} stroke={previewColor(primitive.stroke, "#c7d5e2")} strokeWidth={primitive.strokeWidth || 8} />;
-        return <text key={index} x={primitive.x} y={primitive.y} textAnchor="middle" dominantBaseline="middle" fontSize={primitive.size || 120} fill={previewColor(primitive.fill, "#c7d5e2")}>{primitive.text}</text>;
+        const strokeWidth = (("strokeWidth" in primitive && primitive.strokeWidth) || 8) * 1.6;
+        if (primitive.type === "rect") return <rect key={index} x={primitive.x} y={primitive.y} width={primitive.width} height={primitive.height} rx={primitive.rx || 0} fill={previewColor(primitive.fill, "none", body)} stroke={previewColor(primitive.stroke, "none", body)} strokeWidth={strokeWidth} />;
+        if (primitive.type === "circle") return <circle key={index} cx={primitive.cx} cy={primitive.cy} r={primitive.r} fill={previewColor(primitive.fill, "none", body)} stroke={previewColor(primitive.stroke, "none", body)} strokeWidth={strokeWidth} />;
+        if (primitive.type === "line") return <line key={index} x1={primitive.x1} y1={primitive.y1} x2={primitive.x2} y2={primitive.y2} stroke={previewColor(primitive.stroke, "none", body)} strokeWidth={strokeWidth} strokeLinecap="round" />;
+        if (primitive.type === "polyline") return <polyline key={index} points={primitive.points.map((point) => point.join(",")).join(" ")} fill="none" stroke={previewColor(primitive.stroke, "none", body)} strokeWidth={strokeWidth} strokeLinejoin="round" />;
+        if (primitive.type === "polygon") return <polygon key={index} points={primitive.points.map((point) => point.join(",")).join(" ")} fill={previewColor(primitive.fill, "none", body)} stroke={previewColor(primitive.stroke, "none", body)} strokeWidth={strokeWidth} />;
+        if (primitive.type === "path") return <path key={index} d={primitive.d} fill={previewColor(primitive.fill, "none", body)} stroke={previewColor(primitive.stroke, "none", body)} strokeWidth={strokeWidth} strokeLinecap="round" />;
+        return <text key={index} x={primitive.x} y={primitive.y} textAnchor="middle" dominantBaseline="middle" fontSize={primitive.size || 120} fill={previewColor(primitive.fill, body, body)}>{primitive.text}</text>;
       })}
     </svg>
   );
@@ -131,6 +149,9 @@ export function SpatialWorkspace({
   sequences = [],
   scenarios = [],
   onProjectLoad,
+  presentation: presentationProp,
+  onPresentationChange,
+  autoPlay = false,
 }: SpatialWorkspaceProps) {
   const [current, setCurrent] = useState<SpatialDocument>(incoming);
   const [, setVersion] = useState(0);
@@ -142,6 +163,13 @@ export function SpatialWorkspace({
   const [rebind, setRebind] = useState<{ end: "from" | "to"; placementId: string; portId: string }>({ end: "from", placementId: "", portId: "" });
   const [libraryQuery, setLibraryQuery] = useState("");
   const [libraryGroup, setLibraryGroup] = useState("all");
+  const [libraryOpen, setLibraryOpen] = useState(true);
+  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [localPresentation, setLocalPresentation] = useState(false);
+  const [viewportInfo, setViewportInfo] = useState({ scale: 1, lod: 3 });
+  const presentation = presentationProp ?? localPresentation;
+  const panelsBeforePresentation = useRef({ library: true, inspector: true });
+  const wasPresenting = useRef(false);
   const [routeForm, setRouteForm] = useState({ fromPlacement: "", fromPort: "", toPlacement: "", toPort: "" });
   const [relationForm, setRelationForm] = useState({ kind: "coupling" as RelationKind, toPlacement: "", ratio: 1, unit: "ratio", sign: 1 as 1 | -1 });
   const [bindingForm, setBindingForm] = useState({
@@ -236,6 +264,59 @@ export function SpatialWorkspace({
     frame = window.requestAnimationFrame(loop);
     return () => window.cancelAnimationFrame(frame);
   }, [playback.playing, mode]);
+
+  useEffect(() => {
+    if (presentation) {
+      if (!wasPresenting.current) {
+        panelsBeforePresentation.current = { library: libraryOpen, inspector: inspectorOpen };
+        setLibraryOpen(false);
+        setInspectorOpen(false);
+      }
+      document.body.classList.add("cc-presenting");
+    } else if (wasPresenting.current) {
+      document.body.classList.remove("cc-presenting");
+      setLibraryOpen(panelsBeforePresentation.current.library);
+      setInspectorOpen(panelsBeforePresentation.current.inspector);
+    }
+    wasPresenting.current = presentation;
+    const timer = window.setTimeout(() => componentRef.current?.fit(), 90);
+    return () => window.clearTimeout(timer);
+    // Only react to presentation state; panels are captured when entering.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presentation]);
+
+  useEffect(() => () => { document.body.classList.remove("cc-presenting"); }, []);
+
+  useEffect(() => {
+    const player = playerRef.current;
+    if (!player) return;
+    const shouldPlay = (presentation || autoPlay) && mode !== "edit";
+    if (shouldPlay) {
+      const next = player.play();
+      setPlayback({ ...next, sim_time_ms: player.engine.timeMs });
+    } else if (!presentation) {
+      const next = player.pause();
+      setPlayback({ ...next, sim_time_ms: player.engine.timeMs });
+    }
+    // Restart playback when a new document/runtime is loaded in presentation.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presentation, autoPlay, mode, current.spatial_id, current.revision]);
+
+  const changePresentation = useCallback((next: boolean) => {
+    if (presentationProp === undefined) setLocalPresentation(next);
+    onPresentationChange?.(next);
+  }, [onPresentationChange, presentationProp]);
+
+  const updateViewport = useCallback((viewport: { scale: number; lod: number }) => {
+    setViewportInfo((current) => {
+      const sameScale = Math.abs(current.scale - viewport.scale) <= Math.max(viewport.scale, 1e-6) * 0.012;
+      return sameScale && current.lod === viewport.lod ? current : { scale: viewport.scale, lod: viewport.lod };
+    });
+  }, []);
+
+  const drawingScale = viewportInfo.scale > 0
+    ? Math.max(1, Math.round((1 / viewportInfo.scale) / 0.264583))
+    : 1;
 
   const announce = useCallback((error: unknown) => {
     setMessage(error instanceof EditorError ? `${error.code}: ${error.message}` : error instanceof Error ? error.message : "Operación rechazada.");
@@ -398,6 +479,11 @@ export function SpatialWorkspace({
         if (event.shiftKey) redo(); else undo();
         return;
       }
+      if (event.key === "Escape" && presentation) {
+        event.preventDefault();
+        changePresentation(false);
+        return;
+      }
       if (event.key === "Delete" && selectionRef.current.length) {
         event.preventDefault();
         run(() => deletePlacements(current, selectionRef.current.map((entry) => entry.item_id)));
@@ -415,7 +501,7 @@ export function SpatialWorkspace({
     };
     node.addEventListener("keydown", onKey as EventListener);
     return () => node.removeEventListener("keydown", onKey as EventListener);
-  }, [current, redo, run, undo]);
+  }, [changePresentation, current, presentation, redo, run, undo]);
 
   const rotate = (delta: number) => run(() => rotatePlacements(current, selectedIds, delta, options));
   const align = (mode: AlignMode) => run(() => alignPlacements(current, selectedIds, mode));
@@ -592,64 +678,151 @@ export function SpatialWorkspace({
     run(() => rebindRoute(current, catalog, selectedRoute.route_id, rebind.end, rebind.placementId, rebind.portId));
   };
 
+  const canvasHeight = presentation ? "100%" : height;
+  const modeLabel = mode === "edit" ? "Diseño" : mode === "operate" ? "Operación" : mode === "simulate" ? "Simulación" : "Supervisión";
+  const viewportText = presentation
+    ? ""
+    : `${Math.round(playback.rate * 100) / 100}×`;
   return (
-    <section className="cc-ws" id="cc-spatial-workspace" tabIndex={0} aria-label="Editor de estación espacial">
+    <section
+      className={`cc-ws${presentation ? " is-presenting" : ""}`}
+      id="cc-spatial-workspace"
+      tabIndex={0}
+      aria-label="Editor de estación espacial"
+    >
+      {presentation ? (
+        <div className="cc-ws-present-bar">
+          <div className="cc-ws-present-title">
+            <span className="cc-ws-present-brand">ControlCore</span>
+            <span className="cc-ws-present-doc">{current.title || current.spatial_id}</span>
+            <span className="cc-ws-present-mode">{modeLabel}</span>
+          </div>
+          <div className="cc-ws-present-controls" role="toolbar" aria-label="Controles de reproducción">
+            <button
+              type="button"
+              onClick={togglePlayback}
+              disabled={mode === "edit"}
+              aria-label={playback.playing ? "Pausar" : "Reproducir"}
+              title={playback.playing ? "Pausar" : "Reproducir"}
+            >
+              <Icon name={playback.playing ? "pause" : "play"} size={15} />
+            </button>
+            <button
+              type="button"
+              onClick={() => stepAnimation(100)}
+              disabled={mode === "edit"}
+              aria-label="Paso 100 ms"
+              title="Paso 100 ms"
+            >
+              +0,1 s
+            </button>
+            <button
+              type="button"
+              onClick={resetAnimation}
+              disabled={mode === "edit"}
+              aria-label="Reiniciar"
+              title="Reiniciar"
+            >
+              <Icon name="refresh" size={15} />
+            </button>
+            <label className="cc-ws-field">Velocidad
+              <select value={playback.rate} onChange={(event) => changeRate(Number(event.target.value))} disabled={mode === "edit"}>
+                <option value={0.5}>0,5×</option><option value={1}>1×</option><option value={2}>2×</option><option value={4}>4×</option>
+              </select>
+            </label>
+            <span className="cc-ws-time" aria-live="polite">t = {(playback.sim_time_ms / 1000).toFixed(2)} s</span>
+            <button type="button" className="ghost" onClick={() => changePresentation(false)}>
+              Salir de presentación
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       <div className="cc-ws-toolbar" role="toolbar" aria-label="Herramientas de edición">
-        {projects.length ? (
-          <label className="cc-ws-field">Proyecto
-            <select value="" onChange={(event) => loadProject(event.target.value)}>
-              <option value="">—</option>
-              {projects.map((project) => <option key={project.id} value={project.id}>{project.label}</option>)}
+        <div className="cc-ws-toolbar-section">
+          {projects.length ? (
+            <label className="cc-ws-field">Proyecto
+              <select value="" onChange={(event) => loadProject(event.target.value)}>
+                <option value="">—</option>
+                {projects.map((project) => <option key={project.id} value={project.id}>{project.label}</option>)}
+              </select>
+            </label>
+          ) : null}
+          <label className="cc-ws-field">Modo
+            <select value={mode} onChange={(event) => onModeChange?.(event.target.value as SpatialMode)}>
+              <option value="view" disabled={!allowedModes.includes("view")}>Supervisión</option>
+              <option value="edit" disabled={!allowedModes.includes("edit")}>Diseño</option>
+              <option value="operate" disabled={!allowedModes.includes("operate")}>Operación</option>
+              <option value="simulate" disabled={!allowedModes.includes("simulate")}>Simulación</option>
             </select>
           </label>
-        ) : null}
-        <label className="cc-ws-field">Modo
-          <select value={mode} onChange={(event) => onModeChange?.(event.target.value as SpatialMode)}>
-            <option value="view" disabled={!allowedModes.includes("view")}>Supervisión</option>
-            <option value="edit" disabled={!allowedModes.includes("edit")}>Diseño</option>
-            <option value="operate" disabled={!allowedModes.includes("operate")}>Operación</option>
-            <option value="simulate" disabled={!allowedModes.includes("simulate")}>Simulación</option>
-          </select>
-        </label>
-        <button type="button" onClick={undo} disabled={!historyRef.current?.canUndo}>Deshacer</button>
-        <button type="button" onClick={redo} disabled={!historyRef.current?.canRedo}>Rehacer</button>
-        <span className="cc-ws-sep" />
-        <button type="button" onClick={() => rotate(90)} disabled={!selectedPlacements.length || mode !== "edit"}>Rotar +90°</button>
-        <button type="button" onClick={() => rotate(-90)} disabled={!selectedPlacements.length || mode !== "edit"}>Rotar −90°</button>
-        <button type="button" onClick={duplicate} disabled={!selectedPlacements.length || mode !== "edit"}>Duplicar</button>
-        <button type="button" onClick={remove} disabled={!selection.length || mode !== "edit"}>Eliminar</button>
-        <span className="cc-ws-sep" />
-        <button type="button" onClick={() => align("left")} disabled={selectedPlacements.length < 2 || mode !== "edit"}>Izquierda</button>
-        <button type="button" onClick={() => align("center_x")} disabled={selectedPlacements.length < 2 || mode !== "edit"}>Centro X</button>
-        <button type="button" onClick={() => align("top")} disabled={selectedPlacements.length < 2 || mode !== "edit"}>Arriba</button>
-        <button type="button" onClick={() => run(() => distributePlacements(current, selectedIds, "x"))} disabled={selectedPlacements.length < 3 || mode !== "edit"}>Distribuir X</button>
-        <span className="cc-ws-sep" />
-        <label className="cc-ws-field"><input type="checkbox" checked={snap} onChange={(event) => setSnap(event.target.checked)} /> Rejilla</label>
-        <label className="cc-ws-field">mm
-          <select value={grid} onChange={(event) => setGrid(Number(event.target.value))}>
-            <option value={1}>1</option><option value={10}>10</option><option value={100}>100</option>
-          </select>
-        </label>
-        <button type="button" onClick={() => componentRef.current?.fit()}>Ajustar</button>
-        <button type="button" onClick={() => componentRef.current?.zoomIn()}>+</button>
-        <button type="button" onClick={() => componentRef.current?.zoomOut()}>−</button>
-        <span className="cc-ws-sep" />
-        <button type="button" onClick={togglePlayback} disabled={mode === "edit"} aria-pressed={playback.playing}>
-          {playback.playing ? "Pausar" : "Reproducir"}
-        </button>
-        <button type="button" onClick={() => stepAnimation(100)} disabled={mode === "edit"}>Paso 100 ms</button>
-        <button type="button" onClick={resetAnimation} disabled={mode === "edit"}>Reiniciar</button>
-        <label className="cc-ws-field">Velocidad
-          <select value={playback.rate} onChange={(event) => changeRate(Number(event.target.value))} disabled={mode === "edit"}>
-            <option value={0.5}>0,5×</option><option value={1}>1×</option><option value={2}>2×</option><option value={4}>4×</option>
-          </select>
-        </label>
-        <span className="cc-ws-muted" aria-live="polite">t = {(playback.sim_time_ms / 1000).toFixed(2)} s</span>
+        </div>
+        <div className="cc-ws-toolbar-section">
+          <label className="cc-ws-field"><input type="checkbox" checked={snap} onChange={(event) => setSnap(event.target.checked)} /> Rejilla</label>
+          <label className="cc-ws-field">mm
+            <select value={grid} onChange={(event) => setGrid(Number(event.target.value))}>
+              <option value={1}>1</option><option value={10}>10</option><option value={100}>100</option>
+            </select>
+          </label>
+          <button type="button" onClick={() => componentRef.current?.fit()} title="Ajustar encuadre a la escena">Ajustar</button>
+          <button type="button" onClick={() => componentRef.current?.zoomOut()} aria-label="Reducir zoom" title="Reducir zoom">−</button>
+          <button type="button" onClick={() => componentRef.current?.zoomIn()} aria-label="Aumentar zoom" title="Aumentar zoom">+</button>
+          <span className="cc-ws-scale" title={`Escala de dibujo aproximada a 96 ppp · ${viewportText}`}>1:{drawingScale}</span>
+          {mode !== "edit" ? (
+            <button type="button" className="ghost cc-ws-present-button" onClick={() => changePresentation(true)} title="Modo presentación inmersivo">
+              <Icon name="play" size={14} />
+              Presentación
+            </button>
+          ) : null}
+        </div>
+        {mode === "edit" ? (
+          <div className="cc-ws-toolbar-section cc-ws-edit-tools">
+            <button type="button" onClick={undo} disabled={!historyRef.current?.canUndo} title="Deshacer (Ctrl+Z)">Deshacer</button>
+            <button type="button" onClick={redo} disabled={!historyRef.current?.canRedo} title="Rehacer (Ctrl+Mayús+Z)">Rehacer</button>
+            <span className="cc-ws-sep" />
+            <button type="button" onClick={() => rotate(90)} disabled={!selectedPlacements.length}>Rotar +90°</button>
+            <button type="button" onClick={() => rotate(-90)} disabled={!selectedPlacements.length}>Rotar −90°</button>
+            <button type="button" onClick={duplicate} disabled={!selectedPlacements.length}>Duplicar</button>
+            <button type="button" onClick={remove} disabled={!selection.length}>Eliminar</button>
+            <span className="cc-ws-sep" />
+            <button type="button" onClick={() => align("left")} disabled={selectedPlacements.length < 2}>Izquierda</button>
+            <button type="button" onClick={() => align("center_x")} disabled={selectedPlacements.length < 2}>Centro X</button>
+            <button type="button" onClick={() => align("top")} disabled={selectedPlacements.length < 2}>Arriba</button>
+            <button type="button" onClick={() => run(() => distributePlacements(current, selectedIds, "x"))} disabled={selectedPlacements.length < 3}>Distribuir X</button>
+          </div>
+        ) : (
+          <div className="cc-ws-toolbar-section cc-ws-playback-tools">
+            <button type="button" onClick={togglePlayback} aria-pressed={playback.playing}>
+              <Icon name={playback.playing ? "pause" : "play"} size={14} />
+              {playback.playing ? "Pausar" : "Reproducir"}
+            </button>
+            <button type="button" onClick={() => stepAnimation(100)}>Paso 100 ms</button>
+            <button type="button" onClick={resetAnimation}>Reiniciar</button>
+            <label className="cc-ws-field">Velocidad
+              <select value={playback.rate} onChange={(event) => changeRate(Number(event.target.value))}>
+                <option value={0.5}>0,5×</option><option value={1}>1×</option><option value={2}>2×</option><option value={4}>4×</option>
+              </select>
+            </label>
+            <span className="cc-ws-muted" aria-live="polite">t = {(playback.sim_time_ms / 1000).toFixed(2)} s</span>
+          </div>
+        )}
       </div>
 
-      <div className="cc-ws-body">
+      <div className={`cc-ws-body${libraryOpen ? "" : " is-library-collapsed"}${inspectorOpen ? "" : " is-inspector-collapsed"}`}>
+        {libraryOpen ? (
         <aside className="cc-ws-library" aria-label="Biblioteca de componentes">
-          <h3>Biblioteca</h3>
+          <div className="cc-ws-panel-head">
+            <h3>Biblioteca</h3>
+            <button
+              type="button"
+              className="cc-ws-collapse"
+              onClick={() => setLibraryOpen(false)}
+              aria-label="Ocultar biblioteca"
+              title="Ocultar biblioteca"
+            >
+              <Icon name="layers" size={14} />
+            </button>
+          </div>
           <label className="cc-ws-field">Buscar
             <input type="search" value={libraryQuery} onChange={(event) => setLibraryQuery(event.target.value)} placeholder="bomba, engranaje…" />
           </label>
@@ -672,7 +845,7 @@ export function SpatialWorkspace({
                   disabled={mode !== "edit"}
                   onClick={() => insertSymbol(entry.symbol_id)}
                 >
-                  <SymbolPreview primitives={definition.primitives} label={entry.label} />
+                  <SymbolPreview primitives={[...definition.primitives, ...(definition.moving_parts || []).flatMap((part) => part.primitives)]} label={entry.label} category={definition.category} />
                   <span>{entry.label}</span>
                 </button>
               );
@@ -681,21 +854,59 @@ export function SpatialWorkspace({
           {libraryEntries.length === 0 ? <p className="cc-ws-muted">Sin coincidencias.</p> : null}
           <p className="cc-ws-muted">{libraryEntries.length} componentes · inserción en el marco seleccionado</p>
         </aside>
-        <div className="cc-ws-canvas" style={{ height }}>
+        ) : (
+          <button
+            type="button"
+            className="cc-ws-rail cc-ws-rail-left"
+            onClick={() => setLibraryOpen(true)}
+            aria-label="Mostrar biblioteca"
+            title="Mostrar biblioteca"
+          >
+            <Icon name="layers" size={16} />
+            <span>Biblioteca</span>
+          </button>
+        )}
+        <div className="cc-ws-canvas" style={{ height: canvasHeight }}>
+          <div className="cc-ws-canvas-tag">
+            <span className="cc-ws-canvas-title">{current.title || current.spatial_id}</span>
+            <span className="cc-ws-canvas-mode">{modeLabel}</span>
+          </div>
           <ControlCoreSpatial2D
             ref={componentRef}
             document={current}
             catalog={catalog}
             mode={mode}
-            height={height}
+            height={canvasHeight}
             onSelectionListChange={handleSelection}
+            onViewportChange={updateViewport}
             onEditStart={onEditStart}
             onEdit={onEdit}
             onEditEnd={onEditEnd}
             onDiagnostic={(entry) => { if (entry.severity === "error") setMessage(`${entry.code}: ${entry.message}`); }}
           />
+          {presentation ? (
+            <div className="cc-ws-legend" aria-label="Leyenda de estados">
+              <span><i className="cc-ws-dot is-ok" />Correcto</span>
+              <span><i className="cc-ws-dot is-warn" />Aviso</span>
+              <span><i className="cc-ws-dot is-alarm" />Alarma</span>
+              <span><i className="cc-ws-dot is-unknown" />Sin datos</span>
+            </div>
+          ) : null}
         </div>
+        {inspectorOpen ? (
         <aside className="cc-ws-sidebar" aria-label="Propiedades y capas">
+          <div className="cc-ws-panel-head">
+            <h3>Propiedades y capas</h3>
+            <button
+              type="button"
+              className="cc-ws-collapse"
+              onClick={() => setInspectorOpen(false)}
+              aria-label="Ocultar panel de propiedades"
+              title="Ocultar panel de propiedades"
+            >
+              <Icon name="sliders" size={14} />
+            </button>
+          </div>
           <h3>Selección ({selection.length})</h3>
           {selection.length === 0 ? <p className="cc-ws-muted">Seleccione equipos, rutas o use la marquesina en vacío.</p> : null}
           {selectedPlacements.length === 1 ? (
@@ -957,6 +1168,18 @@ export function SpatialWorkspace({
           <div className="cc-ws-muted">{historyRef.current?.depth ?? 0}/100 pasos · {(historyRef.current?.estimateBytes() ?? 0) / 1024 | 0} KiB</div>
           {message ? <div role="status" className="cc-ws-message">{message}</div> : null}
         </aside>
+        ) : (
+          <button
+            type="button"
+            className="cc-ws-rail cc-ws-rail-right"
+            onClick={() => setInspectorOpen(true)}
+            aria-label="Mostrar panel de propiedades"
+            title="Mostrar panel de propiedades"
+          >
+            <Icon name="sliders" size={16} />
+            <span>Propiedades</span>
+          </button>
+        )}
       </div>
     </section>
   );

@@ -12,65 +12,50 @@
   const SVG_NS = "http://www.w3.org/2000/svg";
 
   const PALETTE = Object.freeze({
-    background: "#f4f7fa",
-    surface: "#ffffff",
-    text: "#16212b",
-    muted: "#4b5a68",
-    focus: "#005fcc",
-    selection: "#005fcc",
-    level_fill: "#eef3f7",
-    level_stroke: "#5b6b7a",
-    area_fill: "#e3ebf1",
-    area_stroke: "#71808f",
-    route: "#5f6f7e",
-    aggregate: "#34424f",
-    aggregate_fill: "#ffffff",
-    symbol_stroke: "#13202b",
-    symbol_contrast: "#ffffff",
+    background: "#0c1218",
+    surface: "#111920",
+    text: "#dce8f3",
+    muted: "#8fa1b3",
+    focus: "#7cc3ec",
+    selection: "#7cc3ec",
+    level_fill: "#101820",
+    level_stroke: "#31475a",
+    area_fill: "#12202b",
+    area_stroke: "#3b5a72",
+    route: "#5d8199",
+    aggregate: "#cfe0ee",
+    aggregate_fill: "#13202b",
+    symbol_stroke: "#d6e4f0",
+    symbol_contrast: "#f4fbff",
+    status_text: "#071018",
     symbol_categories: {
-      motor: "#1f5f8b",
-      drive: "#6b4a1f",
-      supply: "#7a2f2f",
-      sensor: "#315a7a",
-      controller: "#4a4a6b",
-      load: "#166b63",
-      protection: "#6a3d00",
-      connectivity: "#4d5865",
-      transmission: "#5b4a8a",
-      fluid: "#1f6f7a",
-      conveying: "#3f6b3a",
-      air: "#2b5f8f",
-      lifting: "#7a5a00",
-      pneumatic: "#3f5a78",
-      winding: "#7a3f5f",
-      motion: "#4a5f6b",
+      motor: "#63b3e8",
+      drive: "#e0b25e",
+      supply: "#e58a8a",
+      sensor: "#8fd0f2",
+      controller: "#b3a6ee",
+      load: "#6bd1c3",
+      protection: "#efb44f",
+      connectivity: "#9fb2c4",
+      transmission: "#c49aee",
+      fluid: "#4fc9dc",
+      conveying: "#7bd69b",
+      air: "#84c8ee",
+      lifting: "#e8c15c",
+      pneumatic: "#a6c4dd",
+      winding: "#e39ac9",
+      motion: "#9cc0e0",
     },
     symbols: {
-      "symbol.fallback": "#5a6672",
-      "equipment.generic": "#4d5865",
-      "equipment.motor": "#1f5f8b",
-      "equipment.pump": "#166b63",
-      "equipment.fan": "#2b5f8f",
-      "equipment.panel": "#6b4a1f",
-      "equipment.transformer": "#7a2f2f",
-      "equipment.generator": "#4a4a4a",
-      "equipment.ups": "#3f5a78",
-      "equipment.pv": "#7a5a00",
-      "equipment.battery": "#5b4a92",
-      "equipment.meter": "#2f6b2f",
-      "equipment.load": "#4d5865",
-      "equipment.breaker": "#6a3d00",
-      "equipment.valve": "#2f5f6b",
-      "equipment.sensor": "#315a7a",
-      "frontier.pcc": "#6b2f6b",
-      "node.generic": "#4d5865",
+      "symbol.fallback": "#8fa1b3",
+      "equipment.generic": "#9fb2c4",
     },
     status: {
-      ok: { label: "correcto", color: "#1b5e20", glyph: "✓" },
-      warn: { label: "aviso", color: "#8a4b00", glyph: "!" },
-      alarm: { label: "alarma", color: "#a01818", glyph: "×" },
-      unknown: { label: "desconocido", color: "#4a5560", glyph: "?" },
-      offline: { label: "sin conexión", color: "#4a5560", glyph: "–" },
+      ok: { label: "correcto", color: "#43c58c", glyph: "✓" },
+      warn: { label: "aviso", color: "#e9b44c", glyph: "!" },
+      alarm: { label: "alarma", color: "#ef6b6b", glyph: "×" },
+      unknown: { label: "desconocido", color: "#8d9dac", glyph: "?" },
+      offline: { label: "sin conexión", color: "#6f7f8f", glyph: "–" },
     },
   });
 
@@ -88,10 +73,15 @@
     return PALETTE.status[status] || PALETTE.status.unknown;
   }
 
-  function symbolColor(symbolId) {
-    const category = String(symbolId || "").split(".")[0];
-    return PALETTE.symbols[symbolId] || PALETTE.symbol_categories[category] ||
-      PALETTE.symbols["symbol.fallback"];
+  function symbolColor(symbolId, category) {
+    if (category && PALETTE.symbol_categories[category]) return PALETTE.symbol_categories[category];
+    if (PALETTE.symbols[symbolId]) return PALETTE.symbols[symbolId];
+    const parts = String(symbolId || "").toLowerCase().split(".");
+    for (const part of parts) {
+      if (PALETTE.symbol_categories[part]) return PALETTE.symbol_categories[part];
+      if (PALETTE.symbols[part]) return PALETTE.symbols[part];
+    }
+    return PALETTE.symbols["symbol.fallback"];
   }
 
   function roleColor(role, body, contrast) {
@@ -296,7 +286,7 @@
       this.defPrefix = `cc-s-${++SvgSpatialRenderer.uid}`;
       for (const [symbolId, symbol] of Object.entries(this.symbolLibrary.symbols)) {
         const group = svgElement("g", { id: `${this.defPrefix}-sym-${symbolId}` });
-        const body = symbolColor(symbolId);
+        const body = symbolColor(symbolId, symbol.category);
         for (const primitive of symbol.primitives) {
           const shape = this._buildPrimitive(primitive, body, PALETTE.symbol_contrast);
           if (shape) group.append(shape);
@@ -595,19 +585,36 @@
       });
       let visible = 0;
       let hidden = 0;
+      const industrial = (this.symbolLibrary.box || 16) >= 100;
       for (const { id, node, item } of entries) {
         const label = node.__parts.label;
         const anchor = toScreen(G.apply(item.transform, { x: 0, y: 0 }));
         const width = Math.max(24, (item.label || "").length * 6.4 + 4);
         const height = 14;
-        const candidates = [
+        const candidates = [];
+        if (industrial) {
+          const bounds = item.bounds;
+          const left = bounds.x * scale + tx;
+          const top = bounds.y * scale + ty;
+          const right = left + bounds.width * scale;
+          const bottom = top + bounds.height * scale;
+          const centerX = (left + right) / 2;
+          const centerY = (top + bottom) / 2;
+          candidates.push(
+            { x: centerX - width / 2, y: top - height - 6, centered: true },
+            { x: centerX - width / 2, y: bottom + 5, centered: true },
+            { x: right + 8, y: centerY - height / 2, centered: false },
+            { x: left - width - 8, y: centerY - height / 2, centered: false },
+          );
+        }
+        candidates.push(
           { x: anchor.x + 10, y: anchor.y - 20, centered: false },
           { x: anchor.x + 10, y: anchor.y + 6, centered: false },
           { x: anchor.x - width - 10, y: anchor.y - 20, centered: false },
           { x: anchor.x - width - 10, y: anchor.y + 6, centered: false },
           { x: anchor.x - width / 2, y: anchor.y - 31, centered: true },
           { x: anchor.x - width / 2, y: anchor.y + 17, centered: true },
-        ];
+        );
         const priority = id === this.selectedItemId || id === this.focusItemId;
         let chosen = null;
         for (const candidate of candidates) {
@@ -622,7 +629,7 @@
           }
         }
         if (!chosen && priority) {
-          chosen = candidates[4];
+          chosen = candidates.find((candidate) => candidate.centered) || candidates[0];
           addRect({ x: chosen.x, y: chosen.y, width, height });
         }
         if (chosen) {
@@ -691,17 +698,32 @@
         const priority = (entry) => entry.id === this.selectedItemId || entry.id === this.focusItemId ? 0 : 1;
         return priority(first) - priority(second) || first.id.localeCompare(second.id);
       });
+      const industrial = (this.symbolLibrary.box || 16) >= 100;
       for (const { id, node, item } of entries) {
         const world = G.apply(item.transform, { x: 0, y: 0 });
         const x = world.x * scale + tx;
-        const y = world.y * scale + ty + 15;
         const width = Math.max(20, (item.dynamic_label || "").length * 6 + 4);
-        const rect = { x: x - width / 2, y: y - 7, width, height: 14 };
         const priority = id === this.selectedItemId || id === this.focusItemId;
+        const y = industrial
+          ? item.bounds.y * scale + ty + item.bounds.height * scale + 22
+          : world.y * scale + ty + 15;
+        const rect = { x: x - width / 2, y: y - 7, width, height: 14 };
+        if (!priority && item.dynamic_label === "— sin datos") {
+          node.__parts.magnitude.style.display = "none";
+          continue;
+        }
         if (!priority && (rect.x < 2 || rect.x + rect.width > this.viewport.width - 2 ||
           rect.y < 2 || rect.y + rect.height > this.viewport.height - 2 || collides(rect))) {
           node.__parts.magnitude.style.display = "none";
         } else {
+          if (industrial) {
+            const inverse = G.invert(item.transform);
+            if (inverse) {
+              const local = G.apply(inverse, { x: (x - tx) / scale, y: (y - ty) / scale });
+              node.__parts.magnitude.setAttribute("x", local.x.toFixed(2));
+              node.__parts.magnitude.setAttribute("y", local.y.toFixed(2));
+            }
+          }
           addRect(rect);
         }
       }
@@ -1066,7 +1088,7 @@
       const symbol = this.symbolLibrary.symbols[item.symbol_id] ||
         this.symbolLibrary.symbols[this.symbolLibrary.fallback_id] ||
         this.symbolLibrary.symbols["symbol.fallback"];
-      const color = symbolColor(symbol.id);
+      const color = symbolColor(symbol.id, symbol.category);
       const hitArea = this._geometryShape(item.geometry, "cc-spatial-hit");
       if (hitArea) {
         hitArea.setAttribute("fill", "transparent");
@@ -1080,7 +1102,7 @@
         footprint.setAttribute("stroke", color);
         node.append(footprint);
       }
-      const symbolGroup = svgElement("g", { class: "cc-spatial-symbol" });
+      const symbolGroup = svgElement("g", { class: "cc-spatial-symbol", "data-symbol-kind": symbol.category || "" });
       const motionGroup = svgElement("g", { class: "cc-spatial-motion" });
       motionGroup.append(svgElement("use", { href: this._symbolHref(symbol.id) }));
       symbolGroup.append(motionGroup);
@@ -1096,7 +1118,7 @@
       });
       const glyph = svgElement("text", {
         x: 7.2, y: -6.85, "text-anchor": "middle", "dominant-baseline": "middle",
-        "font-size": 4.6, "font-weight": "700", fill: PALETTE.symbol_contrast,
+        "font-size": 4.6, "font-weight": "700", fill: PALETTE.status_text,
       }, null, status.glyph);
       statusGroup.append(statusRing, badge, glyph);
       symbolGroup.append(statusGroup);
@@ -1122,12 +1144,14 @@
         label, magnitude, ring, symbol, movingGroup: null, partNodes: null,
       };
       node.__dynVisualSig = undefined;
+      this._ensureMovingParts(node, item);
     }
 
     _buildPrimitive(primitive, body, contrast) {
       const fill = roleColor(primitive.fill, body, contrast);
       const stroke = roleColor(primitive.stroke, body, contrast);
-      const width = primitive.strokeWidth === undefined ? 1 : primitive.strokeWidth;
+      const baseWidth = primitive.strokeWidth === undefined ? 1 : primitive.strokeWidth;
+      const width = (this.symbolLibrary?.box || 16) >= 100 ? baseWidth * 2.2 : baseWidth;
       if (primitive.type === "rect") {
         return svgElement("rect", {
           x: primitive.x, y: primitive.y, width: primitive.width, height: primitive.height,
@@ -1226,7 +1250,7 @@
           parent.append(parts.movingGroup);
         }
       }
-      const body = symbolColor(symbol.id);
+      const body = symbolColor(symbol.id, symbol.category);
       for (const part of symbol.moving_parts) {
         if (parts.partNodes[part.part_id]) continue;
         const group = svgElement("g", { class: "cc-spatial-part", "data-part-id": part.part_id });
@@ -1257,15 +1281,45 @@
       const signature = JSON.stringify(visual);
       if (node.__dynVisualSig === signature) return;
       this._ensureMovingParts(node, item);
+      const visualParts = parts.symbol?.moving_parts || [];
+      const rotaryKinds = new Set(["rotor", "impeller", "wheel", "gear", "pulley", "drum", "screw", "hoist", "roller", "fan"]);
+      const primaryRotary = visualParts.find((part) => rotaryKinds.has(part.kind));
+      const wholeRotation = typeof visual.rotation_deg === "number" && visual.rotation_deg !== 0
+        ? visual.rotation_deg : 0;
+      const redirectRotation = Boolean(wholeRotation && primaryRotary);
       if (parts.motionGroup) {
-        parts.motionGroup.setAttribute("transform", this._visualTransform(visual, null));
+        const motionValue = redirectRotation ? { ...visual, rotation_deg: 0 } : visual;
+        parts.motionGroup.setAttribute("transform", this._visualTransform(motionValue, null));
         if (visual.opacity !== undefined) parts.motionGroup.setAttribute("opacity", String(visual.opacity));
       }
-      const pivots = new Map((parts.symbol?.moving_parts || []).map((part) => [part.part_id, part.pivot_mm]));
+      const pivots = new Map(visualParts.map((part) => [part.part_id, part.pivot_mm]));
+      const partValues = { ...(visual.parts || {}) };
+      if (redirectRotation && primaryRotary) {
+        const current = partValues[primaryRotary.part_id] || {};
+        partValues[primaryRotary.part_id] = {
+          ...current,
+          rotation_deg: (current.rotation_deg || 0) + wholeRotation,
+        };
+      }
+      const partKinds = new Map(visualParts.map((part) => [part.part_id, part.kind]));
+      const nonRotaryKinds = new Set(["belt", "flow", "product", "axis"]);
       for (const [partId, group] of Object.entries(parts.partNodes || {})) {
-        const value = visual.parts?.[partId] || {};
+        let value = partValues[partId] || {};
+        if (nonRotaryKinds.has(partKinds.get(partId)) && typeof value.rotation_deg === "number") {
+          value = { ...value, rotation_deg: 0 };
+        }
         group.setAttribute("transform", this._visualTransform(value, pivots.get(partId)));
         group.setAttribute("visibility", value.visible === false ? "hidden" : "visible");
+        if (visual.flow && partId === "flow") {
+          const phase = ((visual.flow.phase % 1) + 1) % 1;
+          const offset = (phase * 32 * (visual.flow.direction || 1)).toFixed(2);
+          group.setAttribute("data-flow-active", visual.flow.active ? "true" : "false");
+          for (const shape of group.querySelectorAll("line, polyline, path")) {
+            shape.setAttribute("stroke-dasharray", "22 10");
+            shape.setAttribute("stroke-dashoffset", offset);
+            shape.setAttribute("stroke-linecap", "round");
+          }
+        }
       }
       node.__dynVisualSig = signature;
       node.setAttribute("data-visual-state", visual.flow?.active ? "moving" : "static");
@@ -1301,8 +1355,13 @@
       if (lodChanged) node.setAttribute("data-lod", String(lod));
       if (item.kind === "equipment") {
         if (scaleChanged || lodChanged) {
+          const box = this.symbolLibrary.box || 16;
+          const industrial = box >= 100;
           const symbolPx = lod >= 3 ? 12 : lod === 2 ? 9 : 6;
-          const symbolScale = symbolPx / ((this.symbolLibrary.box || 16) * scale);
+          const minPx = lod >= 3 ? 30 : lod === 2 ? 22 : 14;
+          const symbolScale = industrial
+            ? Math.max(1, minPx / (box * scale))
+            : symbolPx / (box * scale);
           parts.symbolGroup?.setAttribute("transform", `scale(${symbolScale})`);
           if (parts.label) {
             parts.label.setAttribute("font-size", `${11 / scale}`);
@@ -1315,6 +1374,40 @@
             parts.magnitude.setAttribute("stroke-width", `${2.5 / scale}`);
             parts.magnitude.setAttribute("x", "0");
             parts.magnitude.setAttribute("y", `${15 / scale}`);
+          }
+          if (parts.statusGroup && parts.statusRing && parts.badge && parts.glyph) {
+            if (industrial) {
+              const unit = symbolScale * scale;
+              const geometry = item.geometry?.type === "rect" ? item.geometry : { x: -350, y: -250, width: 700, height: 500 };
+              const inset = 9 / scale;
+              const cx = (geometry.x + geometry.width - inset) / symbolScale;
+              const cy = (geometry.y + inset) / symbolScale;
+              parts.statusGroup.setAttribute("transform", `translate(${cx} ${cy})`);
+              parts.statusRing.setAttribute("display", "none");
+              parts.badge.setAttribute("cx", "0");
+              parts.badge.setAttribute("cy", "0");
+              parts.badge.setAttribute("r", `${7 / unit}`);
+              parts.badge.setAttribute("stroke-width", `${1.1}`);
+              parts.glyph.setAttribute("x", "0");
+              parts.glyph.setAttribute("y", `${0.2 / unit}`);
+              parts.glyph.setAttribute("font-size", `${9 / unit}`);
+              if (parts.ring) {
+                const pad = 7 / unit;
+                parts.ring.setAttribute("x", `${geometry.x / symbolScale - pad}`);
+                parts.ring.setAttribute("y", `${geometry.y / symbolScale - pad}`);
+                parts.ring.setAttribute("width", `${geometry.width / symbolScale + pad * 2}`);
+                parts.ring.setAttribute("height", `${geometry.height / symbolScale + pad * 2}`);
+              }
+            } else {
+              parts.statusGroup.removeAttribute("transform");
+              parts.statusRing.removeAttribute("display");
+              parts.badge.setAttribute("cx", "7.2");
+              parts.badge.setAttribute("cy", "-7.2");
+              parts.badge.setAttribute("r", "3.7");
+              parts.glyph.setAttribute("x", "7.2");
+              parts.glyph.setAttribute("y", "-6.85");
+              parts.glyph.setAttribute("font-size", "4.6");
+            }
           }
         }
         if (statusChanged && parts.statusRing && parts.badge && parts.glyph) {
@@ -1358,8 +1451,8 @@
         }
       } else if (item.kind === "annotation") {
         if (parts.text && (scaleChanged || lodChanged)) {
-          parts.text.setAttribute("font-size", `${240 / scale}`);
-          parts.text.setAttribute("stroke-width", `${4 / scale}`);
+          parts.text.setAttribute("font-size", `${12 / scale}`);
+          parts.text.setAttribute("stroke-width", `${3 / scale}`);
         }
       } else if (item.kind === "aggregate" && scaleChanged) {
         const radius = 15 / scale;

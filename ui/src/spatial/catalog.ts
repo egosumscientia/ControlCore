@@ -236,10 +236,11 @@ const TRANSMISSION: Spec[] = [
     id: "cc.transmission.gearmotor", label: "Motorreductor", kind: "gearmotor", role: "transmission", group: "transmission",
     dimensions_mm: { width: 700, height: 500, depth: 320 }, ports: TRANSMISSION_PORTS,
     moving_parts: [movingPart("output", "Eje de salida", "gear", [
-      { type: "circle", cx: 0, cy: 0, r: 70, fill: "none", stroke: "contrast", strokeWidth: 16 },
-      { type: "line", x1: -70, y1: 0, x2: 70, y2: 0, stroke: "contrast", strokeWidth: 16 },
-      { type: "line", x1: 0, y1: -70, x2: 0, y2: 70, stroke: "contrast", strokeWidth: 16 },
-    ], { x: 220, y: 0 })],
+      { type: "circle", cx: 100, cy: 0, r: 76, fill: "none", stroke: "contrast", strokeWidth: 12 },
+      { type: "circle", cx: 100, cy: 0, r: 26, fill: "contrast", stroke: "stroke", strokeWidth: 4 },
+      { type: "line", x1: 30, y1: 0, x2: 170, y2: 0, stroke: "contrast", strokeWidth: 10 },
+      { type: "line", x1: 100, y1: -70, x2: 100, y2: 70, stroke: "contrast", strokeWidth: 10 },
+    ], { x: 100, y: 0 })],
   },
   {
     id: "cc.transmission.reducer.planetary", label: "Reductor planetario", kind: "reducer", role: "transmission", group: "transmission",
@@ -369,7 +370,10 @@ const LIFTING: Spec[] = [
   { id: "cc.lifting.load", label: "Carga suspendida", kind: "load", role: "lifting", group: "lifting",
     dimensions_mm: { width: 360, height: 320 }, ports: LIFTING_PORTS,
     moving_parts: [movingPart("load", "Carga", "rod", [
-      { type: "rect", x: -120, y: -100, width: 240, height: 200, rx: 16, fill: "contrast", stroke: "stroke", strokeWidth: 8 },
+      { type: "path", d: "M -34 114 Q 0 150 34 114", fill: "none", stroke: "contrast", strokeWidth: 9 },
+      { type: "rect", x: -108, y: -78, width: 216, height: 164, rx: 14, fill: "contrast", stroke: "stroke", strokeWidth: 5 },
+      { type: "line", x1: -108, y1: -22, x2: 108, y2: -22, stroke: "stroke", strokeWidth: 4 },
+      { type: "line", x1: -108, y1: 34, x2: 108, y2: 34, stroke: "stroke", strokeWidth: 4 },
     ], { x: 0, y: 100 }, "mm")] },
 ];
 
@@ -421,10 +425,11 @@ const MOTION: Spec[] = [
   { id: "cc.motion.lead_screw", label: "Husillo de bolas", kind: "lead_screw", role: "motion", group: "motion",
     dimensions_mm: { width: 900, height: 180 }, ports: MOTION_PORTS,
     moving_parts: [movingPart("screw", "Husillo", "screw", [
-      { type: "line", x1: -360, y1: 0, x2: 360, y2: 0, stroke: "contrast", strokeWidth: 16 },
-      { type: "line", x1: -300, y1: -40, x2: -220, y2: 40, stroke: "contrast", strokeWidth: 10 },
-      { type: "line", x1: -100, y1: -40, x2: -20, y2: 40, stroke: "contrast", strokeWidth: 10 },
-      { type: "line", x1: 100, y1: -40, x2: 180, y2: 40, stroke: "contrast", strokeWidth: 10 },
+      { type: "circle", cx: 0, cy: 0, r: 48, fill: "none", stroke: "contrast", strokeWidth: 11 },
+      { type: "line", x1: -40, y1: 0, x2: 40, y2: 0, stroke: "contrast", strokeWidth: 9 },
+      { type: "line", x1: -20, y1: -34, x2: 20, y2: 34, stroke: "contrast", strokeWidth: 8 },
+      { type: "line", x1: 20, y1: -34, x2: -20, y2: 34, stroke: "contrast", strokeWidth: 8 },
+      { type: "circle", cx: 0, cy: 0, r: 13, fill: "contrast", stroke: "stroke", strokeWidth: 4 },
     ])] },
   { id: "cc.motion.guide", label: "Guía lineal", kind: "linear_guide", role: "motion", group: "motion",
     dimensions_mm: { width: 900, height: 240 }, ports: MOTION_PORTS,
@@ -488,114 +493,579 @@ const PORTS_BY_KIND: Record<string, SymbolPort[]> = {
   annotation: [],
 };
 
-const COLOR_ROLE: Record<string, string> = {
-  motor: "running",
-  drive: "running",
-  supply: "warning",
-  sensor: "contrast",
-  controller: "contrast",
-  load: "muted",
-  protection: "fault",
-  connectivity: "muted",
-  gearmotor: "running",
-  reducer: "running",
-  shaft: "muted",
-  coupling: "muted",
-  gear: "running",
-  brake: "fault",
-  pump: "running",
-  pipe: "muted",
-  valve: "warning",
-  tank: "muted",
-  instrument: "contrast",
-  conveyor: "running",
-  roller: "muted",
-  product: "muted",
-  fan: "running",
-  duct: "muted",
-  damper: "warning",
-  hoist: "running",
-  pulley: "muted",
-  cable: "muted",
-  compressor: "running",
-  air_tank: "muted",
-  pneumatic_valve: "warning",
-  winder: "running",
-  unwinder: "running",
-  web: "muted",
-  positioning_table: "running",
-  lead_screw: "muted",
-  linear_guide: "muted",
-  multi_axis: "running",
-};
-
-function primitivesFor(spec: Spec): SymbolPrimitive[] {
-  const accent = COLOR_ROLE[spec.kind] || "body";
-  const base: SymbolPrimitive[] = [
-    { type: "rect", x: -350, y: -250, width: 700, height: 500, rx: 24, fill: "body", stroke: "stroke", strokeWidth: 8 },
-  ];
-  if (spec.kind === "motor") {
-    base.push({ type: "circle", cx: 0, cy: 0, r: 150, fill: accent, stroke: "stroke", strokeWidth: 8 });
-    base.push({ type: "line", x1: -90, y1: 0, x2: 90, y2: 0, stroke: "contrast", strokeWidth: 10 });
-  } else if (spec.kind === "drive") {
-    base.push({ type: "polyline", points: [[-180, -100], [0, -100], [180, 100]], fill: "none", stroke: accent, strokeWidth: 14 });
-  } else if (spec.kind === "supply") {
-    base.push({ type: "line", x1: 0, y1: -150, x2: 0, y2: 150, stroke: accent, strokeWidth: 14 });
-    base.push({ type: "line", x1: -150, y1: 0, x2: 150, y2: 0, stroke: accent, strokeWidth: 14 });
-  } else if (spec.kind === "sensor") {
-    base.push({ type: "polygon", points: [[0, -150], [150, 150], [-150, 150]], fill: accent, stroke: "stroke", strokeWidth: 8 });
-  } else if (spec.kind === "controller") {
-    base.push({ type: "rect", x: -220, y: -160, width: 440, height: 320, fill: accent, stroke: "stroke", strokeWidth: 8 });
-    base.push({ type: "line", x1: -150, y1: -80, x2: 150, y2: -80, stroke: "contrast", strokeWidth: 8 });
-    base.push({ type: "line", x1: -150, y1: 0, x2: 150, y2: 0, stroke: "contrast", strokeWidth: 8 });
-  } else if (spec.kind === "load") {
-    base.push({ type: "rect", x: -180, y: -180, width: 360, height: 360, fill: accent, stroke: "stroke", strokeWidth: 8 });
-  } else if (spec.kind === "protection") {
-    base.push({ type: "line", x1: -180, y1: -180, x2: 180, y2: 180, stroke: accent, strokeWidth: 18 });
-    base.push({ type: "line", x1: -180, y1: 180, x2: 180, y2: -180, stroke: accent, strokeWidth: 18 });
-  } else if (spec.kind === "gearmotor" || spec.kind === "reducer" || spec.kind === "gear") {
-    base.push({ type: "circle", cx: -80, cy: 0, r: 120, fill: "none", stroke: accent, strokeWidth: 14 });
-    base.push({ type: "circle", cx: 120, cy: 0, r: 80, fill: "none", stroke: accent, strokeWidth: 12 });
-  } else if (spec.kind === "shaft" || spec.kind === "coupling" || spec.kind === "lead_screw") {
-    base.push({ type: "line", x1: -280, y1: 0, x2: 280, y2: 0, stroke: accent, strokeWidth: 18 });
-  } else if (spec.kind === "brake") {
-    base.push({ type: "circle", cx: 0, cy: 0, r: 140, fill: "none", stroke: accent, strokeWidth: 14 });
-    base.push({ type: "rect", x: -190, y: -60, width: 380, height: 120, rx: 20, fill: "none", stroke: accent, strokeWidth: 10 });
-  } else if (spec.kind === "pump" || spec.kind === "tank" || spec.kind === "air_tank") {
-    base.push({ type: "circle", cx: 0, cy: 0, r: 140, fill: "none", stroke: accent, strokeWidth: 16 });
-    base.push({ type: "line", x1: -140, y1: 0, x2: 140, y2: 0, stroke: accent, strokeWidth: 8 });
-  } else if (spec.kind === "pipe" || spec.kind === "duct" || spec.kind === "cable" || spec.kind === "web") {
-    base.push({ type: "line", x1: -300, y1: 0, x2: 300, y2: 0, stroke: accent, strokeWidth: 22 });
-  } else if (spec.kind === "valve" || spec.kind === "pneumatic_valve" || spec.kind === "damper") {
-    base.push({ type: "polygon", points: [[-140, 120], [0, -120], [140, 120]], fill: "none", stroke: accent, strokeWidth: 16 });
-  } else if (spec.kind === "instrument") {
-    base.push({ type: "circle", cx: 0, cy: 0, r: 150, fill: "none", stroke: accent, strokeWidth: 14 });
-    base.push({ type: "line", x1: 0, y1: 0, x2: 100, y2: -80, stroke: accent, strokeWidth: 12 });
-  } else if (spec.kind === "conveyor") {
-    base.push({ type: "line", x1: -300, y1: -40, x2: 300, y2: -40, stroke: accent, strokeWidth: 20 });
-    base.push({ type: "line", x1: -300, y1: 80, x2: 300, y2: 80, stroke: accent, strokeWidth: 20 });
-    base.push({ type: "circle", cx: -260, cy: 20, r: 60, fill: "none", stroke: accent, strokeWidth: 10 });
-    base.push({ type: "circle", cx: 260, cy: 20, r: 60, fill: "none", stroke: accent, strokeWidth: 10 });
-  } else if (spec.kind === "roller" || spec.kind === "pulley" || spec.kind === "hoist" || spec.kind === "winder" || spec.kind === "unwinder") {
-    base.push({ type: "circle", cx: 0, cy: 0, r: 130, fill: "none", stroke: accent, strokeWidth: 16 });
-    base.push({ type: "circle", cx: 0, cy: 0, r: 24, fill: accent, stroke: "none", strokeWidth: 0 });
-  } else if (spec.kind === "product" || spec.kind === "load") {
-    base.push({ type: "rect", x: -120, y: -90, width: 240, height: 180, rx: 14, fill: "none", stroke: accent, strokeWidth: 12 });
-  } else if (spec.kind === "fan" || spec.kind === "compressor") {
-    base.push({ type: "circle", cx: 0, cy: 0, r: 150, fill: "none", stroke: accent, strokeWidth: 14 });
-    base.push({ type: "path", d: "M 0 0 Q 90 -50 130 40 Q 40 110 0 0", fill: "none", stroke: accent, strokeWidth: 14 });
-    base.push({ type: "path", d: "M 0 0 Q -90 -50 -130 40 Q -40 110 0 0", fill: "none", stroke: accent, strokeWidth: 14 });
-  } else if (spec.kind === "positioning_table" || spec.kind === "linear_guide" || spec.kind === "multi_axis") {
-    base.push({ type: "rect", x: -200, y: -100, width: 400, height: 200, rx: 12, fill: "none", stroke: accent, strokeWidth: 14 });
-    base.push({ type: "line", x1: -200, y1: -140, x2: 200, y2: -140, stroke: accent, strokeWidth: 10 });
-    base.push({ type: "line", x1: -200, y1: 140, x2: 200, y2: 140, stroke: accent, strokeWidth: 10 });
-  } else {
-    base.push({ type: "circle", cx: 0, cy: 0, r: 90, fill: accent, stroke: "stroke", strokeWidth: 8 });
+function radialLines(
+  cx: number,
+  cy: number,
+  inner: number,
+  outer: number,
+  count: number,
+  rotation = 0,
+  strokeWidth = 8,
+): SymbolPrimitive[] {
+  const items: SymbolPrimitive[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const angle = rotation + (index * 2 * Math.PI) / count;
+    items.push({
+      type: "line",
+      x1: cx + Math.cos(angle) * inner,
+      y1: cy + Math.sin(angle) * inner,
+      x2: cx + Math.cos(angle) * outer,
+      y2: cy + Math.sin(angle) * outer,
+      stroke: "body",
+      strokeWidth,
+    });
   }
-  return base;
+  return items;
 }
 
+function primitivesFor(spec: Spec): SymbolPrimitive[] {
+  const kind = spec.kind;
+  const id = spec.id;
+  const primitives: SymbolPrimitive[] = [];
+  const add = (...items: SymbolPrimitive[]) => { primitives.push(...items); };
+
+  if (kind === "motor") {
+    add(
+      { type: "rect", x: -230, y: -155, width: 340, height: 310, rx: 32, fill: "none", stroke: "body", strokeWidth: 16 },
+      { type: "line", x1: -192, y1: -118, x2: -192, y2: 118, stroke: "body", strokeWidth: 6 },
+      { type: "line", x1: -156, y1: -126, x2: -156, y2: 126, stroke: "body", strokeWidth: 6 },
+      { type: "line", x1: -120, y1: -132, x2: -120, y2: 132, stroke: "body", strokeWidth: 6 },
+      { type: "line", x1: -84, y1: -134, x2: -84, y2: 134, stroke: "body", strokeWidth: 6 },
+      { type: "rect", x: -138, y: -208, width: 116, height: 52, rx: 8, fill: "body", stroke: "stroke", strokeWidth: 5 },
+      { type: "circle", cx: -60, cy: 0, r: 114, fill: "none", stroke: "body", strokeWidth: 12 },
+      { type: "circle", cx: -60, cy: 0, r: 40, fill: "body", stroke: "stroke", strokeWidth: 4 },
+      { type: "line", x1: -230, y1: 0, x2: -350, y2: 0, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: 54, y1: 0, x2: 350, y2: 0, stroke: "stroke", strokeWidth: 14 },
+      { type: "line", x1: -350, y1: -180, x2: -282, y2: -180, stroke: "body", strokeWidth: 8 },
+      { type: "line", x1: -282, y1: -180, x2: -230, y2: -128, stroke: "stroke", strokeWidth: 6 },
+      { type: "line", x1: -182, y1: 155, x2: -182, y2: 204, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: 56, y1: 155, x2: 56, y2: 204, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: -198, y1: 204, x2: 72, y2: 204, stroke: "stroke", strokeWidth: 8 },
+    );
+    const variant = `${spec.family || ""} ${spec.variant || ""}`;
+    if (variant.includes("stepper")) {
+      add(...radialLines(-60, 0, 86, 108, 12, 0, 5));
+    } else if (variant.includes("induction")) {
+      add(
+        { type: "path", d: "M -90 -52 Q -32 -92 26 -52", fill: "none", stroke: "contrast", strokeWidth: 7 },
+        { type: "path", d: "M -90 52 Q -32 92 26 52", fill: "none", stroke: "contrast", strokeWidth: 7 },
+      );
+    } else if (variant.includes("srm")) {
+      add(...radialLines(-60, 0, 118, 142, 4, Math.PI / 4, 8));
+    } else if (variant.includes("synchronous")) {
+      add({ type: "line", x1: -60, y1: -114, x2: -60, y2: -74, stroke: "contrast", strokeWidth: 7 });
+    } else if (variant.includes("dc")) {
+      add(
+        { type: "line", x1: -38, y1: -30, x2: -82, y2: -30, stroke: "contrast", strokeWidth: 6 },
+        { type: "line", x1: -38, y1: 30, x2: -82, y2: 30, stroke: "contrast", strokeWidth: 6 },
+      );
+    }
+    return primitives;
+  }
+
+  if (kind === "drive") {
+    add(
+      { type: "rect", x: -220, y: -150, width: 440, height: 300, rx: 18, fill: "none", stroke: "body", strokeWidth: 16 },
+      { type: "line", x1: -350, y1: 80, x2: -220, y2: 80, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: -350, y1: -80, x2: -220, y2: -80, stroke: "stroke", strokeWidth: 8 },
+      { type: "line", x1: 220, y1: 80, x2: 350, y2: 80, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: 220, y1: -80, x2: 350, y2: -80, stroke: "stroke", strokeWidth: 8 },
+      { type: "line", x1: 0, y1: -150, x2: 0, y2: -250, stroke: "body", strokeWidth: 8 },
+      { type: "rect", x: -150, y: -92, width: 300, height: 184, rx: 8, fill: "none", stroke: "stroke", strokeWidth: 6 },
+      { type: "path", d: "M -124 42 Q -100 -42 -76 42 T -28 42 T 20 42", fill: "none", stroke: "body", strokeWidth: 8 },
+      { type: "line", x1: 62, y1: -54, x2: 122, y2: 12, stroke: "body", strokeWidth: 7 },
+      { type: "circle", cx: 62, cy: -54, r: 9, fill: "body", stroke: "none", strokeWidth: 0 },
+      { type: "circle", cx: 122, cy: 12, r: 9, fill: "body", stroke: "none", strokeWidth: 0 },
+    );
+    return primitives;
+  }
+
+  if (kind === "supply") {
+    add(
+      { type: "rect", x: -220, y: -142, width: 440, height: 284, rx: 16, fill: "none", stroke: "body", strokeWidth: 16 },
+      { type: "line", x1: -350, y1: 0, x2: -220, y2: 0, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: 220, y1: 0, x2: 350, y2: 0, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: 0, y1: -142, x2: 0, y2: -250, stroke: "body", strokeWidth: 8 },
+      { type: "path", d: "M -160 -14 Q -132 -74 -104 -14 T -48 -14", fill: "none", stroke: "body", strokeWidth: 9 },
+      { type: "line", x1: -16, y1: -88, x2: -16, y2: 88, stroke: "stroke", strokeWidth: 6 },
+      { type: "line", x1: 38, y1: -38, x2: 148, y2: -38, stroke: "body", strokeWidth: 12 },
+      { type: "line", x1: 38, y1: 38, x2: 148, y2: 38, stroke: "body", strokeWidth: 12 },
+    );
+    if (id.includes("transformer")) {
+      add(
+        { type: "circle", cx: 44, cy: -38, r: 30, fill: "none", stroke: "body", strokeWidth: 8 },
+        { type: "circle", cx: 116, cy: -38, r: 30, fill: "none", stroke: "body", strokeWidth: 8 },
+        { type: "circle", cx: 44, cy: 38, r: 30, fill: "none", stroke: "body", strokeWidth: 8 },
+        { type: "circle", cx: 116, cy: 38, r: 30, fill: "none", stroke: "body", strokeWidth: 8 },
+      );
+    }
+    return primitives;
+  }
+
+  if (kind === "sensor") {
+    add(
+      { type: "circle", cx: 0, cy: 0, r: 150, fill: "none", stroke: "body", strokeWidth: 14 },
+      { type: "circle", cx: 0, cy: 0, r: 96, fill: "none", stroke: "body", strokeWidth: 6 },
+      { type: "circle", cx: 0, cy: 0, r: 24, fill: "body", stroke: "stroke", strokeWidth: 4 },
+      { type: "line", x1: 0, y1: 0, x2: 92, y2: -74, stroke: "contrast", strokeWidth: 9 },
+      { type: "line", x1: -350, y1: 0, x2: -150, y2: 0, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: 150, y1: 0, x2: 350, y2: 0, stroke: "stroke", strokeWidth: 8 },
+      { type: "line", x1: 0, y1: 150, x2: 0, y2: 232, stroke: "body", strokeWidth: 8 },
+    );
+    return primitives;
+  }
+
+  if (kind === "controller") {
+    add(
+      { type: "rect", x: -230, y: -160, width: 460, height: 320, rx: 14, fill: "none", stroke: "body", strokeWidth: 16 },
+      { type: "line", x1: -350, y1: -120, x2: -230, y2: -120, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: -350, y1: 120, x2: -230, y2: 120, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: 230, y1: 0, x2: 350, y2: 0, stroke: "stroke", strokeWidth: 8 },
+      { type: "line", x1: 0, y1: -160, x2: 0, y2: -250, stroke: "body", strokeWidth: 8 },
+      { type: "rect", x: -150, y: -104, width: 300, height: 128, rx: 6, fill: "none", stroke: "stroke", strokeWidth: 6 },
+      { type: "line", x1: -114, y1: -60, x2: 102, y2: -60, stroke: "body", strokeWidth: 7 },
+      { type: "line", x1: -114, y1: -18, x2: 46, y2: -18, stroke: "body", strokeWidth: 7 },
+      { type: "circle", cx: -112, cy: 76, r: 10, fill: "body", stroke: "none", strokeWidth: 0 },
+      { type: "circle", cx: -74, cy: 76, r: 10, fill: "body", stroke: "none", strokeWidth: 0 },
+      { type: "circle", cx: -36, cy: 76, r: 10, fill: "body", stroke: "none", strokeWidth: 0 },
+      { type: "rect", x: 84, y: 58, width: 66, height: 36, rx: 6, fill: "none", stroke: "stroke", strokeWidth: 5 },
+    );
+    return primitives;
+  }
+
+  if (kind === "load") {
+    if (id.startsWith("cc.lifting")) {
+      add(
+        { type: "line", x1: 0, y1: 250, x2: 0, y2: 196, stroke: "stroke", strokeWidth: 8 },
+        { type: "line", x1: -26, y1: 196, x2: 26, y2: 196, stroke: "body", strokeWidth: 7 },
+      );
+      return primitives;
+    }
+    add(
+      { type: "rect", x: -190, y: -150, width: 380, height: 300, rx: 14, fill: "none", stroke: "body", strokeWidth: 16 },
+      { type: "circle", cx: 0, cy: 0, r: 94, fill: "none", stroke: "body", strokeWidth: 10 },
+      { type: "circle", cx: 0, cy: 0, r: 28, fill: "body", stroke: "stroke", strokeWidth: 4 },
+      { type: "line", x1: -350, y1: 0, x2: -190, y2: 0, stroke: "stroke", strokeWidth: 12 },
+      { type: "line", x1: 190, y1: 0, x2: 350, y2: 0, stroke: "stroke", strokeWidth: 10 },
+      { type: "line", x1: 0, y1: 150, x2: 0, y2: 232, stroke: "body", strokeWidth: 8 },
+    );
+    return primitives;
+  }
+
+  if (kind === "protection") {
+    add(
+      { type: "rect", x: -170, y: -196, width: 340, height: 392, rx: 12, fill: "none", stroke: "body", strokeWidth: 14 },
+      { type: "line", x1: -350, y1: 0, x2: -170, y2: 0, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: 170, y1: 0, x2: 350, y2: 0, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: 0, y1: 196, x2: 0, y2: 250, stroke: "body", strokeWidth: 8 },
+    );
+    if (id.includes("breaker") || id.includes("phase_loss") || id.includes("watchdog")) {
+      add(
+        { type: "circle", cx: -78, cy: 0, r: 15, fill: "body", stroke: "none", strokeWidth: 0 },
+        { type: "circle", cx: 78, cy: 0, r: 15, fill: "body", stroke: "none", strokeWidth: 0 },
+        { type: "line", x1: -64, y1: -8, x2: 62, y2: -62, stroke: "body", strokeWidth: 11 },
+      );
+    } else if (id.includes("contactor") || id.includes("safety")) {
+      add(
+        { type: "line", x1: -126, y1: -60, x2: -16, y2: -112, stroke: "body", strokeWidth: 11 },
+        { type: "line", x1: -126, y1: 60, x2: -16, y2: 112, stroke: "body", strokeWidth: 11 },
+        { type: "line", x1: -16, y1: -112, x2: 70, y2: -112, stroke: "body", strokeWidth: 11 },
+        { type: "line", x1: -16, y1: 112, x2: 70, y2: 112, stroke: "body", strokeWidth: 11 },
+        { type: "line", x1: 70, y1: -112, x2: 70, y2: 112, stroke: "body", strokeWidth: 11 },
+      );
+    } else if (id.includes("overload")) {
+      add(
+        { type: "path", d: "M -98 -84 L -30 -84 L -30 84 L 52 84", fill: "none", stroke: "body", strokeWidth: 11 },
+        { type: "path", d: "M 20 -84 L 84 -84 L 84 -20", fill: "none", stroke: "body", strokeWidth: 11 },
+      );
+    } else {
+      add(
+        { type: "rect", x: -64, y: -116, width: 128, height: 232, rx: 10, fill: "none", stroke: "body", strokeWidth: 9 },
+        { type: "line", x1: -112, y1: 0, x2: 112, y2: 0, stroke: "body", strokeWidth: 10 },
+      );
+    }
+    return primitives;
+  }
+
+  if (kind === "connectivity") {
+    if (id.includes("tray")) {
+      add(
+        { type: "line", x1: -300, y1: -72, x2: 300, y2: -72, stroke: "body", strokeWidth: 9 },
+        { type: "line", x1: -300, y1: 72, x2: 300, y2: 72, stroke: "body", strokeWidth: 9 },
+        { type: "line", x1: -220, y1: -72, x2: -220, y2: 72, stroke: "body", strokeWidth: 6 },
+        { type: "line", x1: -100, y1: -72, x2: -100, y2: 72, stroke: "body", strokeWidth: 6 },
+        { type: "line", x1: 20, y1: -72, x2: 20, y2: 72, stroke: "body", strokeWidth: 6 },
+        { type: "line", x1: 140, y1: -72, x2: 140, y2: 72, stroke: "body", strokeWidth: 6 },
+      );
+      return primitives;
+    }
+    add(
+      { type: "rect", x: -160, y: -130, width: 320, height: 260, rx: 14, fill: "none", stroke: "body", strokeWidth: 14 },
+      { type: "line", x1: -350, y1: 0, x2: -160, y2: 0, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: 160, y1: 0, x2: 350, y2: 0, stroke: "body", strokeWidth: 10 },
+      { type: "circle", cx: -76, cy: 0, r: 27, fill: "body", stroke: "stroke", strokeWidth: 5 },
+      { type: "circle", cx: 0, cy: 0, r: 27, fill: "body", stroke: "stroke", strokeWidth: 5 },
+      { type: "circle", cx: 76, cy: 0, r: 27, fill: "body", stroke: "stroke", strokeWidth: 5 },
+      { type: "line", x1: 0, y1: 130, x2: 0, y2: 224, stroke: "body", strokeWidth: 8 },
+    );
+    return primitives;
+  }
+
+  if (kind === "gearmotor") {
+    add(
+      { type: "rect", x: -300, y: -128, width: 236, height: 256, rx: 26, fill: "none", stroke: "body", strokeWidth: 15 },
+      { type: "line", x1: -264, y1: -92, x2: -264, y2: 92, stroke: "body", strokeWidth: 6 },
+      { type: "line", x1: -222, y1: -100, x2: -222, y2: 100, stroke: "body", strokeWidth: 6 },
+      { type: "line", x1: -180, y1: -106, x2: -180, y2: 106, stroke: "body", strokeWidth: 6 },
+      { type: "circle", cx: 100, cy: 0, r: 150, fill: "none", stroke: "body", strokeWidth: 16 },
+      { type: "circle", cx: 100, cy: 0, r: 108, fill: "none", stroke: "body", strokeWidth: 6 },
+      { type: "circle", cx: -30, cy: -94, r: 12, fill: "body", stroke: "none", strokeWidth: 0 },
+      { type: "circle", cx: 230, cy: -94, r: 12, fill: "body", stroke: "none", strokeWidth: 0 },
+      { type: "circle", cx: -30, cy: 94, r: 12, fill: "body", stroke: "none", strokeWidth: 0 },
+      { type: "circle", cx: 230, cy: 94, r: 12, fill: "body", stroke: "none", strokeWidth: 0 },
+      { type: "line", x1: -350, y1: 0, x2: -300, y2: 0, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: 250, y1: 0, x2: 350, y2: 0, stroke: "stroke", strokeWidth: 12 },
+      { type: "rect", x: -266, y: -178, width: 92, height: 38, rx: 6, fill: "body", stroke: "stroke", strokeWidth: 4 },
+    );
+    return primitives;
+  }
+
+  if (kind === "reducer") {
+    add(
+      { type: "circle", cx: 0, cy: 0, r: 214, fill: "none", stroke: "body", strokeWidth: 16 },
+      { type: "circle", cx: 0, cy: 0, r: 168, fill: "none", stroke: "body", strokeWidth: 7 },
+      { type: "circle", cx: 0, cy: 0, r: 50, fill: "none", stroke: "body", strokeWidth: 7 },
+      ...radialLines(0, 0, 172, 206, 12, 0, 5),
+      { type: "line", x1: -350, y1: 0, x2: -214, y2: 0, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: 214, y1: 0, x2: 350, y2: 0, stroke: "body", strokeWidth: 10 },
+    );
+    return primitives;
+  }
+
+  if (kind === "shaft") {
+    add(
+      { type: "rect", x: -350, y: -44, width: 700, height: 88, rx: 26, fill: "none", stroke: "body", strokeWidth: 14 },
+      { type: "line", x1: -316, y1: -24, x2: -240, y2: -24, stroke: "body", strokeWidth: 6 },
+      { type: "line", x1: 240, y1: 24, x2: 316, y2: 24, stroke: "body", strokeWidth: 6 },
+      { type: "rect", x: -76, y: -58, width: 152, height: 116, rx: 22, fill: "none", stroke: "stroke", strokeWidth: 6 },
+    );
+    return primitives;
+  }
+
+  if (kind === "coupling") {
+    add(
+      { type: "rect", x: -350, y: -36, width: 132, height: 72, rx: 14, fill: "none", stroke: "body", strokeWidth: 12 },
+      { type: "rect", x: 218, y: -36, width: 132, height: 72, rx: 14, fill: "none", stroke: "body", strokeWidth: 12 },
+      { type: "circle", cx: -76, cy: 0, r: 16, fill: "body", stroke: "none", strokeWidth: 0 },
+      { type: "circle", cx: 76, cy: 0, r: 16, fill: "body", stroke: "none", strokeWidth: 0 },
+      { type: "circle", cx: -76, cy: -72, r: 11, fill: "body", stroke: "none", strokeWidth: 0 },
+      { type: "circle", cx: 76, cy: -72, r: 11, fill: "body", stroke: "none", strokeWidth: 0 },
+      { type: "circle", cx: -76, cy: 72, r: 11, fill: "body", stroke: "none", strokeWidth: 0 },
+      { type: "circle", cx: 76, cy: 72, r: 11, fill: "body", stroke: "none", strokeWidth: 0 },
+    );
+    return primitives;
+  }
+
+  if (kind === "gear") {
+    add(
+      { type: "circle", cx: 0, cy: 0, r: 176, fill: "none", stroke: "body", strokeWidth: 12 },
+      ...radialLines(0, 0, 176, 214, 16, 0, 10),
+      { type: "circle", cx: 0, cy: 0, r: 48, fill: "none", stroke: "body", strokeWidth: 8 },
+      { type: "line", x1: -350, y1: 0, x2: -214, y2: 0, stroke: "body", strokeWidth: 8 },
+      { type: "line", x1: 214, y1: 0, x2: 350, y2: 0, stroke: "body", strokeWidth: 8 },
+    );
+    return primitives;
+  }
+
+  if (kind === "brake") {
+    add(
+      { type: "circle", cx: 0, cy: 0, r: 186, fill: "none", stroke: "body", strokeWidth: 12 },
+      { type: "rect", x: -66, y: -238, width: 132, height: 74, rx: 12, fill: "none", stroke: "body", strokeWidth: 12 },
+      { type: "rect", x: -66, y: 164, width: 132, height: 74, rx: 12, fill: "none", stroke: "body", strokeWidth: 12 },
+      { type: "line", x1: -350, y1: 0, x2: -186, y2: 0, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: 186, y1: 0, x2: 350, y2: 0, stroke: "body", strokeWidth: 10 },
+    );
+    return primitives;
+  }
+
+  if (kind === "pump") {
+    add(
+      { type: "circle", cx: 24, cy: 0, r: 190, fill: "none", stroke: "body", strokeWidth: 16 },
+      { type: "path", d: "M 150 -120 L 288 -120 L 288 -40 L 205 -40", fill: "none", stroke: "body", strokeWidth: 12 },
+      { type: "line", x1: -350, y1: 0, x2: -166, y2: 0, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: 214, y1: 0, x2: 350, y2: 0, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: 24, y1: 190, x2: 24, y2: 238, stroke: "body", strokeWidth: 8 },
+      { type: "line", x1: -350, y1: 150, x2: -210, y2: 150, stroke: "stroke", strokeWidth: 8 },
+      { type: "line", x1: -210, y1: 150, x2: -112, y2: 132, stroke: "stroke", strokeWidth: 6 },
+    );
+    return primitives;
+  }
+
+  if (kind === "pipe") {
+    add(
+      { type: "line", x1: -350, y1: -56, x2: 350, y2: -56, stroke: "body", strokeWidth: 11 },
+      { type: "line", x1: -350, y1: 56, x2: 350, y2: 56, stroke: "body", strokeWidth: 11 },
+      { type: "line", x1: -288, y1: -86, x2: -288, y2: 86, stroke: "body", strokeWidth: 8 },
+      { type: "line", x1: 288, y1: -86, x2: 288, y2: 86, stroke: "body", strokeWidth: 8 },
+      { type: "line", x1: 0, y1: 56, x2: 0, y2: 100, stroke: "stroke", strokeWidth: 8 },
+    );
+    return primitives;
+  }
+
+  if (kind === "valve") {
+    add(
+      { type: "polygon", points: [[-166, 118], [0, -72], [166, 118]], fill: "none", stroke: "body", strokeWidth: 14 },
+      { type: "polygon", points: [[-166, -118], [0, 72], [166, -118]], fill: "none", stroke: "body", strokeWidth: 14 },
+      { type: "line", x1: 0, y1: -72, x2: 0, y2: -192, stroke: "body", strokeWidth: 12 },
+      { type: "line", x1: -74, y1: -192, x2: 74, y2: -192, stroke: "stroke", strokeWidth: 12 },
+      { type: "line", x1: -350, y1: 0, x2: -166, y2: 0, stroke: "body", strokeWidth: 12 },
+      { type: "line", x1: 166, y1: 0, x2: 350, y2: 0, stroke: "body", strokeWidth: 12 },
+    );
+    return primitives;
+  }
+
+  if (kind === "tank" || kind === "air_tank") {
+    add(
+      { type: "rect", x: -184, y: -238, width: 368, height: 448, rx: 46, fill: "none", stroke: "body", strokeWidth: 16 },
+      { type: "line", x1: -144, y1: -196, x2: 144, y2: -196, stroke: "body", strokeWidth: 6 },
+      { type: "line", x1: -144, y1: 170, x2: 144, y2: 170, stroke: "body", strokeWidth: 6 },
+      { type: "line", x1: -350, y1: 0, x2: -184, y2: 0, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: 184, y1: 0, x2: 350, y2: 0, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: 0, y1: 210, x2: 0, y2: 250, stroke: "stroke", strokeWidth: 8 },
+    );
+    if (kind === "air_tank") {
+      add(
+        { type: "circle", cx: 0, cy: -72, r: 56, fill: "none", stroke: "body", strokeWidth: 10 },
+        { type: "line", x1: 0, y1: -72, x2: 28, y2: -102, stroke: "body", strokeWidth: 8 },
+      );
+    } else {
+      add({ type: "path", d: "M -122 -80 Q -82 -112 -42 -80 T 38 -80 T 118 -80", fill: "none", stroke: "body", strokeWidth: 10 });
+    }
+    return primitives;
+  }
+
+  if (kind === "instrument") {
+    add(
+      { type: "circle", cx: 0, cy: 0, r: 176, fill: "none", stroke: "body", strokeWidth: 15 },
+      { type: "circle", cx: 0, cy: 0, r: 136, fill: "none", stroke: "body", strokeWidth: 5 },
+      ...radialLines(0, 0, 112, 136, 10, Math.PI / 10, 6),
+      { type: "circle", cx: 0, cy: 0, r: 18, fill: "body", stroke: "none", strokeWidth: 0 },
+      { type: "line", x1: 0, y1: 176, x2: 0, y2: 242, stroke: "body", strokeWidth: 10 },
+    );
+    return primitives;
+  }
+
+  if (kind === "conveyor") {
+    add(
+      { type: "rect", x: -330, y: -110, width: 660, height: 220, rx: 110, fill: "none", stroke: "body", strokeWidth: 16 },
+      { type: "circle", cx: -220, cy: 0, r: 64, fill: "none", stroke: "body", strokeWidth: 9 },
+      { type: "circle", cx: 220, cy: 0, r: 64, fill: "none", stroke: "body", strokeWidth: 9 },
+      { type: "line", x1: -180, y1: 0, x2: 180, y2: 0, stroke: "stroke", strokeWidth: 8 },
+      { type: "line", x1: -350, y1: 0, x2: -330, y2: 0, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: 330, y1: 0, x2: 350, y2: 0, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: -200, y1: 110, x2: -240, y2: 180, stroke: "body", strokeWidth: 9 },
+      { type: "line", x1: 200, y1: 110, x2: 240, y2: 180, stroke: "body", strokeWidth: 9 },
+      { type: "line", x1: -282, y1: 180, x2: -158, y2: 180, stroke: "stroke", strokeWidth: 8 },
+      { type: "line", x1: 158, y1: 180, x2: 282, y2: 180, stroke: "stroke", strokeWidth: 8 },
+    );
+    return primitives;
+  }
+
+  if (kind === "roller") {
+    add(
+      { type: "circle", cx: 0, cy: 0, r: 176, fill: "none", stroke: "body", strokeWidth: 14 },
+      { type: "circle", cx: 0, cy: 0, r: 132, fill: "none", stroke: "body", strokeWidth: 5 },
+      ...radialLines(0, 0, 32, 132, 6, 0, 6),
+      { type: "circle", cx: 0, cy: 0, r: 28, fill: "body", stroke: "none", strokeWidth: 0 },
+      { type: "line", x1: -350, y1: 0, x2: -176, y2: 0, stroke: "body", strokeWidth: 9 },
+      { type: "line", x1: 176, y1: 0, x2: 350, y2: 0, stroke: "body", strokeWidth: 9 },
+    );
+    return primitives;
+  }
+
+  if (kind === "product") {
+    add(
+      { type: "line", x1: -350, y1: 0, x2: -180, y2: 0, stroke: "body", strokeWidth: 8 },
+      { type: "line", x1: 180, y1: 0, x2: 350, y2: 0, stroke: "body", strokeWidth: 8 },
+      { type: "line", x1: -120, y1: -128, x2: -120, y2: -104, stroke: "stroke", strokeWidth: 6 },
+      { type: "line", x1: 120, y1: 104, x2: 120, y2: 128, stroke: "stroke", strokeWidth: 6 },
+    );
+    return primitives;
+  }
+
+  if (kind === "fan" || kind === "compressor") {
+    add(
+      { type: "circle", cx: 0, cy: 0, r: 182, fill: "none", stroke: "body", strokeWidth: 16 },
+      { type: "circle", cx: 0, cy: 0, r: 138, fill: "none", stroke: "body", strokeWidth: 5 },
+      { type: "circle", cx: 0, cy: 0, r: 34, fill: "body", stroke: "none", strokeWidth: 0 },
+      { type: "line", x1: -350, y1: 0, x2: -182, y2: 0, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: 182, y1: 0, x2: 350, y2: 0, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: -350, y1: 150, x2: -232, y2: 150, stroke: "stroke", strokeWidth: 8 },
+      { type: "line", x1: -232, y1: 150, x2: -142, y2: 116, stroke: "stroke", strokeWidth: 6 },
+      { type: "line", x1: 0, y1: 182, x2: 0, y2: 236, stroke: "body", strokeWidth: 8 },
+    );
+    return primitives;
+  }
+
+  if (kind === "duct") {
+    add(
+      { type: "line", x1: -350, y1: -82, x2: 350, y2: -82, stroke: "body", strokeWidth: 12 },
+      { type: "line", x1: -350, y1: 82, x2: 350, y2: 82, stroke: "body", strokeWidth: 12 },
+      { type: "line", x1: -280, y1: -116, x2: -280, y2: 116, stroke: "body", strokeWidth: 8 },
+      { type: "line", x1: 280, y1: -116, x2: 280, y2: 116, stroke: "body", strokeWidth: 8 },
+      { type: "line", x1: -350, y1: 150, x2: -240, y2: 150, stroke: "stroke", strokeWidth: 7 },
+      { type: "line", x1: -240, y1: 150, x2: -190, y2: 100, stroke: "stroke", strokeWidth: 6 },
+      { type: "path", d: "M -150 -28 L -104 -28 L -104 28 L -150 28", fill: "none", stroke: "body", strokeWidth: 5 },
+      { type: "path", d: "M -20 -28 L 26 -28 L 26 28 L -20 28", fill: "none", stroke: "body", strokeWidth: 5 },
+      { type: "path", d: "M 110 -28 L 156 -28 L 156 28 L 110 28", fill: "none", stroke: "body", strokeWidth: 5 },
+    );
+    return primitives;
+  }
+
+  if (kind === "damper") {
+    add(
+      { type: "rect", x: -180, y: -180, width: 360, height: 360, rx: 14, fill: "none", stroke: "body", strokeWidth: 14 },
+      { type: "line", x1: -350, y1: 0, x2: -180, y2: 0, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: 180, y1: 0, x2: 350, y2: 0, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: 0, y1: -180, x2: 0, y2: -236, stroke: "stroke", strokeWidth: 8 },
+      { type: "line", x1: -180, y1: -180, x2: 180, y2: 180, stroke: "stroke", strokeWidth: 5 },
+    );
+    return primitives;
+  }
+
+  if (kind === "hoist") {
+    add(
+      { type: "circle", cx: 0, cy: 0, r: 178, fill: "none", stroke: "body", strokeWidth: 16 },
+      { type: "circle", cx: 0, cy: 0, r: 128, fill: "none", stroke: "body", strokeWidth: 5 },
+      { type: "line", x1: -350, y1: 0, x2: -178, y2: 0, stroke: "stroke", strokeWidth: 10 },
+      { type: "line", x1: 178, y1: 0, x2: 350, y2: 0, stroke: "stroke", strokeWidth: 10 },
+      { type: "line", x1: 0, y1: 178, x2: 0, y2: 250, stroke: "body", strokeWidth: 10 },
+      { type: "circle", cx: 0, cy: 0, r: 24, fill: "body", stroke: "none", strokeWidth: 0 },
+    );
+    return primitives;
+  }
+
+  if (kind === "pulley") {
+    add(
+      { type: "circle", cx: 0, cy: 0, r: 176, fill: "none", stroke: "body", strokeWidth: 16 },
+      { type: "circle", cx: 0, cy: 0, r: 138, fill: "none", stroke: "body", strokeWidth: 6 },
+      { type: "circle", cx: 0, cy: 0, r: 26, fill: "body", stroke: "none", strokeWidth: 0 },
+      { type: "line", x1: 0, y1: 176, x2: 0, y2: 250, stroke: "body", strokeWidth: 10 },
+    );
+    return primitives;
+  }
+
+  if (kind === "cable") {
+    add(
+      { type: "line", x1: 0, y1: -250, x2: 0, y2: 250, stroke: "body", strokeWidth: 12 },
+      { type: "line", x1: -12, y1: -220, x2: -12, y2: 220, stroke: "stroke", strokeWidth: 5 },
+      { type: "line", x1: 12, y1: -220, x2: 12, y2: 220, stroke: "stroke", strokeWidth: 5 },
+      { type: "line", x1: -36, y1: -140, x2: 36, y2: -104, stroke: "body", strokeWidth: 5 },
+      { type: "line", x1: -36, y1: 104, x2: 36, y2: 140, stroke: "body", strokeWidth: 5 },
+    );
+    return primitives;
+  }
+
+  if (kind === "pneumatic_valve") {
+    add(
+      { type: "rect", x: -166, y: -74, width: 332, height: 148, rx: 10, fill: "none", stroke: "body", strokeWidth: 14 },
+      { type: "rect", x: -70, y: -166, width: 140, height: 74, rx: 10, fill: "none", stroke: "body", strokeWidth: 12 },
+      { type: "line", x1: 0, y1: -166, x2: 0, y2: -74, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: -350, y1: 0, x2: -166, y2: 0, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: 166, y1: 0, x2: 350, y2: 0, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: 0, y1: 74, x2: 0, y2: 236, stroke: "stroke", strokeWidth: 8 },
+    );
+    return primitives;
+  }
+
+  if (kind === "winder" || kind === "unwinder") {
+    add(
+      { type: "circle", cx: 0, cy: 0, r: 196, fill: "none", stroke: "body", strokeWidth: 16 },
+      { type: "circle", cx: 0, cy: 0, r: 150, fill: "none", stroke: "body", strokeWidth: 6 },
+      { type: "circle", cx: 0, cy: 0, r: 34, fill: "body", stroke: "none", strokeWidth: 0 },
+      { type: "line", x1: -350, y1: 0, x2: -196, y2: 0, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: 196, y1: 0, x2: 350, y2: 0, stroke: "stroke", strokeWidth: 8 },
+    );
+    return primitives;
+  }
+
+  if (kind === "web") {
+    add(
+      { type: "line", x1: -350, y1: -22, x2: 350, y2: -22, stroke: "body", strokeWidth: 8 },
+      { type: "line", x1: -350, y1: 22, x2: 350, y2: 22, stroke: "body", strokeWidth: 8 },
+      { type: "circle", cx: -250, cy: 0, r: 56, fill: "none", stroke: "stroke", strokeWidth: 7 },
+      { type: "circle", cx: 250, cy: 0, r: 56, fill: "none", stroke: "stroke", strokeWidth: 7 },
+    );
+    return primitives;
+  }
+
+  if (kind === "positioning_table") {
+    add(
+      { type: "line", x1: -300, y1: -146, x2: 300, y2: -146, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: -300, y1: 146, x2: 300, y2: 146, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: -260, y1: 0, x2: 260, y2: 0, stroke: "stroke", strokeWidth: 8 },
+      { type: "line", x1: -350, y1: 0, x2: -300, y2: 0, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: 300, y1: 0, x2: 350, y2: 0, stroke: "body", strokeWidth: 10 },
+      { type: "rect", x: -112, y: 146, width: 224, height: 54, rx: 8, fill: "none", stroke: "body", strokeWidth: 8 },
+      { type: "line", x1: 0, y1: -146, x2: 0, y2: -236, stroke: "body", strokeWidth: 8 },
+    );
+    return primitives;
+  }
+
+  if (kind === "lead_screw") {
+    add(
+      { type: "line", x1: -350, y1: -44, x2: 350, y2: -44, stroke: "body", strokeWidth: 9 },
+      { type: "line", x1: -350, y1: 44, x2: 350, y2: 44, stroke: "body", strokeWidth: 9 },
+      { type: "line", x1: -300, y1: 0, x2: 300, y2: 0, stroke: "body", strokeWidth: 8 },
+      { type: "circle", cx: -316, cy: 0, r: 18, fill: "body", stroke: "none", strokeWidth: 0 },
+      { type: "circle", cx: 316, cy: 0, r: 18, fill: "body", stroke: "none", strokeWidth: 0 },
+    );
+    return primitives;
+  }
+
+  if (kind === "linear_guide") {
+    add(
+      { type: "line", x1: -350, y1: -92, x2: 350, y2: -92, stroke: "body", strokeWidth: 12 },
+      { type: "line", x1: -350, y1: 92, x2: 350, y2: 92, stroke: "body", strokeWidth: 12 },
+      { type: "line", x1: -300, y1: 0, x2: 300, y2: 0, stroke: "stroke", strokeWidth: 7 },
+      { type: "line", x1: 0, y1: 92, x2: 0, y2: 232, stroke: "body", strokeWidth: 8 },
+    );
+    return primitives;
+  }
+
+  if (kind === "multi_axis") {
+    add(
+      { type: "line", x1: -320, y1: -190, x2: 320, y2: -190, stroke: "body", strokeWidth: 12 },
+      { type: "line", x1: -320, y1: -146, x2: 320, y2: -146, stroke: "body", strokeWidth: 7 },
+      { type: "line", x1: -286, y1: -220, x2: -286, y2: 214, stroke: "body", strokeWidth: 12 },
+      { type: "line", x1: 286, y1: -220, x2: 286, y2: 214, stroke: "body", strokeWidth: 12 },
+      { type: "line", x1: -286, y1: -190, x2: 286, y2: -190, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: -286, y1: 204, x2: 286, y2: 204, stroke: "body", strokeWidth: 10 },
+      { type: "line", x1: -350, y1: 0, x2: -286, y2: 0, stroke: "body", strokeWidth: 9 },
+      { type: "line", x1: 286, y1: 0, x2: 350, y2: 0, stroke: "body", strokeWidth: 9 },
+      { type: "line", x1: 0, y1: 204, x2: 0, y2: 250, stroke: "body", strokeWidth: 8 },
+    );
+    return primitives;
+  }
+
+  add(
+    { type: "circle", cx: 0, cy: 0, r: 150, fill: "none", stroke: "body", strokeWidth: 12 },
+    { type: "line", x1: -350, y1: 0, x2: -150, y2: 0, stroke: "body", strokeWidth: 9 },
+    { type: "line", x1: 150, y1: 0, x2: 350, y2: 0, stroke: "body", strokeWidth: 9 },
+  );
+  return primitives;
+}
+
+const MOTOR_ROTOR = (): import("./types").MovingPart[] => [movingPart("rotor", "Rotor", "rotor", [
+  { type: "circle", cx: -60, cy: 0, r: 70, fill: "none", stroke: "contrast", strokeWidth: 7 },
+  { type: "line", x1: -60, y1: -70, x2: -60, y2: -34, stroke: "contrast", strokeWidth: 8 },
+  { type: "line", x1: -60, y1: 70, x2: -60, y2: 34, stroke: "contrast", strokeWidth: 8 },
+  { type: "line", x1: -130, y1: 0, x2: -94, y2: 0, stroke: "contrast", strokeWidth: 8 },
+  { type: "line", x1: -26, y1: 0, x2: 10, y2: 0, stroke: "contrast", strokeWidth: 8 },
+])];
+
 function definitionFor(spec: Spec): SymbolDefinition {
+  const movingParts = spec.moving_parts || (spec.kind === "motor" ? MOTOR_ROTOR() : undefined);
   return {
     id: spec.id,
     label: spec.label,
@@ -605,7 +1075,7 @@ function definitionFor(spec: Spec): SymbolDefinition {
     ...(spec.variant ? { variant: spec.variant } : {}),
     ...(spec.group ? { category_group: spec.group } : {}),
     ...(spec.dimensions_mm ? { dimensions_mm: { ...spec.dimensions_mm } } : {}),
-    ...(spec.moving_parts ? { moving_parts: spec.moving_parts } : {}),
+    ...(movingParts ? { moving_parts: movingParts } : {}),
     size: 700,
     status_ring: true,
     hit_radius: 400,

@@ -2201,3 +2201,69 @@ code {
     grid-template-columns: 1fr;
   }
 }
+
+/* CC-UX-03 · refinamiento de dirección artística global */
+
+:root {
+  --radius: 6px;
+  --radius-sm: 4px;
+}
+
+body {
+  background: var(--surface-0);
+}
+
+.sidebar {
+  background: #0c1117;
+}
+
+.panel {
+  background: var(--surface-1);
+}
+
+.panel h2 {
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+
+.measurement-card.is-primary {
+  border-color: var(--border-strong);
+  border-left: 2px solid var(--accent);
+  background: var(--surface-2);
+}
+
+.login-shell {
+  background-color: var(--surface-0);
+  background-image:
+    linear-gradient(rgba(88, 166, 214, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(88, 166, 214, 0.035) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.login-card {
+  border-radius: 8px;
+  background: var(--surface-1);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.38);
+}
+
+.panel-grid {
+  gap: 0.85rem;
+}
+
+.data-table th {
+  background: var(--surface-3);
+  color: var(--text-secondary);
+  letter-spacing: 0.05em;
+}
+
+.data-table td {
+  padding-top: 0.46rem;
+  padding-bottom: 0.46rem;
+}
+
+.empty-state {
+  border-radius: var(--radius-sm);
+}

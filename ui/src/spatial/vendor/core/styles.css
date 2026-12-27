@@ -1,29 +1,29 @@
 /*
  * ControlCore · núcleo espacial · estilos del componente
- * Paleta con texto 4,5:1 y elementos gráficos 3:1 sobre el fondo claro.
- * El estado nunca se comunica sólo por color: anillo + glifo + etiqueta ARIA.
+ * Superficie de dibujo técnica oscura con contraste AA para texto y 3:1 para
+ * elementos gráficos. El estado combina anillo/insignia, glifo y etiqueta ARIA.
  */
 .cc-spatial-root {
-  --spatial-background: #f4f7fa;
-  --spatial-surface: #ffffff;
-  --spatial-text: #16212b;
-  --spatial-muted: #4b5a68;
-  --spatial-focus: #005fcc;
-  --spatial-selection: #005fcc;
-  --cc-spatial-level-fill: #eef3f7;
-  --cc-spatial-level-stroke: #5b6b7a;
-  --cc-spatial-area-fill: #e3ebf1;
-  --cc-spatial-area-stroke: #71808f;
-  --spatial-route: #5f6f7e;
-  --spatial-aggregate: #34424f;
-  --spatial-aggregate-fill: #ffffff;
+  --spatial-background: #0c1218;
+  --spatial-surface: #111920;
+  --spatial-text: #dce8f3;
+  --spatial-muted: #8fa1b3;
+  --spatial-focus: #7cc3ec;
+  --spatial-selection: #7cc3ec;
+  --cc-spatial-level-fill: #0f171f;
+  --cc-spatial-level-stroke: #2c4154;
+  --cc-spatial-area-fill: #101d27;
+  --cc-spatial-area-stroke: #33536b;
+  --spatial-route: #5d8199;
+  --spatial-aggregate: #cfe0ee;
+  --spatial-aggregate-fill: #13202b;
   position: relative;
   width: 100%;
   height: 100%;
   min-height: 240px;
   background: var(--spatial-background);
   color: var(--spatial-text);
-  font-family: "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-family: "Inter", "Avenir Next", "Segoe UI", system-ui, sans-serif;
   overflow: hidden;
 }
 
@@ -31,11 +31,12 @@
   display: block;
   width: 100%;
   height: 100%;
-  background:
-    linear-gradient(0deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.55)),
-    repeating-linear-gradient(0deg, transparent 0 47px, rgba(22, 33, 43, 0.045) 47px 48px),
-    repeating-linear-gradient(90deg, transparent 0 47px, rgba(22, 33, 43, 0.045) 47px 48px),
-    var(--spatial-background);
+  background-color: var(--spatial-background);
+  background-image:
+    repeating-linear-gradient(0deg, transparent 0 31px, rgba(124, 195, 236, 0.045) 31px 32px),
+    repeating-linear-gradient(90deg, transparent 0 31px, rgba(124, 195, 236, 0.045) 31px 32px),
+    repeating-linear-gradient(0deg, transparent 0 159px, rgba(124, 195, 236, 0.08) 159px 160px),
+    repeating-linear-gradient(90deg, transparent 0 159px, rgba(124, 195, 236, 0.08) 159px 160px);
   touch-action: none;
   cursor: grab;
   outline: none;
@@ -69,6 +70,7 @@
 
 .cc-spatial-level {
   fill: var(--cc-spatial-level-fill);
+  fill-opacity: 0.55;
   stroke: var(--cc-spatial-level-stroke);
   stroke-width: 1.4;
   vector-effect: non-scaling-stroke;
@@ -76,20 +78,28 @@
 
 .cc-spatial-area {
   fill: var(--cc-spatial-area-fill);
+  fill-opacity: 0.55;
   stroke: var(--cc-spatial-area-stroke);
   stroke-width: 1;
-  stroke-dasharray: 5 3;
+  stroke-dasharray: 7 5;
+  opacity: 0.78;
   vector-effect: non-scaling-stroke;
 }
 
 .cc-spatial-route,
 .cc-spatial-route-batch {
   stroke: var(--spatial-route);
-  stroke-width: 1.6;
+  stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
-  opacity: 0.9;
+  opacity: 0.86;
   pointer-events: none;
+}
+
+.cc-spatial-route.is-flowing {
+  stroke: #8ed3f4;
+  stroke-width: 2.2;
+  opacity: 1;
 }
 
 .cc-spatial-hit {
@@ -98,14 +108,24 @@
 
 .cc-spatial-footprint {
   stroke-width: 1;
-  stroke-dasharray: 2 2;
-  opacity: 0.55;
+  stroke-dasharray: 3 5;
+  opacity: 0.22;
   vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.cc-spatial-item.is-selected .cc-spatial-footprint {
+  opacity: 0.85;
+  stroke-dasharray: none;
+}
+
+.cc-spatial-item:hover .cc-spatial-footprint {
+  opacity: 0.45;
 }
 
 .cc-spatial-label {
   fill: var(--spatial-text);
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0.01em;
   pointer-events: none;
   user-select: none;
@@ -120,8 +140,9 @@
 }
 
 .cc-spatial-level-label {
-  fill: #34424f;
-  font-weight: 750;
+  fill: #b9d3e6;
+  font-weight: 700;
+  letter-spacing: 0.04em;
 }
 
 .cc-spatial-area-label {
@@ -130,8 +151,9 @@
 }
 
 .cc-spatial-annotation {
-  fill: var(--spatial-text);
-  font-weight: 500;
+  fill: #bfe3f8;
+  font-weight: 600;
+  letter-spacing: 0.015em;
   pointer-events: none;
   user-select: none;
   paint-order: stroke;
@@ -142,7 +164,7 @@
 .cc-spatial-aggregate-bg {
   fill: var(--spatial-aggregate-fill);
   fill-opacity: 0.94;
-  stroke: #7a8794;
+  stroke: #4b6c85;
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
   pointer-events: none;
@@ -155,7 +177,7 @@
 
 .cc-spatial-aggregate-label {
   fill: var(--spatial-aggregate);
-  font-weight: 750;
+  font-weight: 700;
   pointer-events: none;
   user-select: none;
   paint-order: stroke;
@@ -166,10 +188,11 @@
 .cc-spatial-select-ring {
   fill: none;
   stroke: var(--spatial-selection);
-  stroke-width: 2.2;
+  stroke-width: 1.8;
   stroke-dasharray: 5 3;
   opacity: 0;
   pointer-events: none;
+  vector-effect: non-scaling-stroke;
 }
 
 .cc-spatial-item.is-selected .cc-spatial-select-ring {
@@ -179,7 +202,7 @@
 .cc-spatial-focus-ring {
   fill: none;
   stroke: var(--spatial-focus);
-  stroke-width: 3;
+  stroke-width: 2.4;
   opacity: 0;
   pointer-events: none;
 }
@@ -209,12 +232,12 @@
 }
 
 .cc-spatial-magnitude {
-  fill: #16212b;
+  fill: #c8ecff;
   font-weight: 700;
   pointer-events: none;
   user-select: none;
   paint-order: stroke;
-  stroke: #f4f7fa;
+  stroke: var(--spatial-background);
   stroke-linejoin: round;
   display: none;
 }
@@ -229,9 +252,20 @@
 
 .cc-spatial-magnitude[data-state="unavailable"],
 .cc-spatial-magnitude[data-state="loading"],
-.cc-spatial-magnitude[data-state="error"] {
-  fill: #6b4a1f;
+.cc-spatial-magnitude[data-state="error"],
+.cc-spatial-magnitude[data-state="unknown"] {
+  fill: #8fa1b3;
   font-style: italic;
+}
+
+.cc-spatial-magnitude[data-state="stale"],
+.cc-spatial-magnitude[data-state="warn"] {
+  fill: #f0c66d;
+}
+
+.cc-spatial-magnitude[data-state="invalid"],
+.cc-spatial-magnitude[data-state="alarm"] {
+  fill: #ff9c9c;
 }
 
 /* LOD: L0 agregado; L1 símbolos simplificados; L2 completos; L3 etiquetas. */
@@ -303,8 +337,8 @@
   position: absolute;
   z-index: 20;
   pointer-events: none;
-  border: 1px dashed var(--cc-spatial-accent, #2f7bd6);
-  background: color-mix(in srgb, var(--cc-spatial-accent, #2f7bd6) 14%, transparent);
+  border: 1px dashed var(--cc-spatial-accent, #7cc3ec);
+  background: color-mix(in srgb, var(--cc-spatial-accent, #7cc3ec) 14%, transparent);
   border-radius: 2px;
 }
 @media (forced-colors: active) {

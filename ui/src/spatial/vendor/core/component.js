@@ -241,7 +241,23 @@
     fit(padding = 48) {
       if (!this.scene) return this;
       const { width, height } = this.renderer.viewport;
-      const bounds = this.scene.bounds;
+      let bounds = this.scene.bounds;
+      const visibleLayer = (id) => {
+        const layer = this.scene.layers.find((entry) => entry.id === id);
+        return !layer || layer.visible;
+      };
+      const content = this.scene.items.filter((item) =>
+        (item.kind === "equipment" || item.kind === "route") && visibleLayer(item.layer_id));
+      if (content.length) {
+        let union = null;
+        for (const item of content) {
+          union = union ? G.unionBounds(union, item.bounds) : item.bounds;
+        }
+        if (union && union.width > 0 && union.height > 0) {
+          const padMm = Math.max(180, Math.min(900, Math.max(union.width, union.height) * 0.06));
+          bounds = G.expandBounds(union, padMm);
+        }
+      }
       const usableWidth = Math.max(1, width - padding * 2);
       const usableHeight = Math.max(1, height - padding * 2);
       const scale = clampScale(Math.min(

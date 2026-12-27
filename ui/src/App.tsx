@@ -178,6 +178,7 @@ export default function App() {
   const [spatialRevision, setSpatialRevision] = useState(1);
   const [spatialPersist, setSpatialPersist] = useState("");
   const [spatialSelection, setSpatialSelection] = useState<SpatialSelection[]>([]);
+  const [spatialPresentation, setSpatialPresentation] = useState(false);
   const [reportsContext, setReportsContext] = useState<ReportContext | null>(null);
   const [portfolioSim, setPortfolioSim] = useState<{ entry: PortfolioEntry; run: Record<string, any> } | null>(null);
   const [portfolioAlarm, setPortfolioAlarm] = useState<{ alarm_id: string; source: string; state: "active"; severity: "warning" | "info" | "trip" | "critical"; protection: boolean } | null>(null);
@@ -301,6 +302,7 @@ export default function App() {
       portfolioTimer.current = null;
     }
     setPortfolioSim(null);
+    setSpatialPresentation(false);
   }, []);
 
   const openPortfolioProject = useCallback((entry: PortfolioEntry, document: Parameters<typeof setSpatialDocument>[0]) => {
@@ -309,19 +311,38 @@ export default function App() {
     setSpatialRevision(entry.spatial_revision || 1);
     setSpatialMode("edit");
     setPortfolioAlarm(null);
+    setSpatialPresentation(false);
     setTab("spatial");
   }, [stopPortfolioSimulation]);
 
-  const startPortfolioSimulation = useCallback((entry: PortfolioEntry, run: Record<string, any>, document: Parameters<typeof setSpatialDocument>[0]) => {
+  const applyPortfolioRun = useCallback((
+    entry: PortfolioEntry,
+    run: Record<string, any>,
+    document: Parameters<typeof setSpatialDocument>[0],
+    present: boolean,
+  ) => {
     stopPortfolioSimulation();
     setSpatialDocument(document);
     setSpatialRevision(entry.spatial_revision || 1);
     setSpatialMode("simulate");
     setPortfolioAlarm(null);
-    setTab("spatial");
     setSpatialPersist(`${entry.code}: simulación ${run.run_id} · ${String(run.trace_sha256 || "").slice(0, 12)}…`);
     setPortfolioSim({ entry, run });
+    setSpatialPresentation(present);
+    setTab("spatial");
   }, [stopPortfolioSimulation]);
+
+  const startPortfolioSimulation = useCallback((entry: PortfolioEntry, run: Record<string, any>, document: Parameters<typeof setSpatialDocument>[0]) => {
+    applyPortfolioRun(entry, run, document, false);
+  }, [applyPortfolioRun]);
+
+  const startPortfolioPresentation = useCallback((entry: PortfolioEntry, run: Record<string, any>, document: Parameters<typeof setSpatialDocument>[0]) => {
+    applyPortfolioRun(entry, run, document, true);
+  }, [applyPortfolioRun]);
+
+  useEffect(() => {
+    if (tab !== "spatial" && spatialPresentation) setSpatialPresentation(false);
+  }, [spatialPresentation, tab]);
 
   const runPortfolioFault = useCallback((entry: PortfolioEntry, run: Record<string, any>) => {
     stopPortfolioSimulation();
@@ -727,6 +748,7 @@ export default function App() {
                 role={user?.role || "operator"}
                 onOpen={openPortfolioProject}
                 onSimulate={startPortfolioSimulation}
+                onPresent={startPortfolioPresentation}
                 onStop={stopPortfolioSimulation}
                 onFault={runPortfolioFault}
                 onOpenReports={openPortfolioReports}
@@ -763,7 +785,10 @@ export default function App() {
                 document={spatialDocument}
                 catalog={spatialCatalog}
                 mode={spatialMode}
-                height={640}
+                height="clamp(540px, calc(100vh - 230px), 820px)"
+                presentation={spatialPresentation}
+                onPresentationChange={setSpatialPresentation}
+                autoPlay={Boolean(portfolioSim)}
                 onChange={(next) => setSpatialDocument(next)}
                 onModeChange={setSpatialMode}
                 telemetry={spatialAdapter}
