@@ -136,7 +136,7 @@ export function ControlPanel({
       <article className="panel">
         <h2>Órdenes de operación</h2>
         <p className="muted">
-          La API envía la orden a B16. La interfaz no valida ni ejecuta control por sí misma.
+          La orden se envía al núcleo de control; la interfaz no valida ni ejecuta control por sí misma.
         </p>
         <div className="reference-row">
           <label htmlFor="reference">Referencia</label>
@@ -250,9 +250,9 @@ export function TrendsPanel({
     <section className="panel-grid two">
       <article className="panel">
         <h2>Tendencias de proceso</h2>
-        <Sparkline title="Velocidad" unit="rpm" points={history.speed} color="#338ced" status={statuses.speed ?? "unknown"} />
-        <Sparkline title="Corriente" unit="A" points={history.current} color="#e76624" status={statuses.current ?? "unknown"} />
-        <Sparkline title="Tensión de bus" unit="V" points={history.voltage} color="#00a888" status={statuses.voltage ?? "unknown"} />
+        <Sparkline title="Velocidad" unit="rpm" points={history.speed} color="var(--series-1)" status={statuses.speed ?? "unknown"} />
+        <Sparkline title="Corriente" unit="A" points={history.current} color="var(--series-2)" status={statuses.current ?? "unknown"} />
+        <Sparkline title="Tensión de bus" unit="V" points={history.voltage} color="var(--series-3)" status={statuses.voltage ?? "unknown"} />
       </article>
       <article className="panel">
         <h2>Tendencias térmicas</h2>
@@ -260,14 +260,14 @@ export function TrendsPanel({
           title="Temperatura motor"
           unit="°C"
           points={history.motorTemperature}
-          color="#d28e05"
+          color="var(--series-4)"
           status={statuses.motorTemperature ?? "unknown"}
         />
         <Sparkline
           title="Temperatura potencia"
           unit="°C"
           points={history.powerTemperature}
-          color="#9887ef"
+          color="var(--series-5)"
           status={statuses.powerTemperature ?? "unknown"}
         />
       </article>
@@ -397,7 +397,7 @@ export function ConfigPanel({
         return;
       }
       await onApply(updates, reason, authorizationId, operational);
-      setMessage("Cambio aceptado y auditado por B17.");
+      setMessage("Cambio aceptado y auditado.");
       setEdits({});
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Cambio rechazado");
@@ -413,7 +413,7 @@ export function ConfigPanel({
         <Banner
           tone="warning"
           title="Persistencia central no disponible"
-          detail="B17 bloquea cambios; la operación validada continúa."
+          detail="Los cambios de configuración están bloqueados; la operación validada continúa."
         />
       ) : null}
       <div className="config-meta">
@@ -494,7 +494,7 @@ export function ConfigPanel({
           Validar y aplicar
         </button>
         <p className="muted">
-          La matriz C1/C2/C3, el rol, el estado y la auditoría se aplican en B17.
+          La criticidad, el rol, el estado y la auditoría se aplican en el núcleo.
         </p>
         {message ? <p className="form-message">{message}</p> : null}
       </div>

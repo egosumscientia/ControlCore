@@ -184,7 +184,7 @@ export const ControlCoreSpatial2D = forwardRef<ControlCoreSpatial2DHandle, Contr
       <div className={className} style={{ width: "100%", height, position: "relative" }}>
         <div ref={containerRef} style={{ width: "100%", height: "100%" }} />
         {error ? (
-          <div role="alert" className="cc-spatial-error" style={{ position: "absolute", inset: 16, background: "#fff", padding: 16, border: "1px solid #a01818", color: "#7a1010" }}>
+          <div role="alert" className="cc-spatial-error" style={{ position: "absolute", inset: 16, background: "var(--surface-1, #11171d)", padding: 16, border: "1px solid var(--critical, #ef6b6b)", color: "#ffb3b3" }}>
             {error}
           </div>
         ) : null}

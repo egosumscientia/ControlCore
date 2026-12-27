@@ -87,7 +87,7 @@ export interface SpatialWorkspaceProps {
 
 type Gesture = { ids: string[]; before: SpatialDocument; mode: "move" | "resize" } | null;
 
-const PREVIEW_COLORS: Record<string, string> = { body: "#dbe7f2", stroke: "#243242", contrast: "#1f5f8b", muted: "#8a97a5", none: "none", transparent: "none" };
+const PREVIEW_COLORS: Record<string, string> = { body: "#3a4a5a", stroke: "#c7d5e2", contrast: "#7bbde6", muted: "#8d9dac", none: "none", transparent: "none" };
 
 function previewColor(value: string | undefined, fallback: string): string {
   if (!value) return fallback;
@@ -98,13 +98,13 @@ function SymbolPreview({ primitives, label }: { primitives: SymbolPrimitive[]; l
   return (
     <svg viewBox="-400 -300 800 600" role="img" aria-label={label} className="cc-ws-preview">
       {primitives.map((primitive, index) => {
-        if (primitive.type === "rect") return <rect key={index} x={primitive.x} y={primitive.y} width={primitive.width} height={primitive.height} rx={primitive.rx || 0} fill={previewColor(primitive.fill, "#dbe7f2")} stroke={previewColor(primitive.stroke, "#243242")} strokeWidth={primitive.strokeWidth || 8} />;
-        if (primitive.type === "circle") return <circle key={index} cx={primitive.cx} cy={primitive.cy} r={primitive.r} fill={previewColor(primitive.fill, "#dbe7f2")} stroke={previewColor(primitive.stroke, "#243242")} strokeWidth={primitive.strokeWidth || 8} />;
-        if (primitive.type === "line") return <line key={index} x1={primitive.x1} y1={primitive.y1} x2={primitive.x2} y2={primitive.y2} stroke={previewColor(primitive.stroke, "#243242")} strokeWidth={primitive.strokeWidth || 8} />;
-        if (primitive.type === "polyline") return <polyline key={index} points={primitive.points.map((point) => point.join(",")).join(" ")} fill="none" stroke={previewColor(primitive.stroke, "#243242")} strokeWidth={primitive.strokeWidth || 8} />;
-        if (primitive.type === "polygon") return <polygon key={index} points={primitive.points.map((point) => point.join(",")).join(" ")} fill={previewColor(primitive.fill, "#dbe7f2")} stroke={previewColor(primitive.stroke, "#243242")} strokeWidth={primitive.strokeWidth || 8} />;
-        if (primitive.type === "path") return <path key={index} d={primitive.d} fill={previewColor(primitive.fill, "none")} stroke={previewColor(primitive.stroke, "#243242")} strokeWidth={primitive.strokeWidth || 8} />;
-        return <text key={index} x={primitive.x} y={primitive.y} textAnchor="middle" dominantBaseline="middle" fontSize={primitive.size || 120} fill={previewColor(primitive.fill, "#243242")}>{primitive.text}</text>;
+        if (primitive.type === "rect") return <rect key={index} x={primitive.x} y={primitive.y} width={primitive.width} height={primitive.height} rx={primitive.rx || 0} fill={previewColor(primitive.fill, "#3a4a5a")} stroke={previewColor(primitive.stroke, "#c7d5e2")} strokeWidth={primitive.strokeWidth || 8} />;
+        if (primitive.type === "circle") return <circle key={index} cx={primitive.cx} cy={primitive.cy} r={primitive.r} fill={previewColor(primitive.fill, "#3a4a5a")} stroke={previewColor(primitive.stroke, "#c7d5e2")} strokeWidth={primitive.strokeWidth || 8} />;
+        if (primitive.type === "line") return <line key={index} x1={primitive.x1} y1={primitive.y1} x2={primitive.x2} y2={primitive.y2} stroke={previewColor(primitive.stroke, "#c7d5e2")} strokeWidth={primitive.strokeWidth || 8} />;
+        if (primitive.type === "polyline") return <polyline key={index} points={primitive.points.map((point) => point.join(",")).join(" ")} fill="none" stroke={previewColor(primitive.stroke, "#c7d5e2")} strokeWidth={primitive.strokeWidth || 8} />;
+        if (primitive.type === "polygon") return <polygon key={index} points={primitive.points.map((point) => point.join(",")).join(" ")} fill={previewColor(primitive.fill, "#3a4a5a")} stroke={previewColor(primitive.stroke, "#c7d5e2")} strokeWidth={primitive.strokeWidth || 8} />;
+        if (primitive.type === "path") return <path key={index} d={primitive.d} fill={previewColor(primitive.fill, "none")} stroke={previewColor(primitive.stroke, "#c7d5e2")} strokeWidth={primitive.strokeWidth || 8} />;
+        return <text key={index} x={primitive.x} y={primitive.y} textAnchor="middle" dominantBaseline="middle" fontSize={primitive.size || 120} fill={previewColor(primitive.fill, "#c7d5e2")}>{primitive.text}</text>;
       })}
     </svg>
   );

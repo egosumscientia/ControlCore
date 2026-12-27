@@ -1,17 +1,146 @@
-.portfolio-panel { display:flex; flex-direction:column; gap:12px; }
-.portfolio-head { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; }
-.portfolio-actions { display:flex; gap:6px; flex-wrap:wrap; }
-.portfolio-actions button, .portfolio-card-actions button { font:inherit; border:1px solid #c8d0da; background:#f7f9fc; border-radius:6px; padding:4px 8px; cursor:pointer; }
-.portfolio-actions button:disabled, .portfolio-card-actions button:disabled { opacity:.5; cursor:not-allowed; }
-.portfolio-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(310px,1fr)); gap:10px; }
-.portfolio-card { border:1px solid #d7dce3; border-radius:10px; padding:10px; background:#fff; display:flex; flex-direction:column; gap:8px; }
-.portfolio-card.is-missing { background:#fbfcfe; border-style:dashed; }
-.portfolio-card header { display:flex; justify-content:space-between; gap:8px; align-items:flex-start; }
-.portfolio-card h3 { margin:2px 0 0; font-size:15px; }
-.portfolio-card dl { display:grid; grid-template-columns:1fr 1fr; gap:4px 8px; margin:0; font-size:11px; }
-.portfolio-card dl div { min-width:0; }
-.portfolio-card dt { color:#66717e; text-transform:uppercase; letter-spacing:.03em; font-size:10px; }
-.portfolio-card dd { margin:0; overflow-wrap:anywhere; }
-.portfolio-card-actions { display:flex; flex-wrap:wrap; gap:5px; }
-.portfolio-card-actions button.ghost { background:#fff; }
-@media (max-width: 720px) { .portfolio-head { flex-direction:column; } .portfolio-card dl { grid-template-columns:1fr; } }
+.portfolio-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.portfolio-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.portfolio-head p {
+  margin: 4px 0 0;
+  font-size: 0.82rem;
+}
+
+.portfolio-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.portfolio-actions button,
+.portfolio-card-actions button {
+  font: inherit;
+  min-height: 32px;
+  padding: 0.38rem 0.65rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  color: var(--text);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.portfolio-actions button:hover:not(:disabled),
+.portfolio-card-actions button:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--surface-hover);
+}
+
+.portfolio-actions button:disabled,
+.portfolio-card-actions button:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.portfolio-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 10px;
+}
+
+.portfolio-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.portfolio-card.is-missing {
+  border-style: dashed;
+  background: rgba(23, 32, 40, 0.55);
+}
+
+.portfolio-card header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.portfolio-card header strong {
+  color: var(--accent-strong);
+  font-size: 0.74rem;
+  letter-spacing: 0.06em;
+}
+
+.portfolio-card h3 {
+  margin: 2px 0 0;
+  color: var(--text);
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+
+.portfolio-card dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 9px;
+  margin: 0;
+  font-size: 0.73rem;
+}
+
+.portfolio-card dl div {
+  min-width: 0;
+}
+
+.portfolio-card dt {
+  color: var(--muted);
+  font-size: 0.64rem;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.portfolio-card dd {
+  margin: 1px 0 0;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.portfolio-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: auto;
+}
+
+.portfolio-card-actions button.ghost {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text-secondary);
+}
+
+.portfolio-card-actions button.ghost:hover:not(:disabled) {
+  background: var(--accent-weak);
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+@media (max-width: 720px) {
+  .portfolio-head {
+    flex-direction: column;
+  }
+
+  .portfolio-card dl {
+    grid-template-columns: 1fr;
+  }
+}

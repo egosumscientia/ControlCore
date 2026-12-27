@@ -134,7 +134,7 @@ export function EngineeringWorkspace({
         capabilities: result.capabilities ?? [],
         catalog: result.catalog ?? {},
       }))
-      .catch(() => setError("No fue posible cargar el catálogo B22 de ingeniería"));
+      .catch(() => setError("No fue posible cargar el catálogo de ingeniería"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -321,7 +321,7 @@ export function EngineeringWorkspace({
       <header className="panel-header">
         <div>
           <h2>Ingeniería de proyectos</h2>
-          <p className="muted">B41 · formularios estructurados · revisiones · permisos · trazabilidad · bundles</p>
+          <p className="muted">Formularios estructurados, revisiones, permisos, trazabilidad y bundles.</p>
         </div>
         <Badge tone={selected?.status === "aprobado" ? "good" : "neutral"}>
           {selected?.status ?? "sin selección"}
@@ -359,8 +359,8 @@ export function EngineeringWorkspace({
             <TextField label="Instalación (nombre)" value={form.installation_name} onChange={(value) => setForm({ ...form, installation_name: value })} />
             <TextField label="Equipo (ID)" value={form.asset_id} onChange={(value) => setForm({ ...form, asset_id: value })} />
             <TextField label="Equipo (nombre)" value={form.asset_name} onChange={(value) => setForm({ ...form, asset_name: value })} />
-            <TextField label="Familia B7" value={form.family} onChange={(value) => setForm({ ...form, family: value })} />
-            <TextField label="Variante B7" value={form.variant} onChange={(value) => setForm({ ...form, variant: value })} />
+            <TextField label="Familia" value={form.family} onChange={(value) => setForm({ ...form, family: value })} />
+            <TextField label="Variante" value={form.variant} onChange={(value) => setForm({ ...form, variant: value })} />
           </FieldGrid>
           <button type="button" disabled={busy || !canWrite} onClick={() => void create()}>Crear proyecto</button>
           <label style={{ marginTop: 12 }}>

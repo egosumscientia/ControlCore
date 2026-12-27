@@ -59,6 +59,107 @@ const ROLE_LEVEL: Record<string, number> = {
   admin: 3,
 };
 
+const ROLE_LABELS: Record<string, string> = {
+  operator: "Operador",
+  technician: "Técnico",
+  admin: "Administrador",
+};
+
+type NavItem = { id: Tab; label: string; minimum: number; icon: string };
+type NavGroup = { id: string; label: string; items: NavItem[] };
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    id: "operation",
+    label: "Operación",
+    items: [
+      { id: "supervision", label: "Supervisión", minimum: 1, icon: "gauge" },
+      { id: "control", label: "Control", minimum: 1, icon: "sliders" },
+      { id: "trends", label: "Tendencias", minimum: 1, icon: "trend" },
+      { id: "alarms", label: "Alarmas", minimum: 1, icon: "bell" },
+      { id: "events", label: "Eventos", minimum: 2, icon: "list" },
+    ],
+  },
+  {
+    id: "assets",
+    label: "Activos",
+    items: [
+      { id: "spatial", label: "Estación 2D", minimum: 1, icon: "map" },
+      { id: "portfolio", label: "Portafolio", minimum: 1, icon: "grid" },
+      { id: "reports", label: "Reportes", minimum: 1, icon: "report" },
+    ],
+  },
+  {
+    id: "engineering",
+    label: "Proyectos",
+    items: [
+      { id: "engineering", label: "Ingeniería", minimum: 1, icon: "code" },
+      { id: "family", label: "Multifamilia", minimum: 2, icon: "layers" },
+    ],
+  },
+  {
+    id: "admin",
+    label: "Administración",
+    items: [
+      { id: "config", label: "Configuración", minimum: 2, icon: "settings" },
+      { id: "audit", label: "Auditoría", minimum: 2, icon: "shield" },
+      { id: "users", label: "Usuarios", minimum: 3, icon: "users" },
+      { id: "lab", label: "Laboratorio", minimum: 3, icon: "flask" },
+    ],
+  },
+];
+
+const NAV_PATHS: Record<string, string> = {
+  gauge: "M4 18a8 8 0 1 1 16 0M12 14l4-4M5 18h14",
+  sliders: "M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M8 14v6",
+  trend: "M3 17l6-6 4 4 8-9M15 6h6v6",
+  bell: "M6 9a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9M10 21h4",
+  list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
+  map: "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6M9 4v14M15 6v14",
+  grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  report: "M6 3h9l4 4v14H6zM15 3v4h4M9 12h6M9 16h6",
+  code: "M8 8l-4 4 4 4M16 8l4 4-4 4M13 5l-2 14",
+  layers: "M12 3l9 5-9 5-9-5 9-5zM3 12l9 5 9-5M3 16l9 5 9-5",
+  settings: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v3M12 19v3M4.9 4.9L7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1",
+  shield: "M12 3l8 3v6c0 4.5-3 7.5-8 9-5-1.5-8-4.5-8-9V6l8-3zM9 12l2 2 4-4",
+  users: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
+  flask: "M9 3h6M10 3v6L4 19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2l-6-10V3M7.5 14h9",
+  menu: "M4 6h16M4 12h16M4 18h16",
+  logout: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9",
+};
+
+function Icon({ name, size = 18 }: { name: string; size?: number }) {
+  return (
+    <svg
+      className="icon"
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d={NAV_PATHS[name] ?? NAV_PATHS.grid} />
+    </svg>
+  );
+}
+
+function BrandMark() {
+  return (
+    <span className="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+        <path d="M16 2.8 27.4 9.4v13.2L16 29.2 4.6 22.6V9.4L16 2.8Z" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M11.2 16.4a5 5 0 1 1 8.6 3.4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        <circle cx="19.8" cy="19.8" r="1.8" fill="currentColor" />
+      </svg>
+    </span>
+  );
+}
+
 const EMPTY_HISTORY: History = {
   speed: [],
   current: [],
@@ -109,6 +210,11 @@ export default function App() {
   const [history, setHistory] = useState<History>(EMPTY_HISTORY);
   const [lastResult, setLastResult] = useState<CommandResult | null>(null);
   const [tab, setTab] = useState<Tab>("supervision");
+  const [navOpen, setNavOpen] = useState(() =>
+    typeof window.matchMedia === "function"
+      ? window.matchMedia("(min-width: 1101px)").matches
+      : true,
+  );
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loginError, setLoginError] = useState("");
@@ -344,6 +450,14 @@ export default function App() {
     api.setToken(token);
   }, [token]);
 
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const media = window.matchMedia("(min-width: 1101px)");
+    const onChange = (event: MediaQueryListEvent) => setNavOpen(event.matches);
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, []);
+
   const { refresh, stop: stopRefresh } = useSupervisionRefresh(
     token, applyState, setHealth, setAlarms, setError, setWsOnline,
   );
@@ -415,7 +529,7 @@ export default function App() {
       setLastResult(result);
       await refresh();
       if (!result.accepted) {
-        setError(`Orden rechazada por B16: ${result.reason}`);
+        setError(`Orden rechazada: ${result.reason}`);
       } else {
         setError("");
       }
@@ -444,86 +558,147 @@ export default function App() {
   }
 
   const roleLevel = user ? ROLE_LEVEL[user.role] ?? 0 : 0;
-  const tabs: Array<{ id: Tab; label: string; minimum: number }> = [
-    { id: "supervision", label: "Supervisión", minimum: 1 },
-    { id: "control", label: "Control", minimum: 1 },
-    { id: "trends", label: "Tendencias", minimum: 1 },
-    { id: "alarms", label: "Alarmas", minimum: 1 },
-    { id: "events", label: "Eventos", minimum: 2 },
-    { id: "config", label: "Configuración", minimum: 2 },
-    { id: "audit", label: "Auditoría", minimum: 2 },
-    { id: "users", label: "Usuarios", minimum: 3 },
-    { id: "family", label: "Multifamilia", minimum: 2 },
-    { id: "spatial", label: "Estación 2D", minimum: 1 },
-    { id: "portfolio", label: "Portafolio", minimum: 1 },
-    { id: "reports", label: "Reportes", minimum: 1 },
-    { id: "engineering", label: "Ingeniería", minimum: 1 },
-    { id: "lab", label: "Laboratorio", minimum: 3 },
-  ];
-  const visibleTabs = tabs.filter((item) => roleLevel >= item.minimum);
+  const visibleGroups = NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => roleLevel >= item.minimum),
+  })).filter((group) => group.items.length > 0);
+  const activeItem = NAV_GROUPS
+    .flatMap((group) => group.items.map((item) => ({ ...item, group: group.label })))
+    .find((item) => item.id === tab);
+  const activeGroup = activeItem?.group ?? "";
+  const activeLabel = activeItem?.label ?? "";
+  const activeAlarmCount = alarms.filter((alarm) => alarm.state !== "resolved").length;
+  const roleLabel = user ? ROLE_LABELS[user.role] ?? user.role : "";
+  const userInitials = user ? user.username.slice(0, 2).toUpperCase() : "—";
+  const selectTab = (next: Tab) => {
+    setTab(next);
+    if (typeof window.matchMedia === "function" && !window.matchMedia("(min-width: 1101px)").matches) {
+      setNavOpen(false);
+    }
+  };
 
   return (
-    <div className="app-shell">
-      <header className="topbar">
-        <div>
-          <div className="brand">ControlCore</div>
-          <div className="brand-sub">Supervisión industrial · makeAutomatic</div>
+    <div className={navOpen ? "app-shell" : "app-shell nav-collapsed"}>
+      <aside id="app-navigation" className="sidebar" aria-label="Navegación principal">
+        <div className="sidebar-brand">
+          <BrandMark />
+          <div className="brand-text">
+            <span className="brand">ControlCore</span>
+            <span className="brand-sub">makeAutomatic</span>
+          </div>
         </div>
-        <div className="topbar-status">
-          <Badge tone={state ? stateTone(state.state) : "neutral"}>
-            {state?.state ?? "SIN ESTADO"}
-          </Badge>
-          <Badge tone={wsOnline ? "good" : "warning"}>
-            {wsOnline ? "Telemetría WS" : "Telemetría polling"}
-          </Badge>
-          <Badge tone={state?.communication_up ? "good" : "critical"}>
-            {state?.communication_up ? "Comunicación en línea" : "Comunicación perdida"}
-          </Badge>
-          <Badge tone={health?.postgres === "online" ? "good" : "warning"}>
-            PostgreSQL {health?.postgres ?? "desconocido"}
-          </Badge>
-        </div>
-        <div className="user-box">
-          <span>{user?.username}</span>
-          <span className="muted">{user?.role}</span>
-          <button type="button" className="ghost" onClick={() => void logout()}>
-            Salir
-          </button>
-        </div>
-      </header>
-
-      {error ? <Banner tone="critical" title="Error de operación" detail={error} /> : null}
-      {state && !state.communication_up ? (
-        <Banner
-          tone="warning"
-          title="Pérdida de comunicación B19"
-          detail="Órdenes remotas inhibidas. B15 conserva las protecciones."
-        />
-      ) : null}
-      {health && health.postgres !== "online" ? (
-        <Banner
-          tone="warning"
-          title="PostgreSQL no disponible"
-          detail="La API opera en modo degradado; B17 bloquea cambios de configuración."
-        />
-      ) : null}
-
-      {user ? (
-        <>
-          <nav className="tabs" aria-label="Secciones">
-            {visibleTabs.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={tab === item.id ? "tab active" : "tab"}
-                onClick={() => setTab(item.id)}
-              >
-                {item.label}
-              </button>
+        {user ? (
+          <nav className="sidebar-nav" aria-label="Secciones">
+            {visibleGroups.map((group) => (
+              <div className="nav-group" key={group.id}>
+                <div className="nav-group-title">{group.label}</div>
+                <ul>
+                  {group.items.map((item) => (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        className={tab === item.id ? "nav-item active" : "nav-item"}
+                        aria-label={item.label}
+                        aria-current={tab === item.id ? "page" : undefined}
+                        title={item.label}
+                        onClick={() => selectTab(item.id)}
+                      >
+                        <span className="nav-icon"><Icon name={item.icon} /></span>
+                        <span className="nav-label">{item.label}</span>
+                        {item.id === "alarms" && activeAlarmCount > 0 ? (
+                          <span className="nav-count" aria-hidden="true">{activeAlarmCount}</span>
+                        ) : null}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
           </nav>
+        ) : null}
+        <div className="sidebar-foot">
+          <span className="sidebar-foot-dot" aria-hidden="true" />
+          <span className="nav-label">Sistema local</span>
+        </div>
+      </aside>
 
-          <main>
+      {navOpen ? (
+        <button
+          type="button"
+          className="nav-backdrop"
+          aria-label="Cerrar navegación"
+          onClick={() => setNavOpen(false)}
+        />
+      ) : null}
+
+      <div className="workspace">
+        <header className="topbar">
+          <div className="topbar-title">
+            <button
+              type="button"
+              className="icon-button nav-toggle"
+              onClick={() => setNavOpen((open) => !open)}
+              aria-label={navOpen ? "Plegar navegación" : "Expandir navegación"}
+              aria-controls="app-navigation"
+              aria-expanded={navOpen}
+            >
+              <Icon name="menu" />
+            </button>
+            <div className="page-title" aria-live="polite">
+              {activeGroup ? `${activeGroup} / ${activeLabel}` : "ControlCore"}
+            </div>
+          </div>
+          <div className="topbar-status" aria-label="Indicadores globales">
+            <Badge tone={state ? stateTone(state.state) : "neutral"}>
+              {state?.state ?? "SIN ESTADO"}
+            </Badge>
+            <Badge tone={wsOnline ? "good" : "warning"}>
+              {wsOnline ? "Telemetría WS" : "Telemetría polling"}
+            </Badge>
+            <Badge tone={state?.communication_up ? "good" : "critical"}>
+              {state?.communication_up ? "Comunicación en línea" : "Comunicación perdida"}
+            </Badge>
+            <Badge tone={health?.postgres === "online" ? "good" : "warning"}>
+              PostgreSQL {health?.postgres ?? "desconocido"}
+            </Badge>
+          </div>
+          <div className="user-box">
+            <span className="user-avatar" aria-hidden="true">{userInitials}</span>
+            <span className="user-meta">
+              <span className="user-name">{user?.username ?? "—"}</span>
+              <span className="user-role">{roleLabel}</span>
+            </span>
+            <button
+              type="button"
+              className="ghost icon-button logout-button"
+              title="Cerrar sesión"
+              onClick={() => void logout()}
+            >
+              <Icon name="logout" />
+              <span>Salir</span>
+            </button>
+          </div>
+        </header>
+
+        <div className="workspace-body">
+          {error ? <Banner tone="critical" title="Error de operación" detail={error} /> : null}
+          {state && !state.communication_up ? (
+            <Banner
+              tone="warning"
+              title="Pérdida de comunicación B19"
+              detail="Órdenes remotas inhibidas. Las protecciones locales permanecen activas."
+            />
+          ) : null}
+          {health && health.postgres !== "online" ? (
+            <Banner
+              tone="warning"
+              title="PostgreSQL no disponible"
+              detail="La API opera en modo degradado; los cambios de configuración están bloqueados."
+            />
+          ) : null}
+
+          {user ? (
+            <main>
             {!state ? (
               <div className="empty-state">Esperando estado del núcleo…</div>
             ) : null}
@@ -666,10 +841,10 @@ export default function App() {
             ) : null}
             {tab === "lab" ? (
               <section className="panel">
-                <h2>Laboratorio B19</h2>
+                <h2>Laboratorio de comunicaciones</h2>
                 <p className="muted">
                   El enlace virtual permite verificar la supervisión de comunicaciones,
-                  la respuesta segura y la resincronización de B19. No sustituye una
+                  la respuesta segura y la resincronización. No sustituye una
                   prueba física.
                 </p>
                 <button
@@ -685,9 +860,10 @@ export default function App() {
                 >
                   {state?.communication_available ? "Simular pérdida de enlace" : "Reactivar enlace"}
                 </button>
-                <h3>Inyección de fallas B21</h3>
+                <h3>Inyección de fallas virtuales</h3>
                 <p className="muted">
-                  Las fallas se aplican al banco virtual y son respondidas por B15/B16.
+                  Las fallas se aplican al banco virtual y son respondidas por las
+                  protecciones y el control del núcleo.
                 </p>
                 <div className="command-buttons">
                   {[
@@ -749,11 +925,12 @@ export default function App() {
                 </dl>
               </section>
             ) : null}
-          </main>
-        </>
-      ) : (
-        <div className="empty-state">Autenticando…</div>
-      )}
+            </main>
+          ) : (
+            <div className="empty-state">Autenticando…</div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -765,17 +942,20 @@ function LoginScreen({
   onSubmit: (username: string, password: string) => Promise<void>;
   error: string;
 }) {
-  const [username, setUsername] = useState("operator");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   return (
     <main className="login-shell">
       <section className="login-card">
-        <div className="brand">ControlCore</div>
-        <div className="brand-sub">Acceso local · makeAutomatic</div>
-        <p className="muted">
-          Usuarios locales: <code>admin</code>, <code>technician</code>,{" "}
-          <code>operator</code>. Las contraseñas se configuran en el servidor.
-        </p>
+        <div className="login-brand">
+          <BrandMark />
+          <div>
+            <div className="brand">ControlCore</div>
+            <div className="brand-sub">Supervisión industrial · makeAutomatic</div>
+          </div>
+        </div>
+        <h1>Acceso al sistema</h1>
+        <p className="muted">Acceso restringido a personal autorizado.</p>
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -784,7 +964,13 @@ function LoginScreen({
         >
           <label>
             Usuario
-            <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" />
+            <input
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+              autoComplete="username"
+              placeholder="Nombre de usuario"
+              autoFocus
+            />
           </label>
           <label>
             Contraseña
@@ -793,6 +979,7 @@ function LoginScreen({
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               autoComplete="current-password"
+              placeholder="Contraseña"
             />
           </label>
           <button type="submit">Entrar</button>
