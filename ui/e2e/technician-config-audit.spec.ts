@@ -14,7 +14,7 @@ test("technician validates, applies and audits a tuning change", async ({
   await page.getByLabel("Motivo").fill("B21 Playwright validation");
   await page.getByRole("textbox", { name: "Autorización", exact: true }).fill("AUTH-B21-PW");
   await page.getByRole("button", { name: "Validar y aplicar" }).click();
-  await expect(page.getByText("Cambio aceptado y auditado por B17.")).toBeVisible();
+  await expect(page.getByText("Cambio aceptado y auditado.")).toBeVisible();
 
   await page.getByRole("button", { name: "Auditoría" }).click();
   await expect(page.getByRole("heading", { name: "Auditoría de configuración" })).toBeVisible();

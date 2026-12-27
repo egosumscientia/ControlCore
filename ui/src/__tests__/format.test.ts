@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { commandStage, formatMeasurement, statusLabel, statusTone } from "../format";
+import { commandStage, formatDecimal, formatMeasurement, formatTick, niceDomain, statusLabel, statusTone } from "../format";
 
 describe("measurement formatting", () => {
   it("formats values and reports status labels", () => {
@@ -33,5 +33,23 @@ describe("command stages", () => {
         verified: false,
       }).map((stage) => stage.reached),
     ).toEqual([true, false, false, false]);
+  });
+});
+
+describe("precision and scientific scales", () => {
+  it("removes binary floating point noise without changing the number", () => {
+    expect(formatDecimal("0.59999999999999998")).toBe("0.6");
+    expect(formatDecimal("27.600000000000001")).toBe("27.6");
+    expect(formatDecimal("1.0000000000000001e-05")).toBe("0.00001");
+    expect(Number(formatDecimal("0.014999999999999999"))).toBe(0.015);
+  });
+
+  it("builds readable graduated domains and ticks", () => {
+    const domain = niceDomain([1.2, 1.2], 4);
+    expect(domain.min).toBeLessThan(1.2);
+    expect(domain.max).toBeGreaterThan(1.2);
+    expect(domain.ticks.length).toBeGreaterThan(2);
+    expect(formatTick(27.6, 2.5)).toBe("28");
+    expect(formatTick(0.6, 0.2)).toBe("0,6");
   });
 });

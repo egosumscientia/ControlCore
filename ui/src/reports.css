@@ -262,3 +262,85 @@
     grid-template-columns: 1fr;
   }
 }
+
+.report-signature {
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+}
+
+.report-chart {
+  padding: 10px 12px;
+}
+
+.report-chart figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-bottom: 4px;
+}
+
+.report-chart .chart-series-swatch {
+  background: var(--accent);
+  align-self: center;
+}
+
+.report-chart-range {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-chart-line {
+  stroke: var(--accent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.report-chart-point {
+  fill: var(--accent-strong);
+  stroke: var(--surface-0);
+  stroke-width: 2;
+}
+
+.report-chart .chart-grid-line {
+  stroke: var(--border);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+  opacity: 0.8;
+}
+
+.report-chart .chart-grid-vertical {
+  stroke-dasharray: 3 5;
+  opacity: 0.45;
+}
+
+.report-chart .chart-axis {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.report-chart .report-chart-label,
+.report-chart .chart-tick {
+  fill: var(--muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-chart .chart-unit {
+  fill: var(--muted);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+}
+
+.report-kpi {
+  border-top: 2px solid var(--border-strong);
+}
+
+.report-kpi .quality-valida { color: var(--good-text); }
+.report-kpi .quality-parcial { color: var(--warning-text); }
+.report-kpi .quality-no_valida,
+.report-kpi .quality-no_calculable { color: var(--critical-text); }

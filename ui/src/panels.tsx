@@ -4,13 +4,15 @@ import {
   Banner,
   CommandStages,
   EmptyState,
+  Icon,
   MeasurementCard,
   Sparkline,
   toneForSeverity,
+  type Tone,
   type TrendPoint,
 } from "./components";
 import { api } from "./api";
-import { formatMeasurement, stateTone, timeLabel } from "./format";
+import { formatDecimal, formatMeasurement, formatTimeMs, stateTone, timeLabel } from "./format";
 import type {
   AccessEntry,
   Alarm,
@@ -18,10 +20,28 @@ import type {
   CommandResult,
   ConfigurationView,
   EventRecord,
+  FamilyCatalogEntry,
+  FamilySnapshot,
   Measurement,
+  Parameter,
   StateSnapshot,
   User,
 } from "./types";
+
+const CONFIG_GROUPS: Record<string, { label: string; detail: string }> = {
+  C1: {
+    label: "C1 · Protección y seguridad",
+    detail: "Límites asociados a protecciones, parada segura y temperatura.",
+  },
+  C2: {
+    label: "C2 · Operación y límites",
+    detail: "Referencias, familias y rangos operativos permitidos.",
+  },
+  C3: {
+    label: "C3 · Control y lazos",
+    detail: "Ganancias, integradores y filtros del lazo de control.",
+  },
+};
 
 export function SupervisionPanel({
   state,
@@ -32,11 +52,18 @@ export function SupervisionPanel({
 }) {
   const activeAlarms = alarms.filter((alarm) => alarm.state !== "resolved");
   return (
-    <section className="panel-grid">
-      <article className="panel">
-        <h2>Estado operativo</h2>
+    <section className="supervision-layout">
+      <article className="panel supervision-status">
+        <header className="panel-header">
+          <div>
+            <h2><Icon name="gauge" /> Estado operativo</h2>
+            <p className="muted">Estado y condiciones reportados por el núcleo de control.</p>
+          </div>
+          <span className={`state-pill state-pill-lg tone-${stateTone(state.state)}`}>
+            {state.state}
+          </span>
+        </header>
         <div className="state-row">
-          <span className={`state-pill tone-${stateTone(state.state)}`}>{state.state}</span>
           <Badge tone={state.protections_clear ? "good" : "critical"}>
             {state.protections_clear ? "Protecciones sin falla" : "Protección activa"}
           </Badge>
@@ -77,29 +104,46 @@ export function SupervisionPanel({
         </dl>
       </article>
 
-      <article className="panel">
-        <h2>Variables de proceso</h2>
+      <article className="panel supervision-measures">
+        <header className="panel-header">
+          <div>
+            <h2><Icon name="activity" /> Variables de proceso</h2>
+            <p className="muted">Magnitudes medidas, unidad física y calidad de cada lectura.</p>
+          </div>
+        </header>
         <div className="measurement-grid">
-          <MeasurementCard label="Velocidad" measurement={state.measurements.speed} />
-          <MeasurementCard label="Referencia" measurement={state.measurements.reference} />
-          <MeasurementCard label="Corriente" measurement={state.measurements.current} />
-          <MeasurementCard label="Tensión de bus" measurement={state.measurements.bus_voltage} />
-          <MeasurementCard label="Temperatura motor" measurement={state.measurements.motor_temperature} />
-          <MeasurementCard label="Temperatura potencia" measurement={state.measurements.power_temperature} />
+          <MeasurementCard label="Velocidad" measurement={state.measurements.speed} icon="gauge" emphasis="primary" />
+          <MeasurementCard label="Referencia" measurement={state.measurements.reference} icon="sliders" />
+          <MeasurementCard label="Corriente" measurement={state.measurements.current} icon="bolt" emphasis="primary" />
+          <MeasurementCard label="Tensión de bus" measurement={state.measurements.bus_voltage} icon="bolt" emphasis="primary" />
+          <MeasurementCard label="Temperatura motor" measurement={state.measurements.motor_temperature} icon="thermometer" />
+          <MeasurementCard label="Temperatura potencia" measurement={state.measurements.power_temperature} icon="thermometer" />
         </div>
       </article>
 
-      <article className="panel">
-        <h2>Alarmas activas</h2>
+      <article className="panel supervision-alarms">
+        <header className="panel-header">
+          <div>
+            <h2><Icon name="bell" /> Alarmas activas</h2>
+            <p className="muted">Condiciones anómalas presentes en este instante.</p>
+          </div>
+          <Badge tone={activeAlarms.length ? "warning" : "good"}>
+            {activeAlarms.length ? `${activeAlarms.length} activas` : "Sin alarmas"}
+          </Badge>
+        </header>
         {activeAlarms.length === 0 ? (
-          <EmptyState message="Sin alarmas activas" />
+          <EmptyState
+            message="Sin alarmas activas"
+            detail="No hay condiciones anómalas señalizadas por el núcleo."
+            icon="bell"
+          />
         ) : (
           <ul className="alarm-list compact">
             {activeAlarms.map((alarm) => (
               <li key={alarm.id}>
                 <Badge tone={toneForSeverity(alarm.severity)}>{alarm.severity}</Badge>
                 <span className="mono">{alarm.code}</span>
-                <span className="muted">{alarm.state}</span>
+                <span className="alarm-state">{alarm.state}</span>
               </li>
             ))}
           </ul>
@@ -131,50 +175,91 @@ export function ControlPanel({
     disable: ["READY", "ENABLED", "RUNNING", "STOPPING"].includes(state.state),
     reset: state.state === "FAULT",
   };
+  const conditions = [
+    { label: "Estado READY", ok: state.state === "READY" },
+    { label: "Configuración válida", ok: state.configuration_valid },
+    { label: "Sensores válidos", ok: state.supervision_valid },
+    { label: "Protecciones sin falla", ok: state.protections_clear },
+    { label: "Cadena verificada", ok: !state.latched && state.protections_clear },
+    { label: "Potencia permitida", ok: state.enable_permitted },
+    { label: "Sin discrepancia de parada", ok: !state.stop_not_confirmed },
+  ];
+  const metConditions = conditions.filter((condition) => condition.ok).length;
+  const labels: Record<string, string> = {
+    enable: "Habilitar",
+    start: "Arrancar",
+    stop: "Parar",
+    disable: "Deshabilitar",
+    reset: "Restablecer",
+  };
   return (
-    <section className="panel-grid two">
-      <article className="panel">
-        <h2>Órdenes de operación</h2>
-        <p className="muted">
-          La orden se envía al núcleo de control; la interfaz no valida ni ejecuta control por sí misma.
-        </p>
-        <div className="reference-row">
-          <label htmlFor="reference">Referencia</label>
-          <input
-            id="reference"
-            type="number"
-            min={-3000}
-            max={3000}
-            step={10}
-            value={reference}
-            onChange={(event) => setReference(Number(event.target.value))}
-          />
-          <span>rpm</span>
-          <button type="button" className="ghost" onClick={() => setReference(-reference)}>
-            Invertir sentido
-          </button>
-        </div>
-        <div className="command-buttons">
-          {(["enable", "start", "stop", "disable", "reset"] as const).map((type) => (
-            <button
-              key={type}
-              type="button"
-              className={type === "stop" || type === "disable" ? "danger" : ""}
-              disabled={!canCommand || busy || !allowed[type]}
-              onClick={() => onCommand(type, type === "start" ? reference : 0)}
-            >
-              {type === "enable"
-                ? "Habilitar"
-                : type === "start"
-                  ? "Arrancar"
-                  : type === "stop"
-                    ? "Parar"
-                    : type === "disable"
-                      ? "Deshabilitar"
-                      : "Restablecer"}
+    <section className="control-layout">
+      <article className="panel control-orders">
+        <header className="panel-header">
+          <div>
+            <h2><Icon name="sliders" /> Órdenes de operación</h2>
+            <p className="muted">
+              La orden se envía al núcleo de control; la interfaz no valida ni ejecuta control por sí misma.
+            </p>
+          </div>
+          <span className={`state-pill tone-${stateTone(state.state)}`}>{state.state}</span>
+        </header>
+
+        <div className="reference-panel">
+          <label htmlFor="reference">Referencia de velocidad</label>
+          <div className="reference-input">
+            <input
+              id="reference"
+              type="number"
+              min={-3000}
+              max={3000}
+              step={10}
+              value={reference}
+              onChange={(event) => setReference(Number(event.target.value))}
+            />
+            <span className="unit-tag">rpm</span>
+            <button type="button" className="ghost" onClick={() => setReference(-reference)}>
+              <Icon name="refresh" size={15} />
+              Invertir sentido
             </button>
-          ))}
+          </div>
         </div>
+
+        <div className="command-groups">
+          <div className="command-group">
+            <span className="command-group-title"><Icon name="power" size={14} /> Puesta en servicio</span>
+            <div className="command-buttons">
+              {(["enable", "start"] as const).map((type) => (
+                <button
+                  key={type}
+                  type="button"
+                  className={type === "start" ? "command-button is-start" : "command-button is-enable"}
+                  disabled={!canCommand || busy || !allowed[type]}
+                  onClick={() => onCommand(type, type === "start" ? reference : 0)}
+                >
+                  {labels[type]}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="command-group">
+            <span className="command-group-title"><Icon name="shield" size={14} /> Parada y seguridad</span>
+            <div className="command-buttons">
+              {(["stop", "disable", "reset"] as const).map((type) => (
+                <button
+                  key={type}
+                  type="button"
+                  className={type === "reset" ? "ghost command-button" : "danger command-button"}
+                  disabled={!canCommand || busy || !allowed[type]}
+                  onClick={() => onCommand(type, 0)}
+                >
+                  {labels[type]}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
         <div className="stage-box">
           <h3>Resultado de la última orden</h3>
           <CommandStages result={lastResult} />
@@ -186,16 +271,20 @@ export function ControlPanel({
         </div>
       </article>
 
-      <article className="panel">
-        <h2>Condiciones de habilitación</h2>
+      <article className="panel control-interlocks">
+        <header className="panel-header">
+          <div>
+            <h2><Icon name="shield" /> Condiciones de habilitación</h2>
+            <p className="muted">Requisitos verificados antes de permitir potencia.</p>
+          </div>
+          <Badge tone={metConditions === conditions.length ? "good" : "warning"}>
+            {metConditions}/{conditions.length} cumplidas
+          </Badge>
+        </header>
         <ul className="check-list">
-          <Check label="Estado READY" ok={state.state === "READY"} />
-          <Check label="Configuración válida" ok={state.configuration_valid} />
-          <Check label="Sensores válidos" ok={state.supervision_valid} />
-          <Check label="Protecciones sin falla" ok={state.protections_clear} />
-          <Check label="Cadena verificada" ok={!state.latched && state.protections_clear} />
-          <Check label="Potencia permitida" ok={state.enable_permitted} />
-          <Check label="Sin discrepancia de parada" ok={!state.stop_not_confirmed} />
+          {conditions.map((condition) => (
+            <Check key={condition.label} label={condition.label} ok={condition.ok} />
+          ))}
         </ul>
         <dl className="detail-grid">
           <div>
@@ -222,11 +311,12 @@ export function ControlPanel({
 
 function Check({ label, ok }: { label: string; ok: boolean }) {
   return (
-    <li>
+    <li className={ok ? "check-item is-ok" : "check-item is-missing"}>
       <span className={ok ? "check-ok" : "check-no"} aria-hidden="true">
-        {ok ? "✓" : "✕"}
-      </span>{" "}
-      {label} <span className="muted">{ok ? "cumple" : "no cumple"}</span>
+        <Icon name={ok ? "check" : "x"} size={14} />
+      </span>
+      <span>{label}</span>
+      <span className={ok ? "muted check-verdict" : "check-no check-verdict"}>{ok ? "cumple" : "no cumple"}</span>
     </li>
   );
 }
@@ -239,6 +329,25 @@ export type History = {
   powerTemperature: TrendPoint[];
 };
 
+const TREND_WINDOWS = [
+  { id: "30s", label: "30 s", spanMs: 30_000 },
+  { id: "2m", label: "2 min", spanMs: 120_000 },
+  { id: "10m", label: "10 min", spanMs: 600_000 },
+  { id: "all", label: "Todo", spanMs: null },
+] as const;
+
+type TrendWindow = typeof TREND_WINDOWS[number]["id"];
+
+function filterWindow(points: TrendPoint[], window: TrendWindow): TrendPoint[] {
+  const definition = TREND_WINDOWS.find((entry) => entry.id === window);
+  if (!definition?.spanMs || points.length < 2) return points;
+  const times = points.map((point) => point.time).filter(Number.isFinite);
+  if (!times.length) return points;
+  const latest = Math.max(...times);
+  const cutoff = latest - definition.spanMs * 1_000_000;
+  return points.filter((point) => point.time >= cutoff);
+}
+
 export function TrendsPanel({
   history,
   statuses,
@@ -246,31 +355,75 @@ export function TrendsPanel({
   history: History;
   statuses: Record<string, Measurement["status"]>;
 }) {
+  const [window, setWindow] = useState<TrendWindow>("2m");
+  const [paused, setPaused] = useState<History | null>(null);
+  const visible = paused ?? history;
+  const filtered: History = {
+    speed: filterWindow(visible.speed, window),
+    current: filterWindow(visible.current, window),
+    voltage: filterWindow(visible.voltage, window),
+    motorTemperature: filterWindow(visible.motorTemperature, window),
+    powerTemperature: filterWindow(visible.powerTemperature, window),
+  };
   return (
-    <section className="panel-grid two">
-      <article className="panel">
-        <h2>Tendencias de proceso</h2>
-        <Sparkline title="Velocidad" unit="rpm" points={history.speed} color="var(--series-1)" status={statuses.speed ?? "unknown"} />
-        <Sparkline title="Corriente" unit="A" points={history.current} color="var(--series-2)" status={statuses.current ?? "unknown"} />
-        <Sparkline title="Tensión de bus" unit="V" points={history.voltage} color="var(--series-3)" status={statuses.voltage ?? "unknown"} />
-      </article>
-      <article className="panel">
-        <h2>Tendencias térmicas</h2>
-        <Sparkline
-          title="Temperatura motor"
-          unit="°C"
-          points={history.motorTemperature}
-          color="var(--series-4)"
-          status={statuses.motorTemperature ?? "unknown"}
-        />
-        <Sparkline
-          title="Temperatura potencia"
-          unit="°C"
-          points={history.powerTemperature}
-          color="var(--series-5)"
-          status={statuses.powerTemperature ?? "unknown"}
-        />
-      </article>
+    <section className="trends-panel">
+      <div className="panel trend-toolbar" role="group" aria-label="Controles de visualización temporal">
+        <div className="trend-toolbar-group">
+          <span className="toolbar-label"><Icon name="clock" size={14} /> Ventana temporal</span>
+          <div className="segmented-control">
+            {TREND_WINDOWS.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                className={window === entry.id ? "is-active" : ""}
+                aria-pressed={window === entry.id}
+                onClick={() => setWindow(entry.id)}
+              >
+                {entry.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <button
+          type="button"
+          className="ghost"
+          aria-pressed={paused !== null}
+          onClick={() => setPaused(paused ? null : history)}
+        >
+          <Icon name={paused ? "play" : "pause"} size={14} />
+          {paused ? "Reanudar" : "Pausar"}
+        </button>
+        <span className="muted trend-toolbar-note">
+          {paused
+            ? "Visualización pausada; la adquisición continúa."
+            : "Series sin suavizado; los huecos indican lecturas no válidas."}
+        </span>
+      </div>
+      <div className="panel-grid two">
+        <article className="panel">
+          <h2><Icon name="trend" /> Tendencias de proceso</h2>
+          <Sparkline title="Velocidad" unit="rpm" points={filtered.speed} color="var(--series-1)" status={statuses.speed ?? "unknown"} />
+          <Sparkline title="Corriente" unit="A" points={filtered.current} color="var(--series-2)" status={statuses.current ?? "unknown"} />
+          <Sparkline title="Tensión de bus" unit="V" points={filtered.voltage} color="var(--series-3)" status={statuses.voltage ?? "unknown"} />
+        </article>
+        <article className="panel">
+          <h2><Icon name="thermometer" /> Tendencias térmicas</h2>
+          <Sparkline
+            title="Temperatura motor"
+            unit="°C"
+            points={filtered.motorTemperature}
+            color="var(--series-4)"
+            status={statuses.motorTemperature ?? "unknown"}
+          />
+          <Sparkline
+            title="Temperatura potencia"
+            unit="°C"
+            points={filtered.powerTemperature}
+            color="var(--series-5)"
+            status={statuses.powerTemperature ?? "unknown"}
+          />
+        </article>
+      </div>
     </section>
   );
 }
@@ -284,14 +437,31 @@ export function AlarmsPanel({
   onAcknowledge: (id: string) => void;
   busy: boolean;
 }) {
+  const active = alarms.filter((alarm) => alarm.state === "active").length;
+  const acknowledged = alarms.filter((alarm) => alarm.state === "acknowledged").length;
+  const resolved = alarms.filter((alarm) => alarm.state === "resolved").length;
   return (
     <section className="panel">
-      <h2>Alarmas</h2>
+      <header className="panel-header">
+        <div>
+          <h2><Icon name="bell" /> Alarmas</h2>
+          <p className="muted">Anuncios del núcleo con severidad, estado y acción de reconocimiento.</p>
+        </div>
+        <div className="panel-summary">
+          <Badge tone={active ? "critical" : "good"}>{active} activas</Badge>
+          <Badge tone={acknowledged ? "info" : "neutral"}>{acknowledged} reconocidas</Badge>
+          <Badge tone="neutral">{resolved} resueltas</Badge>
+        </div>
+      </header>
       {alarms.length === 0 ? (
-        <EmptyState message="Sin alarmas registradas" />
+        <EmptyState
+          message="Sin alarmas registradas"
+          detail="No se han anunciado condiciones de alarma en el período observado."
+          icon="bell"
+        />
       ) : (
         <div className="table-wrap">
-          <table>
+          <table className="data-table">
             <thead>
               <tr>
                 <th>ID</th>
@@ -305,14 +475,14 @@ export function AlarmsPanel({
             </thead>
             <tbody>
               {alarms.map((alarm) => (
-                <tr key={alarm.id}>
+                <tr key={alarm.id} className={`alarm-row is-${alarm.state}`}>
                   <td className="mono">{alarm.id}</td>
                   <td>
                     <Badge tone={toneForSeverity(alarm.severity)}>{alarm.severity}</Badge>
                   </td>
                   <td className="mono">{alarm.code}</td>
                   <td>{alarm.source}</td>
-                  <td>{alarm.state}</td>
+                  <td><span className={`alarm-state is-${alarm.state}`}>{alarm.state}</span></td>
                   <td>{timeLabel(alarm.activated_ns)}</td>
                   <td>
                     <button
@@ -368,7 +538,7 @@ export function ConfigPanel({
     const result: Record<string, number> = {};
     for (const parameter of configuration?.parameters ?? []) {
       const raw = edits[parameter.key];
-      if (raw === undefined) continue;
+      if (raw === undefined || raw.trim() === "") continue;
       const value = Number(raw);
       if (Number.isFinite(value) && value !== Number(parameter.value)) {
         result[parameter.key] = value;
@@ -377,7 +547,20 @@ export function ConfigPanel({
     return result;
   }, [configuration, edits]);
 
-  if (!configuration) return <EmptyState message="Configuración no disponible" />;
+  const groups = useMemo(() => {
+    const parameters = configuration?.parameters ?? [];
+    const order = ["C1", "C2", "C3"];
+    const keys = Array.from(new Set([...order, ...parameters.map((parameter) => parameter.criticality)]));
+    return keys
+      .map((key) => ({
+        key,
+        meta: CONFIG_GROUPS[key] ?? { label: key, detail: "Parámetros de configuración." },
+        items: parameters.filter((parameter) => parameter.criticality === key),
+      }))
+      .filter((group) => group.items.length > 0);
+  }, [configuration]);
+
+  if (!configuration) return <EmptyState message="Configuración no disponible" detail="Sin respuesta del repositorio de configuración." icon="settings" />;
 
   const submit = async () => {
     setMessage("");
@@ -408,7 +591,19 @@ export function ConfigPanel({
 
   return (
     <section className="panel">
-      <h2>Configuración por criticidad</h2>
+      <header className="panel-header">
+        <div>
+          <h2><Icon name="settings" /> Configuración por criticidad</h2>
+          <p className="muted">Parámetros validados por el núcleo; los cambios requieren motivo y autorización.</p>
+        </div>
+        <div className="config-meta">
+          <Badge tone={configuration.valid ? "good" : "critical"}>
+            {configuration.valid ? "Válida" : "Inválida"}
+          </Badge>
+          <span>Versión {configuration.version}</span>
+          <span className="mono ellipsis" title={configuration.hash}>{configuration.hash}</span>
+        </div>
+      </header>
       {!configuration.repository_available || configuration.degraded ? (
         <Banner
           tone="warning"
@@ -416,90 +611,115 @@ export function ConfigPanel({
           detail="Los cambios de configuración están bloqueados; la operación validada continúa."
         />
       ) : null}
-      <div className="config-meta">
-        <span>Versión {configuration.version}</span>
-        <span className="mono ellipsis">{configuration.hash}</span>
+      <div className="config-groups">
+        {groups.map((group) => (
+          <section className="config-group" key={group.key}>
+            <header className="config-group-head">
+              <div>
+                <h3>{group.meta.label}</h3>
+                <p className="muted">{group.meta.detail}</p>
+              </div>
+              <span className="muted">{group.items.length} parámetros</span>
+            </header>
+            <div className="table-wrap">
+              <table className="data-table config-table">
+                <thead>
+                  <tr>
+                    <th>Parámetro</th>
+                    <th>Criticidad</th>
+                    <th>Unidad</th>
+                    <th>Rango</th>
+                    <th>Actual</th>
+                    <th>Nuevo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {group.items.map((parameter: Parameter) => {
+                    const requiresAdmin = parameter.criticality === "C1";
+                    const disabled =
+                      !canEdit ||
+                      configuration.degraded ||
+                      (requiresAdmin && role !== "admin");
+                    const rawEdit = edits[parameter.key];
+                    const isDirty =
+                      rawEdit !== undefined &&
+                      rawEdit.trim() !== "" &&
+                      Number.isFinite(Number(rawEdit)) &&
+                      Number(rawEdit) !== Number(parameter.value);
+                    return (
+                      <tr key={parameter.key} className={isDirty ? "is-dirty" : ""}>
+                        <td className="mono">{parameter.key}</td>
+                        <td>
+                          <Badge tone={parameter.criticality === "C1" ? "critical" : parameter.criticality === "C2" ? "warning" : "info"}>
+                            {parameter.criticality}
+                          </Badge>
+                        </td>
+                        <td>{parameter.unit}</td>
+                        <td className="numeric">
+                          {formatDecimal(parameter.minimum)} … {formatDecimal(parameter.maximum)}
+                        </td>
+                        <td className="numeric">{formatDecimal(parameter.value)}</td>
+                        <td>
+                          <input
+                            aria-label={`Nuevo valor de ${parameter.key}`}
+                            type="number"
+                            step="any"
+                            disabled={disabled}
+                            value={rawEdit ?? formatDecimal(parameter.value)}
+                            onChange={(event) =>
+                              setEdits((current) => ({ ...current, [parameter.key]: event.target.value }))
+                            }
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ))}
       </div>
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Parámetro</th>
-              <th>Criticidad</th>
-              <th>Unidad</th>
-              <th>Rango</th>
-              <th>Actual</th>
-              <th>Nuevo</th>
-            </tr>
-          </thead>
-          <tbody>
-            {configuration.parameters.map((parameter) => {
-              const requiresAdmin = parameter.criticality === "C1";
-              const disabled =
-                !canEdit ||
-                configuration.degraded ||
-                (requiresAdmin && role !== "admin");
-              return (
-                <tr key={parameter.key}>
-                  <td className="mono">{parameter.key}</td>
-                  <td>
-                    <Badge tone={parameter.criticality === "C1" ? "critical" : parameter.criticality === "C2" ? "warning" : "info"}>
-                      {parameter.criticality}
-                    </Badge>
-                  </td>
-                  <td>{parameter.unit}</td>
-                  <td>
-                    {parameter.minimum} … {parameter.maximum}
-                  </td>
-                  <td>{parameter.value}</td>
-                  <td>
-                    <input
-                      aria-label={`Nuevo valor de ${parameter.key}`}
-                      type="number"
-                      step="any"
-                      disabled={disabled}
-                      value={edits[parameter.key] ?? parameter.value}
-                      onChange={(event) =>
-                        setEdits((current) => ({ ...current, [parameter.key]: event.target.value }))
-                      }
-                    />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      <div className="config-form">
-        <label>
-          Motivo
-          <input value={reason} onChange={(event) => setReason(event.target.value)} />
-        </label>
-        <label>
-          Autorización
-          <input
-            value={authorizationId}
-            onChange={(event) => setAuthorizationId(event.target.value)}
-          />
-        </label>
-        <label className="inline">
-          <input
-            type="checkbox"
-            checked={operational}
-            onChange={(event) => setOperational(event.target.checked)}
-          />
-          Autorización operativa C3
-        </label>
-        <button type="button" onClick={submit} disabled={!canEdit || busy || configuration.degraded}>
-          Validar y aplicar
-        </button>
-        <p className="muted">
-          La criticidad, el rol, el estado y la auditoría se aplican en el núcleo.
-        </p>
-        {message ? <p className="form-message">{message}</p> : null}
+      <div className="config-change">
+        <h3><Icon name="file" size={15} /> Solicitud de cambio</h3>
+        <div className="config-form">
+          <label>
+            Motivo
+            <input value={reason} onChange={(event) => setReason(event.target.value)} />
+          </label>
+          <label>
+            Autorización
+            <input
+              value={authorizationId}
+              onChange={(event) => setAuthorizationId(event.target.value)}
+            />
+          </label>
+          <label className="inline">
+            <input
+              type="checkbox"
+              checked={operational}
+              onChange={(event) => setOperational(event.target.checked)}
+            />
+            Autorización operativa C3
+          </label>
+          <button type="button" onClick={submit} disabled={!canEdit || busy || configuration.degraded}>
+            Validar y aplicar
+          </button>
+          <p className="muted config-hint">
+            La criticidad, el rol, el estado y la auditoría se aplican en el núcleo.
+          </p>
+          {message ? <p className="form-message">{message}</p> : null}
+        </div>
       </div>
     </section>
   );
+}
+
+function auditTone(result: string): Tone {
+  const normalized = result.toLowerCase();
+  if (normalized.includes("reject") || normalized.includes("error") || normalized.includes("fail")) return "critical";
+  if (normalized.includes("accept") || normalized.includes("apply") || normalized.includes("ok") || normalized.includes("success")) return "good";
+  return "neutral";
 }
 
 export function AuditPanel({
@@ -512,17 +732,28 @@ export function AuditPanel({
   role: string;
 }) {
   return (
-    <section className="panel-grid two">
+    <section className="audit-layout">
       <article className="panel">
-        <h2>Auditoría de configuración</h2>
+        <header className="panel-header">
+          <div>
+            <h2><Icon name="shield" /> Auditoría de configuración</h2>
+            <p className="muted">Cadena append-only de cambios y rechazos de configuración.</p>
+          </div>
+          <Badge tone="neutral">{audit.length} registros</Badge>
+        </header>
         {audit.length === 0 ? (
-          <EmptyState message="Sin registros de auditoría" />
+          <EmptyState
+            message="Sin registros de auditoría"
+            detail="No se han registrado cambios de configuración."
+            icon="shield"
+          />
         ) : (
           <div className="table-wrap">
-            <table>
+            <table className="data-table">
               <thead>
                 <tr>
                   <th>Secuencia</th>
+                  <th>Hora</th>
                   <th>Actor</th>
                   <th>Rol</th>
                   <th>Parámetro</th>
@@ -534,12 +765,13 @@ export function AuditPanel({
               <tbody>
                 {audit.map((record) => (
                   <tr key={record.sequence}>
-                    <td>{record.sequence}</td>
+                    <td className="numeric">{record.sequence}</td>
+                    <td>{timeLabel(record.timestamp_ns)}</td>
                     <td>{record.actor}</td>
                     <td>{record.role}</td>
                     <td className="mono">{record.parameter}</td>
                     <td>{record.criticality}</td>
-                    <td>{record.result}</td>
+                    <td><Badge tone={auditTone(record.result)}>{record.result}</Badge></td>
                     <td>{record.reason}</td>
                   </tr>
                 ))}
@@ -549,16 +781,23 @@ export function AuditPanel({
         )}
       </article>
       <article className="panel">
-        <h2>Accesos</h2>
+        <header className="panel-header">
+          <div>
+            <h2><Icon name="users" /> Accesos</h2>
+            <p className="muted">Inicios y cierres de sesión registrados por la API.</p>
+          </div>
+          {role === "admin" && access.length ? <Badge tone="neutral">{access.length} eventos</Badge> : null}
+        </header>
         {role !== "admin" ? (
-          <EmptyState message="Disponible para Administrador técnico" />
+          <EmptyState message="Disponible para Administrador técnico" icon="lock" />
         ) : access.length === 0 ? (
-          <EmptyState message="Sin accesos registrados" />
+          <EmptyState message="Sin accesos registrados" icon="users" />
         ) : (
           <div className="table-wrap">
-            <table>
+            <table className="data-table">
               <thead>
                 <tr>
+                  <th>Hora</th>
                   <th>Usuario</th>
                   <th>Acción</th>
                   <th>Resultado</th>
@@ -568,10 +807,11 @@ export function AuditPanel({
               <tbody>
                 {access.slice(0, 100).map((entry, index) => (
                   <tr key={`${entry.timestamp}-${index}`}>
+                    <td>{formatTimeMs(entry.timestamp * 1000)}</td>
                     <td>{entry.username}</td>
                     <td>{entry.action}</td>
                     <td>{entry.result}</td>
-                    <td className="mono">{entry.correlation_id}</td>
+                    <td className="mono ellipsis" title={entry.correlation_id}>{entry.correlation_id}</td>
                   </tr>
                 ))}
               </tbody>
@@ -584,14 +824,34 @@ export function AuditPanel({
 }
 
 export function EventsPanel({ events }: { events: EventRecord[] }) {
+  const counts = events.reduce<Record<string, number>>((acc, event) => {
+    const key = event.severity || "info";
+    acc[key] = (acc[key] ?? 0) + 1;
+    return acc;
+  }, {});
   return (
     <section className="panel">
-      <h2>Eventos y fallas</h2>
+      <header className="panel-header">
+        <div>
+          <h2><Icon name="list" /> Eventos y fallas</h2>
+          <p className="muted">Registro cronológico de transiciones, fallas y condiciones del banco.</p>
+        </div>
+        <div className="panel-summary">
+          {Object.entries(counts).map(([severity, count]) => (
+            <Badge key={severity} tone={toneForSeverity(severity)}>{count} {severity}</Badge>
+          ))}
+          <Badge tone="neutral">{events.length} total</Badge>
+        </div>
+      </header>
       {events.length === 0 ? (
-        <EmptyState message="Sin eventos registrados" />
+        <EmptyState
+          message="Sin eventos registrados"
+          detail="Aún no se han registrado transiciones ni fallas del sistema."
+          icon="list"
+        />
       ) : (
         <div className="table-wrap">
-          <table>
+          <table className="data-table">
             <thead>
               <tr>
                 <th>ID</th>
@@ -607,7 +867,7 @@ export function EventsPanel({ events }: { events: EventRecord[] }) {
             <tbody>
               {events.slice(-150).reverse().map((event) => (
                 <tr key={event.id}>
-                  <td>{event.id}</td>
+                  <td className="numeric">{event.id}</td>
                   <td>{timeLabel(event.timestamp_ns)}</td>
                   <td>{event.type}</td>
                   <td>
@@ -615,7 +875,7 @@ export function EventsPanel({ events }: { events: EventRecord[] }) {
                   </td>
                   <td className="mono">{event.code}</td>
                   <td>{event.cause}</td>
-                  <td className="mono ellipsis">{event.context}</td>
+                  <td className="mono ellipsis" title={event.context}>{event.context}</td>
                   <td className="mono">{event.correlation}</td>
                 </tr>
               ))}
@@ -642,86 +902,108 @@ export function UsersPanel({
   const [role, setRole] = useState("operator");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
+  const activeCount = users.filter((user) => user.active).length;
   return (
-    <section className="panel">
-      <h2>Gestión de usuarios</h2>
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Usuario</th>
-              <th>Rol</th>
-              <th>Estado</th>
-              <th>Acción</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((user) => (
-              <tr key={user.username}>
-                <td>{user.username}</td>
-                <td>{user.role_label}</td>
-                <td>{user.active ? "activo" : "inactivo"}</td>
-                <td>
-                  <button
-                    type="button"
-                    className="ghost"
-                    disabled={busy || !user.active}
-                    onClick={() => onDeactivate(user.username)}
-                  >
-                    Desactivar
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="config-form">
-        <label>
-          Usuario
-          <input value={username} onChange={(event) => setUsername(event.target.value)} />
-        </label>
-        <label>
-          Rol
-          <select value={role} onChange={(event) => setRole(event.target.value)}>
-            <option value="operator">Operador</option>
-            <option value="technician">Técnico</option>
-            <option value="admin">Administrador técnico</option>
-          </select>
-        </label>
-        <label>
-          Contraseña
-          <input
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-        </label>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={async () => {
-            try {
-              await onCreate(username, role, password);
-              setUsername("");
-              setPassword("");
-              setMessage("Usuario creado.");
-            } catch (error) {
-              setMessage(error instanceof Error ? error.message : "Error al crear usuario");
-            }
-          }}
-        >
-          Crear usuario
-        </button>
-        {message ? <p className="form-message">{message}</p> : null}
-      </div>
+    <section className="users-layout">
+      <article className="panel">
+        <header className="panel-header">
+          <div>
+            <h2><Icon name="users" /> Gestión de usuarios</h2>
+            <p className="muted">Cuentas locales y roles de acceso a la API.</p>
+          </div>
+          <Badge tone="neutral">{activeCount} activos · {users.length} total</Badge>
+        </header>
+        {users.length === 0 ? (
+          <EmptyState message="Sin usuarios" detail="Cree una cuenta para habilitar el acceso." icon="users" />
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Usuario</th>
+                  <th>Rol</th>
+                  <th>Estado</th>
+                  <th>Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                {users.map((user) => (
+                  <tr key={user.username}>
+                    <td><strong>{user.username}</strong></td>
+                    <td>{user.role_label}</td>
+                    <td>
+                      <Badge tone={user.active ? "good" : "neutral"}>
+                        {user.active ? "activo" : "inactivo"}
+                      </Badge>
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="ghost"
+                        disabled={busy || !user.active}
+                        onClick={() => onDeactivate(user.username)}
+                      >
+                        Desactivar
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </article>
+      <article className="panel users-create">
+        <h2><Icon name="users" /> Nuevo usuario</h2>
+        <div className="config-form">
+          <label>
+            Usuario
+            <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="off" />
+          </label>
+          <label>
+            Rol
+            <select value={role} onChange={(event) => setRole(event.target.value)}>
+              <option value="operator">Operador</option>
+              <option value="technician">Técnico</option>
+              <option value="admin">Administrador técnico</option>
+            </select>
+          </label>
+          <label>
+            Contraseña
+            <input
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete="new-password"
+            />
+          </label>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={async () => {
+              try {
+                await onCreate(username, role, password);
+                setUsername("");
+                setPassword("");
+                setMessage("Usuario creado.");
+              } catch (error) {
+                setMessage(error instanceof Error ? error.message : "Error al crear usuario");
+              }
+            }}
+          >
+            Crear usuario
+          </button>
+          <p className="muted config-hint">La contraseña debe contener al menos 8 caracteres.</p>
+          {message ? <p className="form-message">{message}</p> : null}
+        </div>
+      </article>
     </section>
   );
 }
 
 export function FamilyPanel() {
-  const [catalog, setCatalog] = useState<import("./types").FamilyCatalogEntry[]>([]);
-  const [family, setFamily] = useState<import("./types").FamilySnapshot | null>(null);
+  const [catalog, setCatalog] = useState<FamilyCatalogEntry[]>([]);
+  const [family, setFamily] = useState<FamilySnapshot | null>(null);
   const [selection, setSelection] = useState("dc:pmdc");
   const [reference, setReference] = useState("500");
   const [reason, setReason] = useState("Selección de variante");
@@ -753,7 +1035,7 @@ export function FamilyPanel() {
     };
   }, [refresh]);
 
-  const run = async (action: () => Promise<import("./types").FamilySnapshot>) => {
+  const run = async (action: () => Promise<FamilySnapshot>) => {
     try {
       setFamily(await action());
       setError("");
@@ -776,112 +1058,139 @@ export function FamilyPanel() {
   };
 
   return (
-    <section className="panel">
-      <h2>Banco multifamilia B7/B8/B14–B16</h2>
-      <p className="muted">
-        Siete familias y dieciséis variantes sobre planta y etapa de potencia simuladas.
-        Ninguna lectura de este panel sustituye una validación física.
-      </p>
-      {error ? <Banner tone="warning" title="Banco multifamilia" detail={error} /> : null}
-      <div className="control-row">
-        <label>
-          Variante
-          <select
-            value={selection}
-            onChange={async (event) => {
-              const value = event.target.value;
-              setSelection(value);
-              const [familyName, variant] = value.split(":");
-              await run(() =>
-                api.selectFamily(familyName, variant, reason, authorization),
-              );
-            }}
-          >
-            {catalog.map((entry) => (
-              <option key={`${entry.family}:${entry.variant}`} value={`${entry.family}:${entry.variant}`}>
-                {entry.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Referencia (rpm)
-          <input
-            value={reference}
-            onChange={(event) => setReference(event.target.value)}
-            inputMode="decimal"
-          />
-        </label>
-        <label>
-          Motivo
-          <input value={reason} onChange={(event) => setReason(event.target.value)} />
-        </label>
-        <label>
-          Autorización
-          <input
-            value={authorization}
-            onChange={(event) => setAuthorization(event.target.value)}
-          />
-        </label>
-      </div>
-      {family ? (
-        <>
-          <div className="command-buttons">
-            <button type="button" onClick={() => send("enable")}>Habilitar</button>
-            <button type="button" onClick={() => send("start")}>Arrancar</button>
-            <button type="button" onClick={() => send("stop")}>Parar</button>
-            <button type="button" onClick={() => send("reset")}>Restablecer</button>
-            <button type="button" onClick={() => run(() => api.familyAdvance(500))}>
-              Avanzar 500 ms
-            </button>
-            <button
-              type="button"
-              onClick={() => run(() => api.familyFault("phase_loss", !family.family_latched))}
+    <section className="family-layout">
+      <section className="panel">
+        <header className="panel-header">
+          <div>
+            <h2><Icon name="layers" /> Banco multifamilia B7/B8/B14–B16</h2>
+            <p className="muted">
+              Siete familias y dieciséis variantes sobre planta y etapa de potencia simuladas.
+              Ninguna lectura de este panel sustituye una validación física.
+            </p>
+          </div>
+          {family ? <Badge tone={family.protection_latched || family.family_latched ? "critical" : family.valid ? "good" : "warning"}>{family.protection_latched ? "protección enclavada" : family.valid ? "lectura válida" : "lectura inválida"}</Badge> : null}
+        </header>
+        {error ? <Banner tone="warning" title="Banco multifamilia" detail={error} /> : null}
+        <div className="control-row family-controls">
+          <label>
+            Variante
+            <select
+              value={selection}
+              onChange={async (event) => {
+                const value = event.target.value;
+                setSelection(value);
+                const [familyName, variant] = value.split(":");
+                await run(() =>
+                  api.selectFamily(familyName, variant, reason, authorization),
+                );
+              }}
             >
-              Alternar pérdida de fase
-            </button>
-          </div>
-          <div className="measurement-grid">
-            <article className="measurement-card">
-              <div className="measurement-label">Estado</div>
-              <div className="measurement-value">{family.state}</div>
-              <div className="measurement-status">{family.mode}</div>
-            </article>
-            <article className="measurement-card">
-              <div className="measurement-label">Velocidad</div>
-              <div className="measurement-value">
-                {family.speed_rpm.toFixed(1)}
-                <span className="measurement-unit">rpm</span>
+              {catalog.map((entry) => (
+                <option key={`${entry.family}:${entry.variant}`} value={`${entry.family}:${entry.variant}`}>
+                  {entry.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Referencia (rpm)
+            <span className="field-row">
+              <input
+                value={reference}
+                onChange={(event) => setReference(event.target.value)}
+                inputMode="decimal"
+              />
+              <span className="unit">rpm</span>
+            </span>
+          </label>
+          <label>
+            Motivo
+            <input value={reason} onChange={(event) => setReason(event.target.value)} />
+          </label>
+          <label>
+            Autorización
+            <input
+              value={authorization}
+              onChange={(event) => setAuthorization(event.target.value)}
+            />
+          </label>
+        </div>
+        {family ? (
+          <>
+            <div className="command-groups">
+              <div className="command-group">
+                <span className="command-group-title"><Icon name="power" size={14} /> Control</span>
+                <div className="command-buttons">
+                  <button type="button" className="command-button is-enable" onClick={() => send("enable")}>Habilitar</button>
+                  <button type="button" className="command-button is-start" onClick={() => send("start")}>Arrancar</button>
+                  <button type="button" className="danger command-button" onClick={() => send("stop")}>Parar</button>
+                  <button type="button" className="ghost command-button" onClick={() => send("reset")}>Restablecer</button>
+                </div>
               </div>
-              <div className="measurement-status">{family.valid ? "válida" : "inválida"}</div>
-            </article>
-            <article className="measurement-card">
-              <div className="measurement-label">Corriente</div>
-              <div className="measurement-value">
-                {family.current_a.toFixed(2)}
-                <span className="measurement-unit">A</span>
+              <div className="command-group">
+                <span className="command-group-title"><Icon name="activity" size={14} /> Simulación</span>
+                <div className="command-buttons">
+                  <button type="button" className="ghost" onClick={() => run(() => api.familyAdvance(500))}>
+                    Avanzar 500 ms
+                  </button>
+                  <button
+                    type="button"
+                    className="ghost"
+                    onClick={() => run(() => api.familyFault("phase_loss", !family.family_latched))}
+                  >
+                    Alternar pérdida de fase
+                  </button>
+                </div>
               </div>
-              <div className="measurement-status">
-                {family.phase_count} fases
-              </div>
-            </article>
-            <article className="measurement-card">
-              <div className="measurement-label">Bus DC</div>
-              <div className="measurement-value">
-                {family.bus_voltage_v.toFixed(1)}
-                <span className="measurement-unit">V</span>
-              </div>
-              <div className="measurement-status">{family.label}</div>
-            </article>
-          </div>
-          <p className="muted">
-            Protección: {family.protection_latched ? "enclavada" : "sin enclavamiento"} ·
-            Guarda de familia: {family.family_latched ? family.family_fault : "sin falla"}
-          </p>
-        </>
-      ) : (
-        <EmptyState message="Sin banco seleccionado: seleccione una variante para comenzar." />
-      )}
+            </div>
+            <div className="measurement-grid">
+              <article className="measurement-card is-primary">
+                <div className="measurement-head"><span className="measurement-icon"><Icon name="gauge" size={15} /></span><span className="measurement-label">Estado</span></div>
+                <div className="measurement-value">{family.state}</div>
+                <div className="measurement-status status-neutral">{family.mode}</div>
+              </article>
+              <article className="measurement-card is-primary">
+                <div className="measurement-head"><span className="measurement-icon"><Icon name="gauge" size={15} /></span><span className="measurement-label">Velocidad</span></div>
+                <div className="measurement-value">
+                  {family.speed_rpm.toFixed(1)}
+                  <span className="measurement-unit">rpm</span>
+                </div>
+                <div className={`measurement-status status-${family.valid ? "valid" : "invalid"}`}>{family.valid ? "válida" : "inválida"}</div>
+              </article>
+              <article className="measurement-card">
+                <div className="measurement-head"><span className="measurement-icon"><Icon name="bolt" size={15} /></span><span className="measurement-label">Corriente</span></div>
+                <div className="measurement-value">
+                  {family.current_a.toFixed(2)}
+                  <span className="measurement-unit">A</span>
+                </div>
+                <div className="measurement-status status-neutral">{family.phase_count} fases · máx {formatDecimal(family.maximum_current_a)} A</div>
+              </article>
+              <article className="measurement-card">
+                <div className="measurement-head"><span className="measurement-icon"><Icon name="bolt" size={15} /></span><span className="measurement-label">Bus DC</span></div>
+                <div className="measurement-value">
+                  {family.bus_voltage_v.toFixed(1)}
+                  <span className="measurement-unit">V</span>
+                </div>
+                <div className="measurement-status status-neutral">{family.label}</div>
+              </article>
+            </div>
+            <dl className="detail-grid family-details">
+              <div><dt>Referencia</dt><dd>{formatDecimal(family.reference_rpm)} rpm</dd></div>
+              <div><dt>Par de referencia</dt><dd>{formatDecimal(family.torque_reference_nm, 4)} N·m</dd></div>
+              <div><dt>Posición</dt><dd>{formatDecimal(family.position_rad, 4)} rad</dd></div>
+              <div><dt>Temperatura motor</dt><dd>{formatDecimal(family.motor_temperature_c, 4)} °C</dd></div>
+              <div><dt>Corrientes d/q</dt><dd>{formatDecimal(family.d_current_a, 4)} / {formatDecimal(family.q_current_a, 4)} A</dd></div>
+              <div><dt>Excitación</dt><dd>{formatDecimal(family.field_current_a, 4)} A</dd></div>
+            </dl>
+            <p className="muted family-protection">
+              Protección: {family.protection_latched ? "enclavada" : "sin enclavamiento"} ·
+              Guarda de familia: {family.family_latched ? family.family_fault : "sin falla"}
+            </p>
+          </>
+        ) : (
+          <EmptyState message="Sin banco seleccionado: seleccione una variante para comenzar." icon="layers" />
+        )}
+      </section>
     </section>
   );
 }

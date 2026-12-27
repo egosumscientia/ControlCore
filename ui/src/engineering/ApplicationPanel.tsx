@@ -406,7 +406,7 @@ export function ApplicationPanel({
   return (
     <section className="panel" aria-label="Aplicaciones industriales B43" style={{ marginTop: 16 }}>
       <header className="panel-header">
-        <div><h3>Aplicaciones industriales B43</h3><p className="muted">Campos dinámicos por tipo · envolvente · multieje · vínculo B7/B9</p></div>
+        <div><h3>Aplicaciones industriales B43</h3><p className="muted">Campos dinámicos por tipo · envolvente · multieje · vínculo con máquinas</p></div>
         {result?.load_model?.law ? <Badge tone="neutral">{result.load_model.law}</Badge> : null}
       </header>
       {error ? <Banner tone="critical" title="Aplicaciones" detail={error} /> : null}
@@ -418,8 +418,8 @@ export function ApplicationPanel({
         <SelectField label="Instalación" value={installationId} onChange={setInstallationId} options={installations.map((item: any) => ({ value: item.installation_id, label: item.name || item.installation_id }))} />
         <SelectField label="Equipo" value={assetId} onChange={(value) => { setAssetId(value); const asset = assets.find((item: any) => item.asset_id === value); setAxisId(asset?.axis_ids?.[0] ?? ""); }} options={assets.map((item: any) => ({ value: item.asset_id, label: item.name || item.asset_id }))} />
         <SelectField label="Eje" value={axisId} onChange={setAxisId} options={[{ value: "", label: "Sin eje" }, ...axisOptions.map((axis: string) => ({ value: axis, label: axis }))]} />
-        <SelectField label="Familia B7" value={family} onChange={changeFamily} options={[...new Set(families.map((item) => item.family))].map((item) => ({ value: item, label: item }))} />
-        <SelectField label="Variante B7" value={variant} onChange={(value) => { setVariant(value); setModelId(`b7:${family}/${value}`); }} options={familiesFor.map((item) => ({ value: item.variant, label: item.label || item.variant }))} />
+        <SelectField label="Familia" value={family} onChange={changeFamily} options={[...new Set(families.map((item) => item.family))].map((item) => ({ value: item, label: item }))} />
+        <SelectField label="Variante" value={variant} onChange={(value) => { setVariant(value); setModelId(`b7:${family}/${value}`); }} options={familiesFor.map((item) => ({ value: item.variant, label: item.label || item.variant }))} />
         <TextField label="Referencia de modelo" value={modelId} onChange={setModelId} />
         <SelectField label="Escenario" value={scenarioId} onChange={setScenarioId} options={[{ value: "", label: "Sin escenario" }, ...scenarios.map((item: any) => ({ value: item.id, label: `${item.id} · r${item.revision}` }))]} />
         <ValueField label="Semilla" value={seed} unit="1" step="1" min="0" onChange={setSeed} />
@@ -539,7 +539,7 @@ export function ApplicationPanel({
         <button type="button" className="ghost" disabled={busy || !canWrite || !selected} onClick={() => void duplicate()}>Duplicar</button>
         <button type="button" disabled={busy || !selected} onClick={() => void evaluate()}>Evaluar carga</button>
         <button type="button" className="ghost" disabled={busy || !selected} onClick={() => void simulate("load")}>Simular carga</button>
-        <button type="button" className="ghost" disabled={busy || !selected} onClick={() => void simulate("core")}>Simular B7/B9</button>
+        <button type="button" className="ghost" disabled={busy || !selected} onClick={() => void simulate("core")}>Simular máquina</button>
         <label className="field" style={{ maxWidth: 180 }}><span>Velocidad de evaluación</span><span className="field-row"><input type="number" value={speed} onChange={(event) => setSpeed(event.target.value)} /><span className="unit">rad/s</span></span></label>
       </ActionRow>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginTop: 12 }}>

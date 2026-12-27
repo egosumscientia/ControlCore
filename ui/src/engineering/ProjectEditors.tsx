@@ -29,7 +29,7 @@ export function InstallationsEditor({ document, update }: DraftProps) {
       <legend>Instalaciones</legend>
       <table className="entity-table">
         <thead>
-          <tr><th>Identificador</th><th>Nombre</th><th>Emplazamiento</th><th>Zona IANA</th><th>Escena B39</th><th>Estado</th><th>Equipos</th><th /></tr>
+          <tr><th>Identificador</th><th>Nombre</th><th>Emplazamiento</th><th>Zona IANA</th><th>Escena espacial</th><th>Estado</th><th>Equipos</th><th /></tr>
         </thead>
         <tbody>
           {installations.map((installation: any, index: number) => (
@@ -78,7 +78,7 @@ export function AssetsEditor({ document, update, catalog }: DraftProps) {
       <legend>Equipos y ejes</legend>
       <table className="entity-table">
         <thead>
-          <tr><th>Identificador</th><th>Nombre</th><th>Tipo</th><th>Familia</th><th>Variante</th><th>Catálogo B22</th><th>Configuración B17</th><th>Ejes</th><th>Padre</th><th>Estado</th><th /></tr>
+          <tr><th>Identificador</th><th>Nombre</th><th>Tipo</th><th>Familia</th><th>Variante</th><th>Catálogo</th><th>Configuración</th><th>Ejes</th><th>Padre</th><th>Estado</th><th /></tr>
         </thead>
         <tbody>
           {assets.map((asset: any, index: number) => (
@@ -149,7 +149,7 @@ export function ScenariosEditor({ document, update, onError }: DraftProps) {
   };
   return (
     <fieldset className="form-section" aria-label="Escenarios del proyecto">
-      <legend>Escenarios B12/B21</legend>
+      <legend>Escenarios</legend>
       <div className="empty-state" hidden={scenarios.length > 0}>Sin escenarios declarados.</div>
       <table className="entity-table">
         <thead><tr><th>Identificador</th><th>Tipo</th><th>Revisión</th><th>Modo</th><th>Semilla</th><th>Reloj</th><th>Hash</th><th /></tr></thead>

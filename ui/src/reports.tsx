@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError, api } from "./api";
-import { Badge, Banner } from "./components";
+import { Badge, Banner, EmptyState, Icon } from "./components";
+import { formatTick, niceDomain } from "./format";
 import type {
   ReportCatalogEntry,
   ReportDocument,
@@ -243,7 +244,7 @@ export function ReportsPanel({
     <section className="reports-panel" aria-label="Reportes e históricos">
       <header className="reports-heading">
         <div>
-          <h2>Reportes e históricos</h2>
+          <h2><Icon name="report" /> Reportes e históricos</h2>
           <p className="muted">
             Consulte qué ocurrió en un turno, equipo o instalación. Los valores sin datos se muestran como «Sin dato»; no se estiman.
           </p>
@@ -373,9 +374,11 @@ export function ReportsPanel({
       {error ? <Banner tone="critical" title="No se pudo generar el informe" detail={error} /> : null}
 
       {!document && !loading && !error ? (
-        <div className="empty-state">
-          Seleccione un informe y pulse «Generar informe». Si no hay datos en el período, se mostrará «Sin datos» sin inventar valores.
-        </div>
+        <EmptyState
+          message="Sin informe generado"
+          detail="Seleccione un informe y pulse «Generar informe». Si no hay datos en el período, se mostrará «Sin datos» sin inventar valores."
+          icon="report"
+        />
       ) : null}
 
       {document ? <ReportView document={document} /> : null}
@@ -389,7 +392,7 @@ export function ReportView({ document }: { document: ReportDocument }) {
     <article className="report-document" aria-label="Informe generado">
       <div className="report-document-head">
         <div>
-          <div className="muted">ControlCore · makeAutomatic</div>
+          <div className="muted report-signature">ControlCore by makeAutomatic</div>
           <h3>{document.sections[0]?.title || "Informe"}</h3>
           <p className="muted">
             {new Date(document.period.start).toLocaleString("es-CO")} — {new Date(document.period.end).toLocaleString("es-CO")} · {document.period.timezone}
@@ -555,39 +558,127 @@ function humanize(value: string): string {
 }
 
 export function ReportChart({ series }: { series: ReportSeries }) {
-  const points = series.points
-    .map((point) => ({
+  const points = series.points.map((point) => {
+    const timestamp = Date.parse(point.end || point.start);
+    const numeric = point.value === null ? null : Number(point.value);
+    return {
       ...point,
-      numeric: point.value === null ? null : Number(point.value),
-    }))
-    .filter((point): point is typeof point & { numeric: number } => point.numeric !== null && Number.isFinite(point.numeric));
-  if (!points.length) {
-    return <p className="muted report-note">Sin datos para graficar {series.metric_id}.</p>;
+      timestamp: Number.isFinite(timestamp) ? timestamp : null,
+      numeric: numeric !== null && Number.isFinite(numeric) ? numeric : null,
+    };
+  });
+  const values = points
+    .map((point) => point.numeric)
+    .filter((value): value is number => value !== null);
+  if (!values.length) {
+    return <EmptyState message={`Sin datos para graficar ${series.metric_id}`} detail="El período no contiene valores numéricos para esta serie." icon="trend" />;
   }
   const width = 680;
-  const height = 190;
-  const pad = 30;
-  const minimum = Math.min(...points.map((point) => point.numeric));
-  const maximum = Math.max(...points.map((point) => point.numeric));
-  const range = maximum - minimum || 1;
-  const x = (index: number) => pad + (points.length <= 1 ? 0 : (index / (points.length - 1)) * (width - pad * 2));
-  const y = (value: number) => height - pad - ((value - minimum) / range) * (height - pad * 2);
-  const path = points.map((point, index) => `${index === 0 ? "M" : "L"}${x(index).toFixed(1)},${y(point.numeric).toFixed(1)}`).join(" ");
+  const height = 210;
+  const padLeft = 56;
+  const padRight = 18;
+  const padTop = 22;
+  const padBottom = 30;
+  const plotWidth = width - padLeft - padRight;
+  const plotHeight = height - padTop - padBottom;
+  const timestamps = points
+    .map((point) => point.timestamp)
+    .filter((value): value is number => value !== null);
+  const tMin = timestamps.length ? Math.min(...timestamps) : 0;
+  const tMax = timestamps.length ? Math.max(...timestamps) : 1;
+  const tRange = tMax - tMin;
+  const domain = niceDomain(values, 4);
+  const x = (timestamp: number) =>
+    padLeft + (tRange > 0 ? ((timestamp - tMin) / tRange) * plotWidth : plotWidth / 2);
+  const y = (value: number) =>
+    padTop + plotHeight - ((value - domain.min) / (domain.max - domain.min || 1)) * plotHeight;
+  const segments: string[] = [];
+  let current = "";
+  points.forEach((point) => {
+    if (point.numeric === null || point.timestamp === null) {
+      if (current) {
+        segments.push(current);
+        current = "";
+      }
+      return;
+    }
+    current += `${current ? " " : ""}${current ? "L" : "M"}${x(point.timestamp).toFixed(1)},${y(point.numeric).toFixed(1)}`;
+  });
+  if (current) segments.push(current);
+  const labelTime = (timestamp: number) =>
+    series.granularity === "day"
+      ? new Date(timestamp).toLocaleDateString("es-CO", { day: "2-digit", month: "2-digit" })
+      : new Date(timestamp).toLocaleTimeString("es-ES", { hour12: false, hour: "2-digit", minute: "2-digit" });
+  const xTicks = tRange > 0 ? Array.from(new Set([tMin, tMin + tRange / 2, tMax])) : [tMin];
+  const minimum = Math.min(...values);
+  const maximum = Math.max(...values);
+  const latest = [...points].reverse().find((point) => point.numeric !== null && point.timestamp !== null);
   return (
     <figure className="report-chart">
       <figcaption>
-        {series.metric_id} ({series.unit}) · {series.method}
+        <span className="chart-series-swatch" aria-hidden="true" />
+        <span>{series.metric_id} <span className="muted">({series.unit}) · {series.method}</span></span>
+        <span className="report-chart-range">
+          {minimum.toLocaleString("es-CO", { maximumFractionDigits: 3 })} … {maximum.toLocaleString("es-CO", { maximumFractionDigits: 3 })} {series.unit}
+        </span>
       </figcaption>
       <svg
         viewBox={`0 0 ${width} ${height}`}
         role="img"
-        aria-label={`Serie de ${series.metric_id} en ${series.unit}, ${points.length} puntos, mínimo ${minimum}, máximo ${maximum}`}
+        aria-label={`Serie de ${series.metric_id} en ${series.unit}, ${values.length} puntos, mínimo ${minimum}, máximo ${maximum}`}
       >
-        <line x1={pad} y1={height - pad} x2={width - pad} y2={height - pad} className="report-chart-axis" />
-        <line x1={pad} y1={pad} x2={pad} y2={height - pad} className="report-chart-axis" />
-        <text x={pad} y={pad - 8} className="report-chart-label">{maximum.toLocaleString("es-CO", { maximumFractionDigits: 2 })}</text>
-        <text x={pad} y={height - pad + 16} className="report-chart-label">{minimum.toLocaleString("es-CO", { maximumFractionDigits: 2 })}</text>
-        <path d={path} className="report-chart-line" fill="none" />
+        <text x={padLeft} y={12} className="chart-unit">{series.unit}</text>
+        {domain.ticks.map((tick) => (
+          <g key={tick}>
+            <line
+              x1={padLeft}
+              x2={width - padRight}
+              y1={y(tick)}
+              y2={y(tick)}
+              className="chart-grid-line"
+            />
+            <text x={padLeft - 8} y={y(tick) + 3.5} textAnchor="end" className="chart-tick">
+              {formatTick(tick, domain.step)}
+            </text>
+          </g>
+        ))}
+        {xTicks.map((timestamp, index) => {
+          const anchor = xTicks.length === 1 ? "middle" : index === 0 ? "start" : index === xTicks.length - 1 ? "end" : "middle";
+          return (
+            <g key={timestamp}>
+              <line
+                x1={x(timestamp)}
+                x2={x(timestamp)}
+                y1={padTop}
+                y2={padTop + plotHeight}
+                className="chart-grid-line chart-grid-vertical"
+              />
+              <text x={x(timestamp)} y={height - 10} textAnchor={anchor} className="chart-tick">
+                {labelTime(timestamp)}
+              </text>
+            </g>
+          );
+        })}
+        <line x1={padLeft} y1={padTop + plotHeight} x2={width - padRight} y2={padTop + plotHeight} className="chart-axis" />
+        <line x1={padLeft} y1={padTop} x2={padLeft} y2={padTop + plotHeight} className="chart-axis" />
+        {segments.map((segment, index) => (
+          <path
+            key={index}
+            d={segment}
+            className="report-chart-line"
+            fill="none"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+        ))}
+        {latest && latest.numeric !== null && latest.timestamp !== null ? (
+          <circle
+            cx={x(latest.timestamp)}
+            cy={y(latest.numeric)}
+            r="3.5"
+            className="report-chart-point"
+          />
+        ) : null}
       </svg>
     </figure>
   );

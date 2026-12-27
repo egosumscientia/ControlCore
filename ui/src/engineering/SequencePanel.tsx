@@ -506,7 +506,7 @@ export function SequencePanel({ project, role = "technician" }: { project: Proje
             <label className="field"><span>Entrada start</span><input type="checkbox" checked={inputStart} onChange={(event) => setInputStart(event.target.checked)} /></label>
             <span className="muted">t={now} ms · activas: {active.join(", ") || "—"} · salidas: {Object.entries(outputsState).filter(([, value]) => value).map(([key]) => key).join(", ") || "—"}</span>
           </ActionRow>
-          {b18 ? <Banner tone="info" title="B18" detail={`correlación ${b18.correlation ?? "—"} · alarmas ${(b18.alarms ?? []).join(", ") || "ninguna"} · resueltas ${(b18.resolved ?? []).join(", ") || "ninguna"}`} /> : null}
+          {b18 ? <Banner tone="info" title="Eventos seguros" detail={`correlación ${b18.correlation ?? "—"} · alarmas ${(b18.alarms ?? []).join(", ") || "ninguna"} · resueltas ${(b18.resolved ?? []).join(", ") || "ninguna"}`} /> : null}
           <fieldset className="form-section" aria-label="Runtime SFC L2 nativo">
             <legend>Runtime SFC L2 nativo (C++20)</legend>
             <p className="muted">Mismo artefacto compilado; intérprete fijo en el ciclo L2. L2 y L3 no pueden ejecutarse simultáneamente.</p>
@@ -544,7 +544,7 @@ export function SequencePanel({ project, role = "technician" }: { project: Proje
                 <p className="muted">
                   Activas: {(l2Snapshot.active_step_ids ?? []).join(", ") || "—"} · últimas transiciones: {(l2Snapshot.last_transition_ids ?? []).join(", ") || "—"} · salidas: {(l2Snapshot.output_refs ?? []).map((ref: string, index: number) => `${ref}=${l2Snapshot.outputs?.[index] ? "1" : "0"}`).join(", ") || "—"}
                 </p>
-                <p className="muted">Run {l2RunId} · artefacto {String(l2Snapshot.artifact_sha256 ?? "").slice(0, 20)}… · historial {l2History.length} entradas · B18: {l2Snapshot.safe_count} eventos seguros</p>
+                <p className="muted">Run {l2RunId} · artefacto {String(l2Snapshot.artifact_sha256 ?? "").slice(0, 20)}… · historial {l2History.length} entradas · {l2Snapshot.safe_count} eventos seguros</p>
                 {l2History.length ? (
                   <table className="entity-table">
                     <thead><tr><th>t (ns)</th><th>Transición</th><th>Causa</th></tr></thead>

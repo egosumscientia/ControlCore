@@ -179,7 +179,7 @@ export function TuningPanel({ project, role = "technician" }: { project: Project
     try {
       const response = await api.engineeringTuningApply(selected.record_id, authorization) as Record<string, any>;
       setResult(response);
-      setMessage(`Aplicado por B17 en la versión ${response.configuration_version}.`);
+      setMessage(`Aplicado en la versión ${response.configuration_version}.`);
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Aplicación rechazada"); }
     finally { setBusy(false); }
   };
@@ -208,7 +208,7 @@ export function TuningPanel({ project, role = "technician" }: { project: Project
         <TextField label="Estudio" value={tuningId} onChange={setTuningId} />
         <ValueField label="K de planta" value={gain} unit="1" onChange={setGain} />
         <ValueField label="τ de planta" value={tau} unit="s" onChange={setTau} />
-        <SelectField label="Aplicación B43" value={applicationId} onChange={setApplicationId} options={[{ value: "", label: "Sin aplicación" }, ...applications.map((item) => ({ value: item.record_id, label: `${item.record_id} · ${item.status}` }))]} />
+        <SelectField label="Aplicación" value={applicationId} onChange={setApplicationId} options={[{ value: "", label: "Sin aplicación" }, ...applications.map((item) => ({ value: item.record_id, label: `${item.record_id} · ${item.status}` }))]} />
         <SelectField label="Modo" value={mode} onChange={setMode} options={[{ value: "offline", label: "offline" }, { value: "virtual_bench", label: "virtual_bench" }, { value: "commissioning", label: "commissioning" }]} />
         <SelectField label="Controlador" value={controller} onChange={setController} options={[{ value: "pi_speed", label: "PI velocidad" }, { value: "pid_speed", label: "PID velocidad" }, { value: "pid_position", label: "PID posición" }]} />
         <ValueField label="Duración del experimento" value={duration} unit="s" onChange={setDuration} />
@@ -251,8 +251,8 @@ export function TuningPanel({ project, role = "technician" }: { project: Project
         <button type="button" className="ghost" disabled={busy || !canWrite || !selected} onClick={duplicate}>Duplicar</button>
         <button type="button" className="ghost" disabled={busy || !canWrite || !selected} onClick={() => void status("en_revision")}>Revisión</button>
         <button type="button" className="ghost" disabled={busy || role !== "admin" || !selected} onClick={() => void status("aprobado")}>Aprobar</button>
-        <TextField label="Autorización B17" value={authorization} onChange={setAuthorization} />
-        <button type="button" disabled={busy || !canWrite || !selected} onClick={() => void apply()}>Aplicar por B17</button>
+        <TextField label="Autorización" value={authorization} onChange={setAuthorization} />
+        <button type="button" disabled={busy || !canWrite || !selected} onClick={() => void apply()}>Aplicar cambio</button>
       </ActionRow>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginTop: 12 }}>
         <div>

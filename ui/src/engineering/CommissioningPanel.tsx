@@ -188,7 +188,7 @@ export function CommissioningPanel({ project, role = "technician" }: { project: 
   return (
     <section className="panel" aria-label="Puesta en marcha virtual B46" style={{ marginTop: 16 }}>
       <header className="panel-header">
-        <div><h3>Puesta en marcha virtual B46</h3><p className="muted">Protocolo · constructor de casos · fallas · criterios · evidencia · informe B40</p></div>
+        <div><h3>Puesta en marcha virtual B46</h3><p className="muted">Protocolo · constructor de casos · fallas · criterios · evidencia · informe</p></div>
         {run ? <Badge tone={run.verdict?.status === "pass" ? "good" : "warning"}>{run.verdict?.status ?? "sin veredicto"}</Badge> : null}
       </header>
       {error ? <Banner tone="critical" title="Puesta en marcha" detail={error} /> : null}

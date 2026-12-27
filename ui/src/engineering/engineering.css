@@ -168,3 +168,56 @@
   margin-top: 2px;
   font-weight: 400;
 }
+
+/* CC-UX-02 · densidad y adaptación del espacio de ingeniería */
+
+.engineering-workspace > .panel,
+.engineering-workspace > section.panel {
+  margin-top: 0 !important;
+}
+
+.engineering-workspace .field-grid {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)) !important;
+}
+
+.engineering-workspace .panel-header h3 {
+  font-size: 0.95rem;
+}
+
+.engineering-workspace .panel-header p {
+  font-size: 0.78rem;
+}
+
+.engineering-workspace input[type="number"],
+.engineering-workspace input[type="text"],
+.engineering-workspace input:not([type]) {
+  font-variant-numeric: tabular-nums;
+}
+
+.engineering-workspace .action-row button:not(.ghost) {
+  border-color: rgba(88, 166, 214, 0.5);
+  background: rgba(88, 166, 214, 0.14);
+}
+
+.engineering-workspace .action-row button:not(.ghost):hover:not(:disabled) {
+  border-color: var(--accent-strong);
+  background: rgba(88, 166, 214, 0.22);
+}
+
+.engineering-workspace .entity-table td .field {
+  min-width: 100px;
+}
+
+.engineering-workspace .chart-wrap + .tag-list {
+  margin-top: 8px;
+}
+
+@media (max-width: 800px) {
+  .engineering-workspace > div[style*="grid-template-columns"] {
+    grid-template-columns: 1fr !important;
+  }
+
+  .engineering-workspace .field-grid {
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)) !important;
+  }
+}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, api } from "./api";
 import { useSupervisionRefresh } from "./useSupervisionRefresh";
-import { Badge, Banner } from "./components";
+import { Badge, Banner, BrandMark, Icon } from "./components";
 import type { TrendPoint } from "./components";
 import { stateTone } from "./format";
 import {
@@ -108,57 +108,6 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
 ];
-
-const NAV_PATHS: Record<string, string> = {
-  gauge: "M4 18a8 8 0 1 1 16 0M12 14l4-4M5 18h14",
-  sliders: "M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M8 14v6",
-  trend: "M3 17l6-6 4 4 8-9M15 6h6v6",
-  bell: "M6 9a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9M10 21h4",
-  list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
-  map: "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6M9 4v14M15 6v14",
-  grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
-  report: "M6 3h9l4 4v14H6zM15 3v4h4M9 12h6M9 16h6",
-  code: "M8 8l-4 4 4 4M16 8l4 4-4 4M13 5l-2 14",
-  layers: "M12 3l9 5-9 5-9-5 9-5zM3 12l9 5 9-5M3 16l9 5 9-5",
-  settings: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v3M12 19v3M4.9 4.9L7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1",
-  shield: "M12 3l8 3v6c0 4.5-3 7.5-8 9-5-1.5-8-4.5-8-9V6l8-3zM9 12l2 2 4-4",
-  users: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
-  flask: "M9 3h6M10 3v6L4 19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2l-6-10V3M7.5 14h9",
-  menu: "M4 6h16M4 12h16M4 18h16",
-  logout: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9",
-};
-
-function Icon({ name, size = 18 }: { name: string; size?: number }) {
-  return (
-    <svg
-      className="icon"
-      viewBox="0 0 24 24"
-      width={size}
-      height={size}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path d={NAV_PATHS[name] ?? NAV_PATHS.grid} />
-    </svg>
-  );
-}
-
-function BrandMark() {
-  return (
-    <span className="brand-mark" aria-hidden="true">
-      <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
-        <path d="M16 2.8 27.4 9.4v13.2L16 29.2 4.6 22.6V9.4L16 2.8Z" stroke="currentColor" strokeWidth="1.6" />
-        <path d="M11.2 16.4a5 5 0 1 1 8.6 3.4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-        <circle cx="19.8" cy="19.8" r="1.8" fill="currentColor" />
-      </svg>
-    </span>
-  );
-}
 
 const EMPTY_HISTORY: History = {
   speed: [],
@@ -582,10 +531,6 @@ export default function App() {
       <aside id="app-navigation" className="sidebar" aria-label="Navegación principal">
         <div className="sidebar-brand">
           <BrandMark />
-          <div className="brand-text">
-            <span className="brand">ControlCore</span>
-            <span className="brand-sub">makeAutomatic</span>
-          </div>
         </div>
         {user ? (
           <nav className="sidebar-nav" aria-label="Secciones">
@@ -840,89 +785,134 @@ export default function App() {
               <ReportsPanel role={user.role} context={reportsContext} />
             ) : null}
             {tab === "lab" ? (
-              <section className="panel">
-                <h2>Laboratorio de comunicaciones</h2>
-                <p className="muted">
-                  El enlace virtual permite verificar la supervisión de comunicaciones,
-                  la respuesta segura y la resincronización. No sustituye una
-                  prueba física.
-                </p>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    try {
-                      const next = await api.labCommunication(!state?.communication_available);
-                      applyState(next);
-                    } catch (failure) {
-                      setError(failure instanceof Error ? failure.message : "Error de enlace");
-                    }
-                  }}
-                >
-                  {state?.communication_available ? "Simular pérdida de enlace" : "Reactivar enlace"}
-                </button>
-                <h3>Inyección de fallas virtuales</h3>
-                <p className="muted">
-                  Las fallas se aplican al banco virtual y son respondidas por las
-                  protecciones y el control del núcleo.
-                </p>
-                <div className="command-buttons">
-                  {[
-                    ["overcurrent", "Sobrecorriente"],
-                    ["overvoltage", "Sobretensión"],
-                    ["undervoltage", "Subtensión"],
-                    ["motor_overtemperature", "Sobre temperatura motor"],
-                    ["encoder_loss", "Pérdida de encoder"],
-                  ].map(([fault, label]) => (
-                    <button
-                      key={fault}
-                      type="button"
-                      onClick={async () => {
-                        try {
-                          applyState(await api.labFault(fault, true));
-                        } catch (failure) {
-                          setError(failure instanceof Error ? failure.message : "Error de falla");
-                        }
-                      }}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    className="ghost"
-                    onClick={async () => {
-                      try {
-                        applyState(await api.clearLabFaults());
-                      } catch (failure) {
-                        setError(failure instanceof Error ? failure.message : "Error al limpiar");
-                      }
-                    }}
-                  >
-                    Limpiar fallas
-                  </button>
+              <section className="lab-layout" aria-label="Laboratorio de pruebas virtuales">
+                <header className="panel-header lab-head">
+                  <div>
+                    <h2><Icon name="flask" /> Laboratorio de pruebas virtuales</h2>
+                    <p className="muted">
+                      Verificación del enlace de comunicaciones y de la respuesta ante fallas sobre el banco virtual.
+                      No sustituye una prueba física.
+                    </p>
+                  </div>
+                  <Badge tone={state?.communication_up ? "good" : "critical"}>
+                    {state?.communication_up ? "Enlace activo" : "Enlace simulado caído"}
+                  </Badge>
+                </header>
+                <div className="lab-grid">
+                  <article className="panel">
+                    <header className="panel-header">
+                      <div>
+                        <h3><Icon name="activity" size={16} /> Enlace de comunicaciones</h3>
+                        <p className="muted">
+                          Conmuta el enlace virtual para observar supervisión, respuesta segura y resincronización.
+                        </p>
+                      </div>
+                    </header>
+                    <dl className="detail-grid">
+                      <div>
+                        <dt>Enlace</dt>
+                        <dd><span className={state?.communication_up ? "check-ok" : "check-no"}>{state?.communication_up ? "UP" : "DOWN"}</span></dd>
+                      </div>
+                      <div>
+                        <dt>Sincronizado</dt>
+                        <dd>{state?.communication_synchronized ? "sí" : "no"}</dd>
+                      </div>
+                      <div>
+                        <dt>Pérdidas</dt>
+                        <dd className="mono">{state?.communication_losses ?? 0}</dd>
+                      </div>
+                      <div>
+                        <dt>PostgreSQL</dt>
+                        <dd>
+                          <Badge tone={health?.postgres === "online" ? "good" : "warning"}>
+                            {health?.postgres ?? "desconocido"}
+                          </Badge>
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Falla inyectada</dt>
+                        <dd className="mono">{state?.bench_fault || "ninguna"}</dd>
+                      </div>
+                      <div>
+                        <dt>Estado actual</dt>
+                        <dd>
+                          <span className={`state-pill tone-${state ? stateTone(state.state) : "neutral"}`}>
+                            {state?.state ?? "SIN ESTADO"}
+                          </span>
+                        </dd>
+                      </div>
+                    </dl>
+                    <div className="action-row lab-actions">
+                      <button
+                        type="button"
+                        className={state?.communication_available ? "danger" : ""}
+                        onClick={async () => {
+                          try {
+                            const next = await api.labCommunication(!state?.communication_available);
+                            applyState(next);
+                          } catch (failure) {
+                            setError(failure instanceof Error ? failure.message : "Error de enlace");
+                          }
+                        }}
+                      >
+                        <Icon name="activity" size={15} />
+                        {state?.communication_available ? "Simular pérdida de enlace" : "Reactivar enlace"}
+                      </button>
+                    </div>
+                  </article>
+                  <article className="panel">
+                    <header className="panel-header">
+                      <div>
+                        <h3><Icon name="alert" size={16} /> Inyección de fallas virtuales</h3>
+                        <p className="muted">
+                          Las fallas se aplican al banco virtual y son respondidas por las protecciones
+                          y el control del núcleo.
+                        </p>
+                      </div>
+                    </header>
+                    <div className="fault-grid">
+                      {[
+                        ["overcurrent", "Sobrecorriente", "bolt"],
+                        ["overvoltage", "Sobretensión", "bolt"],
+                        ["undervoltage", "Subtensión", "bolt"],
+                        ["motor_overtemperature", "Sobre temperatura motor", "thermometer"],
+                        ["encoder_loss", "Pérdida de encoder", "activity"],
+                      ].map(([fault, label, icon]) => (
+                        <button
+                          key={fault}
+                          type="button"
+                          className="fault-button"
+                          onClick={async () => {
+                            try {
+                              applyState(await api.labFault(fault, true));
+                            } catch (failure) {
+                              setError(failure instanceof Error ? failure.message : "Error de falla");
+                            }
+                          }}
+                        >
+                          <span className="fault-icon"><Icon name={icon} size={16} /></span>
+                          <span>{label}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <div className="action-row">
+                      <button
+                        type="button"
+                        className="ghost"
+                        onClick={async () => {
+                          try {
+                            applyState(await api.clearLabFaults());
+                          } catch (failure) {
+                            setError(failure instanceof Error ? failure.message : "Error al limpiar");
+                          }
+                        }}
+                      >
+                        <Icon name="refresh" size={15} />
+                        Limpiar fallas
+                      </button>
+                    </div>
+                  </article>
                 </div>
-                <dl className="detail-grid">
-                  <div>
-                    <dt>Falla inyectada</dt>
-                    <dd>{state?.bench_fault || "ninguna"}</dd>
-                  </div>
-                  <div>
-                    <dt>Enlace</dt>
-                    <dd>{state?.communication_up ? "UP" : "DOWN"}</dd>
-                  </div>
-                  <div>
-                    <dt>Sincronizado</dt>
-                    <dd>{state?.communication_synchronized ? "sí" : "no"}</dd>
-                  </div>
-                  <div>
-                    <dt>Pérdidas</dt>
-                    <dd>{state?.communication_losses ?? 0}</dd>
-                  </div>
-                  <div>
-                    <dt>PostgreSQL</dt>
-                    <dd>{health?.postgres ?? "desconocido"}</dd>
-                  </div>
-                </dl>
               </section>
             ) : null}
             </main>
@@ -947,13 +937,7 @@ function LoginScreen({
   return (
     <main className="login-shell">
       <section className="login-card">
-        <div className="login-brand">
-          <BrandMark />
-          <div>
-            <div className="brand">ControlCore</div>
-            <div className="brand-sub">Supervisión industrial · makeAutomatic</div>
-          </div>
-        </div>
+        <BrandMark />
         <h1>Acceso al sistema</h1>
         <p className="muted">Acceso restringido a personal autorizado.</p>
         <form
