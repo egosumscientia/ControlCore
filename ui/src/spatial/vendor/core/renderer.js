@@ -84,10 +84,25 @@
     return PALETTE.symbols["symbol.fallback"];
   }
 
+  function shadeHex(hex, factor) {
+    const match = /^#([0-9a-f]{6})$/i.exec(String(hex || ""));
+    if (!match) return hex;
+    const value = parseInt(match[1], 16);
+    const clamp = (channel) => Math.max(0, Math.min(255, Math.round(channel * factor)));
+    const r = clamp((value >> 16) & 255);
+    const g = clamp((value >> 8) & 255);
+    const b = clamp(value & 255);
+    return `rgb(${r}, ${g}, ${b})`;
+  }
+
   function roleColor(role, body, contrast) {
     if (role === "body") return body;
     if (role === "stroke") return PALETTE.symbol_stroke;
     if (role === "contrast") return contrast;
+    if (role === "body-soft") return shadeHex(body, 1.24);
+    if (role === "body-dim") return shadeHex(body, 0.68);
+    if (role === "body-deep") return shadeHex(body, 0.44);
+    if (role === "shadow") return "rgba(3, 8, 12, 0.42)";
     if (role === "none" || role === "transparent") return "none";
     return body;
   }
@@ -226,22 +241,23 @@
 
     mount() {
       if (this.root) return this;
+      const isometric = String(this.symbolLibrary?.id || "").includes("@iso25d");
       this.root = global.document.createElement("div");
-      this.root.className = "cc-spatial-root";
+      this.root.className = isometric ? "cc-spatial-root cc-spatial-root-iso" : "cc-spatial-root";
       this.root.style.position = "relative";
       const instructionsId = `cc-spatial-instructions-${++SvgSpatialRenderer.uid}`;
       this.svg = svgElement("svg", {
         class: "cc-spatial-svg",
         role: "application",
         tabindex: "0",
-        "aria-label": "Plano 2D interactivo",
+        "aria-label": isometric ? "Plano isométrico 2.5D ilustrativo interactivo" : "Plano 2D interactivo",
         "aria-describedby": instructionsId,
-        "aria-roledescription": "plano 2D interactivo",
+        "aria-roledescription": isometric ? "plano isométrico 2.5D ilustrativo" : "plano 2D interactivo",
       });
       this.svg.setAttribute("width", "100%");
       this.svg.setAttribute("height", "100%");
       this.svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
-      const title = svgElement("title", {}, null, "Plano 2D");
+      const title = svgElement("title", {}, null, isometric ? "Plano isométrico 2.5D ilustrativo" : "Plano 2D");
       const desc = svgElement("desc", { id: instructionsId }, null,
         "Use Tab para recorrer elementos, flechas para desplazar, más y menos para ampliar, " +
         "Inicio para ajustar la vista, RePág y AvPág para cambiar de planta, Enter o espacio " +
@@ -1303,10 +1319,19 @@
       }
       const partKinds = new Map(visualParts.map((part) => [part.part_id, part.kind]));
       const nonRotaryKinds = new Set(["belt", "flow", "product", "axis"]);
+      const partByPivot = new Map(visualParts.map((part) => [part.part_id, part]));
       for (const [partId, group] of Object.entries(parts.partNodes || {})) {
         let value = partValues[partId] || {};
         if (nonRotaryKinds.has(partKinds.get(partId)) && typeof value.rotation_deg === "number") {
           value = { ...value, rotation_deg: 0 };
+        }
+        const isoAxis = partByPivot.get(partId)?.iso_axis;
+        if (isoAxis && value.translate_mm) {
+          const tx = value.translate_mm.x || 0;
+          const ty = value.translate_mm.y || 0;
+          if (isoAxis === "iso-x") value = { ...value, translate_mm: { x: tx * 0.8660254, y: tx * 0.5 } };
+          else if (isoAxis === "iso-y") value = { ...value, translate_mm: { x: -ty * 0.8660254, y: ty * 0.5 } };
+          else if (isoAxis === "screen-y") value = { ...value, translate_mm: { x: 0, y: ty } };
         }
         group.setAttribute("transform", this._visualTransform(value, pivots.get(partId)));
         group.setAttribute("visibility", value.visible === false ? "hidden" : "visible");

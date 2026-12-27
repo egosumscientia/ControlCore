@@ -8,6 +8,8 @@ import {
 } from "react";
 import { core } from "./vendor/core";
 import { buildScene, toRenderScene, validateSpatialDocument } from "./scene-builder";
+import { isometricCatalogFor } from "./iso-catalog";
+import { toIsometricScene } from "./iso-projection";
 import type {
   ControlCoreSpatial2DHandle,
   ControlCoreSpatial2DProps,
@@ -25,8 +27,14 @@ function mapSelection(selection: unknown): SpatialSelection | null {
   return value;
 }
 
-function sceneFor(document: ControlCoreSpatial2DProps["document"], catalog: ControlCoreSpatial2DProps["catalog"]): SpatialScene {
-  return toRenderScene(buildScene(document, catalog, { scale: 0.12 }));
+function sceneFor(
+  document: ControlCoreSpatial2DProps["document"],
+  catalog: ControlCoreSpatial2DProps["catalog"],
+  renderCatalog: ControlCoreSpatial2DProps["catalog"],
+  projection: "2d" | "iso",
+): SpatialScene {
+  const scene = toRenderScene(buildScene(document, catalog, { scale: 0.12 }));
+  return projection === "iso" ? toIsometricScene(scene, renderCatalog) : scene;
 }
 
 export const ControlCoreSpatial2D = forwardRef<ControlCoreSpatial2DHandle, ControlCoreSpatial2DProps>(
@@ -35,6 +43,7 @@ export const ControlCoreSpatial2D = forwardRef<ControlCoreSpatial2DHandle, Contr
       document,
       catalog,
       mode = "view",
+      projection = "2d",
       height = 520,
       className,
       maxNodes,
@@ -51,7 +60,11 @@ export const ControlCoreSpatial2D = forwardRef<ControlCoreSpatial2DHandle, Contr
     const containerRef = useRef<HTMLDivElement | null>(null);
     const componentRef = useRef<SpatialComponentLike | null>(null);
     const [error, setError] = useState<string>("");
-    const catalogKey = `${catalog.id}@${catalog.version}`;
+    const renderCatalog = useMemo(
+      () => (projection === "iso" ? isometricCatalogFor(catalog) : catalog),
+      [catalog, projection],
+    );
+    const catalogKey = `${renderCatalog.id}@${renderCatalog.version}`;
     const documentKey = `${document.spatial_id}@${document.revision}`;
     const initialDiagnostics = useMemo(() => validateSpatialDocument(document, catalog), [document, catalog]);
     const callbacksRef = useRef({ onSelectionChange, onSelectionListChange, onViewportChange, onEdit, onEditStart, onEditEnd, onDiagnostic, mode });
@@ -68,11 +81,11 @@ export const ControlCoreSpatial2D = forwardRef<ControlCoreSpatial2DHandle, Contr
       if (!container) return;
       let component: SpatialComponentLike | null = null;
       try {
-        const scene = sceneFor(document, catalog);
+        const scene = sceneFor(document, catalog, renderCatalog, projection);
         component = new core.SpatialComponent({
           container,
           scene,
-          symbolLibrary: catalog,
+          symbolLibrary: renderCatalog,
           maxNodes,
           onSelect: (selection) => callbacksRef.current.onSelectionChange?.(mapSelection(selection)),
           onSelectionChange: (selection) => callbacksRef.current.onSelectionListChange?.(
@@ -90,7 +103,7 @@ export const ControlCoreSpatial2D = forwardRef<ControlCoreSpatial2DHandle, Contr
           onEditEnd: (detail) => callbacksRef.current.onEditEnd?.(detail),
         });
         component.mount();
-        component.setEditing(callbacksRef.current.mode === "edit");
+        component.setEditing(projection !== "iso" && callbacksRef.current.mode === "edit");
         componentRef.current = component;
         setError("");
       } catch (caught) {
@@ -106,14 +119,14 @@ export const ControlCoreSpatial2D = forwardRef<ControlCoreSpatial2DHandle, Contr
         component?.destroy();
         componentRef.current = null;
       };
-      // The component is recreated only when the catalog changes.
+      // The component is recreated only when the catalog or projection changes.
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [catalogKey, maxNodes]);
 
     useEffect(() => {
       if (!componentRef.current) return;
       try {
-        const scene = sceneFor(document, catalog);
+        const scene = sceneFor(document, catalog, renderCatalog, projection);
         componentRef.current.updateScene(scene, { fit: false });
         setError("");
       } catch (caught) {
@@ -129,8 +142,8 @@ export const ControlCoreSpatial2D = forwardRef<ControlCoreSpatial2DHandle, Contr
     }, [documentKey, catalogKey]);
 
     useEffect(() => {
-      componentRef.current?.setEditing(mode === "edit");
-    }, [mode]);
+      componentRef.current?.setEditing(projection !== "iso" && mode === "edit");
+    }, [mode, projection]);
 
     useImperativeHandle(ref, () => ({
       fit() {
@@ -181,7 +194,10 @@ export const ControlCoreSpatial2D = forwardRef<ControlCoreSpatial2DHandle, Contr
     }), []);
 
     return (
-      <div className={className} style={{ width: "100%", height, position: "relative" }}>
+      <div
+        className={`${className || ""}${projection === "iso" ? " cc-projection-iso" : ""}`.trim() || undefined}
+        style={{ width: "100%", height, position: "relative" }}
+      >
         <div ref={containerRef} style={{ width: "100%", height: "100%" }} />
         {error ? (
           <div role="alert" className="cc-spatial-error" style={{ position: "absolute", inset: 16, background: "var(--surface-1, #11171d)", padding: 16, border: "1px solid var(--critical, #ef6b6b)", color: "#ffb3b3" }}>

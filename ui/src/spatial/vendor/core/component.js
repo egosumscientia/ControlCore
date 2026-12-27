@@ -684,6 +684,16 @@
           spatial_ref: { ...item.spatial_ref },
         };
       }
+      if (item.kind === "equipment" || item.kind === "route") {
+        return {
+          kind: item.kind,
+          id: item.id,
+          item_id: item.id,
+          label: item.label,
+          entity_ref: null,
+          spatial_ref: null,
+        };
+      }
       return null;
     }
 

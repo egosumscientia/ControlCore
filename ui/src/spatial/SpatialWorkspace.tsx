@@ -63,6 +63,8 @@ import type {
 import { Icon } from "../components";
 import "./workspace.css";
 
+type ViewMode = "2d" | "iso" | "compare";
+
 export interface SpatialWorkspaceProps {
   document: SpatialDocument;
   catalog: SymbolCatalog;
@@ -166,7 +168,9 @@ export function SpatialWorkspace({
   const [libraryOpen, setLibraryOpen] = useState(true);
   const [inspectorOpen, setInspectorOpen] = useState(true);
   const [localPresentation, setLocalPresentation] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>("2d");
   const [viewportInfo, setViewportInfo] = useState({ scale: 1, lod: 3 });
+  const [isoViewportInfo, setIsoViewportInfo] = useState({ scale: 1, lod: 3 });
   const presentation = presentationProp ?? localPresentation;
   const panelsBeforePresentation = useRef({ library: true, inspector: true });
   const wasPresenting = useRef(false);
@@ -184,7 +188,25 @@ export function SpatialWorkspace({
     staleAfterMs: 1000,
   });
   const [telemetryForm, setTelemetryForm] = useState({ quantity: "shaft_angle_deg", unit: "deg", source: "B43", staleAfterMs: 1000 });
-  const componentRef = useRef<ControlCoreSpatial2DHandle | null>(null);
+  const component2DRef = useRef<ControlCoreSpatial2DHandle | null>(null);
+  const componentIsoRef = useRef<ControlCoreSpatial2DHandle | null>(null);
+  const selectionMirror = useRef<SpatialSelection[]>([]);
+  const applyPatchesToViews = (patches: Parameters<ControlCoreSpatial2DHandle["applyPatches"]>[0]) => {
+    component2DRef.current?.applyPatches(patches);
+    componentIsoRef.current?.applyPatches(patches);
+  };
+  const fitViews = () => {
+    component2DRef.current?.fit();
+    componentIsoRef.current?.fit();
+  };
+  const zoomInViews = () => {
+    component2DRef.current?.zoomIn();
+    componentIsoRef.current?.zoomIn();
+  };
+  const zoomOutViews = () => {
+    component2DRef.current?.zoomOut();
+    componentIsoRef.current?.zoomOut();
+  };
   const historyRef = useRef<DocumentHistory | null>(null);
   const engineRef = useRef<AnimationEngine | null>(null);
   const playerRef = useRef<AnimationPlayer | null>(null);
@@ -194,7 +216,7 @@ export function SpatialWorkspace({
   if (!engineRef.current) {
     engineRef.current = new AnimationEngine(current);
     playerRef.current = new AnimationPlayer(engineRef.current, (frames, state) => {
-      componentRef.current?.applyPatches(animationPatches(frames));
+      applyPatchesToViews(animationPatches(frames));
       const bucket = Math.floor(state.sim_time_ms / 250);
       if (bucket !== lastShownRef.current) {
         lastShownRef.current = bucket;
@@ -221,7 +243,7 @@ export function SpatialWorkspace({
     const engine = new AnimationEngine(current);
     engineRef.current = engine;
     playerRef.current = new AnimationPlayer(engine, (frames, state) => {
-      componentRef.current?.applyPatches(animationPatches(frames));
+      applyPatchesToViews(animationPatches(frames));
       const bucket = Math.floor(state.sim_time_ms / 250);
       if (bucket !== lastShownRef.current) {
         lastShownRef.current = bucket;
@@ -244,9 +266,9 @@ export function SpatialWorkspace({
       if (engineRef.current) {
         engineRef.current.setReadings(readingsFromSnapshot(snapshot));
         const frames = engineRef.current.frame();
-        componentRef.current?.applyPatches([...telemetry.patches(), ...animationPatches(frames)]);
+        applyPatchesToViews([...telemetry.patches(), ...animationPatches(frames)]);
       } else {
-        componentRef.current?.applyPatches(telemetry.patches());
+        applyPatchesToViews(telemetry.patches());
       }
     };
     apply();
@@ -279,7 +301,7 @@ export function SpatialWorkspace({
       setInspectorOpen(panelsBeforePresentation.current.inspector);
     }
     wasPresenting.current = presentation;
-    const timer = window.setTimeout(() => componentRef.current?.fit(), 90);
+    const timer = window.setTimeout(() => fitViews(), 90);
     return () => window.clearTimeout(timer);
     // Only react to presentation state; panels are captured when entering.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -314,8 +336,41 @@ export function SpatialWorkspace({
     });
   }, []);
 
-  const drawingScale = viewportInfo.scale > 0
-    ? Math.max(1, Math.round((1 / viewportInfo.scale) / 0.264583))
+  const updateIsoViewport = useCallback((viewport: { scale: number; lod: number }) => {
+    setIsoViewportInfo((current) => {
+      const sameScale = Math.abs(current.scale - viewport.scale) <= Math.max(viewport.scale, 1e-6) * 0.012;
+      return sameScale && current.lod === viewport.lod ? current : { scale: viewport.scale, lod: viewport.lod };
+    });
+  }, []);
+
+  const changeViewMode = useCallback((next: ViewMode) => {
+    setViewMode(next);
+    if (next !== "2d" && mode === "edit") onModeChange?.("view");
+  }, [mode, onModeChange]);
+
+  useEffect(() => {
+    if (viewMode !== "2d" && mode === "edit") onModeChange?.("view");
+  }, [mode, onModeChange, viewMode]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (viewMode !== "iso") component2DRef.current?.fit();
+      if (viewMode !== "2d") componentIsoRef.current?.fit();
+      const ids = selectionRef.current.map((entry) => entry.item_id);
+      if (ids.length) {
+        if (viewMode !== "iso") component2DRef.current?.setSelection(ids);
+        if (viewMode !== "2d") componentIsoRef.current?.setSelection(ids);
+      }
+    }, 90);
+    return () => window.clearTimeout(timer);
+    // Refit and mirror selection when switching representation or project.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewMode, current.spatial_id]);
+
+  const scaleText = (scale: number) => `1:${scale > 0 ? Math.max(1, Math.round((1 / scale) / 0.264583)) : 1}`;
+  const activeScale = viewMode === "iso" ? isoViewportInfo.scale : viewportInfo.scale;
+  const drawingScale = activeScale > 0
+    ? Math.max(1, Math.round((1 / activeScale) / 0.264583))
     : 1;
 
   const announce = useCallback((error: unknown) => {
@@ -415,9 +470,17 @@ export function SpatialWorkspace({
   const errorCount = diagnostics.filter((entry) => entry.severity === "error").length;
   const staleCount = readings.filter((reading) => reading.status === "stale" || reading.status === "invalid").length;
 
-  const handleSelection = useCallback((list: SpatialSelection[]) => {
+  const handleSelectionFrom = useCallback((source: "2d" | "iso", list: SpatialSelection[]) => {
+    const previous = selectionMirror.current;
+    const same = previous.length === list.length &&
+      previous.every((entry, index) => entry.item_id === list[index]?.item_id && entry.kind === list[index]?.kind);
+    selectionMirror.current = list;
+    if (same) return;
     setSelection(list);
     onSelectionChange?.(list);
+    const ids = list.map((entry) => entry.item_id);
+    if (source !== "2d") component2DRef.current?.setSelection(ids);
+    if (source !== "iso") componentIsoRef.current?.setSelection(ids);
   }, [onSelectionChange]);
 
   const onEditStart = useCallback((detail: { item_id: string }) => {
@@ -680,6 +743,19 @@ export function SpatialWorkspace({
 
   const canvasHeight = presentation ? "100%" : height;
   const modeLabel = mode === "edit" ? "Diseño" : mode === "operate" ? "Operación" : mode === "simulate" ? "Simulación" : "Supervisión";
+  const presentationLegend = presentation ? (
+    <div className="cc-ws-legend" aria-label="Leyenda de estados">
+      <span><i className="cc-ws-dot is-ok" />Correcto</span>
+      <span><i className="cc-ws-dot is-warn" />Aviso</span>
+      <span><i className="cc-ws-dot is-alarm" />Alarma</span>
+      <span><i className="cc-ws-dot is-unknown" />Sin datos</span>
+    </div>
+  ) : null;
+  const spatialCallbacks = {
+    onDiagnostic: (entry: { severity: string; code: string; message: string }) => {
+      if (entry.severity === "error") setMessage(`${entry.code}: ${entry.message}`);
+    },
+  };
   const viewportText = presentation
     ? ""
     : `${Math.round(playback.rate * 100) / 100}×`;
@@ -696,6 +772,19 @@ export function SpatialWorkspace({
             <span className="cc-ws-present-brand">ControlCore</span>
             <span className="cc-ws-present-doc">{current.title || current.spatial_id}</span>
             <span className="cc-ws-present-mode">{modeLabel}</span>
+            <div className="segmented-control cc-ws-present-views" role="group" aria-label="Representación">
+              {(["2d", "iso", "compare"] as const).map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={viewMode === id ? "is-active" : ""}
+                  aria-pressed={viewMode === id}
+                  onClick={() => changeViewMode(id)}
+                >
+                  {id === "2d" ? "2D" : id === "iso" ? "2.5D" : "Comparativa"}
+                </button>
+              ))}
+            </div>
           </div>
           <div className="cc-ws-present-controls" role="toolbar" aria-label="Controles de reproducción">
             <button
@@ -751,23 +840,46 @@ export function SpatialWorkspace({
           <label className="cc-ws-field">Modo
             <select value={mode} onChange={(event) => onModeChange?.(event.target.value as SpatialMode)}>
               <option value="view" disabled={!allowedModes.includes("view")}>Supervisión</option>
-              <option value="edit" disabled={!allowedModes.includes("edit")}>Diseño</option>
+              <option value="edit" disabled={!allowedModes.includes("edit") || viewMode !== "2d"}>Diseño</option>
               <option value="operate" disabled={!allowedModes.includes("operate")}>Operación</option>
               <option value="simulate" disabled={!allowedModes.includes("simulate")}>Simulación</option>
             </select>
           </label>
+          <div className="segmented-control cc-ws-view-switch" role="group" aria-label="Representación">
+            {(["2d", "iso", "compare"] as const).map((id) => (
+              <button
+                key={id}
+                type="button"
+                className={viewMode === id ? "is-active" : ""}
+                aria-pressed={viewMode === id}
+                title={id === "iso" ? "Vista isométrica 2.5D ilustrativa" : id === "compare" ? "Comparativa 2D / 2.5D sincronizada" : "Plano 2D de ingeniería"}
+                onClick={() => changeViewMode(id)}
+              >
+                {id === "2d" ? "2D" : id === "iso" ? "2.5D" : "Comparativa"}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="cc-ws-toolbar-section">
-          <label className="cc-ws-field"><input type="checkbox" checked={snap} onChange={(event) => setSnap(event.target.checked)} /> Rejilla</label>
-          <label className="cc-ws-field">mm
-            <select value={grid} onChange={(event) => setGrid(Number(event.target.value))}>
-              <option value={1}>1</option><option value={10}>10</option><option value={100}>100</option>
-            </select>
-          </label>
-          <button type="button" onClick={() => componentRef.current?.fit()} title="Ajustar encuadre a la escena">Ajustar</button>
-          <button type="button" onClick={() => componentRef.current?.zoomOut()} aria-label="Reducir zoom" title="Reducir zoom">−</button>
-          <button type="button" onClick={() => componentRef.current?.zoomIn()} aria-label="Aumentar zoom" title="Aumentar zoom">+</button>
+          {viewMode === "2d" ? (
+            <>
+              <label className="cc-ws-field"><input type="checkbox" checked={snap} onChange={(event) => setSnap(event.target.checked)} /> Rejilla</label>
+              <label className="cc-ws-field">mm
+                <select value={grid} onChange={(event) => setGrid(Number(event.target.value))}>
+                  <option value={1}>1</option><option value={10}>10</option><option value={100}>100</option>
+                </select>
+              </label>
+            </>
+          ) : null}
+          <button type="button" onClick={() => fitViews()} title="Ajustar encuadre a la escena">Ajustar</button>
+          <button type="button" onClick={() => zoomOutViews()} aria-label="Reducir zoom" title="Reducir zoom">−</button>
+          <button type="button" onClick={() => zoomInViews()} aria-label="Aumentar zoom" title="Aumentar zoom">+</button>
           <span className="cc-ws-scale" title={`Escala de dibujo aproximada a 96 ppp · ${viewportText}`}>1:{drawingScale}</span>
+          {viewMode !== "2d" ? (
+            <span className="cc-ws-iso-note" title="Geometrías ilustrativas 2.5D sin exactitud dimensional tridimensional certificada">
+              2.5D ilustrativo · sin exactitud dimensional 3D
+            </span>
+          ) : null}
           {mode !== "edit" ? (
             <button type="button" className="ghost cc-ws-present-button" onClick={() => changePresentation(true)} title="Modo presentación inmersivo">
               <Icon name="play" size={14} />
@@ -775,7 +887,7 @@ export function SpatialWorkspace({
             </button>
           ) : null}
         </div>
-        {mode === "edit" ? (
+        {mode === "edit" && viewMode === "2d" ? (
           <div className="cc-ws-toolbar-section cc-ws-edit-tools">
             <button type="button" onClick={undo} disabled={!historyRef.current?.canUndo} title="Deshacer (Ctrl+Z)">Deshacer</button>
             <button type="button" onClick={redo} disabled={!historyRef.current?.canRedo} title="Rehacer (Ctrl+Mayús+Z)">Rehacer</button>
@@ -808,6 +920,7 @@ export function SpatialWorkspace({
         )}
       </div>
 
+      {viewMode === "2d" ? (
       <div className={`cc-ws-body${libraryOpen ? "" : " is-library-collapsed"}${inspectorOpen ? "" : " is-inspector-collapsed"}`}>
         {libraryOpen ? (
         <aside className="cc-ws-library" aria-label="Biblioteca de componentes">
@@ -872,26 +985,20 @@ export function SpatialWorkspace({
             <span className="cc-ws-canvas-mode">{modeLabel}</span>
           </div>
           <ControlCoreSpatial2D
-            ref={componentRef}
+            ref={component2DRef}
             document={current}
             catalog={catalog}
             mode={mode}
+            projection="2d"
             height={canvasHeight}
-            onSelectionListChange={handleSelection}
+            onSelectionListChange={(list) => handleSelectionFrom("2d", list)}
             onViewportChange={updateViewport}
             onEditStart={onEditStart}
             onEdit={onEdit}
             onEditEnd={onEditEnd}
-            onDiagnostic={(entry) => { if (entry.severity === "error") setMessage(`${entry.code}: ${entry.message}`); }}
+            onDiagnostic={spatialCallbacks.onDiagnostic}
           />
-          {presentation ? (
-            <div className="cc-ws-legend" aria-label="Leyenda de estados">
-              <span><i className="cc-ws-dot is-ok" />Correcto</span>
-              <span><i className="cc-ws-dot is-warn" />Aviso</span>
-              <span><i className="cc-ws-dot is-alarm" />Alarma</span>
-              <span><i className="cc-ws-dot is-unknown" />Sin datos</span>
-            </div>
-          ) : null}
+          {presentationLegend}
         </div>
         {inspectorOpen ? (
         <aside className="cc-ws-sidebar" aria-label="Propiedades y capas">
@@ -1181,6 +1288,60 @@ export function SpatialWorkspace({
           </button>
         )}
       </div>
+      ) : (
+        <div className={`cc-ws-view-stage${viewMode === "compare" ? " is-compare" : ""}`}>
+          {viewMode !== "iso" ? (
+            <section className="cc-ws-pane cc-ws-pane-2d" aria-label="Vista 2D">
+              <header className="cc-ws-pane-head">
+                <span className="cc-ws-pane-badge">2D</span>
+                <span className="cc-ws-pane-title">Plano de planta</span>
+                <span className="cc-ws-pane-scale">{scaleText(viewportInfo.scale)}</span>
+              </header>
+              <div className="cc-ws-pane-canvas" style={{ height: presentation ? undefined : canvasHeight }}>
+                <ControlCoreSpatial2D
+                  ref={component2DRef}
+                  document={current}
+                  catalog={catalog}
+                  mode={mode === "edit" ? "view" : mode}
+                  projection="2d"
+                  height="100%"
+                  onSelectionListChange={(list) => handleSelectionFrom("2d", list)}
+                  onViewportChange={updateViewport}
+                  onEditStart={onEditStart}
+                  onEdit={onEdit}
+                  onEditEnd={onEditEnd}
+                  onDiagnostic={spatialCallbacks.onDiagnostic}
+                />
+                {presentationLegend}
+              </div>
+            </section>
+          ) : null}
+          <section className="cc-ws-pane cc-ws-pane-iso" aria-label="Vista isométrica 2.5D">
+              <header className="cc-ws-pane-head">
+                <span className="cc-ws-pane-badge">2.5D</span>
+                <span className="cc-ws-pane-title">Isométrico ilustrativo</span>
+                <span className="cc-ws-pane-scale">{scaleText(isoViewportInfo.scale)}</span>
+              </header>
+              <div className="cc-ws-pane-canvas" style={{ height: presentation ? undefined : canvasHeight }}>
+                <ControlCoreSpatial2D
+                  ref={componentIsoRef}
+                  document={current}
+                  catalog={catalog}
+                  mode={mode === "edit" ? "view" : mode}
+                  projection="iso"
+                  height="100%"
+                  onSelectionListChange={(list) => handleSelectionFrom("iso", list)}
+                  onViewportChange={updateIsoViewport}
+                  onEditStart={onEditStart}
+                  onEdit={onEdit}
+                  onEditEnd={onEditEnd}
+                  onDiagnostic={spatialCallbacks.onDiagnostic}
+                />
+                {presentationLegend}
+            </div>
+          </section>
+        </div>
+      )}
     </section>
   );
 }

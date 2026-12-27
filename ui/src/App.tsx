@@ -302,7 +302,6 @@ export default function App() {
       portfolioTimer.current = null;
     }
     setPortfolioSim(null);
-    setSpatialPresentation(false);
   }, []);
 
   const openPortfolioProject = useCallback((entry: PortfolioEntry, document: Parameters<typeof setSpatialDocument>[0]) => {

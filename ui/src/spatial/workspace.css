@@ -764,3 +764,173 @@ body.cc-presenting {
 .cc-ws.is-presenting .cc-ws-canvas-tag {
   display: none;
 }
+
+/* CC-UX-03B · selector 2D | 2.5D | Comparativa y paneles sincronizados */
+
+.cc-ws-view-switch button {
+  min-height: 28px;
+  padding: 0.18rem 0.56rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.cc-ws-iso-note {
+  padding: 2px 7px;
+  border-left: 2px solid var(--accent);
+  background: rgba(88, 166, 214, 0.08);
+  color: var(--text-secondary);
+  font-size: 0.68rem;
+  white-space: nowrap;
+}
+
+.cc-ws-view-stage {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.cc-ws-view-stage.is-compare {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.cc-ws-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.cc-ws-pane-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+}
+
+.cc-ws-pane-badge {
+  padding: 1px 6px;
+  border: 1px solid rgba(88, 166, 214, 0.35);
+  border-radius: 3px;
+  background: var(--accent-weak);
+  color: var(--accent-strong);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.cc-ws-pane-title {
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cc-ws-pane-scale {
+  margin-left: auto;
+  color: var(--accent-strong);
+  font-family: "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.66rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-ws-pane-canvas {
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: #0c1218;
+}
+
+.cc-ws.is-presenting .cc-ws-view-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.cc-ws.is-presenting .cc-ws-view-stage.is-compare {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.cc-ws.is-presenting .cc-ws-pane {
+  min-height: 0;
+}
+
+.cc-ws.is-presenting .cc-ws-pane-canvas {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto !important;
+  border: 0;
+  border-radius: 0;
+}
+
+/* Superficie isométrica ilustrativa */
+
+.cc-projection-iso .cc-spatial-root-iso .cc-spatial-svg {
+  background-color: #0a1016;
+  background-image:
+    repeating-linear-gradient(30deg, transparent 0 39px, rgba(124, 195, 236, 0.055) 39px 40px),
+    repeating-linear-gradient(-30deg, transparent 0 39px, rgba(124, 195, 236, 0.055) 39px 40px);
+}
+
+.cc-projection-iso .cc-spatial-level {
+  fill-opacity: 0.28;
+}
+
+.cc-projection-iso .cc-spatial-area {
+  fill-opacity: 0.34;
+  stroke-dasharray: 4 6;
+}
+
+.cc-projection-iso .cc-spatial-route,
+.cc-projection-iso .cc-spatial-route-batch {
+  stroke-width: 2.2;
+  opacity: 0.78;
+}
+
+.cc-projection-iso .cc-spatial-footprint {
+  opacity: 0.18;
+}
+
+.cc-projection-iso .cc-spatial-aggregate-bg {
+  fill: #13202b;
+}
+
+@media (max-width: 900px) {
+  .cc-ws-view-stage.is-compare {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cc-ws.is-presenting .cc-ws-view-stage.is-compare {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .cc-ws-view-stage.is-compare .cc-ws-pane-canvas {
+    height: 440px !important;
+  }
+
+  .cc-ws.is-presenting .cc-ws-view-stage.is-compare .cc-ws-pane-canvas {
+    height: auto !important;
+  }
+}
+
+.cc-ws-present-views button {
+  min-height: 24px;
+  padding: 0.12rem 0.46rem;
+  font-size: 0.67rem;
+}
+
+.cc-ws-present-title {
+  flex-wrap: wrap;
+}

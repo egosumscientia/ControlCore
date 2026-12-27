@@ -25,6 +25,7 @@ export interface MovingPart {
   default_ratio: number;
   default_unit: string;
   primitives: SymbolPrimitive[];
+  iso_axis?: "iso-x" | "iso-y" | "screen-y";
 }
 
 export type Provenance = {
@@ -417,6 +418,7 @@ export interface ControlCoreSpatial2DProps {
   document: SpatialDocument;
   catalog: SymbolCatalog;
   mode?: SpatialMode;
+  projection?: "2d" | "iso";
   height?: number | string;
   className?: string;
   maxNodes?: number;
