@@ -113,11 +113,13 @@ export function ReportsPanel({
   context,
   onClearContext,
   headerActions,
+  onDocumentStateChange,
 }: {
   role: string;
   context: ReportContext | null;
   onClearContext?: () => void;
   headerActions?: ReactNode;
+  onDocumentStateChange?: (hasDocument: boolean) => void;
 }) {
   const [catalog, setCatalog] = useState<ReportCatalogEntry[]>([]);
   const [templates, setTemplates] = useState<ReportTemplate[]>([]);
@@ -166,6 +168,10 @@ export function ReportsPanel({
       setError("");
     }
   }, [context?.spatialId]);
+
+  useEffect(() => {
+    onDocumentStateChange?.(Boolean(document));
+  }, [document, onDocumentStateChange]);
 
   const selected = useMemo(
     () => catalog.find((entry) => entry.family === family),

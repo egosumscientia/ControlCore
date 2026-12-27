@@ -265,6 +265,15 @@ body.cc-presenting {
   flex: 0 0 auto;
 }
 
+/* CC-UX-C03 · delimitación y controles permanentes de paneles laterales */
+
+.cc-ws-panel-toolbar {
+  padding: 2px 4px 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface-0);
+}
+
 .cc-ws-panel-toolbar button {
   display: inline-flex;
   align-items: center;
@@ -273,6 +282,18 @@ body.cc-presenting {
   padding: 0.18rem 0.55rem;
   font-size: 0.72rem;
   font-weight: 600;
+}
+
+.cc-ws-panel-toolbar .cc-ws-panel-collapse {
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+}
+
+.cc-ws-panel-collapse.is-active {
+  border-color: rgba(88, 166, 214, 0.5);
+  background: var(--accent-weak);
+  color: var(--text);
 }
 
 .cc-ws-panel-toolbar button.is-active {
@@ -320,13 +341,18 @@ body.cc-presenting {
 }
 
 .cc-ws-panel-head {
+  position: sticky;
+  top: -9px;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  margin-bottom: 6px;
-  padding-bottom: 6px;
+  margin: -9px -9px 6px;
+  padding: 7px 9px 6px;
   border-bottom: 1px solid var(--border);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: var(--surface-2);
 }
 
 .cc-ws-panel-head h3 {
@@ -358,9 +384,10 @@ body.cc-presenting {
 .cc-ws-library {
   max-height: 640px;
   padding: 9px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--surface-2);
+  box-shadow: 0 0 0 1px rgba(11, 15, 20, 0.35);
   font-size: 0.75rem;
   overflow: auto;
   scrollbar-width: thin;
@@ -550,9 +577,10 @@ body.cc-presenting {
   min-width: 0;
   max-height: 640px;
   padding: 9px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--surface-2);
+  box-shadow: 0 0 0 1px rgba(11, 15, 20, 0.35);
   font-size: 0.78rem;
   overflow: auto;
   scrollbar-width: thin;
@@ -762,7 +790,8 @@ body.cc-presenting {
     grid-template-columns: minmax(0, 1fr) !important;
   }
 
-  .cc-ws-canvas {
+  .cc-ws-canvas,
+  .cc-ws-view-stage {
     order: -1;
   }
 

@@ -44,6 +44,48 @@ const CONFIG_GROUPS: Record<string, { label: string; detail: string }> = {
   },
 };
 
+const PARAMETER_NAMES: Record<string, string> = {
+  oc_preventive_a: "Corriente preventiva de sobrecorriente",
+  oc_timed_a: "Sobrecorriente temporizada",
+  oc_instantaneous_a: "Sobrecorriente instantánea",
+  overvoltage_v: "Tensión de sobretensión",
+  undervoltage_v: "Tensión de subtensión",
+  motor_warning_c: "Temperatura de aviso del motor",
+  motor_stop_c: "Temperatura de parada del motor",
+  power_warning_c: "Temperatura de aviso de potencia",
+  power_stop_c: "Temperatura de parada de potencia",
+  max_reference_rpm: "Velocidad de referencia máxima",
+  default_ramp_rpm_s: "Rampa de velocidad por defecto",
+  speed_kp: "Ganancia proporcional de velocidad",
+  speed_ki: "Ganancia integral de velocidad",
+  antiwindup_s: "Constante antiwindup",
+  filter_cutoff_hz: "Frecuencia de corte del filtro",
+  family_motor: "Código de motor de familia",
+  family_variant: "Código de variante de familia",
+  family_mode: "Código de modo de familia",
+  family_max_current_a: "Corriente máxima de familia",
+  family_max_speed_rpm: "Velocidad máxima de familia",
+  family_speed_kp: "Ganancia proporcional de velocidad de familia",
+  family_speed_ki: "Ganancia integral de velocidad de familia",
+  family_position_gain: "Ganancia de posición",
+  family_position_max_speed: "Velocidad máxima de posición",
+  family_position_accel: "Aceleración máxima de posición",
+  family_current_kp: "Ganancia proporcional de corriente",
+  family_current_ki: "Ganancia integral de corriente",
+  family_field_current_a: "Corriente de campo",
+  family_vf_boost: "Refuerzo V/f",
+  family_vf_nominal_hz: "Frecuencia nominal V/f",
+  family_slip_gain: "Ganancia de deslizamiento",
+  family_stepper_amplitude: "Amplitud del motor paso a paso",
+  family_srm_turn_on_deg: "Ángulo de encendido SRM",
+  family_srm_turn_off_deg: "Ángulo de apagado SRM",
+  family_srm_hysteresis_a: "Histéresis de corriente SRM",
+};
+
+function parameterName(key: string): string {
+  return PARAMETER_NAMES[key] ?? key.replaceAll("_", " ");
+}
+
 function StatusPanel({ state }: { state: StateSnapshot }) {
   return (
     <article className="panel supervision-status ops-status">
@@ -697,20 +739,24 @@ export function ConfigPanel({
       ) : null}
       <div className="config-groups">
         {groups.map((group) => (
-          <section className="config-group" key={group.key}>
+          <section className={`config-group is-${group.key}`} key={group.key}>
             <header className="config-group-head">
               <div>
                 <h3>{group.meta.label}</h3>
                 <p className="muted">{group.meta.detail}</p>
               </div>
-              <span className="muted">{group.items.length} parámetros</span>
+              <div className="config-group-meta">
+                <Badge tone={group.key === "C1" ? "critical" : group.key === "C2" ? "warning" : "info"}>
+                  {group.key}
+                </Badge>
+                <span className="muted">{group.items.length} parámetros</span>
+              </div>
             </header>
             <div className="table-wrap">
               <table className="data-table config-table">
                 <thead>
                   <tr>
                     <th>Parámetro</th>
-                    <th>Criticidad</th>
                     <th>Unidad</th>
                     <th>Rango</th>
                     <th>Actual</th>
@@ -732,11 +778,11 @@ export function ConfigPanel({
                       Number(rawEdit) !== Number(parameter.value);
                     return (
                       <tr key={parameter.key} className={isDirty ? "is-dirty" : ""}>
-                        <td className="mono">{parameter.key}</td>
                         <td>
-                          <Badge tone={parameter.criticality === "C1" ? "critical" : parameter.criticality === "C2" ? "warning" : "info"}>
-                            {parameter.criticality}
-                          </Badge>
+                          <span className="config-param">
+                            <span className="config-param-name">{parameterName(parameter.key)}</span>
+                            <span className="config-param-key mono" title={parameter.key}>{parameter.key}</span>
+                          </span>
                         </td>
                         <td>{parameter.unit}</td>
                         <td className="numeric">

@@ -7,10 +7,120 @@
 
 .engineering-split {
   display: grid;
-  grid-template-columns: minmax(260px, 0.85fr) minmax(0, 2.15fr);
-  gap: 16px;
+  grid-template-columns: 236px minmax(0, 1fr);
+  gap: 12px;
   align-items: start;
   min-width: 0;
+}
+
+/* CC-UX-C03 · delimitación y jerarquía de paneles de ingeniería */
+
+.engineering-projects-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.engineering-side-card {
+  min-width: 0;
+  padding: 0.8rem 0.85rem;
+}
+
+.engineering-side-card.engineering-project-create {
+  border-top: 2px solid var(--accent);
+}
+
+.engineering-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.engineering-panel-head h3 {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.engineering-panel-head p {
+  margin: 2px 0 0;
+  font-size: 0.74rem;
+}
+
+.engineering-panel-head .panel-control-button {
+  flex: 0 0 auto;
+}
+
+.engineering-project-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 248px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.engineering-project-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 0.42rem 0.55rem;
+  text-align: left;
+}
+
+.engineering-project-item .muted {
+  font-size: 0.72rem;
+}
+
+.engineering-form-label {
+  margin: 6px 0 2px;
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.engineering-side-card .field-grid {
+  gap: 8px;
+  margin: 6px 0;
+}
+
+.engineering-side-card > button {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.engineering-import {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.engineering-import input[type="file"] {
+  font-size: 0.68rem;
+  font-weight: 400;
+}
+
+.engineering-import input[type="file"]::file-selector-button {
+  padding: 0.18rem 0.38rem;
+  margin-right: 0.35rem;
+  font-size: 0.66rem;
+}
+
+.engineering-editor-panel {
+  border-color: var(--border-strong);
 }
 
 .engineering-split > * {
@@ -88,6 +198,7 @@
   border-radius: var(--radius-sm);
   background: rgba(23, 32, 40, 0.45);
   min-width: 0;
+  overflow-x: auto;
 }
 
 .engineering-workspace .form-section legend {
@@ -121,7 +232,7 @@
 .engineering-workspace .entity-table input,
 .engineering-workspace .entity-table select {
   width: 100%;
-  min-width: 70px;
+  min-width: 118px;
 }
 
 .engineering-workspace .tag-list {

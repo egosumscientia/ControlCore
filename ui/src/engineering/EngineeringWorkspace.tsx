@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError, api } from "../api";
-import { Badge, Banner } from "../components";
+import { Badge, Banner, Icon } from "../components";
 import { SizingPanel } from "./SizingPanel";
 import { ApplicationPanel } from "./ApplicationPanel";
 import { TuningPanel } from "./TuningPanel";
@@ -98,11 +98,13 @@ export function EngineeringWorkspace({
   onMultiaxisFrame,
   onProjectSelect,
   leftPanelVisible = true,
+  onHideLeft,
 }: {
   role?: string;
   onMultiaxisFrame?: (axes: Array<Record<string, any>>, meta: Record<string, any>) => void;
   onProjectSelect?: (context: { spatialId?: string; assetId?: string; label?: string } | null) => void;
   leftPanelVisible?: boolean;
+  onHideLeft?: () => void;
 }) {
   const [projects, setProjects] = useState<ProjectView[]>([]);
   const [selected, setSelected] = useState<ProjectView | null>(null);
@@ -341,46 +343,73 @@ export function EngineeringWorkspace({
       {error ? <Banner tone="critical" title="Operación rechazada" detail={error} /> : null}
       {message ? <Banner tone="good" title="Ingeniería" detail={message} /> : null}
       <div className={`engineering-split${leftPanelVisible ? "" : " is-left-hidden"}`}>
-        <aside className="panel engineering-projects-panel">
-          <h3>Proyectos</h3>
-          <div className="empty-state" hidden={projects.length > 0}>Sin proyectos.</div>
-          <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
-            {projects.map((project) => (
-              <li key={project.project_id}>
+        <aside className="engineering-projects-panel" aria-label="Proyectos de ingeniería">
+          <section className="panel engineering-side-card engineering-projects-list">
+            <header className="engineering-panel-head">
+              <div>
+                <h3>Proyectos existentes</h3>
+                <p className="muted">Seleccione un proyecto para revisar o editar su documento.</p>
+              </div>
+              {onHideLeft ? (
                 <button
                   type="button"
-                  className={selected?.project_id === project.project_id ? "tab active" : "tab"}
-                  onClick={() => void open(project.project_id)}
-                  style={{ width: "100%", textAlign: "left" }}
+                  className="panel-control-button"
+                  onClick={onHideLeft}
+                  aria-label="Ocultar panel de proyectos"
+                  title="Ocultar panel de proyectos"
                 >
-                  <strong>{project.code}</strong> · {project.name}
-                  <span className="muted"> r{project.revision} · {project.status}</span>
+                  <Icon name="x" size={14} />
                 </button>
-              </li>
-            ))}
-          </ul>
-          <hr />
-          <h3>Nuevo proyecto</h3>
-          <FieldGrid columns={1}>
-            <TextField label="Identificador" value={form.project_id} onChange={(value) => setForm({ ...form, project_id: value })} />
-            <TextField label="Código" value={form.code} onChange={(value) => setForm({ ...form, code: value })} />
-            <TextField label="Nombre" value={form.name} onChange={(value) => setForm({ ...form, name: value })} />
-            <TextField label="Zona IANA" value={form.timezone} onChange={(value) => setForm({ ...form, timezone: value })} />
-            <TextField label="Instalación (ID)" value={form.installation_id} onChange={(value) => setForm({ ...form, installation_id: value })} />
-            <TextField label="Instalación (nombre)" value={form.installation_name} onChange={(value) => setForm({ ...form, installation_name: value })} />
-            <TextField label="Equipo (ID)" value={form.asset_id} onChange={(value) => setForm({ ...form, asset_id: value })} />
-            <TextField label="Equipo (nombre)" value={form.asset_name} onChange={(value) => setForm({ ...form, asset_name: value })} />
-            <TextField label="Familia" value={form.family} onChange={(value) => setForm({ ...form, family: value })} />
-            <TextField label="Variante" value={form.variant} onChange={(value) => setForm({ ...form, variant: value })} />
-          </FieldGrid>
-          <button type="button" disabled={busy || !canWrite} onClick={() => void create()}>Crear proyecto</button>
-          <label style={{ marginTop: 12 }}>
-            Importar bundle
-            <input type="file" accept="application/json,.json" onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) void importBundle(file);
-            }} />
-          </label>
+              ) : null}
+            </header>
+            <div className="empty-state" hidden={projects.length > 0}>Sin proyectos.</div>
+            <ul className="engineering-project-list">
+              {projects.map((project) => (
+                <li key={project.project_id}>
+                  <button
+                    type="button"
+                    className={`tab engineering-project-item${selected?.project_id === project.project_id ? " active" : ""}`}
+                    onClick={() => void open(project.project_id)}
+                  >
+                    <span><strong>{project.code}</strong> · {project.name}</span>
+                    <span className="muted">r{project.revision} · {project.status}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className="panel engineering-side-card engineering-project-create">
+            <header className="engineering-panel-head">
+              <div>
+                <h3>Nuevo proyecto</h3>
+                <p className="muted">Cree un proyecto nuevo con un documento inicial vacío.</p>
+              </div>
+            </header>
+            <p className="engineering-form-label">Identidad del proyecto</p>
+            <FieldGrid columns={1}>
+              <TextField label="Identificador" value={form.project_id} onChange={(value) => setForm({ ...form, project_id: value })} />
+              <TextField label="Código" value={form.code} onChange={(value) => setForm({ ...form, code: value })} />
+              <TextField label="Nombre" value={form.name} onChange={(value) => setForm({ ...form, name: value })} />
+              <TextField label="Zona IANA" value={form.timezone} onChange={(value) => setForm({ ...form, timezone: value })} />
+            </FieldGrid>
+            <p className="engineering-form-label">Instalación y equipo inicial</p>
+            <FieldGrid columns={1}>
+              <TextField label="Instalación (ID)" value={form.installation_id} onChange={(value) => setForm({ ...form, installation_id: value })} />
+              <TextField label="Instalación (nombre)" value={form.installation_name} onChange={(value) => setForm({ ...form, installation_name: value })} />
+              <TextField label="Equipo (ID)" value={form.asset_id} onChange={(value) => setForm({ ...form, asset_id: value })} />
+              <TextField label="Equipo (nombre)" value={form.asset_name} onChange={(value) => setForm({ ...form, asset_name: value })} />
+              <TextField label="Familia" value={form.family} onChange={(value) => setForm({ ...form, family: value })} />
+              <TextField label="Variante" value={form.variant} onChange={(value) => setForm({ ...form, variant: value })} />
+            </FieldGrid>
+            <button type="button" disabled={busy || !canWrite} onClick={() => void create()}>Crear proyecto</button>
+            <label className="engineering-import">
+              Importar bundle
+              <input type="file" accept="application/json,.json" onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void importBundle(file);
+              }} />
+            </label>
+          </section>
         </aside>
 
         <article className="panel engineering-editor-panel">

@@ -181,6 +181,7 @@ export default function App() {
   const [reportsContext, setReportsContext] = useState<ReportContext | null>(null);
   const [reportsContextExternal, setReportsContextExternal] = useState(false);
   const [engineeringPanels, setEngineeringPanels] = usePanelPreferences(user ? `engineering:${user.username}` : undefined);
+  const [reportsHasDocument, setReportsHasDocument] = useState(false);
   const [portfolioSim, setPortfolioSim] = useState<{ entry: PortfolioEntry; run: Record<string, any> } | null>(null);
   const [portfolioAlarm, setPortfolioAlarm] = useState<{ alarm_id: string; source: string; state: "active"; severity: "warning" | "info" | "trip" | "critical"; protection: boolean } | null>(null);
   const portfolioTimer = useRef<number | null>(null);
@@ -860,6 +861,7 @@ export default function App() {
             {effectiveTab === "engineering" ? (
               <section className="engineering-view" aria-label="Ingeniería y documentación">
                 <div className="engineering-toolbar" role="toolbar" aria-label="Paneles laterales de ingeniería">
+                  <span className="engineering-toolbar-label">Paneles</span>
                   <button
                     type="button"
                     className={engineeringPanels.left ? "is-active" : ""}
@@ -873,26 +875,50 @@ export default function App() {
                   <button
                     type="button"
                     className={engineeringPanels.right === "expanded" ? "is-active" : ""}
-                    aria-pressed={engineeringPanels.right === "expanded"}
+                    aria-pressed={engineeringPanels.right !== "hidden"}
                     onClick={() => setEngineeringPanels((current) => ({ ...current, right: current.right === "expanded" ? "hidden" : "expanded" }))}
-                    title={engineeringPanels.right === "expanded" ? "Ocultar panel de informes" : "Mostrar panel de informes"}
+                    title={engineeringPanels.right === "hidden" ? "Mostrar panel de informes" : "Ocultar panel de informes"}
                   >
                     <Icon name="report" size={14} />
                     <span>Informes e históricos</span>
                   </button>
+                  <div className="engineering-toolbar-states" role="group" aria-label="Estado del panel de informes">
+                    <button
+                      type="button"
+                      className={`panel-control-button${engineeringPanels.right === "collapsed" ? " is-active" : ""}`}
+                      aria-pressed={engineeringPanels.right === "collapsed"}
+                      onClick={() => setEngineeringPanels((current) => ({ ...current, right: "collapsed" }))}
+                      aria-label="Plegar informes"
+                      title="Plegar panel de informes"
+                    >
+                      <Icon name="chevronRight" size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      className={`panel-control-button${engineeringPanels.right === "hidden" ? " is-active" : ""}`}
+                      aria-pressed={engineeringPanels.right === "hidden"}
+                      onClick={() => setEngineeringPanels((current) => ({ ...current, right: "hidden" }))}
+                      aria-label="Ocultar informes"
+                      title="Ocultar panel de informes"
+                    >
+                      <Icon name="x" size={14} />
+                    </button>
+                  </div>
                 </div>
-                <div className={`engineering-hub${reportsContextExternal ? " is-contextual" : ""} is-right-${engineeringPanels.right}`}>
+                <div className={`engineering-hub${reportsContextExternal ? " is-contextual" : ""} is-right-${engineeringPanels.right}${reportsHasDocument ? "" : " is-reports-empty"}`}>
                   <EngineeringWorkspace
                     role={user.role}
                     onMultiaxisFrame={onMultiaxisFrame}
                     onProjectSelect={syncEngineeringReportsContext}
                     leftPanelVisible={engineeringPanels.left}
+                    onHideLeft={() => setEngineeringPanels((current) => ({ ...current, left: false }))}
                   />
-                  <div className={`engineering-hub-reports is-${engineeringPanels.right}`}>
+                  <div className={`engineering-hub-reports is-${engineeringPanels.right}${reportsHasDocument ? "" : " is-empty"}`}>
                     <div className="engineering-reports-content">
                       <ReportsPanel
                         role={user.role}
                         context={reportsContext}
+                        onDocumentStateChange={setReportsHasDocument}
                         onClearContext={() => {
                           setReportsContext(null);
                           setReportsContextExternal(false);

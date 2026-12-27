@@ -1396,30 +1396,39 @@ export function SpatialWorkspace({
             ))}
           </div>
         </div>
-        {viewMode === "2d" ? (
-          <div className="cc-ws-toolbar-section cc-ws-panel-toolbar" role="group" aria-label="Paneles laterales">
-            <button
-              type="button"
-              className={libraryVisible ? "is-active" : ""}
-              aria-pressed={libraryVisible}
-              onClick={() => setPanelPreferences((current) => ({ ...current, left: !current.left }))}
-              title={libraryVisible ? "Ocultar biblioteca" : "Mostrar biblioteca"}
-            >
-              <Icon name="layers" size={14} />
-              <span>Biblioteca</span>
-            </button>
-            <button
-              type="button"
-              className={inspectorMode === "expanded" ? "is-active" : ""}
-              aria-pressed={inspectorMode === "expanded"}
-              onClick={() => setPanelPreferences((current) => ({ ...current, right: current.right === "expanded" ? "hidden" : "expanded" }))}
-              title={inspectorMode === "expanded" ? "Ocultar propiedades" : "Mostrar propiedades"}
-            >
-              <Icon name="sliders" size={14} />
-              <span>Propiedades</span>
-            </button>
-          </div>
-        ) : null}
+        <div className="cc-ws-toolbar-section cc-ws-panel-toolbar" role="group" aria-label="Paneles laterales">
+          <button
+            type="button"
+            className={libraryVisible ? "is-active" : ""}
+            aria-pressed={libraryVisible}
+            onClick={() => setPanelPreferences((current) => ({ ...current, left: !current.left }))}
+            title={libraryVisible ? "Ocultar biblioteca" : "Mostrar biblioteca"}
+          >
+            <Icon name="layers" size={14} />
+            <span>Biblioteca</span>
+          </button>
+          <button
+            type="button"
+            className={inspectorMode === "expanded" ? "is-active" : ""}
+            aria-pressed={inspectorMode !== "hidden"}
+            onClick={() => setPanelPreferences((current) => ({ ...current, right: current.right === "hidden" ? "expanded" : "hidden" }))}
+            title={inspectorMode === "hidden" ? "Mostrar propiedades" : "Ocultar propiedades"}
+          >
+            <Icon name="sliders" size={14} />
+            <span>Propiedades</span>
+          </button>
+          <button
+            type="button"
+            className={`cc-ws-panel-collapse${inspectorMode === "collapsed" ? " is-active" : ""}`}
+            aria-pressed={inspectorMode === "collapsed"}
+            aria-label="Plegar propiedades"
+            title="Plegar panel de propiedades"
+            disabled={presentation}
+            onClick={() => setPanelPreferences((current) => ({ ...current, right: "collapsed" }))}
+          >
+            <Icon name="chevronRight" size={14} />
+          </button>
+        </div>
         <div className="cc-ws-toolbar-section">
           {viewMode === "2d" ? (
             <>
@@ -1480,7 +1489,6 @@ export function SpatialWorkspace({
         )}
       </div>
 
-      {viewMode === "2d" ? (
       <div className={`cc-ws-body${libraryVisible ? "" : " is-library-hidden"}${inspectorMode === "collapsed" ? " is-inspector-collapsed" : ""}${inspectorMode === "hidden" ? " is-inspector-hidden" : ""}`}>
         {libraryVisible ? (
         <aside key="library" className="cc-ws-library" aria-label="Biblioteca de componentes">
@@ -1528,6 +1536,7 @@ export function SpatialWorkspace({
           <p className="cc-ws-muted">{libraryEntries.length} componentes · inserción en el marco seleccionado</p>
         </aside>
         ) : null}
+        {viewMode === "2d" ? (
         <div key="canvas" className="cc-ws-canvas" style={{ height: canvasHeight }}>
           <div className="cc-ws-canvas-tag">
             <span className="cc-ws-canvas-title">{current.title || current.spatial_id}</span>
@@ -1549,6 +1558,60 @@ export function SpatialWorkspace({
           />
           {presentationLegend}
         </div>
+        ) : (
+        <div className={`cc-ws-view-stage${viewMode === "compare" ? " is-compare" : ""}`}>
+          {viewMode !== "iso" ? (
+            <section className="cc-ws-pane cc-ws-pane-2d" aria-label="Vista 2D">
+              <header className="cc-ws-pane-head">
+                <span className="cc-ws-pane-badge">2D</span>
+                <span className="cc-ws-pane-title">Plano de planta</span>
+                <span className="cc-ws-pane-scale">{scaleText(viewportInfo.scale)}</span>
+              </header>
+              <div className="cc-ws-pane-canvas" style={{ height: presentation ? undefined : canvasHeight }}>
+                <ControlCoreSpatial2D
+                  ref={component2DRef}
+                  document={current}
+                  catalog={catalog}
+                  mode={mode === "edit" ? "view" : mode}
+                  projection="2d"
+                  height="100%"
+                  onSelectionListChange={(list) => handleSelectionFrom("2d", list)}
+                  onViewportChange={updateViewport}
+                  onEditStart={onEditStart}
+                  onEdit={onEdit}
+                  onEditEnd={onEditEnd}
+                  onDiagnostic={spatialCallbacks.onDiagnostic}
+                />
+                {presentationLegend}
+              </div>
+            </section>
+          ) : null}
+          <section className="cc-ws-pane cc-ws-pane-iso" aria-label="Vista isométrica 2.5D">
+              <header className="cc-ws-pane-head">
+                <span className="cc-ws-pane-badge">2.5D</span>
+                <span className="cc-ws-pane-title">Isométrico ilustrativo</span>
+                <span className="cc-ws-pane-scale">{scaleText(isoViewportInfo.scale)}</span>
+              </header>
+              <div className="cc-ws-pane-canvas" style={{ height: presentation ? undefined : canvasHeight }}>
+                <ControlCoreSpatial2D
+                  ref={componentIsoRef}
+                  document={current}
+                  catalog={catalog}
+                  mode={mode === "edit" ? "view" : mode}
+                  projection="iso"
+                  height="100%"
+                  onSelectionListChange={(list) => handleSelectionFrom("iso", list)}
+                  onViewportChange={updateIsoViewport}
+                  onEditStart={onEditStart}
+                  onEdit={onEdit}
+                  onEditEnd={onEditEnd}
+                  onDiagnostic={spatialCallbacks.onDiagnostic}
+                />
+                {presentationLegend}
+            </div>
+          </section>
+        </div>
+        )}
         {inspectorMode === "expanded" ? (
         <aside key="inspector" className="cc-ws-sidebar" aria-label="Propiedades y capas">
           <div className="cc-ws-panel-head">
@@ -1849,60 +1912,6 @@ export function SpatialWorkspace({
           </button>
         ) : null}
       </div>
-      ) : (
-        <div className={`cc-ws-view-stage${viewMode === "compare" ? " is-compare" : ""}`}>
-          {viewMode !== "iso" ? (
-            <section className="cc-ws-pane cc-ws-pane-2d" aria-label="Vista 2D">
-              <header className="cc-ws-pane-head">
-                <span className="cc-ws-pane-badge">2D</span>
-                <span className="cc-ws-pane-title">Plano de planta</span>
-                <span className="cc-ws-pane-scale">{scaleText(viewportInfo.scale)}</span>
-              </header>
-              <div className="cc-ws-pane-canvas" style={{ height: presentation ? undefined : canvasHeight }}>
-                <ControlCoreSpatial2D
-                  ref={component2DRef}
-                  document={current}
-                  catalog={catalog}
-                  mode={mode === "edit" ? "view" : mode}
-                  projection="2d"
-                  height="100%"
-                  onSelectionListChange={(list) => handleSelectionFrom("2d", list)}
-                  onViewportChange={updateViewport}
-                  onEditStart={onEditStart}
-                  onEdit={onEdit}
-                  onEditEnd={onEditEnd}
-                  onDiagnostic={spatialCallbacks.onDiagnostic}
-                />
-                {presentationLegend}
-              </div>
-            </section>
-          ) : null}
-          <section className="cc-ws-pane cc-ws-pane-iso" aria-label="Vista isométrica 2.5D">
-              <header className="cc-ws-pane-head">
-                <span className="cc-ws-pane-badge">2.5D</span>
-                <span className="cc-ws-pane-title">Isométrico ilustrativo</span>
-                <span className="cc-ws-pane-scale">{scaleText(isoViewportInfo.scale)}</span>
-              </header>
-              <div className="cc-ws-pane-canvas" style={{ height: presentation ? undefined : canvasHeight }}>
-                <ControlCoreSpatial2D
-                  ref={componentIsoRef}
-                  document={current}
-                  catalog={catalog}
-                  mode={mode === "edit" ? "view" : mode}
-                  projection="iso"
-                  height="100%"
-                  onSelectionListChange={(list) => handleSelectionFrom("iso", list)}
-                  onViewportChange={updateIsoViewport}
-                  onEditStart={onEditStart}
-                  onEdit={onEdit}
-                  onEditEnd={onEditEnd}
-                  onDiagnostic={spatialCallbacks.onDiagnostic}
-                />
-                {presentationLegend}
-            </div>
-          </section>
-        </div>
-      )}
     </section>
   );
 }
