@@ -632,9 +632,26 @@
           { x: anchor.x - width / 2, y: anchor.y + 17, centered: true },
         );
         const priority = id === this.selectedItemId || id === this.focusItemId;
+        // La etiqueta hereda la rotación del equipo; la reserva de colisión usa
+        // la dirección real del texto en pantalla, no un rectángulo horizontal fijo.
+        const linear = item.transform ? { a: item.transform.a, b: item.transform.b } : { a: 1, b: 0 };
+        const length = Math.hypot(linear.a, linear.b) || 1;
+        const rotation = {
+          a: linear.a / length, b: linear.b / length,
+          c: -linear.b / length, d: linear.a / length, e: 0, f: 0,
+        };
+        const rectOf = (candidate) => {
+          const anchorX = candidate.centered ? candidate.x + width / 2 : candidate.x;
+          const anchorY = candidate.y + height / 2;
+          const local = candidate.centered
+            ? { x: -width / 2, y: -height / 2, width, height }
+            : { x: 0, y: -height / 2, width, height };
+          const bounds = G.transformBounds(rotation, local);
+          return { x: anchorX + bounds.x, y: anchorY + bounds.y, width: bounds.width, height: bounds.height };
+        };
         let chosen = null;
         for (const candidate of candidates) {
-          const rect = { x: candidate.x, y: candidate.y, width, height };
+          const rect = rectOf(candidate);
           if (rect.x < 2 || rect.y < 2 ||
             rect.x + rect.width > this.viewport.width - 2 ||
             rect.y + rect.height > this.viewport.height - 2) continue;
@@ -646,7 +663,7 @@
         }
         if (!chosen && priority) {
           chosen = candidates.find((candidate) => candidate.centered) || candidates[0];
-          addRect({ x: chosen.x, y: chosen.y, width, height });
+          addRect(rectOf(chosen));
         }
         if (chosen) {
           const inverse = G.invert(item.transform);

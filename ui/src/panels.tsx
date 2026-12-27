@@ -794,7 +794,7 @@ export function AuditPanel({
           <EmptyState message="Sin accesos registrados" icon="users" />
         ) : (
           <div className="table-wrap">
-            <table className="data-table">
+            <table className="data-table access-table">
               <thead>
                 <tr>
                   <th>Hora</th>

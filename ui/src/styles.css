@@ -1691,6 +1691,26 @@ code {
   white-space: nowrap;
 }
 
+.access-table {
+  table-layout: fixed;
+}
+
+.access-table th,
+.access-table td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.access-table th:nth-child(1),
+.access-table td:nth-child(1) { width: 68px; }
+.access-table th:nth-child(2),
+.access-table td:nth-child(2) { width: 70px; }
+.access-table th:nth-child(3),
+.access-table td:nth-child(3) { width: 68px; }
+.access-table th:nth-child(4),
+.access-table td:nth-child(4) { width: 84px; }
+
 .numeric {
   font-variant-numeric: tabular-nums;
 }
@@ -2130,6 +2150,12 @@ code {
   .audit-layout,
   .users-layout,
   .control-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 1200px) {
+  .audit-layout {
     grid-template-columns: 1fr;
   }
 }
