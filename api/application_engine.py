@@ -148,6 +148,15 @@ def validate_application(document: dict[str, Any], *, project: dict[str, Any] | 
     parameters = document.get("parameters")
     if not isinstance(parameters, dict):
         _error("APPLICATION_SCHEMA_INVALID", "parameters requerido", "/parameters")
+    optional_parameters = {
+        "compressor": {"thermodynamic_model", "suction_temperature_k", "specific_heat_ratio", "gas_constant_j_kg_k"},
+        "positioning": {"drive_radius_m", "angular_acceleration_rad_s2"},
+        "multi_axis": {"coupling_damping_nms_rad"},
+    }.get(kind, set()) | {"inertia_kg_m2"}
+    allowed = set(SCHEMAS[kind]) | optional_parameters
+    for name in parameters:
+        if name not in allowed:
+            _error("APPLICATION_PARAMETER_INVALID", f"Parámetro no admitido para {kind}", f"/parameters/{name}")
     values: dict[str, Decimal] = {}
     for name, unit in SCHEMAS[kind].items():
         if name not in parameters:
@@ -208,6 +217,10 @@ def validate_application(document: dict[str, Any], *, project: dict[str, Any] | 
         require_positive("sync_tolerance_rad", "La tolerancia de sincronización")
         require_nonnegative("coupling_stiffness_nm_rad", "La rigidez de acoplamiento")
         require_positive("max_speed_rad_s", "La velocidad máxima")
+    if "inertia_kg_m2" in parameters and "inertia_kg_m2" not in SCHEMAS[kind]:
+        inertia = _number(parameters["inertia_kg_m2"], "/parameters/inertia_kg_m2", "kg*m2")
+        if inertia <= 0:
+            _error("APPLICATION_PARAMETER_INVALID", "Inercia positiva requerida", "/parameters/inertia_kg_m2")
     if "coupling_damping_nms_rad" in parameters:
         damping_parameter = _number(
             parameters["coupling_damping_nms_rad"],
@@ -328,8 +341,18 @@ def validate_application(document: dict[str, Any], *, project: dict[str, Any] | 
         if low > high:
             _error("APPLICATION_PARAMETER_INVALID", "Rango de temperatura invertido", "/operating_envelope/temperature_range_c")
     interlocks = envelope.get("interlocks")
-    if interlocks is not None and not isinstance(interlocks, list):
-        _error("APPLICATION_SCHEMA_INVALID", "interlocks debe ser lista", "/operating_envelope/interlocks")
+    if interlocks is not None and (
+        not isinstance(interlocks, list)
+        or any(not isinstance(item, str) or not item for item in interlocks)
+    ):
+        _error("APPLICATION_SCHEMA_INVALID", "interlocks debe ser lista de referencias", "/operating_envelope/interlocks")
+    if document.get("interface") is not None:
+        interface = document["interface"]
+        if not isinstance(interface, dict):
+            _error("APPLICATION_SCHEMA_INVALID", "interface debe ser objeto", "/interface")
+        for key in ("inputs", "outputs", "axis_refs"):
+            if key in interface and not isinstance(interface[key], list):
+                _error("APPLICATION_SCHEMA_INVALID", f"interface.{key} debe ser lista", f"/interface/{key}")
     binding = document.get("simulation_binding")
     if not isinstance(binding, dict):
         _error("APPLICATION_SCHEMA_INVALID", "simulation_binding requerido", "/simulation_binding")
@@ -354,8 +377,11 @@ def validate_application(document: dict[str, Any], *, project: dict[str, Any] | 
     constraints = document.get("constraints", {})
     if not isinstance(constraints, dict):
         _error("APPLICATION_SCHEMA_INVALID", "constraints debe ser objeto", "/constraints")
-    if constraints.get("interlocks") is not None and not isinstance(constraints.get("interlocks"), list):
-        _error("APPLICATION_SCHEMA_INVALID", "constraints.interlocks debe ser lista", "/constraints/interlocks")
+    if constraints.get("interlocks") is not None and (
+        not isinstance(constraints.get("interlocks"), list)
+        or any(not isinstance(item, str) or not item for item in constraints["interlocks"])
+    ):
+        _error("APPLICATION_SCHEMA_INVALID", "constraints.interlocks debe ser lista de referencias", "/constraints/interlocks")
     if "coupling_damping_nms_rad" in constraints:
         damping = _request_decimal(constraints["coupling_damping_nms_rad"], "/constraints/coupling_damping_nms_rad")
         if damping < 0:

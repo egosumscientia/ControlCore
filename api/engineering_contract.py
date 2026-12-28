@@ -290,6 +290,10 @@ def validate_project(
     assets = document.get("assets")
     if not isinstance(installations, list) or not isinstance(assets, list):
         _fail("PROJECT_SCHEMA_INVALID", "Instalaciones y equipos deben ser listas")
+    if any(not isinstance(item, dict) for item in installations):
+        _fail("PROJECT_SCHEMA_INVALID", "Cada instalación debe ser objeto", "/installations")
+    if any(not isinstance(item, dict) for item in assets):
+        _fail("PROJECT_SCHEMA_INVALID", "Cada equipo debe ser objeto", "/assets")
     installation_ids = [require_identifier(item.get("installation_id"), f"/installations/{i}/installation_id") for i, item in enumerate(installations)]
     asset_ids = [require_identifier(item.get("asset_id"), f"/assets/{i}/asset_id") for i, item in enumerate(assets)]
     if repeated := _duplicates(installation_ids):
@@ -333,7 +337,7 @@ def validate_project(
         except (ZoneInfoNotFoundError, ValueError, TypeError):
             _fail("PROJECT_SCHEMA_INVALID", "Zona IANA inválida", f"/installations/{index}/timezone")
         members = installation.get("asset_ids")
-        if not isinstance(members, list) or not members:
+        if not isinstance(members, list) or not members or any(not isinstance(item, str) for item in members):
             _fail("PROJECT_SCHEMA_INVALID", "La instalación requiere equipos", f"/installations/{index}/asset_ids")
         for asset_id in members:
             if asset_id not in asset_set:
@@ -349,6 +353,13 @@ def validate_project(
     declared_scope_installations = scope.get("installation_ids", [])
     if not isinstance(declared_scope_assets, list) or not isinstance(declared_scope_installations, list):
         _fail("PROJECT_SCHEMA_INVALID", "Alcance inválido", "/scope")
+    if any(not isinstance(item, str) for item in declared_scope_assets + declared_scope_installations):
+        _fail("PROJECT_SCHEMA_INVALID", "Alcance inválido", "/scope")
+    if "axis_ids" in scope and (
+        not isinstance(scope["axis_ids"], list)
+        or any(not isinstance(item, str) for item in scope["axis_ids"])
+    ):
+        _fail("PROJECT_SCHEMA_INVALID", "Alcance inválido", "/scope/axis_ids")
     if not set(declared_scope_assets).issubset(asset_set):
         _fail("PROJECT_REFERENCE_MISSING", "Alcance con equipo inexistente", "/scope/asset_ids")
     if not set(declared_scope_installations).issubset(set(installation_ids)):
@@ -362,6 +373,8 @@ def validate_project(
     for collection, path in ((configurations, "configurations"), (scenarios, "scenarios"), (documents, "documents"), (permissions, "permissions"), (traceability, "traceability")):
         if not isinstance(collection, list):
             _fail("PROJECT_SCHEMA_INVALID", f"{path} debe ser lista", f"/{path}")
+        if any(not isinstance(item, dict) for item in collection):
+            _fail("PROJECT_SCHEMA_INVALID", f"{path} debe ser lista de objetos", f"/{path}")
     for index, item in enumerate(configurations):
         _validate_ref(item, f"/configurations/{index}")
     for index, item in enumerate(scenarios):
@@ -381,7 +394,10 @@ def validate_project(
             _fail("PROJECT_SCHEMA_INVALID", "Tamaño inválido", f"/documents/{index}/bytes")
     for index, item in enumerate(permissions):
         require_text(item.get("subject"), f"/permissions/{index}/subject")
-        unknown = set(item.get("capabilities", [])) - CAPABILITIES
+        capabilities = item.get("capabilities", [])
+        if not isinstance(capabilities, list) or any(not isinstance(entry, str) for entry in capabilities):
+            _fail("PROJECT_SCHEMA_INVALID", "Capacidades inválidas", f"/permissions/{index}/capabilities")
+        unknown = set(capabilities) - CAPABILITIES
         if unknown:
             _fail("PROJECT_SCHEMA_INVALID", f"Capacidad desconocida: {sorted(unknown)[0]}", f"/permissions/{index}")
     for index, item in enumerate(traceability):

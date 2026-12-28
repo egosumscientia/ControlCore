@@ -68,6 +68,25 @@ def _nonnegative_int(value: Any, path: str, message: str) -> int:
     return value
 
 
+_FAMILY_PAIRS: set[tuple[str, str]] | None = None
+
+
+def _family_catalog() -> set[tuple[str, str]]:
+    global _FAMILY_PAIRS
+    if _FAMILY_PAIRS is None:
+        try:
+            import controlcore_core
+        except ImportError:
+            _FAMILY_PAIRS = set()
+        else:
+            try:
+                runtime = controlcore_core.FamilyRuntime()
+                _FAMILY_PAIRS = {(row["family"], row["variant"]) for row in runtime.families()}
+            except Exception:
+                _FAMILY_PAIRS = set()
+    return _FAMILY_PAIRS
+
+
 def validate_protocol(document: dict[str, Any], *, validate_integrity: bool = True) -> None:
     if not isinstance(document, dict) or document.get("schema_version") != SCHEMA_COMMISSIONING:
         _error("COMMISSIONING_SCHEMA_UNSUPPORTED", "Contrato de puesta en marcha no admitido", "/schema_version")
@@ -91,6 +110,12 @@ def validate_protocol(document: dict[str, Any], *, validate_integrity: bool = Tr
             _error("COMMISSIONING_CASE_INVALID", f"protocol.{key} requerido", f"/protocol/{key}")
     if not isinstance(protocol.get("scope"), dict):
         _error("COMMISSIONING_CASE_INVALID", "Alcance requerido", "/protocol/scope")
+    for key in ("asset_ids", "axis_ids"):
+        if key in protocol["scope"] and (
+            not isinstance(protocol["scope"][key], list)
+            or any(not isinstance(item, str) or not item for item in protocol["scope"][key])
+        ):
+            _error("COMMISSIONING_CASE_INVALID", f"scope.{key} debe ser lista de textos", f"/protocol/scope/{key}")
     if not isinstance(protocol.get("roles"), list) or not protocol.get("roles"):
         _error("COMMISSIONING_CASE_INVALID", "Roles requeridos", "/protocol/roles")
     if any(not isinstance(role, str) or not role for role in protocol["roles"]):
@@ -121,6 +146,11 @@ def validate_protocol(document: dict[str, Any], *, validate_integrity: bool = Tr
         case_ids.add(case_id)
         if not isinstance(case.get("scenario_ref"), dict) or not case["scenario_ref"].get("id"):
             _error("COMMISSIONING_CASE_INVALID", "Escenario requerido", f"/cases/{index}/scenario_ref")
+        if not isinstance(case.get("setup"), dict):
+            _error("COMMISSIONING_CASE_INVALID", "setup debe ser objeto", f"/cases/{index}/setup")
+        steps = case.get("steps")
+        if not isinstance(steps, list) or any(not isinstance(item, dict) for item in steps):
+            _error("COMMISSIONING_CASE_INVALID", "steps debe ser lista de objetos", f"/cases/{index}/steps")
         expected = case.get("expected")
         if not isinstance(expected, dict) or "value" not in expected or not expected.get("unit") or "tolerance" not in expected:
             _error("COMMISSIONING_CASE_INVALID", "Expectativa o tolerancia ausente", f"/cases/{index}/expected")
@@ -188,6 +218,9 @@ def validate_protocol(document: dict[str, Any], *, validate_integrity: bool = Tr
                 _error("COMMISSIONING_CASE_INVALID", "Familia B7/B9 requerida", f"/cases/{index}/simulation/family")
             if not isinstance(simulation.get("variant"), str) or not simulation.get("variant"):
                 _error("COMMISSIONING_CASE_INVALID", "Variante B7/B9 requerida", f"/cases/{index}/simulation/variant")
+            pairs = _family_catalog()
+            if pairs and (simulation["family"], simulation["variant"]) not in pairs:
+                _error("COMMISSIONING_CASE_INVALID", "Familia/variante B7/B9 inexistente", f"/cases/{index}/simulation/family")
             for key, allowed in (
                 ("commands", COMMANDS),
                 ("faults", CORE_FAULTS),

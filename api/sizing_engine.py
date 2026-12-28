@@ -192,6 +192,12 @@ def validate_sizing(document: dict[str, Any], *, project: dict[str, Any] | None 
         duration = _value_object(segment.get("duration_s"), f"/inputs/cycle/segments/{index}/duration_s")
         if duration <= 0:
             _error("SIZING_VALUE_INVALID", "Duración positiva requerida", f"/inputs/cycle/segments/{index}/duration_s")
+        if segment.get("duration_s", {}).get("unit") != "s":
+            _error("SIZING_UNIT_INVALID", "Unidad esperada s", f"/inputs/cycle/segments/{index}/duration_s/unit")
+        if segment.get("speed_rad_s", {}).get("unit") != "rad/s":
+            _error("SIZING_UNIT_INVALID", "Unidad esperada rad/s", f"/inputs/cycle/segments/{index}/speed_rad_s/unit")
+        if segment.get("torque_nm", {}).get("unit") != "N*m":
+            _error("SIZING_UNIT_INVALID", "Unidad esperada N*m", f"/inputs/cycle/segments/{index}/torque_nm/unit")
         durations.append(duration)
         _value_object(segment.get("speed_rad_s"), f"/inputs/cycle/segments/{index}/speed_rad_s")
         _value_object(segment.get("torque_nm"), f"/inputs/cycle/segments/{index}/torque_nm")
@@ -219,29 +225,43 @@ def validate_sizing(document: dict[str, Any], *, project: dict[str, Any] | None 
     if isinstance(braking, dict):
         if "torque_nm" in braking:
             torque = _value_object(braking["torque_nm"], "/inputs/braking/torque_nm")
+            if braking["torque_nm"].get("unit") != "N*m":
+                _error("SIZING_UNIT_INVALID", "Unidad esperada N*m", "/inputs/braking/torque_nm/unit")
             if torque <= 0:
                 _error("SIZING_VALUE_INVALID", "Par de frenado positivo requerido", "/inputs/braking/torque_nm")
         for key in ("initial_speed_rad_s", "final_speed_rad_s"):
             if key in braking:
                 _value_object(braking[key], f"/inputs/braking/{key}")
+                if braking[key].get("unit") != "rad/s":
+                    _error("SIZING_UNIT_INVALID", "Unidad esperada rad/s", f"/inputs/braking/{key}/unit")
 
     limits = inputs.get("limits")
     if isinstance(limits, dict):
-        for key in ("max_speed_rad_s", "max_torque_nm", "max_power_w", "max_ambient_temperature_c"):
+        expected_units = {
+            "max_speed_rad_s": "rad/s", "max_torque_nm": "N*m",
+            "max_power_w": "W", "max_ambient_temperature_c": "C",
+        }
+        for key, unit in expected_units.items():
             if key in limits:
                 value = _value_object(limits[key], f"/inputs/limits/{key}")
+                if limits[key].get("unit") != unit:
+                    _error("SIZING_UNIT_INVALID", f"Unidad esperada {unit}", f"/inputs/limits/{key}/unit")
                 if key != "max_ambient_temperature_c" and value < 0:
                     _error("SIZING_VALUE_INVALID", "Límite no negativo requerido", f"/inputs/limits/{key}")
 
     environment = inputs.get("environment")
     if isinstance(environment, dict):
-        for key in ("ambient_temperature_c", "altitude_m"):
+        for key, unit in (("ambient_temperature_c", "C"), ("altitude_m", "m")):
             if key in environment:
                 _value_object(environment[key], f"/inputs/environment/{key}")
+                if environment[key].get("unit") != unit:
+                    _error("SIZING_UNIT_INVALID", f"Unidad esperada {unit}", f"/inputs/environment/{key}/unit")
 
     supply = inputs.get("supply")
     if isinstance(supply, dict) and "voltage_v" in supply:
         voltage = _value_object(supply["voltage_v"], "/inputs/supply/voltage_v")
+        if supply["voltage_v"].get("unit") != "V":
+            _error("SIZING_UNIT_INVALID", "Unidad esperada V", "/inputs/supply/voltage_v/unit")
         if voltage <= 0:
             _error("SIZING_VALUE_INVALID", "Tensión de alimentación positiva requerida", "/inputs/supply/voltage_v")
 

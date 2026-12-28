@@ -184,6 +184,9 @@ def validate_sequence(document: dict[str, Any], *, validate_integrity: bool = Tr
     interface = document.get("interface")
     if not isinstance(interface, dict):
         _error("SEQUENCE_INVALID", "Interfaz requerida", "/interface")
+    for key in ("io_mapping", "axis_refs"):
+        if key in interface and not isinstance(interface[key], list):
+            _error("SEQUENCE_INVALID", f"interface.{key} debe ser lista", f"/interface/{key}")
     variables = _variables(interface)
     output_refs = {item.get("command_ref") for item in interface.get("outputs", [])}
     steps = document.get("steps")
@@ -201,6 +204,8 @@ def validate_sequence(document: dict[str, Any], *, validate_integrity: bool = Tr
         if not isinstance(step_id, str) or not step_id:
             _error("SEQUENCE_INVALID", "Etapa sin identificador", f"/steps/{index}")
         step_ids.append(step_id)
+        if "position" in step and not isinstance(step["position"], dict):
+            _error("SEQUENCE_INVALID", "Posición de etapa inválida", f"/steps/{index}/position")
         if step.get("initial") is True:
             initial.append(step_id)
         actions = step.get("actions", [])
@@ -300,15 +305,18 @@ def validate_sequence(document: dict[str, Any], *, validate_integrity: bool = Tr
         _error("SEQUENCE_INVALID", "timing requerido", "/timing")
     scan = timing.get("scan_period_ms")
     watchdog = timing.get("watchdog_ms")
-    if not isinstance(scan, int) or scan <= 0:
+    base_time = timing.get("time_base_ms")
+    if isinstance(scan, bool) or not isinstance(scan, int) or scan <= 0:
         _error("SEQUENCE_INVALID", "Período de scan inválido", "/timing/scan_period_ms")
-    if not isinstance(watchdog, int) or watchdog < scan:
+    if isinstance(base_time, bool) or not isinstance(base_time, int) or base_time <= 0:
+        _error("SEQUENCE_INVALID", "Base de tiempo inválida", "/timing/time_base_ms")
+    if isinstance(watchdog, bool) or not isinstance(watchdog, int) or watchdog < scan:
         _error("SEQUENCE_INVALID", "Watchdog inválido", "/timing/watchdog_ms")
     semantics = document.get("semantics")
     if not isinstance(semantics, dict) or semantics.get("firing_policy") != "deterministic_single_scan":
         _error("SEQUENCE_INVALID", "Política de disparo no admitida", "/semantics/firing_policy")
     maximum = semantics.get("max_transitions_per_scan")
-    if not isinstance(maximum, int) or maximum < 1:
+    if isinstance(maximum, bool) or not isinstance(maximum, int) or maximum < 1:
         _error("SEQUENCE_INVALID", "Máximo de transiciones inválido", "/semantics/max_transitions_per_scan")
     return {"steps": len(step_ids), "transitions": len(transitions), "variables": len(variables)}
 

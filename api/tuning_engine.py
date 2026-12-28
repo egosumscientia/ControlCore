@@ -392,7 +392,11 @@ def margins(kp: Decimal, ki: Decimal, kd: Decimal, gain: Decimal, tau: Decimal, 
 
 
 def tune(plant_model: dict[str, Any], experiment: dict[str, Any], algorithm: dict[str, Any], controller: str) -> dict[str, Any]:
+    if not isinstance(plant_model, dict) or not isinstance(experiment, dict) or not isinstance(algorithm, dict):
+        _error("TUNING_SCHEMA_INVALID", "Planta, experimento y algoritmo deben ser objetos", "/")
     parameters = plant_model.get("parameters", {})
+    if not isinstance(parameters, dict):
+        _error("TUNING_SCHEMA_INVALID", "parameters de planta debe ser objeto", "/plant_model/parameters")
     gain = _dec(parameters.get("gain", {}).get("value"), "/plant_model/parameters/gain")
     tau = _dec(parameters.get("tau_s", {}).get("value"), "/plant_model/parameters/tau_s")
     if gain <= 0 or tau <= 0:
@@ -411,6 +415,20 @@ def tune(plant_model: dict[str, Any], experiment: dict[str, Any], algorithm: dic
     if not isinstance(limits, dict) or not limits:
         _error("TUNING_UNSAFE_MODE", "Experimento sin límites de seguridad", "/experiment/safety_limits")
     constraints = algorithm.get("constraints", {})
+    if not isinstance(constraints, dict):
+        _error("TUNING_SCHEMA_INVALID", "Restricciones deben ser objeto", "/algorithm/constraints")
+    convergence = algorithm.get("convergence")
+    if not isinstance(convergence, dict):
+        _error("TUNING_SCHEMA_INVALID", "Convergencia requerida", "/algorithm/convergence")
+    tolerance = _dec(convergence.get("tolerance", "0.001"), "/algorithm/convergence/tolerance")
+    if tolerance <= 0:
+        _error("TUNING_VALUE_INVALID", "Tolerancia de convergencia positiva requerida", "/algorithm/convergence/tolerance")
+    max_iterations = convergence.get("max_iterations", 100)
+    if isinstance(max_iterations, bool) or not isinstance(max_iterations, int) or max_iterations < 1:
+        _error("TUNING_VALUE_INVALID", "Máximo de iteraciones entero positivo requerido", "/algorithm/convergence/max_iterations")
+    for key in ("kp_max", "ki_max", "actuator_max", "overshoot_max_pct", "settling_max_s", "tracking_time_s"):
+        if key in constraints:
+            _dec(constraints[key], f"/algorithm/constraints/{key}")
     actuator_max = _dec(constraints.get("actuator_max", experiment.get("amplitude", {}).get("value", "1")), "/algorithm/constraints/actuator_max")
     kp_max = _dec(constraints.get("kp_max", "1000"), "/algorithm/constraints/kp_max")
     ki_max = _dec(constraints.get("ki_max", "10000"), "/algorithm/constraints/ki_max")
@@ -596,7 +614,7 @@ def tune(plant_model: dict[str, Any], experiment: dict[str, Any], algorithm: dic
         "convergence": {
             "iterations": iterations,
             "converged": converged,
-            "tolerance": _val(algorithm.get("convergence", {}).get("tolerance", "0.001"), "1"),
+            "tolerance": _val(tolerance, "1"),
             "method": str(name),
         },
         "simulation": {"iae": _val(best["iae"], "1"), "trace_sha256": best["trace_sha256"], "data_class": "simulado"},
@@ -635,16 +653,38 @@ def validate_tuning(document: dict[str, Any], *, project: dict[str, Any] | None 
     for key in ("max_speed_rad_s", "max_current_a", "max_temperature_c"):
         if key not in limits:
             _error("TUNING_UNSAFE_MODE", f"Límite requerido: {key}", "/experiment/safety_limits")
+    if not isinstance(experiment.get("excitation"), str) or experiment.get("excitation") != "step":
+        _error("TUNING_SCHEMA_INVALID", "Excitación no admitida", "/experiment/excitation")
     experiment_seed = experiment.get("seed")
-    if experiment_seed is not None and (not isinstance(experiment_seed, int) or experiment_seed < 0):
+    if experiment_seed is not None and (
+        not isinstance(experiment_seed, int) or isinstance(experiment_seed, bool) or experiment_seed < 0
+    ):
         _error("TUNING_SCHEMA_INVALID", "Semilla inválida", "/experiment/seed")
+    for key, unit in (("max_speed_rad_s", "rad/s"), ("max_current_a", "A"), ("max_temperature_c", "C")):
+        limit = limits.get(key)
+        if isinstance(limit, dict):
+            if limit.get("unit") != unit:
+                _error("TUNING_SCHEMA_INVALID", f"Unidad esperada {unit}", f"/experiment/safety_limits/{key}/unit")
+            _dec(limit.get("value"), f"/experiment/safety_limits/{key}")
+        elif isinstance(limit, str):
+            _dec(limit, f"/experiment/safety_limits/{key}")
+        else:
+            _error("TUNING_SCHEMA_INVALID", "Límite de seguridad inválido", f"/experiment/safety_limits/{key}")
     plant = document.get("plant_model")
-    if not isinstance(plant, dict) or not plant.get("structure"):
+    if not isinstance(plant, dict) or not isinstance(plant.get("structure"), str) or not plant.get("structure"):
         _error("TUNING_SCHEMA_INVALID", "Modelo de planta requerido", "/plant_model")
-    for name in ("gain", "tau_s"):
-        item = plant.get("parameters", {}).get(name)
+    order = plant.get("order")
+    if isinstance(order, bool) or not isinstance(order, int) or order < 1:
+        _error("TUNING_SCHEMA_INVALID", "order de planta debe ser entero positivo", "/plant_model/order")
+    plant_parameters = plant.get("parameters")
+    if not isinstance(plant_parameters, dict):
+        _error("TUNING_SCHEMA_INVALID", "parameters de planta debe ser objeto", "/plant_model/parameters")
+    for name, unit in (("gain", "1"), ("tau_s", "s")):
+        item = plant_parameters.get(name)
         if not isinstance(item, dict) or "value" not in item or not item.get("unit"):
             _error("TUNING_SCHEMA_INVALID", f"Parámetro de planta inválido: {name}", f"/plant_model/parameters/{name}")
+        if item.get("unit") != unit:
+            _error("TUNING_SCHEMA_INVALID", f"Unidad esperada {unit}", f"/plant_model/parameters/{name}/unit")
         value = _dec(item.get("value"), f"/plant_model/parameters/{name}")
         if value <= 0:
             _error("TUNING_UNSTABLE", f"Parámetro de planta debe ser positivo: {name}", f"/plant_model/parameters/{name}")
@@ -659,14 +699,31 @@ def validate_tuning(document: dict[str, Any], *, project: dict[str, Any] | None 
             "/experiment/duration_s",
         )
     amplitude = experiment.get("amplitude")
-    if isinstance(amplitude, dict) and _dec(amplitude.get("value", "1"), "/experiment/amplitude") <= 0:
-        _error("TUNING_VALUE_INVALID", "Amplitud de excitación positiva requerida", "/experiment/amplitude")
+    if isinstance(amplitude, dict):
+        if not amplitude.get("unit"):
+            _error("TUNING_SCHEMA_INVALID", "Unidad de amplitud requerida", "/experiment/amplitude/unit")
+        if _dec(amplitude.get("value", "1"), "/experiment/amplitude") <= 0:
+            _error("TUNING_VALUE_INVALID", "Amplitud de excitación positiva requerida", "/experiment/amplitude")
     algorithm = document.get("algorithm")
     if not isinstance(algorithm, dict) or algorithm.get("name") not in ALGORITHMS:
         _error("TUNING_SCHEMA_INVALID", "Algoritmo no admitido", "/algorithm")
+    for key in ("version", "objective"):
+        if not isinstance(algorithm.get(key), str) or not algorithm.get(key):
+            _error("TUNING_SCHEMA_INVALID", f"algorithm.{key} requerido", f"/algorithm/{key}")
     constraints = algorithm.get("constraints")
     if not isinstance(constraints, dict):
         _error("TUNING_SCHEMA_INVALID", "Restricciones requeridas", "/algorithm/constraints")
+    for key in ("kp_max", "ki_max", "actuator_max", "overshoot_max_pct", "settling_max_s", "tracking_time_s"):
+        if key in constraints:
+            _dec(constraints[key], f"/algorithm/constraints/{key}")
+    convergence = algorithm.get("convergence")
+    if not isinstance(convergence, dict):
+        _error("TUNING_SCHEMA_INVALID", "Convergencia requerida", "/algorithm/convergence")
+    if _dec(convergence.get("tolerance"), "/algorithm/convergence/tolerance") <= 0:
+        _error("TUNING_VALUE_INVALID", "Tolerancia de convergencia positiva requerida", "/algorithm/convergence/tolerance")
+    max_iterations = convergence.get("max_iterations")
+    if isinstance(max_iterations, bool) or not isinstance(max_iterations, int) or max_iterations < 1:
+        _error("TUNING_VALUE_INVALID", "Máximo de iteraciones entero positivo requerido", "/algorithm/convergence/max_iterations")
     results = document.get("results")
     if not isinstance(results, dict):
         _error("TUNING_SCHEMA_INVALID", "Resultados requeridos", "/results")
