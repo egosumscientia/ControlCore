@@ -1,5 +1,7 @@
 # CC-ROB-02 — Informe de robustez campo a campo
 
+> **Nota CC-ROB-03 (2026-12-28):** los conteos de este informe (1146) fueron reconciliados en `CC-ROB-03-dictamen-final.md` a **1585 entradas individuales** tras expansión de filas compuestas de contrato, corrección de herencia Pydantic (58 modelos/138 campos) y reclasificación UI; el inventario y la matriz fueron actualizados. El dictamen final vigente es **CONDICIONADO**.
+
 **Proyecto:** ControlCore  
 **Empresa:** makeAutomatic  
 **Programa:** CC-ROB-02 — Validación exhaustiva de robustez campo a campo  

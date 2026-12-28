@@ -391,6 +391,16 @@ def margins(kp: Decimal, ki: Decimal, kd: Decimal, gain: Decimal, tau: Decimal, 
     }
 
 
+def _check_simulation_budget(duration: Decimal, dt: Decimal, path: str = "/experiment/duration_s") -> None:
+    """Admission check shared by tune() and validate_tuning()."""
+    if duration / dt > MAX_SIMULATION_STEPS:
+        _error(
+            "TUNING_VALUE_INVALID",
+            "El horizonte de simulación excede el presupuesto de pasos admitido",
+            path,
+        )
+
+
 def tune(plant_model: dict[str, Any], experiment: dict[str, Any], algorithm: dict[str, Any], controller: str) -> dict[str, Any]:
     if not isinstance(plant_model, dict) or not isinstance(experiment, dict) or not isinstance(algorithm, dict):
         _error("TUNING_SCHEMA_INVALID", "Planta, experimento y algoritmo deben ser objetos", "/")
@@ -405,12 +415,7 @@ def tune(plant_model: dict[str, Any], experiment: dict[str, Any], algorithm: dic
     duration = _dec(experiment.get("duration_s"), "/experiment/duration_s")
     if dt <= 0 or duration <= 0:
         _error("TUNING_UNSAFE_MODE", "Experimento sin duración o muestreo positivo", "/experiment")
-    if duration / dt > MAX_SIMULATION_STEPS:
-        _error(
-            "TUNING_VALUE_INVALID",
-            "El horizonte de simulación excede el presupuesto de pasos admitido",
-            "/experiment/duration_s",
-        )
+    _check_simulation_budget(duration, dt)
     limits = experiment.get("safety_limits")
     if not isinstance(limits, dict) or not limits:
         _error("TUNING_UNSAFE_MODE", "Experimento sin límites de seguridad", "/experiment/safety_limits")
@@ -692,12 +697,7 @@ def validate_tuning(document: dict[str, Any], *, project: dict[str, Any] | None 
     duration_check = _dec(experiment.get("duration_s", "0"), "/experiment/duration_s")
     if dt_check <= 0 or duration_check <= 0:
         _error("TUNING_UNSAFE_MODE", "Experimento sin duración o muestreo positivo", "/experiment")
-    if duration_check / dt_check > MAX_SIMULATION_STEPS:
-        _error(
-            "TUNING_VALUE_INVALID",
-            "El horizonte de simulación excede el presupuesto de pasos admitido",
-            "/experiment/duration_s",
-        )
+    _check_simulation_budget(duration_check, dt_check)
     amplitude = experiment.get("amplitude")
     if isinstance(amplitude, dict):
         if not amplitude.get("unit"):

@@ -1,325 +1,482 @@
-# CC-ROB-02 — Inventario de entradas y campos
+# CC-ROB-03 — Inventario de entradas y campos (reconciliado)
 
-**Proyecto:** ControlCore  
-**Empresa:** makeAutomatic  
-**Programa:** CC-ROB-02 — Validación exhaustiva de robustez campo a campo  
-**Referencia:** `ead877e` + correctivos CC-ROB-02 locales  
-**Fecha:** 2026-12-28  
-**Autoridad de aceptación:** makeAutomatic — el agente no declara aceptación definitiva
+**Proyecto:** ControlCore
+**Empresa:** makeAutomatic
+**Programa:** CC-ROB-03 — Validación final y cierre técnico de robustez
+**Referencia inicial:** `2cc3fa4`
+**Fecha:** 2026-12-28
+**Autoridad de aceptación:** makeAutomatic
 
-## 1. Universo declarado y método
+## 1. Universo, granularidad y reconciliación respecto de CC-ROB-02
 
-Este inventario delimita el universo de validación de CC-ROB-02: puntos de entrada, campos modificables, parámetros, operaciones y restricciones de las ocho vistas React/TypeScript, API FastAPI (rutas y modelos), servicios y contratos B39–B47, núcleo C++20/pybind/configuración B17, siete familias/16 variantes y esquema PostgreSQL. Cada fila tiene un identificador único; los conteos por capa no se suman dos veces: una ruta es una operación y un campo es una declaración distinta. La cifra **100 %** significa cobertura verificada de este universo inventariado, no garantía absoluta ni validación física/AWS/HIL.
+El inventario CC-ROB-02 contenía filas compuestas en contratos (campos agrupados con `/`), 244 entradas UI extraídas por etiquetas/aria (algunas solo regionales o repetidas entre paneles) y 56 modelos Pydantic/130 campos porque no incluía los campos heredados de `ReportExportRequest` y `SpatialReportExportRequest`. CC-ROB-03 reconcilia sin duplicidad estadística:
 
-No se incluyen como entradas del producto: hardware físico, bus/energización real, HIL, AWS, sistema operativo, navegador, motor PostgreSQL interno ni librerías de terceros. Los campos de salida se registran cuando una operación los valida; las leyes físicas y fuentes aprobadas no se modifican.
+- **Campos de contrato:** cada campo atómico tiene ID propio; las filas compuestas se expandieron y ya no se usan como prueba individual.
+- **Modelos Pydantic:** conteo runtime real (`model_fields`) incluye herencia y anotaciones resueltas.
+- **UI:** se cuentan campos/controles de entrada o acción declarados por vista/panel; se excluyen etiquetas de región y elementos de solo visualización; las filas dinámicas de tabla comparten un mismo campo de esquema y se cuentan una vez (no se duplican por instancia).
+- **Conteos:** las categorías son capas de entrada distintas (UI, operaciones API, campos de contrato, parámetros, catálogo, columnas PostgreSQL, interfaces nativas). Un mismo dato puede aparecer en capas diferentes porque son puntos de entrada distintos; no se suma dos veces dentro de una misma capa.
 
-## 2. Resumen cuantitativo
+## 2. Resumen cuantitativo reconciliado
 
-| Categoría | Entradas individuales | Fuente |
+| Categoría | Entradas | Fuente |
 |---|---|---|
-| UI — ocho vistas y paneles secundarios | 244 | JSX/TSX inventariado por vista y panel |
-| API — rutas/operaciones | 156 | `api/main.py` AST de decoradores |
-| API — modelos Pydantic | 130 | 56 modelos, campos anidados y defaults |
-| Contrato común B41–B46 | 12 | envelope `_envelope` |
-| B41 Proyecto | 41 | `engineering_contract.py` / contrato |
-| B42 Dimensionamiento | 56 | `sizing_engine.py` / contrato |
-| B43 Aplicaciones | 98 | `application_engine.py` / contrato |
-| B44 Sintonización | 37 | `tuning_engine.py` / contrato |
-| B45 Secuencias SFC | 29 | `sequence_engine.py` / contrato |
-| B46 Puesta en marcha | 27 | `commissioning_engine.py` / contrato |
-| B39 Espacio/estación | 21 | `spatial_contract.py` / contrato espacial |
-| B40 Históricos/informes | 14 | `history_contract.py`, `report_contract.py` |
-| B47 Portafolio | 11 | `portfolio_definitions.py`, contrato B47 |
-| B17 Configuración C++ | 35 | `include/controlcore/config/parameter.hpp` |
-| Familias B7/B9 | 16 | `controlcore_core.FamilyRuntime().families()` |
-| PostgreSQL — columnas de tablas | 211 | 22 tablas en `*_store.py` |
-| Interfaces nativas C++/pybind focalizadas | 8 | 8 entradas de runtime/seguridad inventariadas abajo |
+| UI — ocho vistas (campos/acciones por panel/ vista) | 390 | JSX/TSX inspeccionado; un campo de esquema por panel |
+| API — rutas/operaciones | 156 | AST de decoradores de `api/main.py` |
+| API — campos Pydantic | 138 | 58 modelos runtime, campos directos y heredados |
+| ENV — envelope común B41–B46 | 12 | `_envelope` |
+| B41 — Proyecto | 53 | campos atómicos de contrato/validador |
+| B42 — Dimensionamiento | 66 | campos atómicos de contrato/validador |
+| B43 — Aplicaciones | 113 | campos atómicos de contrato/validador |
+| B44 — Sintonización | 58 | campos atómicos de contrato/validador |
+| B45 — Secuencias SFC | 57 | campos atómicos de contrato/validador |
+| B46 — Puesta en marcha | 49 | campos atómicos de contrato/validador |
+| B39 — Espacio/estación | 122 | campos atómicos de contrato/validador |
+| B40 — Históricos/informes | 86 | campos atómicos de contrato/validador |
+| B47 — Portafolio | 15 | campos atómicos de contrato/validador |
+| CFG — Configuración B17 C++ | 35 | `parameter.hpp` |
+| FAM — Familias/variantes B7/B9 | 16 | `FamilyRuntime().families()` |
+| NAT — Interfaces nativas/pybind | 8 | interfaces focalizadas |
+| DB — Columnas PostgreSQL | 211 | 22 tablas en `*_store.py` |
 
-**Total de entradas individuales inventariadas:** **1146**.
+**Total reconciliado de entradas individuales:** **1585** (CC-ROB-02 declaraba 1146; la diferencia se explica por expansión de filas compuestas de contrato, corrección de modelos Pydantic con herencia y sustitución de la extracción UI por controles de entrada/acción).
 
 ## 3. Inventario detallado
 
-### 3.1 Interfaz React/TypeScript (ocho vistas)
+### 3.1 Interfaz React/TypeScript — ocho vistas
 
-#### Vista 1 — Centro de operación — controles (7)
-| ID | Campo/control | Tipo | Propósito | Validación/evidencia |
+#### Centro de operación (7)
+
+| ID | Panel | Campo/control | Tipo | Propósito/Función |
 |---|---|---|---|---|
-| UI-001 | operations: Referencia de velocidad (rpm) | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-002 | operations: Invertir sentido (botón) | acción/comando | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-003 | operations: Habilitar (orden) | acción/comando | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-004 | operations: Arrancar (orden) | acción/comando | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-005 | operations: Parar (orden) | acción/comando | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-006 | operations: Deshabilitar (orden) | acción/comando | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-007 | operations: Restablecer (orden) | acción/comando | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
+| UI-001 | Órdenes de operación | Referencia de velocidad (rpm) | decimal | referencia de velocidad |
+| UI-002 | Órdenes de operación | Invertir sentido | acción | invertir referencia |
+| UI-003 | Órdenes de operación | Habilitar | acción | comando B16 |
+| UI-004 | Órdenes de operación | Arrancar | acción | comando B16 |
+| UI-005 | Órdenes de operación | Parar | acción | comando B16 |
+| UI-006 | Órdenes de operación | Deshabilitar | acción | comando B16 |
+| UI-007 | Órdenes de operación | Restablecer | acción | comando B16 |
 
-#### Vista 2 — Tendencias — controles (2)
-| ID | Campo/control | Tipo | Propósito | Validación/evidencia |
+#### Tendencias (2)
+
+| ID | Panel | Campo/control | Tipo | Propósito/Función |
 |---|---|---|---|---|
-| UI-008 | trends: Ventana temporal (selector) | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-009 | trends: Pausar/Reanudar | acción/comando | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
+| UI-008 | Ventana temporal | Ventana temporal | selector | ventana de visualización |
+| UI-009 | Ventana temporal | Pausar/Reanudar | acción | pausa local de gráficos |
 
-#### Vista 3 — Alarmas y eventos — controles (2)
-| ID | Campo/control | Tipo | Propósito | Validación/evidencia |
+#### Alarmas y eventos (1)
+
+| ID | Panel | Campo/control | Tipo | Propósito/Función |
 |---|---|---|---|---|
-| UI-010 | incidents: Reconocer alarma | acción/comando | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-011 | incidents: Eventos (lectura complementaria) | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
+| UI-010 | Alarmas | Reconocer alarma | acción | reconocimiento de alarma |
 
-#### Vista 4 — Estación gráfica (B39) — controles (57)
-| ID | Campo/control | Tipo | Propósito | Validación/evidencia |
+#### Estación gráfica (58)
+
+| ID | Panel | Campo/control | Tipo | Propósito/Función |
 |---|---|---|---|---|
-| UI-012 | station: Leyenda de estados | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-013 | station: Cámara y encuadre | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-014 | station: Editor de estación espacial | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-015 | station: Representación | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-016 | station: Controles de reproducción | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-017 | station: Paso 100 ms | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-018 | station: Reiniciar | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-019 | station: Telemetría integrada | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-020 | station: Herramientas de edición | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-021 | station: Paneles laterales | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-022 | station: Plegar propiedades | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-023 | station: Reducir zoom | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-024 | station: Aumentar zoom | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-025 | station: Biblioteca de componentes | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-026 | station: Ocultar biblioteca | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-027 | station: Vista 2D | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-028 | station: Vista isométrica 2.5D | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-029 | station: Redimensionar panel de propiedades | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-030 | station: Propiedades y capas | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-031 | station: Plegar panel de propiedades | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-032 | station: Ocultar panel de propiedades | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-033 | station: Expandir panel de propiedades | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-034 | station: Velocidad | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-035 | station: Proyecto | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-036 | station: Modo | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-037 | station: mm | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-038 | station: Buscar | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-039 | station: Grupo | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-040 | station: Etiqueta | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-041 | station: X mm | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-042 | station: Y mm | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-043 | station: Rotación ° | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-044 | station: Ancho mm | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-045 | station: Alto mm | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-046 | station: Propiedad | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-047 | station: Parte | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-048 | station: Magnitud | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-049 | station: Unidad | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-050 | station: Integración | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-051 | station: Signo | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-052 | station: Escala | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-053 | station: Desplazamiento | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-054 | station: Fuente | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-055 | station: Frescura ms | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-056 | station: Tipo | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-057 | station: Con | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-058 | station: Ratio | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-059 | station: Extremo | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-060 | station: Colocación | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-061 | station: Puerto | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-062 | station: Desde | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-063 | station: Puerto origen | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-064 | station: Hasta | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-065 | station: Puerto destino | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-066 | station: Secuencia SFC | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-067 | station: Escenario | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-068 | station: placeholder:bomba, engranaje… | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
+| UI-011 | Herramientas y vista | Modo (edit/operate/present) | selector | modo de estación |
+| UI-012 | Herramientas y vista | Proyecto | selector | cargar proyecto en estación |
+| UI-013 | Herramientas y vista | Secuencia SFC | selector | referencia de secuencia |
+| UI-014 | Herramientas y vista | Escenario | selector | referencia de escenario |
+| UI-015 | Herramientas y vista | Rejilla (snap) | booleano | ajuste a rejilla |
+| UI-016 | Herramientas y vista | mm (rejilla) | entero | paso de rejilla |
+| UI-017 | Herramientas y vista | Reducir zoom | acción | zoom |
+| UI-018 | Herramientas y vista | Aumentar zoom | acción | zoom |
+| UI-019 | Herramientas y vista | Vista 2D/2.5D | selector | representación |
+| UI-020 | Herramientas y vista | Cámara/encuadre | selector | cámara |
+| UI-021 | Herramientas y vista | Velocidad de reproducción | selector | reproducción |
+| UI-022 | Herramientas y vista | Reproducir/Pausar | acción | reproducción |
+| UI-023 | Herramientas y vista | Reiniciar reproducción | acción | reproducción |
+| UI-024 | Herramientas y vista | Presentación | acción | presentación local |
+| UI-025 | Herramientas y vista | Grabación | acción | grabación local |
+| UI-026 | Herramientas y vista | Biblioteca visible/oculta | acción | paneles locales |
+| UI-027 | Herramientas y vista | Propiedades visibles/ocultas | acción | paneles locales |
+| UI-028 | Herramientas y vista | Buscar en biblioteca | texto | filtro de catálogo |
+| UI-029 | Herramientas y vista | Grupo de biblioteca | selector | filtro de catálogo |
+| UI-030 | Herramientas y vista | Guardar revisión | acción | persistir documento B39 |
+| UI-031 | Herramientas y vista | Importar bundle | archivo | importar B39 |
+| UI-032 | Herramientas y vista | Exportar bundle | acción | exportar B39 |
+| UI-033 | Herramientas y vista | Generar informe espacial | acción | informe B40 |
+| UI-034 | Herramientas y vista | Exportar informe espacial | selector | CSV/PDF |
+| UI-035 | Propiedades de colocación | Etiqueta | texto | metadata de colocación |
+| UI-036 | Propiedades de colocación | X mm | decimal | ancla X |
+| UI-037 | Propiedades de colocación | Y mm | decimal | ancla Y |
+| UI-038 | Propiedades de colocación | Rotación ° | decimal | rotación |
+| UI-039 | Propiedades de colocación | Ancho mm | decimal | huella ancho |
+| UI-040 | Propiedades de colocación | Alto mm | decimal | huella alto |
+| UI-041 | Propiedades de colocación | Capa visible | booleano | capa |
+| UI-042 | Propiedades de colocación | Capa bloqueada | booleano | capa |
+| UI-043 | Rutas | Extremo (from/to) | selector | reencuadre de ruta |
+| UI-044 | Rutas | Colocación de extremo | selector | reencuadre de ruta |
+| UI-045 | Rutas | Puerto de extremo | selector | reencuadre de ruta |
+| UI-046 | Rutas | Desde (colocación) | selector | origen de ruta |
+| UI-047 | Rutas | Puerto origen | selector | origen de ruta |
+| UI-048 | Rutas | Hasta (colocación) | selector | destino de ruta |
+| UI-049 | Rutas | Puerto destino | selector | destino de ruta |
+| UI-050 | Rutas | Punto X de ruta | decimal | waypoint X |
+| UI-051 | Rutas | Punto Y de ruta | decimal | waypoint Y |
+| UI-052 | Vínculos y relaciones | Propiedad visual | selector | vínculo visual |
+| UI-053 | Vínculos y relaciones | Parte móvil | selector | vínculo visual |
+| UI-054 | Vínculos y relaciones | Magnitud visual | selector | vínculo visual |
+| UI-055 | Vínculos y relaciones | Unidad visual | selector | vínculo visual |
+| UI-056 | Vínculos y relaciones | Integración | selector | vínculo visual |
+| UI-057 | Vínculos y relaciones | Signo visual | selector | vínculo visual |
+| UI-058 | Vínculos y relaciones | Escala | decimal | vínculo visual |
+| UI-059 | Vínculos y relaciones | Desplazamiento | decimal | vínculo visual |
+| UI-060 | Vínculos y relaciones | Magnitud de telemetría | selector | vínculo telemetría |
+| UI-061 | Vínculos y relaciones | Unidad de telemetría | selector | vínculo telemetría |
+| UI-062 | Vínculos y relaciones | Fuente de telemetría | texto | vínculo telemetría |
+| UI-063 | Vínculos y relaciones | Frescura ms | entero | vínculo telemetría |
+| UI-064 | Vínculos y relaciones | Tipo de relación | selector | relación cinemática |
+| UI-065 | Vínculos y relaciones | Colocación relacionada | selector | relación cinemática |
+| UI-066 | Vínculos y relaciones | Ratio | decimal | relación cinemática |
+| UI-067 | Vínculos y relaciones | Unidad de relación | texto | relación cinemática |
+| UI-068 | Vínculos y relaciones | Signo de relación | selector | relación cinemática |
 
-#### Vista 5 — Portafolio industrial (B47) — controles (13)
-| ID | Campo/control | Tipo | Propósito | Validación/evidencia |
+#### Portafolio industrial (9)
+
+| ID | Panel | Campo/control | Tipo | Propósito/Función |
 |---|---|---|---|---|
-| UI-069 | portfolio: Instalar / reparar biblioteca | acción/comando | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-070 | portfolio: Actualizar | acción/comando | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-071 | portfolio: Detener simulación | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-072 | portfolio: Simular | acción/comando | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-073 | portfolio: Presentar | acción/comando | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-074 | portfolio: Abrir proyecto | acción/comando | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-075 | portfolio: Protocolo de aceptación | acción/comando | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-076 | portfolio: Protocolo de falla | acción/comando | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-077 | portfolio: Informes | acción/comando | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-078 | portfolio: Restaurar | acción/comando | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-079 | portfolio: Clonar | acción/comando | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-080 | portfolio: Portafolio industrial | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-081 | portfolio: Cadena funcional del proyecto | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
+| UI-069 | Acciones de proyecto | Instalar / reparar biblioteca | acción | instalar 8 proyectos |
+| UI-070 | Acciones de proyecto | Actualizar | acción | recarga de catálogo |
+| UI-071 | Acciones de proyecto | Detener simulación | acción | detener simulación activa |
+| UI-072 | Acciones de proyecto | Abrir y editar | acción | abrir proyecto en B39 |
+| UI-073 | Acciones de proyecto | Ejecutar simulación | acción | simular proyecto |
+| UI-074 | Acciones de proyecto | Perturbación / falla | acción | ejecutar protocolo de falla |
+| UI-075 | Acciones de proyecto | Informes | acción | abrir informes |
+| UI-076 | Acciones de proyecto | Restaurar | acción | restaurar instalación |
+| UI-077 | Acciones de proyecto | Clonar | acción | clonar proyecto |
 
-#### Vista 6 — Ingeniería (B41–B46, B40) — controles (134)
-| ID | Campo/control | Tipo | Propósito | Validación/evidencia |
+#### Ingeniería (285)
+
+| ID | Panel | Campo/control | Tipo | Propósito/Función |
 |---|---|---|---|---|
-| UI-082 | engineering: Ingeniería de proyectos | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-083 | engineering: Selección de proyectos | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-084 | engineering: Nuevo proyecto | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-085 | engineering: Cerrar formulario | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-086 | engineering: Identificador | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-087 | engineering: Código | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-088 | engineering: Nombre | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-089 | engineering: Zona IANA | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-090 | engineering: Instalación (ID) | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-091 | engineering: Instalación (nombre) | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-092 | engineering: Equipo (ID) | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-093 | engineering: Equipo (nombre) | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-094 | engineering: Familia | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-095 | engineering: Variante | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-096 | engineering: Importar bundle | acción/comando | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-097 | engineering: Instalaciones del proyecto | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-098 | engineering: Equipos de la instalación | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-099 | engineering: Equipos del proyecto | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-100 | engineering: Escenarios del proyecto | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-101 | engineering: Documentos del proyecto | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-102 | engineering: Permisos del proyecto | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-103 | engineering: Capacidades delegadas | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-104 | engineering: Trazabilidad del proyecto | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-105 | engineering: Cliente | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-106 | engineering: Instalaciones en alcance | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-107 | engineering: Equipos en alcance | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-108 | engineering: placeholder:opcional | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-109 | engineering: placeholder:cfg-... | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-110 | engineering: placeholder:axis-x, axis-y | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-111 | engineering: Dimensionamiento | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-112 | engineering: Refrigeración | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-113 | engineering: Duración | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-114 | engineering: Velocidad | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-115 | engineering: Par | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-116 | engineering: Velocidad de ejes multi-axis | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-117 | engineering: Aplicaciones industriales | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-118 | engineering: Tipo de aplicación | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-119 | engineering: Instalación | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-120 | engineering: Equipo | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-121 | engineering: Eje | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-122 | engineering: Referencia de modelo | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-123 | engineering: Escenario | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-124 | engineering: Semilla | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-125 | engineering: Modo de dato | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-126 | engineering: Dominio de reloj | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-127 | engineering: Interbloqueos (separados por coma) | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-128 | engineering: Velocidad máxima | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-129 | engineering: Par máximo | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-130 | engineering: Potencia máxima | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-131 | engineering: Aceleración máxima | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-132 | engineering: Temperatura mínima | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-133 | engineering: Temperatura máxima | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-134 | engineering: Ciclo de servicio | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-135 | engineering: Ejes multieje | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-136 | engineering: Inercia | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-137 | engineering: Vel. máx | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-138 | engineering: Par máx | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-139 | engineering: Relación | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-140 | engineering: Desfase | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-141 | engineering: Límite seg. | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-142 | engineering: Rigidez | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-143 | engineering: Amortiguamiento | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-144 | engineering: Simulación multieje | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-145 | engineering: Velocidad maestra | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-146 | engineering: Posición maestra objetivo | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-147 | engineering: Eje de perturbación | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-148 | engineering: Par de perturbación | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-149 | engineering: Eje de falla | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-150 | engineering: Tipo de falla | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-151 | engineering: Sintonización automática | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-152 | engineering: Estudio | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-153 | engineering: K de planta | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-154 | engineering: τ de planta | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-155 | engineering: Aplicación | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-156 | engineering: Modo | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-157 | engineering: Controlador | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-158 | engineering: Duración del experimento | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-159 | engineering: Período de muestreo | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-160 | engineering: Restricciones de ajuste | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-161 | engineering: Kp máximo | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-162 | engineering: Ki máximo | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-163 | engineering: Actuador máximo | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-164 | engineering: Sobreimpulso máximo | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-165 | engineering: Asentamiento máximo | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-166 | engineering: Muestras de identificación | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-167 | engineering: Autorización | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-168 | engineering: Secuencias SFC GRAFCET | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-169 | engineering: Período de scan | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-170 | engineering: Base de tiempo | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-171 | engineering: Watchdog | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-172 | engineering: Política de disparo | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-173 | engineering: Máx. transiciones por scan | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-174 | engineering: Interfaz de la secuencia | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-175 | engineering: Origen | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-176 | engineering: Destino | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-177 | engineering: Tipo de condición | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-178 | engineering: Etapa temporizada | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-179 | engineering: Tiempo | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-180 | engineering: Variable | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-181 | engineering: Operador | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-182 | engineering: Tipo de valor | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-183 | engineering: Valor | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-184 | engineering: Runtime SFC L2 nativo | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-185 | engineering: placeholder:— | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-186 | engineering: Puesta en marcha virtual | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-187 | engineering: Protocolo | acción/comando | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-188 | engineering: Objetivo | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-189 | engineering: Ejes (separados por coma) | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-190 | engineering: Roles autorizados | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-191 | engineering: Revisión del escenario | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-192 | engineering: Modelo de simulación | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-193 | engineering: Ganancia | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-194 | engineering: τ | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-195 | engineering: Salida inicial | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-196 | engineering: Ruido σ | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-197 | engineering: Métrica | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-198 | engineering: Valor esperado | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-199 | engineering: Unidad | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-200 | engineering: Tolerancia | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-201 | engineering: placeholder:aceptación virtual | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-202 | engineering: Informes de ingeniería | acción/comando | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-203 | engineering: Reportes e históricos | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-204 | engineering: Filtros del informe | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-205 | engineering: Exportaciones | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-206 | engineering: Informe generado | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-207 | engineering: Informe | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-208 | engineering: Plantilla | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-209 | engineering: Período | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-210 | engineering: Desde | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-211 | engineering: Hasta | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-212 | engineering: Escenario de referencia | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-213 | engineering: Escenario de evaluación | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-214 | engineering: Escenario (opcional) | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-215 | engineering: placeholder:Escenario declarado | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
+| UI-078 | Proyecto y editores | Nuevo proyecto / Identificador | texto | id de proyecto |
+| UI-079 | Proyecto y editores | Código | texto | código de proyecto |
+| UI-080 | Proyecto y editores | Nombre | texto | nombre de proyecto |
+| UI-081 | Proyecto y editores | Zona IANA | texto | timezone |
+| UI-082 | Proyecto y editores | Cliente | texto | referencia cliente |
+| UI-083 | Proyecto y editores | Instalación (ID) | texto | id instalación |
+| UI-084 | Proyecto y editores | Instalación (nombre) | texto | nombre instalación |
+| UI-085 | Proyecto y editores | Instalación sitio | texto | sitio |
+| UI-086 | Proyecto y editores | Instalación timezone | texto | timezone |
+| UI-087 | Proyecto y editores | Instalación spatial_id | texto | referencia B39 |
+| UI-088 | Proyecto y editores | Instalación asset_ids | lista | miembros |
+| UI-089 | Proyecto y editores | Instalación status | selector | estado |
+| UI-090 | Proyecto y editores | Equipo (ID) | texto | id equipo |
+| UI-091 | Proyecto y editores | Equipo (nombre) | texto | nombre equipo |
+| UI-092 | Proyecto y editores | Equipo (kind) | selector | tipo de activo |
+| UI-093 | Proyecto y editores | Equipo familia | texto | familia |
+| UI-094 | Proyecto y editores | Equipo variante | texto | variante |
+| UI-095 | Proyecto y editores | Equipo catalog_ref | referencia | catálogo B22 |
+| UI-096 | Proyecto y editores | Equipo configuration_ref | referencia | configuración B17 |
+| UI-097 | Proyecto y editores | Equipo axis_ids | lista | ejes |
+| UI-098 | Proyecto y editores | Equipo parent_asset_id | referencia | jerarquía |
+| UI-099 | Proyecto y editores | Equipo status | selector | estado |
+| UI-100 | Proyecto y editores | Instalaciones en alcance | lista | scope |
+| UI-101 | Proyecto y editores | Equipos en alcance | lista | scope |
+| UI-102 | Proyecto y editores | Escenario ID | texto | id escenario |
+| UI-103 | Proyecto y editores | Escenario revisión | texto | revisión |
+| UI-104 | Proyecto y editores | Escenario hash | texto | content_hash |
+| UI-105 | Proyecto y editores | Escenario seed | entero | semilla |
+| UI-106 | Proyecto y editores | Escenario data_mode | selector | modo de dato |
+| UI-107 | Proyecto y editores | Escenario clock_domain | selector | dominio de reloj |
+| UI-108 | Proyecto y editores | Documento ID | texto | id documento |
+| UI-109 | Proyecto y editores | Documento nombre | texto | nombre |
+| UI-110 | Proyecto y editores | Documento sha256 | texto | hash |
+| UI-111 | Proyecto y editores | Documento bytes | entero | tamaño |
+| UI-112 | Proyecto y editores | Documento media_type | texto | tipo MIME |
+| UI-113 | Proyecto y editores | Documento archivo | archivo | carga |
+| UI-114 | Proyecto y editores | Permiso subject | texto | sujeto |
+| UI-115 | Proyecto y editores | Permiso capabilities | lista | capacidades |
+| UI-116 | Proyecto y editores | Trazabilidad requirement_id | texto | requisito |
+| UI-117 | Proyecto y editores | Trazabilidad artifact_ref | referencia | artefacto |
+| UI-118 | Proyecto y editores | Trazabilidad status | texto | estado |
+| UI-119 | Proyecto y editores | Crear proyecto | acción | crear B41 |
+| UI-120 | Proyecto y editores | Guardar proyecto | acción | guardar revisión |
+| UI-121 | Proyecto y editores | Enviar a revisión / Aprobar | acción | estado B41 |
+| UI-122 | Proyecto y editores | Archivar / Rama / Duplicar | acción | operaciones de proyecto |
+| UI-123 | Proyecto y editores | Exportar / Importar bundle | acción | bundle B41 |
+| UI-124 | Proyecto y editores | Buscar proyecto | texto | selección de proyecto |
+| UI-125 | Dimensionamiento B42 | Estudio (ID) | texto | study_id |
+| UI-126 | Dimensionamiento B42 | Par estático | decimal | load.static_torque_nm |
+| UI-127 | Dimensionamiento B42 | Fricción | decimal | load.friction_torque_nm |
+| UI-128 | Dimensionamiento B42 | Inercia carga | decimal | load.inertia_kg_m2 |
+| UI-129 | Dimensionamiento B42 | Inercia motor | decimal | load.motor_inertia_kg_m2 |
+| UI-130 | Dimensionamiento B42 | Relación transmisión | decimal | transmission.ratio |
+| UI-131 | Dimensionamiento B42 | Eficiencia transmisión | decimal | transmission.efficiency |
+| UI-132 | Dimensionamiento B42 | Velocidad final | decimal | motion.final_speed_rad_s |
+| UI-133 | Dimensionamiento B42 | Velocidad inicial | decimal | motion.initial_speed_rad_s |
+| UI-134 | Dimensionamiento B42 | Tiempo aceleración | decimal | motion.acceleration_time_s |
+| UI-135 | Dimensionamiento B42 | Segmento duración | decimal | cycle.segment.duration_s |
+| UI-136 | Dimensionamiento B42 | Segmento velocidad | decimal | cycle.segment.speed_rad_s |
+| UI-137 | Dimensionamiento B42 | Segmento par | decimal | cycle.segment.torque_nm |
+| UI-138 | Dimensionamiento B42 | Par de frenado | decimal | braking.torque_nm |
+| UI-139 | Dimensionamiento B42 | Resistencia térmica | decimal | thermal.resistance_k_per_w |
+| UI-140 | Dimensionamiento B42 | Constante térmica | decimal | thermal.time_constant_s |
+| UI-141 | Dimensionamiento B42 | Eficiencia motor | decimal | thermal.motor_efficiency |
+| UI-142 | Dimensionamiento B42 | Temperatura ambiente | decimal | environment.ambient_temperature_c |
+| UI-143 | Dimensionamiento B42 | Altitud | decimal | environment.altitude_m |
+| UI-144 | Dimensionamiento B42 | Refrigeración | selector | environment.cooling |
+| UI-145 | Dimensionamiento B42 | Tensión suministro | decimal | supply.voltage_v |
+| UI-146 | Dimensionamiento B42 | Límite velocidad | decimal | limits.max_speed_rad_s |
+| UI-147 | Dimensionamiento B42 | Límite par | decimal | limits.max_torque_nm |
+| UI-148 | Dimensionamiento B42 | Límite potencia | decimal | limits.max_power_w |
+| UI-149 | Dimensionamiento B42 | Límite temp. ambiente | decimal | limits.max_ambient_temperature_c |
+| UI-150 | Dimensionamiento B42 | Añadir segmento | acción | ciclo |
+| UI-151 | Dimensionamiento B42 | Calcular / Guardar estudio | acción | B42 |
+| UI-152 | Dimensionamiento B42 | Sensibilidad | acción | B42 |
+| UI-153 | Aplicaciones B43 | Tipo de aplicación | selector | application.kind |
+| UI-154 | Aplicaciones B43 | Identificador | texto | application_id |
+| UI-155 | Aplicaciones B43 | Instalación | selector | installation_id |
+| UI-156 | Aplicaciones B43 | Equipo | selector | asset_id |
+| UI-157 | Aplicaciones B43 | Eje | selector | axis_id |
+| UI-158 | Aplicaciones B43 | Familia | selector | simulation_binding.family |
+| UI-159 | Aplicaciones B43 | Variante | selector | simulation_binding.variant |
+| UI-160 | Aplicaciones B43 | Referencia de modelo | texto | model_ref |
+| UI-161 | Aplicaciones B43 | Escenario | selector | scenario_ref |
+| UI-162 | Aplicaciones B43 | Semilla | entero | seed |
+| UI-163 | Aplicaciones B43 | Modo de dato | selector | data_mode |
+| UI-164 | Aplicaciones B43 | Dominio de reloj | selector | clock_domain |
+| UI-165 | Aplicaciones B43 | Interbloqueos | texto | constraints.interlocks |
+| UI-166 | Aplicaciones B43 | Velocidad máxima envolvente | decimal | operating_envelope.max_speed_rad_s |
+| UI-167 | Aplicaciones B43 | Par máximo envolvente | decimal | operating_envelope.max_torque_nm |
+| UI-168 | Aplicaciones B43 | Potencia máxima | decimal | operating_envelope.max_power_w |
+| UI-169 | Aplicaciones B43 | Aceleración máxima | decimal | operating_envelope.max_acceleration_rad_s2 |
+| UI-170 | Aplicaciones B43 | Temperatura mínima | decimal | operating_envelope.temperature_range_c.min |
+| UI-171 | Aplicaciones B43 | Temperatura máxima | decimal | operating_envelope.temperature_range_c.max |
+| UI-172 | Aplicaciones B43 | Ciclo de servicio | texto | operating_envelope.duty_cycle |
+| UI-173 | Aplicaciones B43 | Eje multieje: inercia | decimal | application.axes[].inertia_kg_m2 |
+| UI-174 | Aplicaciones B43 | Eje multieje: vel. máx | decimal | application.axes[].max_speed_rad_s |
+| UI-175 | Aplicaciones B43 | Eje multieje: par máx | decimal | application.axes[].max_torque_nm |
+| UI-176 | Aplicaciones B43 | Eje multieje: relación | decimal | application.axes[].ratio |
+| UI-177 | Aplicaciones B43 | Eje multieje: desfase | decimal | application.axes[].offset_rad |
+| UI-178 | Aplicaciones B43 | Eje multieje: límite seguimiento | decimal | application.axes[].following_error_limit_rad |
+| UI-179 | Aplicaciones B43 | Relación: tipo | selector | application.kinematic_relations[].kind |
+| UI-180 | Aplicaciones B43 | Relación: maestro | selector | master_axis |
+| UI-181 | Aplicaciones B43 | Relación: seguidor | selector | follower_axis |
+| UI-182 | Aplicaciones B43 | Relación: ratio | decimal | ratio |
+| UI-183 | Aplicaciones B43 | Relación: desfase | decimal | offset_rad |
+| UI-184 | Aplicaciones B43 | Relación: rigidez | decimal | stiffness_nm_rad |
+| UI-185 | Aplicaciones B43 | Relación: amortiguamiento | decimal | damping_nms_rad |
+| UI-186 | Aplicaciones B43 | Velocidad maestra | decimal | simulate-multiaxis.master_rpm |
+| UI-187 | Aplicaciones B43 | Duración simulación | entero | duration_ms |
+| UI-188 | Aplicaciones B43 | Posición maestra objetivo | decimal | master_position_rad |
+| UI-189 | Aplicaciones B43 | Eje perturbación | selector | disturbance_axis |
+| UI-190 | Aplicaciones B43 | Par perturbación | decimal | disturbance_torque_nm |
+| UI-191 | Aplicaciones B43 | Eje falla | selector | fault_axis |
+| UI-192 | Aplicaciones B43 | Tipo falla | selector | fault |
+| UI-193 | Aplicaciones B43 | Parámetro conveyor.mass_kg (kg) | decimal | parameters.mass_kg [conveyor] |
+| UI-194 | Aplicaciones B43 | Parámetro conveyor.belt_speed_m_s (m/s) | decimal | parameters.belt_speed_m_s [conveyor] |
+| UI-195 | Aplicaciones B43 | Parámetro conveyor.friction_coefficient (1) | decimal | parameters.friction_coefficient [conveyor] |
+| UI-196 | Aplicaciones B43 | Parámetro conveyor.incline_deg (deg) | decimal | parameters.incline_deg [conveyor] |
+| UI-197 | Aplicaciones B43 | Parámetro conveyor.pulley_radius_m (m) | decimal | parameters.pulley_radius_m [conveyor] |
+| UI-198 | Aplicaciones B43 | Parámetro conveyor.gear_ratio (1) | decimal | parameters.gear_ratio [conveyor] |
+| UI-199 | Aplicaciones B43 | Parámetro conveyor.gear_efficiency (1) | decimal | parameters.gear_efficiency [conveyor] |
+| UI-200 | Aplicaciones B43 | Parámetro pump.flow_m3_s (m3/s) | decimal | parameters.flow_m3_s [pump] |
+| UI-201 | Aplicaciones B43 | Parámetro pump.head_m (m) | decimal | parameters.head_m [pump] |
+| UI-202 | Aplicaciones B43 | Parámetro pump.density_kg_m3 (kg/m3) | decimal | parameters.density_kg_m3 [pump] |
+| UI-203 | Aplicaciones B43 | Parámetro pump.efficiency (1) | decimal | parameters.efficiency [pump] |
+| UI-204 | Aplicaciones B43 | Parámetro pump.static_head_m (m) | decimal | parameters.static_head_m [pump] |
+| UI-205 | Aplicaciones B43 | Parámetro pump.rated_speed_rad_s (rad/s) | decimal | parameters.rated_speed_rad_s [pump] |
+| UI-206 | Aplicaciones B43 | Parámetro fan.flow_m3_s (m3/s) | decimal | parameters.flow_m3_s [fan] |
+| UI-207 | Aplicaciones B43 | Parámetro fan.pressure_pa (Pa) | decimal | parameters.pressure_pa [fan] |
+| UI-208 | Aplicaciones B43 | Parámetro fan.density_kg_m3 (kg/m3) | decimal | parameters.density_kg_m3 [fan] |
+| UI-209 | Aplicaciones B43 | Parámetro fan.efficiency (1) | decimal | parameters.efficiency [fan] |
+| UI-210 | Aplicaciones B43 | Parámetro fan.rated_speed_rad_s (rad/s) | decimal | parameters.rated_speed_rad_s [fan] |
+| UI-211 | Aplicaciones B43 | Parámetro compressor.flow_m3_s (m3/s) | decimal | parameters.flow_m3_s [compressor] |
+| UI-212 | Aplicaciones B43 | Parámetro compressor.suction_pressure_pa (Pa) | decimal | parameters.suction_pressure_pa [compressor] |
+| UI-213 | Aplicaciones B43 | Parámetro compressor.discharge_pressure_pa (Pa) | decimal | parameters.discharge_pressure_pa [compressor] |
+| UI-214 | Aplicaciones B43 | Parámetro compressor.efficiency (1) | decimal | parameters.efficiency [compressor] |
+| UI-215 | Aplicaciones B43 | Parámetro compressor.rated_speed_rad_s (rad/s) | decimal | parameters.rated_speed_rad_s [compressor] |
+| UI-216 | Aplicaciones B43 | Parámetro hoist.mass_kg (kg) | decimal | parameters.mass_kg [hoist] |
+| UI-217 | Aplicaciones B43 | Parámetro hoist.gravity_m_s2 (m/s2) | decimal | parameters.gravity_m_s2 [hoist] |
+| UI-218 | Aplicaciones B43 | Parámetro hoist.radius_m (m) | decimal | parameters.radius_m [hoist] |
+| UI-219 | Aplicaciones B43 | Parámetro hoist.counterweight_kg (kg) | decimal | parameters.counterweight_kg [hoist] |
+| UI-220 | Aplicaciones B43 | Parámetro hoist.brake_torque_nm (N*m) | decimal | parameters.brake_torque_nm [hoist] |
+| UI-221 | Aplicaciones B43 | Parámetro hoist.speed_m_s (m/s) | decimal | parameters.speed_m_s [hoist] |
+| UI-222 | Aplicaciones B43 | Parámetro positioning.mass_kg (kg) | decimal | parameters.mass_kg [positioning] |
+| UI-223 | Aplicaciones B43 | Parámetro positioning.inertia_kg_m2 (kg*m2) | decimal | parameters.inertia_kg_m2 [positioning] |
+| UI-224 | Aplicaciones B43 | Parámetro positioning.stroke_m (m) | decimal | parameters.stroke_m [positioning] |
+| UI-225 | Aplicaciones B43 | Parámetro positioning.acceleration_m_s2 (m/s2) | decimal | parameters.acceleration_m_s2 [positioning] |
+| UI-226 | Aplicaciones B43 | Parámetro positioning.deceleration_m_s2 (m/s2) | decimal | parameters.deceleration_m_s2 [positioning] |
+| UI-227 | Aplicaciones B43 | Parámetro positioning.dwell_s (s) | decimal | parameters.dwell_s [positioning] |
+| UI-228 | Aplicaciones B43 | Parámetro positioning.precision_m (m) | decimal | parameters.precision_m [positioning] |
+| UI-229 | Aplicaciones B43 | Parámetro positioning.friction_nm (N*m) | decimal | parameters.friction_nm [positioning] |
+| UI-230 | Aplicaciones B43 | Parámetro winding.tension_n (N) | decimal | parameters.tension_n [winding] |
+| UI-231 | Aplicaciones B43 | Parámetro winding.radius_min_m (m) | decimal | parameters.radius_min_m [winding] |
+| UI-232 | Aplicaciones B43 | Parámetro winding.radius_max_m (m) | decimal | parameters.radius_max_m [winding] |
+| UI-233 | Aplicaciones B43 | Parámetro winding.width_m (m) | decimal | parameters.width_m [winding] |
+| UI-234 | Aplicaciones B43 | Parámetro winding.line_speed_m_s (m/s) | decimal | parameters.line_speed_m_s [winding] |
+| UI-235 | Aplicaciones B43 | Parámetro winding.inertia_kg_m2 (kg*m2) | decimal | parameters.inertia_kg_m2 [winding] |
+| UI-236 | Aplicaciones B43 | Parámetro winding.taper (1) | decimal | parameters.taper [winding] |
+| UI-237 | Aplicaciones B43 | Parámetro multi_axis.sync_tolerance_rad (rad) | decimal | parameters.sync_tolerance_rad [multi_axis] |
+| UI-238 | Aplicaciones B43 | Parámetro multi_axis.coupling_stiffness_nm_rad (N*m/rad) | decimal | parameters.coupling_stiffness_nm_rad [multi_axis] |
+| UI-239 | Aplicaciones B43 | Parámetro multi_axis.max_speed_rad_s (rad/s) | decimal | parameters.max_speed_rad_s [multi_axis] |
+| UI-240 | Aplicaciones B43 | Crear aplicación | acción | B43 |
+| UI-241 | Aplicaciones B43 | Guardar cambios | acción | B43 |
+| UI-242 | Aplicaciones B43 | Duplicar aplicación | acción | B43 |
+| UI-243 | Aplicaciones B43 | Evaluar carga | acción | B43 |
+| UI-244 | Aplicaciones B43 | Simular carga | acción | B43 |
+| UI-245 | Aplicaciones B43 | Simular máquina | acción | B43 |
+| UI-246 | Aplicaciones B43 | Simular multieje acoplado | acción | B43 |
+| UI-247 | Aplicaciones B43 | Guardar configuración y resultados | acción | B43 |
+| UI-248 | Aplicaciones B43 | Añadir/quitar eje o relación | acción | B43 |
+| UI-249 | Sintonización B44 | Estudio | texto | study.tuning_id |
+| UI-250 | Sintonización B44 | K de planta | decimal | plant_model.parameters.gain |
+| UI-251 | Sintonización B44 | τ de planta | decimal | plant_model.parameters.tau_s |
+| UI-252 | Sintonización B44 | Aplicación | selector | study.application_id |
+| UI-253 | Sintonización B44 | Modo | selector | study.mode |
+| UI-254 | Sintonización B44 | Controlador | selector | study.controller |
+| UI-255 | Sintonización B44 | Duración del experimento | decimal | experiment.duration_s |
+| UI-256 | Sintonización B44 | Período de muestreo | decimal | experiment.sample_period_s |
+| UI-257 | Sintonización B44 | Semilla | entero | experiment.seed |
+| UI-258 | Sintonización B44 | Kp máximo | decimal | algorithm.constraints.kp_max |
+| UI-259 | Sintonización B44 | Ki máximo | decimal | algorithm.constraints.ki_max |
+| UI-260 | Sintonización B44 | Actuador máximo | decimal | algorithm.constraints.actuator_max |
+| UI-261 | Sintonización B44 | Sobreimpulso máximo | decimal | algorithm.constraints.overshoot_max_pct |
+| UI-262 | Sintonización B44 | Asentamiento máximo | decimal | algorithm.constraints.settling_max_s |
+| UI-263 | Sintonización B44 | Muestras de identificación (CSV/input-output) | archivo/decimal | identification.samples |
+| UI-264 | Sintonización B44 | Autorización | texto | apply/rollback |
+| UI-265 | Sintonización B44 | Identificar | acción | B44 |
+| UI-266 | Sintonización B44 | Crear y ajustar / Guardar estudio | acción | B44 |
+| UI-267 | Sintonización B44 | Aplicar / Revertir | acción | B44 |
+| UI-268 | Secuencias B45 | Identificador | texto | sequence.sequence_id |
+| UI-269 | Secuencias B45 | Período de scan | entero | timing.scan_period_ms |
+| UI-270 | Secuencias B45 | Base de tiempo | entero | timing.time_base_ms |
+| UI-271 | Secuencias B45 | Watchdog | entero | timing.watchdog_ms |
+| UI-272 | Secuencias B45 | Política de disparo | selector | semantics.firing_policy |
+| UI-273 | Secuencias B45 | Máx. transiciones por scan | entero | semantics.max_transitions_per_scan |
+| UI-274 | Secuencias B45 | Interfaz input nombre | texto | interface.inputs[].name |
+| UI-275 | Secuencias B45 | Interfaz input tipo | selector | interface.inputs[].type |
+| UI-276 | Secuencias B45 | Interfaz input unidad | texto | interface.inputs[].unit |
+| UI-277 | Secuencias B45 | Interfaz input fuente | texto | interface.inputs[].source_ref |
+| UI-278 | Secuencias B45 | Interfaz output nombre | texto | interface.outputs[].name |
+| UI-279 | Secuencias B45 | Interfaz output tipo | selector | interface.outputs[].type |
+| UI-280 | Secuencias B45 | Interfaz output command_ref | texto | interface.outputs[].command_ref |
+| UI-281 | Secuencias B45 | Interfaz variable interna nombre | texto | interface.internal_vars[].name |
+| UI-282 | Secuencias B45 | Interfaz variable interna tipo | selector | interface.internal_vars[].type |
+| UI-283 | Secuencias B45 | Etapa identificador | texto | steps[].step_id |
+| UI-284 | Secuencias B45 | Etapa nombre | texto | steps[].name |
+| UI-285 | Secuencias B45 | Etapa inicial | booleano | steps[].initial |
+| UI-286 | Secuencias B45 | Acción cualificador | selector | steps[].actions[].qualifier |
+| UI-287 | Secuencias B45 | Acción action_ref | selector | steps[].actions[].action_ref |
+| UI-288 | Secuencias B45 | Acción duración ms | entero | steps[].actions[].duration_ms |
+| UI-289 | Secuencias B45 | Transición origen | selector | transitions[].source_step_ids |
+| UI-290 | Secuencias B45 | Transición destino | selector | transitions[].target_step_ids |
+| UI-291 | Secuencias B45 | Condición tipo | selector | transitions[].condition.kind |
+| UI-292 | Secuencias B45 | Condición etapa temporizada | selector | timer.step_id |
+| UI-293 | Secuencias B45 | Condición tiempo ms | entero | timer.duration_ms |
+| UI-294 | Secuencias B45 | Condición variable | selector | comparison.var |
+| UI-295 | Secuencias B45 | Condición operador | selector | comparison.op |
+| UI-296 | Secuencias B45 | Condición tipo de valor | selector | comparison.const_type |
+| UI-297 | Secuencias B45 | Condición valor | texto | comparison.const |
+| UI-298 | Secuencias B45 | Entrada start runtime | booleano | runtime inputs |
+| UI-299 | Secuencias B45 | Compilar | acción | compilar L2/L3 |
+| UI-300 | Secuencias B45 | Iniciar/Scan/Detener/Abortar L2 | acción | runtime L2 |
+| UI-301 | Secuencias B45 | Nueva etapa / Añadir transición / acción | acción | edición SFC |
+| UI-302 | Secuencias B45 | Enviar a revisión / Aprobar | acción | estado B45 |
+| UI-303 | Puesta en marcha B46 | Protocolo | texto | protocol.protocol_id |
+| UI-304 | Puesta en marcha B46 | Objetivo | texto | protocol.objective |
+| UI-305 | Puesta en marcha B46 | Semilla | entero | execution.seed |
+| UI-306 | Puesta en marcha B46 | Ejes (lista) | texto | protocol.scope.axis_ids |
+| UI-307 | Puesta en marcha B46 | Equipos en alcance | selector | protocol.scope.asset_ids |
+| UI-308 | Puesta en marcha B46 | Roles autorizados | selector | protocol.roles |
+| UI-309 | Puesta en marcha B46 | Precondición kind | selector | preconditions[].kind |
+| UI-310 | Puesta en marcha B46 | Precondición record_type | texto | preconditions[].record_type |
+| UI-311 | Puesta en marcha B46 | Precondición record_id | texto | preconditions[].record_id |
+| UI-312 | Puesta en marcha B46 | Caso case_id | texto | cases[].case_id |
+| UI-313 | Puesta en marcha B46 | Caso escenario | selector | cases[].scenario_ref.id |
+| UI-314 | Puesta en marcha B46 | Caso revisión escenario | texto | cases[].scenario_ref.revision |
+| UI-315 | Puesta en marcha B46 | Modelo de simulación | selector | simulation.model |
+| UI-316 | Puesta en marcha B46 | Duración | entero | simulation.duration_ms |
+| UI-317 | Puesta en marcha B46 | Período de muestreo | entero | simulation.sample_period_ms |
+| UI-318 | Puesta en marcha B46 | Familia | texto | simulation.family |
+| UI-319 | Puesta en marcha B46 | Variante | texto | simulation.variant |
+| UI-320 | Puesta en marcha B46 | Ganancia | decimal | simulation.gain |
+| UI-321 | Puesta en marcha B46 | τ | decimal | simulation.tau_s |
+| UI-322 | Puesta en marcha B46 | Salida inicial | decimal | simulation.initial_output |
+| UI-323 | Puesta en marcha B46 | Ruido σ | decimal | simulation.noise_sigma |
+| UI-324 | Puesta en marcha B46 | Métrica esperada | selector | expected.metric |
+| UI-325 | Puesta en marcha B46 | Valor esperado | decimal | expected.value |
+| UI-326 | Puesta en marcha B46 | Unidad esperada | texto | expected.unit |
+| UI-327 | Puesta en marcha B46 | Tolerancia | decimal | expected.tolerance |
+| UI-328 | Puesta en marcha B46 | Condición aborto cantidad | selector | abort_conditions[].quantity |
+| UI-329 | Puesta en marcha B46 | Condición aborto op | selector | abort_conditions[].op |
+| UI-330 | Puesta en marcha B46 | Condición aborto valor | decimal | abort_conditions[].value |
+| UI-331 | Puesta en marcha B46 | Evidencia traza | booleano | evidence_required trace |
+| UI-332 | Puesta en marcha B46 | Evidencia eventos | booleano | evidence_required events |
+| UI-333 | Puesta en marcha B46 | Evidencia alarmas | booleano | evidence_required alarms |
+| UI-334 | Puesta en marcha B46 | Simulación input at_ms | entero | simulation.inputs[].at_ms |
+| UI-335 | Puesta en marcha B46 | Simulación input value | decimal | simulation.inputs[].value |
+| UI-336 | Puesta en marcha B46 | Simulación command at_ms | entero | simulation.commands[].at_ms |
+| UI-337 | Puesta en marcha B46 | Simulación command type | selector | simulation.commands[].type |
+| UI-338 | Puesta en marcha B46 | Simulación command reference_rpm | decimal | simulation.commands[].reference_rpm |
+| UI-339 | Puesta en marcha B46 | Simulación fault at_ms | entero | simulation.faults[].at_ms |
+| UI-340 | Puesta en marcha B46 | Simulación fault tipo | selector | simulation.faults[].fault |
+| UI-341 | Puesta en marcha B46 | Simulación fault active | booleano | simulation.faults[].active |
+| UI-342 | Puesta en marcha B46 | Simulación fault bias | decimal | simulation.faults[].bias |
+| UI-343 | Puesta en marcha B46 | Crear/Guardar/Duplicar/Revisión/Aprobar | acción | B46 |
+| UI-344 | Puesta en marcha B46 | Ejecutar protocolo | acción | B46 |
+| UI-345 | Puesta en marcha B46 | Informe de cierre | acción | B46 |
+| UI-346 | Puesta en marcha B46 | Añadir caso/precondición | acción | B46 |
+| UI-347 | Informes e históricos B40 | Informe (familia) | selector | families |
+| UI-348 | Informes e históricos B40 | Plantilla | selector | template |
+| UI-349 | Informes e históricos B40 | Instalación | selector | scope.installation_id |
+| UI-350 | Informes e históricos B40 | Período | selector | period preset |
+| UI-351 | Informes e históricos B40 | Desde | fecha-hora | period.start |
+| UI-352 | Informes e históricos B40 | Hasta | fecha-hora | period.end |
+| UI-353 | Informes e históricos B40 | Escenario de referencia | texto | options.reference_scenario_ref |
+| UI-354 | Informes e históricos B40 | Escenario de evaluación | texto | options.evaluation_scenario_ref |
+| UI-355 | Informes e históricos B40 | Escenario | texto | scenario |
+| UI-356 | Informes e históricos B40 | Incluir simulados | booleano | options.include_simulated |
+| UI-357 | Informes e históricos B40 | Generar informe / Vista previa | acción | B40 |
+| UI-358 | Informes e históricos B40 | Exportar CSV / PDF | acción | B40 |
+| UI-359 | Informes e históricos B40 | Almacenar / Recuperar informe | acción | B40 |
+| UI-360 | Informes e históricos B40 | Informe de ingeniería: tipo | selector | report_type |
+| UI-361 | Informes e históricos B40 | Informe de ingeniería: equipo | selector | asset_id |
+| UI-362 | Informes e históricos B40 | Generar y almacenar ingeniería | acción | B40 |
 
-#### Vista 7 — Laboratorio — controles (12)
-| ID | Campo/control | Tipo | Propósito | Validación/evidencia |
+#### Laboratorio (13)
+
+| ID | Panel | Campo/control | Tipo | Propósito/Función |
 |---|---|---|---|---|
-| UI-216 | laboratory: Selección familia/variante | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-217 | laboratory: Referencia de enlace (rpm) | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-218 | laboratory: Motivo | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-219 | laboratory: Autorización | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-220 | laboratory: Habilitar laboratorio | acción/comando | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-221 | laboratory: Arrancar laboratorio | acción/comando | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-222 | laboratory: Parar laboratorio | acción/comando | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-223 | laboratory: Restablecer laboratorio | acción/comando | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-224 | laboratory: Avanzar 500 ms | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-225 | laboratory: Inyectar/limpiar falla phase_loss | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-226 | laboratory: Inyectar/limpiar fallas overcurrent/overvoltage/undervoltage/overtemperature/encoder_loss | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-227 | laboratory: Conmutar disponibilidad de comunicación | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
+| UI-363 | Banco multifamilia | Variante (familia:variante) | selector | family_select |
+| UI-364 | Banco multifamilia | Referencia (rpm) | decimal | family_set_speed |
+| UI-365 | Banco multifamilia | Torque (N*m) | decimal | family_set_torque |
+| UI-366 | Banco multifamilia | Posición (rad) | decimal | family_set_position |
+| UI-367 | Banco multifamilia | Motivo | texto | family_select |
+| UI-368 | Banco multifamilia | Autorización | texto | family_select |
+| UI-369 | Banco multifamilia | Habilitar/Arrancar/Parar/Restablecer | acción | familia B16 |
+| UI-370 | Banco multifamilia | Avanzar 500 ms | acción | family_advance |
+| UI-371 | Banco multifamilia | Alternar pérdida de fase | acción | family_fault |
+| UI-372 | Banco multifamilia | Inyectar/limpiar overtemperature | acción | family_fault |
+| UI-373 | Banco multifamilia | Disponibilidad de comunicación | booleano | lab/communication |
+| UI-374 | Banco multifamilia | Simular pérdida de enlace / Reactivar enlace | acción | lab/communication |
+| UI-375 | Banco multifamilia | Inyectar/limpiar fallas laboratorio | acción | lab/fault |
 
-#### Vista 8 — Administración — controles (17)
-| ID | Campo/control | Tipo | Propósito | Validación/evidencia |
+#### Administración (15)
+
+| ID | Panel | Campo/control | Tipo | Propósito/Función |
 |---|---|---|---|---|
-| UI-228 | administration: Usuario (login) | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-229 | administration: Contraseña (login) | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-230 | administration: Entrar | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-231 | administration: Cerrar sesión | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-232 | administration: Usuario (alta) | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-233 | administration: Rol | selector/enumeración | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-234 | administration: Contraseña (alta) | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-235 | administration: Crear usuario | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-236 | administration: Desactivar usuario | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-237 | administration: Parámetros B17 (35 campos) | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-238 | administration: Motivo de cambio | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-239 | administration: Autorización | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-240 | administration: Operación | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-241 | administration: Validar configuración | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-242 | administration: Aplicar configuración | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-243 | administration: Auditoría (consulta) | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
-| UI-244 | administration: Eventos (consulta) | texto/decimal/booleano | Entrada o modificación de UI | UI + API/contrato; Vitest/E2E focalizado |
+| UI-376 | Configuración, usuarios y auditoría | Usuario (login) | texto | auth |
+| UI-377 | Configuración, usuarios y auditoría | Contraseña (login) | texto | auth |
+| UI-378 | Configuración, usuarios y auditoría | Entrar / Cerrar sesión | acción | auth |
+| UI-379 | Configuración, usuarios y auditoría | Parámetros B17 (35 campos) | decimal | updates[*] |
+| UI-380 | Configuración, usuarios y auditoría | Motivo de cambio | texto | config.reason |
+| UI-381 | Configuración, usuarios y auditoría | Autorización de cambio | texto | config.authorization_id |
+| UI-382 | Configuración, usuarios y auditoría | Operación | booleano | config.operational |
+| UI-383 | Configuración, usuarios y auditoría | Validar y aplicar | acción | config |
+| UI-384 | Configuración, usuarios y auditoría | Versiones de configuración | consulta | config/versions |
+| UI-385 | Configuración, usuarios y auditoría | Usuario (alta) | texto | users.username |
+| UI-386 | Configuración, usuarios y auditoría | Rol | selector | users.role |
+| UI-387 | Configuración, usuarios y auditoría | Contraseña (alta) | texto | users.password |
+| UI-388 | Configuración, usuarios y auditoría | Crear usuario / Desactivar usuario | acción | users |
+| UI-389 | Configuración, usuarios y auditoría | Auditoría de configuración | consulta | audit |
+| UI-390 | Configuración, usuarios y auditoría | Eventos y fallas | consulta | events |
 
-### 3.2 API FastAPI — rutas y operaciones
+### 3.2 API — rutas y operaciones
 
-| ID | Método | Ruta | Entradas (query/path/body) | Handler |
+| ID | Método | Ruta | Entradas | Handler |
 |---|---|---|---|---|
 | API-R001 | POST | /api/v1/auth/login | body:LoginRequest | login |
 | API-R002 | POST | /api/v1/auth/logout | sin parámetros | logout |
@@ -365,7 +522,7 @@ No se incluyen como entradas del producto: hardware físico, bus/energización r
 | API-R042 | GET | /api/v1/spatial/{spatial_id}/export | path | spatial_export |
 | API-R043 | GET | /api/v1/spatial/{spatial_id}/audit | path; query:limit | spatial_audit |
 | API-R044 | POST | /api/v1/spatial/{spatial_id}/report | path; body:SpatialReportRequest | spatial_report |
-| API-R045 | POST | /api/v1/spatial/{spatial_id}/report/export | path; query:payload | spatial_report_export |
+| API-R045 | POST | /api/v1/spatial/{spatial_id}/report/export | path; body:SpatialReportExportRequest | spatial_report_export |
 | API-R046 | GET | /api/v1/portfolio | sin parámetros | portfolio_list |
 | API-R047 | GET | /api/v1/portfolio/{code} | path | portfolio_get |
 | API-R048 | POST | /api/v1/portfolio/install | body:PortfolioInstallRequest | portfolio_install |
@@ -470,7 +627,7 @@ No se incluyen como entradas del producto: hardware físico, bus/energización r
 | API-R147 | GET | /api/v1/reports/catalog | sin parámetros | reports_catalog |
 | API-R148 | GET | /api/v1/reports/templates | sin parámetros | reports_templates |
 | API-R149 | POST | /api/v1/reports/preview | body:ReportPreviewRequest | reports_preview |
-| API-R150 | POST | /api/v1/reports/export | query:payload | reports_export |
+| API-R150 | POST | /api/v1/reports/export | body:ReportExportRequest | reports_export |
 | API-R151 | GET | /api/v1/history/export.csv | query:installation_id; query:asset_id; query:magnitude; query:start; query:end; query:timezone; query:limit | history_export_csv |
 | API-R152 | POST | /api/v1/reports/archive | body:ReportArchiveRequest | reports_archive |
 | API-R153 | GET | /api/v1/reports/archive | query:installation_id; query:limit | reports_archive_list |
@@ -478,203 +635,226 @@ No se incluyen como entradas del producto: hardware físico, bus/energización r
 | API-R155 | WEBSOCKET | /ws/v1/telemetry | query:websocket | telemetry_socket |
 | API-R156 | WEBSOCKET | /ws/v1/events | query:websocket | events_socket |
 
-### 3.3 API FastAPI — modelos Pydantic
+### 3.3 API — modelos Pydantic (58 modelos, 138 campos)
 
-| ID | Campo | Tipo declarado | Default/constraint | Validación |
+| ID | Campo | Tipo | Default | Validación |
 |---|---|---|---|---|
-| API-F001 | LoginRequest.username | str | Field(max_length=128) | Pydantic + servicio/contrato |
-| API-F002 | LoginRequest.password | str | Field(max_length=1024) | Pydantic + servicio/contrato |
-| API-F003 | CommandRequest.type | Literal['enable', 'start', 'stop', 'disable', 'reset'] | — | Pydantic + servicio/contrato |
-| API-F004 | CommandRequest.reference_rpm | float | 0.0 | Pydantic + servicio/contrato |
-| API-F005 | ConfigValidateRequest.updates | dict[str, float] | Field(default_factory=dict) | Pydantic + servicio/contrato |
-| API-F006 | ConfigChangeRequest.updates | dict[str, float] | Field(default_factory=dict) | Pydantic + servicio/contrato |
-| API-F007 | ConfigChangeRequest.reason | str | '' | Pydantic + servicio/contrato |
-| API-F008 | ConfigChangeRequest.authorization_id | str | '' | Pydantic + servicio/contrato |
-| API-F009 | ConfigChangeRequest.operational | bool | False | Pydantic + servicio/contrato |
-| API-F010 | UserCreateRequest.username | str | — | Pydantic + servicio/contrato |
-| API-F011 | UserCreateRequest.role | Literal['operator', 'technician', 'admin'] | — | Pydantic + servicio/contrato |
-| API-F012 | UserCreateRequest.password | str | — | Pydantic + servicio/contrato |
-| API-F013 | LabCommunicationRequest.available | bool | — | Pydantic + servicio/contrato |
-| API-F014 | FamilySelectRequest.family | str | — | Pydantic + servicio/contrato |
-| API-F015 | FamilySelectRequest.variant | str | — | Pydantic + servicio/contrato |
-| API-F016 | FamilySelectRequest.reason | str | '' | Pydantic + servicio/contrato |
-| API-F017 | FamilySelectRequest.authorization_id | str | '' | Pydantic + servicio/contrato |
-| API-F018 | FamilyCommandRequest.type | Literal['enable', 'start', 'stop', 'disable', 'reset'] | — | Pydantic + servicio/contrato |
-| API-F019 | FamilyCommandRequest.reference_rpm | float | 0.0 | Pydantic + servicio/contrato |
-| API-F020 | FamilyAdvanceRequest.milliseconds | int | Field(ge=0, le=60000) | Pydantic + servicio/contrato |
-| API-F021 | FamilySpeedRequest.rpm | float | — | Pydantic + servicio/contrato |
-| API-F022 | FamilyPositionRequest.position_rad | float | — | Pydantic + servicio/contrato |
-| API-F023 | FamilyTorqueRequest.torque_nm | float | — | Pydantic + servicio/contrato |
-| API-F024 | FamilyFaultRequest.fault | Literal['bus_undervoltage', 'bus_overvoltage', 'motor_overtemperature', 'phase_loss', 'encoder_loss'] | — | Pydantic + servicio/contrato |
-| API-F025 | FamilyFaultRequest.active | bool | — | Pydantic + servicio/contrato |
-| API-F026 | SpatialCreateRequest.document | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F027 | SpatialCreateRequest.catalog | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F028 | SpatialSaveRequest.document | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F029 | SpatialSaveRequest.catalog | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F030 | SpatialSaveRequest.expected_revision | int | Field(ge=1) | Pydantic + servicio/contrato |
-| API-F031 | SpatialImportRequest.bundle_base64 | str | — | Pydantic + servicio/contrato |
-| API-F032 | LabFaultRequest.fault | Literal['overcurrent', 'overvoltage', 'undervoltage', 'motor_overtemperature', 'power_overtemperature', 'encoder_loss'] | — | Pydantic + servicio/contrato |
-| API-F033 | LabFaultRequest.active | bool | — | Pydantic + servicio/contrato |
-| API-F034 | HistoryArchiveRequest.before_ns | int | — | Pydantic + servicio/contrato |
-| API-F035 | HistoryArchiveRequest.reason | str | '' | Pydantic + servicio/contrato |
-| API-F036 | ReportPreviewRequest.families | list[str] | Field(default_factory=list) | Pydantic + servicio/contrato |
-| API-F037 | ReportPreviewRequest.scope | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F038 | ReportPreviewRequest.period | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F039 | ReportPreviewRequest.options | dict[str, Any] | Field(default_factory=dict) | Pydantic + servicio/contrato |
-| API-F040 | ReportPreviewRequest.template | str \| dict[str, Any] \| None | None | Pydantic + servicio/contrato |
-| API-F041 | ReportArchiveRequest.document | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F042 | ReportArchiveRequest.reason | str | '' | Pydantic + servicio/contrato |
-| API-F043 | PortfolioInstallItem.code | str | — | Pydantic + servicio/contrato |
-| API-F044 | PortfolioInstallItem.document | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F045 | PortfolioInstallItem.catalog | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F046 | PortfolioInstallRequest.projects | list[PortfolioInstallItem] | — | Pydantic + servicio/contrato |
-| API-F047 | PortfolioSimulateRequest.seed | int \| None | Field(default=None, ge=0) | Pydantic + servicio/contrato |
-| API-F048 | PortfolioCloneRequest.code | str | — | Pydantic + servicio/contrato |
-| API-F049 | PortfolioCloneRequest.name | str | — | Pydantic + servicio/contrato |
-| API-F050 | SpatialReportRequest.options | dict[str, Any] | Field(default_factory=dict) | Pydantic + servicio/contrato |
-| API-F051 | EngineeringProjectCreateRequest.document | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F052 | EngineeringProjectCreateRequest.references | dict[str, Any] \| None | None | Pydantic + servicio/contrato |
-| API-F053 | EngineeringProjectSaveRequest.document | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F054 | EngineeringProjectSaveRequest.expected_revision | int | Field(ge=1) | Pydantic + servicio/contrato |
-| API-F055 | EngineeringProjectSaveRequest.references | dict[str, Any] \| None | None | Pydantic + servicio/contrato |
-| API-F056 | EngineeringStatusRequest.status | Literal['en_revision', 'borrador', 'aprobado', 'obsoleto', 'archivado'] | — | Pydantic + servicio/contrato |
-| API-F057 | EngineeringRollbackRequest.target_revision | int | Field(ge=1) | Pydantic + servicio/contrato |
-| API-F058 | EngineeringSizingRequest.study | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F059 | EngineeringSizingRequest.inputs | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F060 | EngineeringSizingSaveRequest.document | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F061 | EngineeringSizingSaveRequest.expected_revision | int | Field(ge=1) | Pydantic + servicio/contrato |
-| API-F062 | EngineeringSizingCompareRequest.left | str | — | Pydantic + servicio/contrato |
-| API-F063 | EngineeringSizingCompareRequest.right | str | — | Pydantic + servicio/contrato |
-| API-F064 | EngineeringApplicationRequest.application | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F065 | EngineeringApplicationRequest.parameters | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F066 | EngineeringApplicationRequest.operating_envelope | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F067 | EngineeringApplicationRequest.simulation_binding | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F068 | EngineeringApplicationRequest.constraints | dict[str, Any] \| None | None | Pydantic + servicio/contrato |
-| API-F069 | EngineeringApplicationRequest.interface | dict[str, Any] \| None | None | Pydantic + servicio/contrato |
-| API-F070 | EngineeringApplicationSaveRequest.document | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F071 | EngineeringApplicationSaveRequest.expected_revision | int | Field(ge=1) | Pydantic + servicio/contrato |
-| API-F072 | EngineeringApplicationEvaluateRequest.speed_rad_s | str | — | Pydantic + servicio/contrato |
-| API-F073 | EngineeringApplicationSimulateRequest.steps | int | Field(default=10000, ge=0, le=1000000) | Pydantic + servicio/contrato |
-| API-F074 | EngineeringApplicationSimulateRequest.dt_s | str | '0.0001' | Pydantic + servicio/contrato |
-| API-F075 | EngineeringApplicationSimulateRequest.speed_rad_s | str | '0' | Pydantic + servicio/contrato |
-| API-F076 | EngineeringApplicationSimulateRequest.motor_torque_nm | str \| None | None | Pydantic + servicio/contrato |
-| API-F077 | EngineeringApplicationCoreSimulateRequest.steps | int | Field(default=1000, ge=1, le=1000000) | Pydantic + servicio/contrato |
-| API-F078 | EngineeringApplicationCoreSimulateRequest.dt_s | str | '0.001' | Pydantic + servicio/contrato |
-| API-F079 | EngineeringApplicationMultiaxisRequest.master_rpm | str | '100' | Pydantic + servicio/contrato |
-| API-F080 | EngineeringApplicationMultiaxisRequest.duration_ms | int | Field(default=1000, ge=1, le=60000) | Pydantic + servicio/contrato |
-| API-F081 | EngineeringApplicationMultiaxisRequest.fault_axis | int \| None | Field(default=None, ge=0, le=7) | Pydantic + servicio/contrato |
-| API-F082 | EngineeringApplicationMultiaxisRequest.fault | str | '' | Pydantic + servicio/contrato |
-| API-F083 | EngineeringApplicationMultiaxisRequest.master_position_rad | str \| None | None | Pydantic + servicio/contrato |
-| API-F084 | EngineeringApplicationMultiaxisRequest.disturbance_axis | int \| None | Field(default=None, ge=0, le=7) | Pydantic + servicio/contrato |
-| API-F085 | EngineeringApplicationMultiaxisRequest.disturbance_torque_nm | str \| None | None | Pydantic + servicio/contrato |
-| API-F086 | EngineeringApplicationMultiaxisRequest.coupling | bool | True | Pydantic + servicio/contrato |
-| API-F087 | EngineeringApplicationMultiaxisRequest.seed | int | Field(default=0, ge=0) | Pydantic + servicio/contrato |
-| API-F088 | EngineeringIdentifyRequest.samples | list[dict[str, Any]] | — | Pydantic + servicio/contrato |
-| API-F089 | EngineeringIdentifyRequest.sample_period_s | str | — | Pydantic + servicio/contrato |
-| API-F090 | EngineeringIdentifyRequest.seed | int \| None | None | Pydantic + servicio/contrato |
-| API-F091 | EngineeringTuningRequest.study | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F092 | EngineeringTuningRequest.plant_model | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F093 | EngineeringTuningRequest.experiment | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F094 | EngineeringTuningRequest.algorithm | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F095 | EngineeringTuningSaveRequest.document | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F096 | EngineeringTuningSaveRequest.expected_revision | int | Field(ge=1) | Pydantic + servicio/contrato |
-| API-F097 | EngineeringTuningCompareRequest.left | str | — | Pydantic + servicio/contrato |
-| API-F098 | EngineeringTuningCompareRequest.right | str | — | Pydantic + servicio/contrato |
-| API-F099 | EngineeringTuningApplyRequest.authorization_id | str | — | Pydantic + servicio/contrato |
-| API-F100 | EngineeringTuningRollbackRequest.previous | dict[str, float] | — | Pydantic + servicio/contrato |
-| API-F101 | EngineeringTuningRollbackRequest.authorization_id | str | — | Pydantic + servicio/contrato |
-| API-F102 | EngineeringSequenceRequest.sequence | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F103 | EngineeringSequenceRequest.interface | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F104 | EngineeringSequenceRequest.steps | list[dict[str, Any]] | — | Pydantic + servicio/contrato |
-| API-F105 | EngineeringSequenceRequest.transitions | list[dict[str, Any]] | — | Pydantic + servicio/contrato |
-| API-F106 | EngineeringSequenceRequest.timing | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F107 | EngineeringSequenceRequest.semantics | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F108 | EngineeringSequenceRequest.branches | list[dict[str, Any]] \| None | None | Pydantic + servicio/contrato |
-| API-F109 | EngineeringSequenceSaveRequest.document | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F110 | EngineeringSequenceSaveRequest.expected_revision | int | Field(ge=1) | Pydantic + servicio/contrato |
-| API-F111 | EngineeringSequenceScanRequest.inputs | dict[str, Any] | Field(default_factory=dict) | Pydantic + servicio/contrato |
-| API-F112 | EngineeringSequenceScanRequest.now_ms | int | Field(default=0, ge=0) | Pydantic + servicio/contrato |
-| API-F113 | EngineeringSequenceScanRequest.protection_trip | bool | False | Pydantic + servicio/contrato |
-| API-F114 | EngineeringSequenceScanRequest.command_channel_enabled | bool | True | Pydantic + servicio/contrato |
-| API-F115 | EngineeringSequenceL2AdvanceRequest.milliseconds | int | Field(default=1, ge=1, le=10000) | Pydantic + servicio/contrato |
-| API-F116 | EngineeringSequenceL2AdvanceRequest.inputs | dict[str, Any] | Field(default_factory=dict) | Pydantic + servicio/contrato |
-| API-F117 | EngineeringCommissioningRequest.protocol | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F118 | EngineeringCommissioningRequest.preconditions | list[dict[str, Any]] | — | Pydantic + servicio/contrato |
-| API-F119 | EngineeringCommissioningRequest.cases | list[dict[str, Any]] | — | Pydantic + servicio/contrato |
-| API-F120 | EngineeringCommissioningSaveRequest.document | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F121 | EngineeringCommissioningSaveRequest.expected_revision | int | Field(ge=1) | Pydantic + servicio/contrato |
-| API-F122 | EngineeringCommissioningRunRequest.seed | int | Field(ge=0, default=0) | Pydantic + servicio/contrato |
-| API-F123 | EngineeringCloneRequest.project_id | str | — | Pydantic + servicio/contrato |
-| API-F124 | EngineeringCloneRequest.code | str | — | Pydantic + servicio/contrato |
-| API-F125 | EngineeringCloneRequest.name | str | — | Pydantic + servicio/contrato |
-| API-F126 | EngineeringImportRequest.bundle_base64 | str | Field(max_length=120000000) | Pydantic + servicio/contrato |
-| API-F127 | EngineeringReportRequest.report_type | str | 'consolidated' | Pydantic + servicio/contrato |
-| API-F128 | EngineeringReportRequest.asset_id | str \| None | None | Pydantic + servicio/contrato |
-| API-F129 | EngineeringDocumentRequest.document | dict[str, Any] | — | Pydantic + servicio/contrato |
-| API-F130 | EngineeringPermissionRequest.permissions | list[dict[str, Any]] | — | Pydantic + servicio/contrato |
+| API-F001 | LoginRequest.username | <class 'str'> | Field(max_length=128) | Pydantic runtime model_fields |
+| API-F002 | LoginRequest.password | <class 'str'> | Field(max_length=1024) | Pydantic runtime model_fields |
+| API-F003 | CommandRequest.type | Literal['enable', 'start', 'stop', 'disable', 'reset'] | — | Pydantic runtime model_fields |
+| API-F004 | CommandRequest.reference_rpm | <class 'float'> | 0.0 | Pydantic runtime model_fields |
+| API-F005 | ConfigValidateRequest.updates | dict[str, float] | Field(default_factory=dict) | Pydantic runtime model_fields |
+| API-F006 | ConfigChangeRequest.updates | dict[str, float] | Field(default_factory=dict) | Pydantic runtime model_fields |
+| API-F007 | ConfigChangeRequest.reason | <class 'str'> | '' | Pydantic runtime model_fields |
+| API-F008 | ConfigChangeRequest.authorization_id | <class 'str'> | '' | Pydantic runtime model_fields |
+| API-F009 | ConfigChangeRequest.operational | <class 'bool'> | False | Pydantic runtime model_fields |
+| API-F010 | UserCreateRequest.username | <class 'str'> | — | Pydantic runtime model_fields |
+| API-F011 | UserCreateRequest.role | Literal['operator', 'technician', 'admin'] | — | Pydantic runtime model_fields |
+| API-F012 | UserCreateRequest.password | <class 'str'> | — | Pydantic runtime model_fields |
+| API-F013 | LabCommunicationRequest.available | <class 'bool'> | — | Pydantic runtime model_fields |
+| API-F014 | FamilySelectRequest.family | <class 'str'> | — | Pydantic runtime model_fields |
+| API-F015 | FamilySelectRequest.variant | <class 'str'> | — | Pydantic runtime model_fields |
+| API-F016 | FamilySelectRequest.reason | <class 'str'> | '' | Pydantic runtime model_fields |
+| API-F017 | FamilySelectRequest.authorization_id | <class 'str'> | '' | Pydantic runtime model_fields |
+| API-F018 | FamilyCommandRequest.type | Literal['enable', 'start', 'stop', 'disable', 'reset'] | — | Pydantic runtime model_fields |
+| API-F019 | FamilyCommandRequest.reference_rpm | <class 'float'> | 0.0 | Pydantic runtime model_fields |
+| API-F020 | FamilyAdvanceRequest.milliseconds | <class 'int'> | Field(ge=0, le=60000) | Pydantic runtime model_fields |
+| API-F021 | FamilySpeedRequest.rpm | <class 'float'> | — | Pydantic runtime model_fields |
+| API-F022 | FamilyPositionRequest.position_rad | <class 'float'> | — | Pydantic runtime model_fields |
+| API-F023 | FamilyTorqueRequest.torque_nm | <class 'float'> | — | Pydantic runtime model_fields |
+| API-F024 | FamilyFaultRequest.fault | Literal['bus_undervoltage', 'bus_overvoltage', 'motor_overtemperature', 'phase_loss', 'encoder_loss'] | — | Pydantic runtime model_fields |
+| API-F025 | FamilyFaultRequest.active | <class 'bool'> | — | Pydantic runtime model_fields |
+| API-F026 | SpatialCreateRequest.document | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F027 | SpatialCreateRequest.catalog | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F028 | SpatialSaveRequest.document | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F029 | SpatialSaveRequest.catalog | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F030 | SpatialSaveRequest.expected_revision | <class 'int'> | Field(ge=1) | Pydantic runtime model_fields |
+| API-F031 | SpatialImportRequest.bundle_base64 | <class 'str'> | — | Pydantic runtime model_fields |
+| API-F032 | LabFaultRequest.fault | Literal['overcurrent', 'overvoltage', 'undervoltage', 'motor_overtemperature', 'power_overtemperature', 'encoder_loss'] | — | Pydantic runtime model_fields |
+| API-F033 | LabFaultRequest.active | <class 'bool'> | — | Pydantic runtime model_fields |
+| API-F034 | HistoryArchiveRequest.before_ns | <class 'int'> | — | Pydantic runtime model_fields |
+| API-F035 | HistoryArchiveRequest.reason | <class 'str'> | '' | Pydantic runtime model_fields |
+| API-F036 | ReportPreviewRequest.families | list[str] | Field(default_factory=list) | Pydantic runtime model_fields |
+| API-F037 | ReportPreviewRequest.scope | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F038 | ReportPreviewRequest.period | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F039 | ReportPreviewRequest.options | dict[str, Any] | Field(default_factory=dict) | Pydantic runtime model_fields |
+| API-F040 | ReportPreviewRequest.template | str \| dict[str, Any] \| None | None | Pydantic runtime model_fields |
+| API-F041 | ReportArchiveRequest.document | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F042 | ReportArchiveRequest.reason | <class 'str'> | '' | Pydantic runtime model_fields |
+| API-F043 | ReportExportRequest.families | list[str] | — | Pydantic runtime model_fields |
+| API-F044 | ReportExportRequest.scope | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F045 | ReportExportRequest.period | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F046 | ReportExportRequest.options | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F047 | ReportExportRequest.template | str \| dict[str, Any] \| None | — | Pydantic runtime model_fields |
+| API-F048 | ReportExportRequest.format | Literal['csv', 'pdf'] | 'csv' | Pydantic runtime model_fields |
+| API-F049 | PortfolioInstallItem.code | <class 'str'> | — | Pydantic runtime model_fields |
+| API-F050 | PortfolioInstallItem.document | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F051 | PortfolioInstallItem.catalog | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F052 | PortfolioInstallRequest.projects | list[main.PortfolioInstallItem] | — | Pydantic runtime model_fields |
+| API-F053 | PortfolioSimulateRequest.seed | int \| None | Field(default=None, ge=0) | Pydantic runtime model_fields |
+| API-F054 | PortfolioCloneRequest.code | <class 'str'> | — | Pydantic runtime model_fields |
+| API-F055 | PortfolioCloneRequest.name | <class 'str'> | — | Pydantic runtime model_fields |
+| API-F056 | SpatialReportRequest.options | dict[str, Any] | Field(default_factory=dict) | Pydantic runtime model_fields |
+| API-F057 | SpatialReportExportRequest.options | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F058 | SpatialReportExportRequest.format | Literal['csv', 'pdf'] | 'csv' | Pydantic runtime model_fields |
+| API-F059 | EngineeringProjectCreateRequest.document | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F060 | EngineeringProjectCreateRequest.references | dict[str, Any] \| None | None | Pydantic runtime model_fields |
+| API-F061 | EngineeringProjectSaveRequest.document | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F062 | EngineeringProjectSaveRequest.expected_revision | <class 'int'> | Field(ge=1) | Pydantic runtime model_fields |
+| API-F063 | EngineeringProjectSaveRequest.references | dict[str, Any] \| None | None | Pydantic runtime model_fields |
+| API-F064 | EngineeringStatusRequest.status | Literal['en_revision', 'borrador', 'aprobado', 'obsoleto', 'archivado'] | — | Pydantic runtime model_fields |
+| API-F065 | EngineeringRollbackRequest.target_revision | <class 'int'> | Field(ge=1) | Pydantic runtime model_fields |
+| API-F066 | EngineeringSizingRequest.study | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F067 | EngineeringSizingRequest.inputs | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F068 | EngineeringSizingSaveRequest.document | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F069 | EngineeringSizingSaveRequest.expected_revision | <class 'int'> | Field(ge=1) | Pydantic runtime model_fields |
+| API-F070 | EngineeringSizingCompareRequest.left | <class 'str'> | — | Pydantic runtime model_fields |
+| API-F071 | EngineeringSizingCompareRequest.right | <class 'str'> | — | Pydantic runtime model_fields |
+| API-F072 | EngineeringApplicationRequest.application | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F073 | EngineeringApplicationRequest.parameters | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F074 | EngineeringApplicationRequest.operating_envelope | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F075 | EngineeringApplicationRequest.simulation_binding | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F076 | EngineeringApplicationRequest.constraints | dict[str, Any] \| None | None | Pydantic runtime model_fields |
+| API-F077 | EngineeringApplicationRequest.interface | dict[str, Any] \| None | None | Pydantic runtime model_fields |
+| API-F078 | EngineeringApplicationSaveRequest.document | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F079 | EngineeringApplicationSaveRequest.expected_revision | <class 'int'> | Field(ge=1) | Pydantic runtime model_fields |
+| API-F080 | EngineeringApplicationEvaluateRequest.speed_rad_s | <class 'str'> | — | Pydantic runtime model_fields |
+| API-F081 | EngineeringApplicationSimulateRequest.steps | <class 'int'> | Field(default=10000, ge=0, le=1000000) | Pydantic runtime model_fields |
+| API-F082 | EngineeringApplicationSimulateRequest.dt_s | <class 'str'> | '0.0001' | Pydantic runtime model_fields |
+| API-F083 | EngineeringApplicationSimulateRequest.speed_rad_s | <class 'str'> | '0' | Pydantic runtime model_fields |
+| API-F084 | EngineeringApplicationSimulateRequest.motor_torque_nm | str \| None | None | Pydantic runtime model_fields |
+| API-F085 | EngineeringApplicationCoreSimulateRequest.steps | <class 'int'> | Field(default=1000, ge=1, le=1000000) | Pydantic runtime model_fields |
+| API-F086 | EngineeringApplicationCoreSimulateRequest.dt_s | <class 'str'> | '0.001' | Pydantic runtime model_fields |
+| API-F087 | EngineeringApplicationMultiaxisRequest.master_rpm | <class 'str'> | '100' | Pydantic runtime model_fields |
+| API-F088 | EngineeringApplicationMultiaxisRequest.duration_ms | <class 'int'> | Field(default=1000, ge=1, le=60000) | Pydantic runtime model_fields |
+| API-F089 | EngineeringApplicationMultiaxisRequest.fault_axis | int \| None | Field(default=None, ge=0, le=7) | Pydantic runtime model_fields |
+| API-F090 | EngineeringApplicationMultiaxisRequest.fault | <class 'str'> | '' | Pydantic runtime model_fields |
+| API-F091 | EngineeringApplicationMultiaxisRequest.master_position_rad | str \| None | None | Pydantic runtime model_fields |
+| API-F092 | EngineeringApplicationMultiaxisRequest.disturbance_axis | int \| None | Field(default=None, ge=0, le=7) | Pydantic runtime model_fields |
+| API-F093 | EngineeringApplicationMultiaxisRequest.disturbance_torque_nm | str \| None | None | Pydantic runtime model_fields |
+| API-F094 | EngineeringApplicationMultiaxisRequest.coupling | <class 'bool'> | True | Pydantic runtime model_fields |
+| API-F095 | EngineeringApplicationMultiaxisRequest.seed | <class 'int'> | Field(default=0, ge=0) | Pydantic runtime model_fields |
+| API-F096 | EngineeringIdentifyRequest.samples | list[dict[str, Any]] | — | Pydantic runtime model_fields |
+| API-F097 | EngineeringIdentifyRequest.sample_period_s | <class 'str'> | — | Pydantic runtime model_fields |
+| API-F098 | EngineeringIdentifyRequest.seed | int \| None | None | Pydantic runtime model_fields |
+| API-F099 | EngineeringTuningRequest.study | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F100 | EngineeringTuningRequest.plant_model | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F101 | EngineeringTuningRequest.experiment | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F102 | EngineeringTuningRequest.algorithm | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F103 | EngineeringTuningSaveRequest.document | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F104 | EngineeringTuningSaveRequest.expected_revision | <class 'int'> | Field(ge=1) | Pydantic runtime model_fields |
+| API-F105 | EngineeringTuningCompareRequest.left | <class 'str'> | — | Pydantic runtime model_fields |
+| API-F106 | EngineeringTuningCompareRequest.right | <class 'str'> | — | Pydantic runtime model_fields |
+| API-F107 | EngineeringTuningApplyRequest.authorization_id | <class 'str'> | — | Pydantic runtime model_fields |
+| API-F108 | EngineeringTuningRollbackRequest.previous | dict[str, float] | — | Pydantic runtime model_fields |
+| API-F109 | EngineeringTuningRollbackRequest.authorization_id | <class 'str'> | — | Pydantic runtime model_fields |
+| API-F110 | EngineeringSequenceRequest.sequence | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F111 | EngineeringSequenceRequest.interface | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F112 | EngineeringSequenceRequest.steps | list[dict[str, Any]] | — | Pydantic runtime model_fields |
+| API-F113 | EngineeringSequenceRequest.transitions | list[dict[str, Any]] | — | Pydantic runtime model_fields |
+| API-F114 | EngineeringSequenceRequest.timing | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F115 | EngineeringSequenceRequest.semantics | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F116 | EngineeringSequenceRequest.branches | list[dict[str, Any]] \| None | None | Pydantic runtime model_fields |
+| API-F117 | EngineeringSequenceSaveRequest.document | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F118 | EngineeringSequenceSaveRequest.expected_revision | <class 'int'> | Field(ge=1) | Pydantic runtime model_fields |
+| API-F119 | EngineeringSequenceScanRequest.inputs | dict[str, Any] | Field(default_factory=dict) | Pydantic runtime model_fields |
+| API-F120 | EngineeringSequenceScanRequest.now_ms | <class 'int'> | Field(default=0, ge=0) | Pydantic runtime model_fields |
+| API-F121 | EngineeringSequenceScanRequest.protection_trip | <class 'bool'> | False | Pydantic runtime model_fields |
+| API-F122 | EngineeringSequenceScanRequest.command_channel_enabled | <class 'bool'> | True | Pydantic runtime model_fields |
+| API-F123 | EngineeringSequenceL2AdvanceRequest.milliseconds | <class 'int'> | Field(default=1, ge=1, le=10000) | Pydantic runtime model_fields |
+| API-F124 | EngineeringSequenceL2AdvanceRequest.inputs | dict[str, Any] | Field(default_factory=dict) | Pydantic runtime model_fields |
+| API-F125 | EngineeringCommissioningRequest.protocol | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F126 | EngineeringCommissioningRequest.preconditions | list[dict[str, Any]] | — | Pydantic runtime model_fields |
+| API-F127 | EngineeringCommissioningRequest.cases | list[dict[str, Any]] | — | Pydantic runtime model_fields |
+| API-F128 | EngineeringCommissioningSaveRequest.document | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F129 | EngineeringCommissioningSaveRequest.expected_revision | <class 'int'> | Field(ge=1) | Pydantic runtime model_fields |
+| API-F130 | EngineeringCommissioningRunRequest.seed | <class 'int'> | Field(ge=0, default=0) | Pydantic runtime model_fields |
+| API-F131 | EngineeringCloneRequest.project_id | <class 'str'> | — | Pydantic runtime model_fields |
+| API-F132 | EngineeringCloneRequest.code | <class 'str'> | — | Pydantic runtime model_fields |
+| API-F133 | EngineeringCloneRequest.name | <class 'str'> | — | Pydantic runtime model_fields |
+| API-F134 | EngineeringImportRequest.bundle_base64 | <class 'str'> | Field(max_length=120000000) | Pydantic runtime model_fields |
+| API-F135 | EngineeringReportRequest.report_type | <class 'str'> | 'consolidated' | Pydantic runtime model_fields |
+| API-F136 | EngineeringReportRequest.asset_id | str \| None | None | Pydantic runtime model_fields |
+| API-F137 | EngineeringDocumentRequest.document | dict[str, Any] | — | Pydantic runtime model_fields |
+| API-F138 | EngineeringPermissionRequest.permissions | list[dict[str, Any]] | — | Pydantic runtime model_fields |
 
-### 3.4 Contrato común B41–B46
-| ID | Campo | Tipo | Obligatoriedad | Dominio/restricción |
+### 3.4 Envelope común B41–B46 (12 campos)
+
+| ID | Campo | Tipo/unidad | Obligatoriedad | Dominio/restricción |
 |---|---|---|---|---|
-| ENV-01 | schema_version | string | obligatorio | controlcore.project\|sizing\|application\|tuning\|sequence\|commissioning/1 |
+| ENV-01 | schema_version | string | obligatorio | controlcore.project\ |
 | ENV-02 | record_id | id | obligatorio | coincide con id interno |
 | ENV-03 | revision | entero ≥1 | obligatorio | monótona |
 | ENV-04 | content_hash | sha256 | obligatorio | verificado |
 | ENV-05 | previous_revision | entero o null | opcional | < revision |
-| ENV-06 | status | enum | obligatorio | borrador\|en_revision\|aprobado\|obsoleto\|archivado |
+| ENV-06 | status | enum | obligatorio | borrador\ |
 | ENV-07 | created_at | RFC3339 | obligatorio | texto |
 | ENV-08 | created_by | texto | obligatorio | autor |
-| ENV-09 | approved_by | texto\|null | condicional | requerido si aprobado |
-| ENV-10 | approved_at | RFC3339\|null | condicional | requerido si aprobado |
+| ENV-09 | approved_by | texto\ | null | condicional |
+| ENV-10 | approved_at | RFC3339\ | null | condicional |
 | ENV-11 | provenance | objeto | obligatorio | origen/herramientas/fuentes |
 | ENV-12 | integrity | objeto | obligatorio | SHA-256 |
 
-### 3.5 B41 — Proyecto y referencias
+### 3.5 B41 — Proyecto (53 campos)
+
 | ID | Campo | Tipo/unidad | Obligatoriedad | Dominio/restricción |
 |---|---|---|---|---|
 | B41-01 | project.project_id | id | obligatorio | =record_id |
 | B41-02 | project.code | texto | obligatorio | no vacío |
 | B41-03 | project.name | texto | obligatorio | no vacío |
 | B41-04 | project.timezone | IANA | obligatorio | ZoneInfo válida |
-| B41-05 | project.customer_ref | texto\|null | opcional | — |
-| B41-06 | project.description | texto\|null | opcional | — |
+| B41-05 | project.customer_ref | texto\ | null | opcional |
+| B41-06 | project.description | texto\ | null | opcional |
 | B41-07 | scope.installation_ids | lista id | opcional | subconjunto de installations |
 | B41-08 | scope.asset_ids | lista id | opcional | subconjunto de assets |
 | B41-09 | scope.axis_ids | lista id | opcional | lista de textos |
 | B41-10 | installations[].installation_id | id | obligatorio | único |
 | B41-11 | installations[].name | texto | obligatorio | — |
 | B41-12 | installations[].site | texto | opcional | — |
-| B41-13 | installations[].spatial_id | id\|null | opcional | referencia B39 |
+| B41-13 | installations[].spatial_id | id\ | null | opcional |
 | B41-14 | installations[].timezone | IANA | obligatorio | ZoneInfo válida |
 | B41-15 | installations[].asset_ids | lista id | obligatorio | no vacía, existentes |
-| B41-16 | installations[].status | enum | obligatorio | activa\|inactiva\|archivada |
-| B41-17 | installations[].forbidden geometry/placements/routes/symbols/ports/coordinates/topology | prohibido | — | no duplicar geometría B39 |
-| B41-18 | assets[].asset_id | id | obligatorio | único |
-| B41-19 | assets[].name | texto | obligatorio | — |
-| B41-20 | assets[].asset_kind | enum | obligatorio | motor\|drive\|sensor\|actuator\|load\|controller\|other |
-| B41-21 | assets[].family | texto\|null | opcional | — |
-| B41-22 | assets[].variant | texto\|null | opcional | — |
-| B41-23 | assets[].catalog_ref | referencia\|null | opcional | B22 existente |
-| B41-24 | assets[].configuration_ref | referencia\|null | opcional | B17 existente |
-| B41-25 | assets[].axis_ids | lista id | opcional | lista |
-| B41-26 | assets[].parent_asset_id | id\|null | opcional | sin ciclos |
-| B41-27 | assets[].status | enum | obligatorio | activo\|inactivo\|retirado |
-| B41-28 | configurations[].id/kind/revision/content_hash | referencia | opcional | lista de objetos |
-| B41-29 | scenarios[].id/kind/revision/content_hash | referencia | opcional | content_hash requerido |
-| B41-30 | scenarios[].seed | entero ≥0 | condicional | requerido si data_mode=simulado |
-| B41-31 | scenarios[].clock_domain | enum\|null | opcional | simulated\|real\|accelerated\|paused |
-| B41-32 | documents[].document_id | id | obligatorio | único en lista |
-| B41-33 | documents[].sha256 | hash | obligatorio | SHA-256 |
-| B41-34 | documents[].bytes | entero ≥0 | obligatorio | — |
-| B41-35 | documents[].revision | entero | opcional | — |
-| B41-36 | documents[].media_type | texto | opcional | — |
-| B41-37 | permissions[].subject | texto | obligatorio | — |
-| B41-38 | permissions[].capabilities | lista enum | obligatorio | capacidades B41 |
-| B41-39 | traceability[].requirement_id | id | obligatorio | — |
-| B41-40 | traceability[].artifact_ref | objeto | obligatorio | kind/id/revision |
-| B41-41 | traceability[].status | texto | opcional | — |
+| B41-16 | installations[].status | enum | obligatorio | activa\ |
+| B41-17 | installations[].geometry (prohibido) | prohibido | — | no duplicar geometría B39 |
+| B41-18 | installations[].placements (prohibido) | prohibido | — | no duplicar geometría B39 |
+| B41-19 | installations[].routes (prohibido) | prohibido | — | no duplicar geometría B39 |
+| B41-20 | installations[].symbols (prohibido) | prohibido | — | no duplicar geometría B39 |
+| B41-21 | installations[].ports (prohibido) | prohibido | — | no duplicar geometría B39 |
+| B41-22 | installations[].coordinates (prohibido) | prohibido | — | no duplicar geometría B39 |
+| B41-23 | installations[].topology (prohibido) | prohibido | — | no duplicar geometría B39 |
+| B41-24 | assets[].asset_id | id | obligatorio | único |
+| B41-25 | assets[].name | texto | obligatorio | — |
+| B41-26 | assets[].asset_kind | enum | obligatorio | motor\ |
+| B41-27 | assets[].family | texto\ | null | opcional |
+| B41-28 | assets[].variant | texto\ | null | opcional |
+| B41-29 | assets[].catalog_ref | referencia\ | null | opcional |
+| B41-30 | assets[].configuration_ref | referencia\ | null | opcional |
+| B41-31 | assets[].axis_ids | lista id | opcional | lista |
+| B41-32 | assets[].parent_asset_id | id\ | null | opcional |
+| B41-33 | assets[].status | enum | obligatorio | activo\ |
+| B41-34 | configurations[].id | referencia | opcional | lista de objetos |
+| B41-35 | configurations[].kind | referencia | opcional | lista de objetos |
+| B41-36 | configurations[].revision | referencia | opcional | lista de objetos |
+| B41-37 | configurations[].content_hash | referencia | opcional | lista de objetos |
+| B41-38 | scenarios[].id | referencia | opcional | content_hash requerido |
+| B41-39 | scenarios[].kind | referencia | opcional | content_hash requerido |
+| B41-40 | scenarios[].revision | referencia | opcional | content_hash requerido |
+| B41-41 | scenarios[].content_hash | referencia | opcional | content_hash requerido |
+| B41-42 | scenarios[].seed | entero ≥0 | condicional | requerido si data_mode=simulado |
+| B41-43 | scenarios[].clock_domain | enum\ | null | opcional |
+| B41-44 | documents[].document_id | id | obligatorio | único en lista |
+| B41-45 | documents[].sha256 | hash | obligatorio | SHA-256 |
+| B41-46 | documents[].bytes | entero ≥0 | obligatorio | — |
+| B41-47 | documents[].revision | entero | opcional | — |
+| B41-48 | documents[].media_type | texto | opcional | — |
+| B41-49 | permissions[].subject | texto | obligatorio | — |
+| B41-50 | permissions[].capabilities | lista enum | obligatorio | capacidades B41 |
+| B41-51 | traceability[].requirement_id | id | obligatorio | — |
+| B41-52 | traceability[].artifact_ref | objeto | obligatorio | kind/id/revision |
+| B41-53 | traceability[].status | texto | opcional | — |
 
-### 3.6 B42 — Dimensionamiento
+### 3.6 B42 — Dimensionamiento (66 campos)
+
 | ID | Campo | Tipo/unidad | Obligatoriedad | Dominio/restricción |
 |---|---|---|---|---|
 | B42-01 | inputs.load.static_torque_nm | N*m | obligatorio | finito con signo físico |
@@ -695,7 +875,7 @@ No se incluyen como entradas del producto: hardware físico, bus/energización r
 | B42-16 | inputs.thermal.resistance_k_per_w | K/W | obligatorio | >0 |
 | B42-17 | inputs.thermal.time_constant_s | s | obligatorio | >0 |
 | B42-18 | inputs.thermal.motor_efficiency | 1 | obligatorio | (0,1] |
-| B42-19 | inputs.thermal.standstill_excitation | enum | opcional | auto\|energizado\|desenergizado |
+| B42-19 | inputs.thermal.standstill_excitation | enum | opcional | auto\ |
 | B42-20 | inputs.thermal.motor_family | enum | opcional si hay grupo eléctrico | 7 familias |
 | B42-21 | inputs.thermal.winding_resistance_ohm | unidad declarada/1 | opcional condicionado | grupo completo por familia; positivos/órdenes |
 | B42-22 | inputs.thermal.torque_constant_nm_per_a | unidad declarada/1 | opcional condicionado | grupo completo por familia; positivos/órdenes |
@@ -725,281 +905,562 @@ No se incluyen como entradas del producto: hardware físico, bus/energización r
 | B42-46 | inputs.environment.cooling | texto | opcional | metadato no usado por ley |
 | B42-47 | inputs.supply.voltage_v | V | opcional | >0 |
 | B42-48 | inputs.catalog_candidates | lista texto | opcional | sólo referencias declaradas |
-| B42-49 | inputs.correlations[].path_a/path_b/coefficient | texto/texto/1 | opcional | coeficiente en [-1,1], único por par |
-| B42-50 | inputs.*.uncertainty.status | enum | opcional | cuantificada\|no_cuantificada\|no_aplica |
-| B42-51 | inputs.*.uncertainty.value | unidad de entrada | condicional | ≥0, finito |
-| B42-52 | inputs.*.uncertainty.unit | unidad | condicional | igual a la entrada |
-| B42-53 | inputs.*.uncertainty.coverage/confidence/method_ref/source_ref | texto | opcional | metadatos |
-| B42-54 | selection.components[].catalog_ref | referencia | opcional | componente B22 existente |
-| B42-55 | study.study_id/project_id/installation_id/asset_id | id | obligatorio | referencias proyecto |
-| B42-56 | study.mode/method_version/status | enum/texto | obligatorio | contrato B42 |
+| B42-49 | inputs.correlations[].path_a | texto/texto/1 | opcional | coeficiente en [-1,1], único por par |
+| B42-50 | inputs.correlations[].path_b | texto/texto/1 | opcional | coeficiente en [-1,1], único por par |
+| B42-51 | inputs.correlations[].coefficient | texto/texto/1 | opcional | coeficiente en [-1,1], único por par |
+| B42-52 | inputs.*.uncertainty.status | enum | opcional | cuantificada\ |
+| B42-53 | inputs.*.uncertainty.value | unidad de entrada | condicional | ≥0, finito |
+| B42-54 | inputs.*.uncertainty.unit | unidad | condicional | igual a la entrada |
+| B42-55 | inputs.*.uncertainty.coverage | texto | opcional | metadatos |
+| B42-56 | inputs.*.uncertainty.confidence | texto | opcional | metadatos |
+| B42-57 | inputs.*.uncertainty.method_ref | texto | opcional | metadatos |
+| B42-58 | inputs.*.uncertainty.source_ref | texto | opcional | metadatos |
+| B42-59 | selection.components[].catalog_ref | referencia | opcional | componente B22 existente |
+| B42-60 | study.study_id | id | obligatorio | referencias proyecto |
+| B42-61 | study.project_id | id | obligatorio | referencias proyecto |
+| B42-62 | study.installation_id | id | obligatorio | referencias proyecto |
+| B42-63 | study.asset_id | id | obligatorio | referencias proyecto |
+| B42-64 | study.mode | enum/texto | obligatorio | contrato B42 |
+| B42-65 | study.method_version | enum/texto | obligatorio | contrato B42 |
+| B42-66 | study.status | enum/texto | obligatorio | contrato B42 |
 
-### 3.7 B43 — Aplicaciones industriales
+### 3.7 B43 — Aplicaciones (113 campos)
+
 | ID | Campo | Tipo/unidad | Obligatoriedad | Dominio/restricción |
 |---|---|---|---|---|
 | B43-01 | application.application_id | id | obligatorio | =record_id |
 | B43-02 | application.kind | enum | obligatorio | conveyor,pump,fan,compressor,hoist,positioning,winding,multi_axis |
-| B43-03 | application.project_id/installation_id/asset_id/axis_id | id | obligatorio | referencias B41 |
-| B43-04 | application.model_version | texto | obligatorio | controlcore.application.<kind>/1 |
-| B43-05 | application.compressor_type | enum | condicional | reciprocating\|screw\|scroll\|centrifugal |
-| B43-06 | application.axes[].axis_id | id | condicional multi_axis | ≥2 ejes, únicos |
-| B43-07 | application.axes[].inertia_kg_m2 | kg*m2 | condicional | >0 |
-| B43-08 | application.axes[].max_speed_rad_s | rad/s | condicional | >0 |
-| B43-09 | application.axes[].max_torque_nm | N*m | condicional | >0 |
-| B43-10 | application.axes[].ratio | 1 | opcional | >0 |
-| B43-11 | application.axes[].offset_rad | rad | opcional | finito |
-| B43-12 | application.axes[].following_error_limit_rad | rad | opcional | >0 |
-| B43-13 | application.kinematic_relations[].relation_id | id | opcional | único |
-| B43-14 | application.kinematic_relations[].kind | enum | opcional | rigid_gearing\|flexible_coupling |
-| B43-15 | application.kinematic_relations[].master_axis/follower_axis | id | opcional | ejes existentes |
-| B43-16 | application.kinematic_relations[].ratio | 1 | opcional | >0 |
-| B43-17 | application.kinematic_relations[].offset_rad | rad | opcional | finito |
-| B43-18 | application.kinematic_relations[].stiffness_nm_rad | N*m/rad | opcional | ≥0 |
-| B43-19 | application.kinematic_relations[].damping_nms_rad | N*m*s/rad | opcional | ≥0 |
-| B43-20 | parameters.mass_kg [conveyor] | kg | obligatorio | dominio de conveyor; ver validación |
-| B43-21 | parameters.belt_speed_m_s [conveyor] | m/s | obligatorio | dominio de conveyor; ver validación |
-| B43-22 | parameters.friction_coefficient [conveyor] | 1 | obligatorio | dominio de conveyor; ver validación |
-| B43-23 | parameters.incline_deg [conveyor] | deg | obligatorio | dominio de conveyor; ver validación |
-| B43-24 | parameters.pulley_radius_m [conveyor] | m | obligatorio | dominio de conveyor; ver validación |
-| B43-25 | parameters.gear_ratio [conveyor] | 1 | obligatorio | dominio de conveyor; ver validación |
-| B43-26 | parameters.gear_efficiency [conveyor] | 1 | obligatorio | dominio de conveyor; ver validación |
-| B43-27 | parameters.flow_m3_s [pump] | m3/s | obligatorio | dominio de pump; ver validación |
-| B43-28 | parameters.head_m [pump] | m | obligatorio | dominio de pump; ver validación |
-| B43-29 | parameters.density_kg_m3 [pump] | kg/m3 | obligatorio | dominio de pump; ver validación |
-| B43-30 | parameters.efficiency [pump] | 1 | obligatorio | dominio de pump; ver validación |
-| B43-31 | parameters.static_head_m [pump] | m | obligatorio | dominio de pump; ver validación |
-| B43-32 | parameters.rated_speed_rad_s [pump] | rad/s | obligatorio | dominio de pump; ver validación |
-| B43-33 | parameters.flow_m3_s [fan] | m3/s | obligatorio | dominio de fan; ver validación |
-| B43-34 | parameters.pressure_pa [fan] | Pa | obligatorio | dominio de fan; ver validación |
-| B43-35 | parameters.density_kg_m3 [fan] | kg/m3 | obligatorio | dominio de fan; ver validación |
-| B43-36 | parameters.efficiency [fan] | 1 | obligatorio | dominio de fan; ver validación |
-| B43-37 | parameters.rated_speed_rad_s [fan] | rad/s | obligatorio | dominio de fan; ver validación |
-| B43-38 | parameters.flow_m3_s [compressor] | m3/s | obligatorio | dominio de compressor; ver validación |
-| B43-39 | parameters.suction_pressure_pa [compressor] | Pa | obligatorio | dominio de compressor; ver validación |
-| B43-40 | parameters.discharge_pressure_pa [compressor] | Pa | obligatorio | dominio de compressor; ver validación |
-| B43-41 | parameters.efficiency [compressor] | 1 | obligatorio | dominio de compressor; ver validación |
-| B43-42 | parameters.rated_speed_rad_s [compressor] | rad/s | obligatorio | dominio de compressor; ver validación |
-| B43-43 | parameters.mass_kg [hoist] | kg | obligatorio | dominio de hoist; ver validación |
-| B43-44 | parameters.gravity_m_s2 [hoist] | m/s2 | obligatorio | dominio de hoist; ver validación |
-| B43-45 | parameters.radius_m [hoist] | m | obligatorio | dominio de hoist; ver validación |
-| B43-46 | parameters.counterweight_kg [hoist] | kg | obligatorio | dominio de hoist; ver validación |
-| B43-47 | parameters.brake_torque_nm [hoist] | N*m | obligatorio | dominio de hoist; ver validación |
-| B43-48 | parameters.speed_m_s [hoist] | m/s | obligatorio | dominio de hoist; ver validación |
-| B43-49 | parameters.mass_kg [positioning] | kg | obligatorio | dominio de positioning; ver validación |
-| B43-50 | parameters.inertia_kg_m2 [positioning] | kg*m2 | obligatorio | dominio de positioning; ver validación |
-| B43-51 | parameters.stroke_m [positioning] | m | obligatorio | dominio de positioning; ver validación |
-| B43-52 | parameters.acceleration_m_s2 [positioning] | m/s2 | obligatorio | dominio de positioning; ver validación |
-| B43-53 | parameters.deceleration_m_s2 [positioning] | m/s2 | obligatorio | dominio de positioning; ver validación |
-| B43-54 | parameters.dwell_s [positioning] | s | obligatorio | dominio de positioning; ver validación |
-| B43-55 | parameters.precision_m [positioning] | m | obligatorio | dominio de positioning; ver validación |
-| B43-56 | parameters.friction_nm [positioning] | N*m | obligatorio | dominio de positioning; ver validación |
-| B43-57 | parameters.tension_n [winding] | N | obligatorio | dominio de winding; ver validación |
-| B43-58 | parameters.radius_min_m [winding] | m | obligatorio | dominio de winding; ver validación |
-| B43-59 | parameters.radius_max_m [winding] | m | obligatorio | dominio de winding; ver validación |
-| B43-60 | parameters.width_m [winding] | m | obligatorio | dominio de winding; ver validación |
-| B43-61 | parameters.line_speed_m_s [winding] | m/s | obligatorio | dominio de winding; ver validación |
-| B43-62 | parameters.inertia_kg_m2 [winding] | kg*m2 | obligatorio | dominio de winding; ver validación |
-| B43-63 | parameters.taper [winding] | 1 | obligatorio | dominio de winding; ver validación |
-| B43-64 | parameters.sync_tolerance_rad [multi_axis] | rad | obligatorio | dominio de multi_axis; ver validación |
-| B43-65 | parameters.coupling_stiffness_nm_rad [multi_axis] | N*m/rad | obligatorio | dominio de multi_axis; ver validación |
-| B43-66 | parameters.max_speed_rad_s [multi_axis] | rad/s | obligatorio | dominio de multi_axis; ver validación |
-| B43-67 | parameters.thermodynamic_model [compressor] | unidad contractual | opcional | tipo/unidad/dominio validados |
-| B43-68 | parameters.suction_temperature_k [compressor] | unidad contractual | opcional | tipo/unidad/dominio validados |
-| B43-69 | parameters.specific_heat_ratio [compressor] | unidad contractual | opcional | tipo/unidad/dominio validados |
-| B43-70 | parameters.gas_constant_j_kg_k [compressor] | unidad contractual | opcional | tipo/unidad/dominio validados |
-| B43-71 | parameters.drive_radius_m [positioning] | unidad contractual | opcional | tipo/unidad/dominio validados |
-| B43-72 | parameters.angular_acceleration_rad_s2 [positioning] | unidad contractual | opcional | tipo/unidad/dominio validados |
-| B43-73 | parameters.coupling_damping_nms_rad [multi_axis] | unidad contractual | opcional | tipo/unidad/dominio validados |
-| B43-74 | parameters.inertia_kg_m2 [inercia genérica] | kg*m2 | opcional | >0; usada en simulación |
-| B43-75 | operating_envelope.max_speed_rad_s/max_torque_nm/max_power_w/max_acceleration_rad_s2 | rad/s\|N*m\|W\|rad/s2 | obligatorio | ≥0 |
-| B43-76 | operating_envelope.temperature_range_c.min/max | C | opcional | min≤max |
-| B43-77 | operating_envelope.duty_cycle | texto | opcional | metadato |
-| B43-78 | operating_envelope.interlocks | lista texto | opcional | referencias |
-| B43-79 | interface.inputs/outputs/axis_refs | listas | opcional | estructura tipada |
-| B43-80 | interface | objeto | opcional | metadato |
-| B43-81 | simulation_binding.model_ref/scenario_ref | referencia | obligatorio | objetos con id |
-| B43-82 | simulation_binding.seed | entero ≥0 | condicional simulado | requerido data_mode=simulado |
-| B43-83 | simulation_binding.data_mode | enum | obligatorio | fisico\|simulado\|desconocido |
-| B43-84 | simulation_binding.clock_domain | enum | obligatorio | simulated\|real\|accelerated\|paused |
-| B43-85 | simulation_binding.time_scale | cadena decimal | opcional | >0 |
-| B43-86 | simulation_binding.family/variant | texto | opcional en carga | catálogo B7/B9 al simular |
-| B43-87 | constraints.interlocks | lista texto | opcional | referencias |
-| B43-88 | constraints.coupling_damping_nms_rad | N*m*s/rad | opcional | ≥0 |
-| B43-89 | evaluate.speed_rad_s | rad/s | obligatorio | ≥0 |
-| B43-90 | simulate.steps | entero | opcional | 0..1,000,000 |
-| B43-91 | simulate.dt_s | s | opcional | >0 |
-| B43-92 | simulate.motor_torque_nm | N*m | opcional | finito |
-| B43-93 | simulate-core.steps | entero | opcional | 1..1,000,000 |
-| B43-94 | simulate-multiaxis.master_rpm | rpm | opcional | finito |
-| B43-95 | simulate-multiaxis.duration_ms | ms | opcional | 1..60,000 |
-| B43-96 | simulate-multiaxis.fault_axis/fault | entero/texto | opcional | eje existente/falla admitida |
-| B43-97 | simulate-multiaxis.disturbance_axis/disturbance_torque_nm | entero/decimal | opcional | eje existente/par |
-| B43-98 | simulate-multiaxis.coupling/seed | booleano/entero | opcional | seed≥0 |
+| B43-03 | application.project_id | id | obligatorio | referencias B41 |
+| B43-04 | application.installation_id | id | obligatorio | referencias B41 |
+| B43-05 | application.asset_id | id | obligatorio | referencias B41 |
+| B43-06 | application.axis_id | id | obligatorio | referencias B41 |
+| B43-07 | application.model_version | texto | obligatorio | controlcore.application.<kind>/1 |
+| B43-08 | application.compressor_type | enum | condicional | reciprocating\ |
+| B43-09 | application.axes[].axis_id | id | condicional multi_axis | ≥2 ejes, únicos |
+| B43-10 | application.axes[].inertia_kg_m2 | kg*m2 | condicional | >0 |
+| B43-11 | application.axes[].max_speed_rad_s | rad/s | condicional | >0 |
+| B43-12 | application.axes[].max_torque_nm | N*m | condicional | >0 |
+| B43-13 | application.axes[].ratio | 1 | opcional | >0 |
+| B43-14 | application.axes[].offset_rad | rad | opcional | finito |
+| B43-15 | application.axes[].following_error_limit_rad | rad | opcional | >0 |
+| B43-16 | application.kinematic_relations[].relation_id | id | opcional | único |
+| B43-17 | application.kinematic_relations[].kind | enum | opcional | rigid_gearing\ |
+| B43-18 | application.kinematic_relations[].master_axis | id | opcional | ejes existentes |
+| B43-19 | application.kinematic_relations[].follower_axis | id | opcional | ejes existentes |
+| B43-20 | application.kinematic_relations[].ratio | 1 | opcional | >0 |
+| B43-21 | application.kinematic_relations[].offset_rad | rad | opcional | finito |
+| B43-22 | application.kinematic_relations[].stiffness_nm_rad | N*m/rad | opcional | ≥0 |
+| B43-23 | application.kinematic_relations[].damping_nms_rad | N*m*s/rad | opcional | ≥0 |
+| B43-24 | parameters.mass_kg [conveyor] | kg | obligatorio | dominio de conveyor; ver validación |
+| B43-25 | parameters.belt_speed_m_s [conveyor] | m/s | obligatorio | dominio de conveyor; ver validación |
+| B43-26 | parameters.friction_coefficient [conveyor] | 1 | obligatorio | dominio de conveyor; ver validación |
+| B43-27 | parameters.incline_deg [conveyor] | deg | obligatorio | dominio de conveyor; ver validación |
+| B43-28 | parameters.pulley_radius_m [conveyor] | m | obligatorio | dominio de conveyor; ver validación |
+| B43-29 | parameters.gear_ratio [conveyor] | 1 | obligatorio | dominio de conveyor; ver validación |
+| B43-30 | parameters.gear_efficiency [conveyor] | 1 | obligatorio | dominio de conveyor; ver validación |
+| B43-31 | parameters.flow_m3_s [pump] | m3/s | obligatorio | dominio de pump; ver validación |
+| B43-32 | parameters.head_m [pump] | m | obligatorio | dominio de pump; ver validación |
+| B43-33 | parameters.density_kg_m3 [pump] | kg/m3 | obligatorio | dominio de pump; ver validación |
+| B43-34 | parameters.efficiency [pump] | 1 | obligatorio | dominio de pump; ver validación |
+| B43-35 | parameters.static_head_m [pump] | m | obligatorio | dominio de pump; ver validación |
+| B43-36 | parameters.rated_speed_rad_s [pump] | rad/s | obligatorio | dominio de pump; ver validación |
+| B43-37 | parameters.flow_m3_s [fan] | m3/s | obligatorio | dominio de fan; ver validación |
+| B43-38 | parameters.pressure_pa [fan] | Pa | obligatorio | dominio de fan; ver validación |
+| B43-39 | parameters.density_kg_m3 [fan] | kg/m3 | obligatorio | dominio de fan; ver validación |
+| B43-40 | parameters.efficiency [fan] | 1 | obligatorio | dominio de fan; ver validación |
+| B43-41 | parameters.rated_speed_rad_s [fan] | rad/s | obligatorio | dominio de fan; ver validación |
+| B43-42 | parameters.flow_m3_s [compressor] | m3/s | obligatorio | dominio de compressor; ver validación |
+| B43-43 | parameters.suction_pressure_pa [compressor] | Pa | obligatorio | dominio de compressor; ver validación |
+| B43-44 | parameters.discharge_pressure_pa [compressor] | Pa | obligatorio | dominio de compressor; ver validación |
+| B43-45 | parameters.efficiency [compressor] | 1 | obligatorio | dominio de compressor; ver validación |
+| B43-46 | parameters.rated_speed_rad_s [compressor] | rad/s | obligatorio | dominio de compressor; ver validación |
+| B43-47 | parameters.mass_kg [hoist] | kg | obligatorio | dominio de hoist; ver validación |
+| B43-48 | parameters.gravity_m_s2 [hoist] | m/s2 | obligatorio | dominio de hoist; ver validación |
+| B43-49 | parameters.radius_m [hoist] | m | obligatorio | dominio de hoist; ver validación |
+| B43-50 | parameters.counterweight_kg [hoist] | kg | obligatorio | dominio de hoist; ver validación |
+| B43-51 | parameters.brake_torque_nm [hoist] | N*m | obligatorio | dominio de hoist; ver validación |
+| B43-52 | parameters.speed_m_s [hoist] | m/s | obligatorio | dominio de hoist; ver validación |
+| B43-53 | parameters.mass_kg [positioning] | kg | obligatorio | dominio de positioning; ver validación |
+| B43-54 | parameters.inertia_kg_m2 [positioning] | kg*m2 | obligatorio | dominio de positioning; ver validación |
+| B43-55 | parameters.stroke_m [positioning] | m | obligatorio | dominio de positioning; ver validación |
+| B43-56 | parameters.acceleration_m_s2 [positioning] | m/s2 | obligatorio | dominio de positioning; ver validación |
+| B43-57 | parameters.deceleration_m_s2 [positioning] | m/s2 | obligatorio | dominio de positioning; ver validación |
+| B43-58 | parameters.dwell_s [positioning] | s | obligatorio | dominio de positioning; ver validación |
+| B43-59 | parameters.precision_m [positioning] | m | obligatorio | dominio de positioning; ver validación |
+| B43-60 | parameters.friction_nm [positioning] | N*m | obligatorio | dominio de positioning; ver validación |
+| B43-61 | parameters.tension_n [winding] | N | obligatorio | dominio de winding; ver validación |
+| B43-62 | parameters.radius_min_m [winding] | m | obligatorio | dominio de winding; ver validación |
+| B43-63 | parameters.radius_max_m [winding] | m | obligatorio | dominio de winding; ver validación |
+| B43-64 | parameters.width_m [winding] | m | obligatorio | dominio de winding; ver validación |
+| B43-65 | parameters.line_speed_m_s [winding] | m/s | obligatorio | dominio de winding; ver validación |
+| B43-66 | parameters.inertia_kg_m2 [winding] | kg*m2 | obligatorio | dominio de winding; ver validación |
+| B43-67 | parameters.taper [winding] | 1 | obligatorio | dominio de winding; ver validación |
+| B43-68 | parameters.sync_tolerance_rad [multi_axis] | rad | obligatorio | dominio de multi_axis; ver validación |
+| B43-69 | parameters.coupling_stiffness_nm_rad [multi_axis] | N*m/rad | obligatorio | dominio de multi_axis; ver validación |
+| B43-70 | parameters.max_speed_rad_s [multi_axis] | rad/s | obligatorio | dominio de multi_axis; ver validación |
+| B43-71 | parameters.thermodynamic_model [compressor] | unidad contractual | opcional | tipo/unidad/dominio validados |
+| B43-72 | parameters.suction_temperature_k [compressor] | unidad contractual | opcional | tipo/unidad/dominio validados |
+| B43-73 | parameters.specific_heat_ratio [compressor] | unidad contractual | opcional | tipo/unidad/dominio validados |
+| B43-74 | parameters.gas_constant_j_kg_k [compressor] | unidad contractual | opcional | tipo/unidad/dominio validados |
+| B43-75 | parameters.drive_radius_m [positioning] | unidad contractual | opcional | tipo/unidad/dominio validados |
+| B43-76 | parameters.angular_acceleration_rad_s2 [positioning] | unidad contractual | opcional | tipo/unidad/dominio validados |
+| B43-77 | parameters.coupling_damping_nms_rad [multi_axis] | unidad contractual | opcional | tipo/unidad/dominio validados |
+| B43-78 | parameters.inertia_kg_m2 [inercia genérica] | kg*m2 | opcional | >0; usada en simulación |
+| B43-79 | operating_envelope.max_speed_rad_s | rad/s\ | N*m\ | W\ |
+| B43-80 | operating_envelope.max_torque_nm | rad/s\ | N*m\ | W\ |
+| B43-81 | operating_envelope.max_power_w | rad/s\ | N*m\ | W\ |
+| B43-82 | operating_envelope.max_acceleration_rad_s2 | rad/s\ | N*m\ | W\ |
+| B43-83 | operating_envelope.temperature_range_c.min | C | opcional | min≤max |
+| B43-84 | operating_envelope.temperature_range_c.max | C | opcional | min≤max |
+| B43-85 | operating_envelope.duty_cycle | texto | opcional | metadato |
+| B43-86 | operating_envelope.interlocks | lista texto | opcional | referencias |
+| B43-87 | interface.inputs | listas | opcional | estructura tipada |
+| B43-88 | interface.outputs | listas | opcional | estructura tipada |
+| B43-89 | interface.axis_refs | listas | opcional | estructura tipada |
+| B43-90 | interface | objeto | opcional | metadato |
+| B43-91 | simulation_binding.model_ref | referencia | obligatorio | objetos con id |
+| B43-92 | simulation_binding.scenario_ref | referencia | obligatorio | objetos con id |
+| B43-93 | simulation_binding.seed | entero ≥0 | condicional simulado | requerido data_mode=simulado |
+| B43-94 | simulation_binding.data_mode | enum | obligatorio | fisico\ |
+| B43-95 | simulation_binding.clock_domain | enum | obligatorio | simulated\ |
+| B43-96 | simulation_binding.time_scale | cadena decimal | opcional | >0 |
+| B43-97 | simulation_binding.family | texto | opcional en carga | catálogo B7/B9 al simular |
+| B43-98 | simulation_binding.variant | texto | opcional en carga | catálogo B7/B9 al simular |
+| B43-99 | constraints.interlocks | lista texto | opcional | referencias |
+| B43-100 | constraints.coupling_damping_nms_rad | N*m*s/rad | opcional | ≥0 |
+| B43-101 | evaluate.speed_rad_s | rad/s | obligatorio | ≥0 |
+| B43-102 | simulate.steps | entero | opcional | 0..1,000,000 |
+| B43-103 | simulate.dt_s | s | opcional | >0 |
+| B43-104 | simulate.motor_torque_nm | N*m | opcional | finito |
+| B43-105 | simulate-core.steps | entero | opcional | 1..1,000,000 |
+| B43-106 | simulate-multiaxis.master_rpm | rpm | opcional | finito |
+| B43-107 | simulate-multiaxis.duration_ms | ms | opcional | 1..60,000 |
+| B43-108 | simulate-multiaxis.fault_axis | entero/texto | opcional | eje existente/falla admitida |
+| B43-109 | simulate-multiaxis.fault | entero/texto | opcional | eje existente/falla admitida |
+| B43-110 | simulate-multiaxis.disturbance_axis | entero/decimal | opcional | eje existente/par |
+| B43-111 | simulate-multiaxis.disturbance_torque_nm | entero/decimal | opcional | eje existente/par |
+| B43-112 | simulate-multiaxis.coupling | booleano/entero | opcional | seed≥0 |
+| B43-113 | simulate-multiaxis.seed | booleano/entero | opcional | seed≥0 |
 
-### 3.8 B44 — Sintonización
+### 3.8 B44 — Sintonización (58 campos)
+
 | ID | Campo | Tipo/unidad | Obligatoriedad | Dominio/restricción |
 |---|---|---|---|---|
 | B44-01 | study.tuning_id | id | obligatorio | =record_id |
-| B44-02 | study.project_id/installation_id/asset_id/axis_id | id | obligatorio | referencias B41 |
-| B44-03 | study.mode | enum | obligatorio | offline\|virtual_bench\|commissioning\|production(no) |
-| B44-04 | study.controller | enum | obligatorio | pi_speed\|pid_speed\|pi_current\|pid_position |
-| B44-05 | study.objective | texto | obligatorio | — |
-| B44-06 | study.method_version | texto | obligatorio | controlcore.tuning.method/1 |
-| B44-07 | study.status | enum | obligatorio | — |
-| B44-08 | plant_model.model_ref | referencia | opcional | B7/B9/modelo |
-| B44-09 | plant_model.structure | texto | obligatorio | first_order\|... |
-| B44-10 | plant_model.order | entero | obligatorio | ≥1 |
-| B44-11 | plant_model.parameters.gain.value/unit | 1 | obligatorio | >0 |
-| B44-12 | plant_model.parameters.tau_s.value/unit | s | obligatorio | >0 |
-| B44-13 | plant_model.parameters.*.data_class/source_ref/validity/uncertainty | metadatos | opcional | — |
-| B44-14 | plant_model.validity | objeto | opcional | dominio declarado |
-| B44-15 | plant_model.source | texto | opcional | identificado\|declarado\|simulado |
-| B44-16 | experiment.excitation | enum | obligatorio | step |
-| B44-17 | experiment.amplitude.value/unit | 1 | obligatorio | >0 |
-| B44-18 | experiment.duration_s | s | obligatorio | >0; duration/dt≤1,000,000 |
-| B44-19 | experiment.sample_period_s | s | obligatorio | >0 |
-| B44-20 | experiment.seed | entero ≥0 | condicional | no booleano; obligatorio con ruido/simulación |
-| B44-21 | experiment.safety_limits.max_speed_rad_s | rad/s | obligatorio | objeto valor/unidad o decimal |
-| B44-22 | experiment.safety_limits.max_current_a | A | obligatorio | objeto valor/unidad o decimal |
-| B44-23 | experiment.safety_limits.max_temperature_c | C | obligatorio | objeto valor/unidad o decimal |
-| B44-24 | algorithm.name | enum | obligatorio | least_squares\|imc\|optimization\|ziegler_nichols\|frequency_response |
-| B44-25 | algorithm.version | texto | obligatorio | no vacío |
-| B44-26 | algorithm.objective | texto | obligatorio | no vacío |
-| B44-27 | algorithm.constraints.kp_max/ki_max/actuator_max/overshoot_max_pct/settling_max_s/tracking_time_s | decimales | opcional con defaults | finitos; restricciones de sintonía |
-| B44-28 | algorithm.constraints.feedback_delay_samples | entero | opcional | 0..50 |
-| B44-29 | algorithm.constraints.settling_hold_samples | entero | opcional | ≥1 |
-| B44-30 | algorithm.convergence.tolerance | 1 | obligatorio | >0 |
-| B44-31 | algorithm.convergence.max_iterations | entero | obligatorio | ≥1 |
-| B44-32 | results.gains.kp/ki/kd | objeto valor/unidad | resultado | unidad 1, 1/s, s |
-| B44-33 | results.margins.phase_margin_deg/stable | deg/bool | resultado | margen requerido; stable=false rechazado |
-| B44-34 | results.convergence.converged | bool | resultado | debe ser true |
-| B44-35 | application.requires_approval/configuration_ref/applied/verification | objeto | resultado/control | aprobación B17 |
-| B44-36 | identification.samples[].input/output | decimal | entrada identificación | ≥10 muestras, finitas |
-| B44-37 | identification.sample_period_s | s | entrada identificación | >0 |
+| B44-02 | study.project_id | id | obligatorio | referencias B41 |
+| B44-03 | study.installation_id | id | obligatorio | referencias B41 |
+| B44-04 | study.asset_id | id | obligatorio | referencias B41 |
+| B44-05 | study.axis_id | id | obligatorio | referencias B41 |
+| B44-06 | study.mode | enum | obligatorio | offline\ |
+| B44-07 | study.controller | enum | obligatorio | pi_speed\ |
+| B44-08 | study.objective | texto | obligatorio | — |
+| B44-09 | study.method_version | texto | obligatorio | controlcore.tuning.method/1 |
+| B44-10 | study.status | enum | obligatorio | — |
+| B44-11 | plant_model.model_ref | referencia | opcional | B7/B9/modelo |
+| B44-12 | plant_model.structure | texto | obligatorio | first_order\ |
+| B44-13 | plant_model.order | entero | obligatorio | ≥1 |
+| B44-14 | plant_model.parameters.gain.value | 1 | obligatorio | >0 |
+| B44-15 | plant_model.parameters.gain.unit | 1 | obligatorio | >0 |
+| B44-16 | plant_model.parameters.tau_s.value | s | obligatorio | >0 |
+| B44-17 | plant_model.parameters.tau_s.unit | s | obligatorio | >0 |
+| B44-18 | plant_model.parameters.*.data_class | metadatos | opcional | — |
+| B44-19 | plant_model.parameters.*.source_ref | metadatos | opcional | — |
+| B44-20 | plant_model.parameters.*.validity | metadatos | opcional | — |
+| B44-21 | plant_model.parameters.*.uncertainty | metadatos | opcional | — |
+| B44-22 | plant_model.validity | objeto | opcional | dominio declarado |
+| B44-23 | plant_model.source | texto | opcional | identificado\ |
+| B44-24 | experiment.excitation | enum | obligatorio | step |
+| B44-25 | experiment.amplitude.value | 1 | obligatorio | >0 |
+| B44-26 | experiment.amplitude.unit | 1 | obligatorio | >0 |
+| B44-27 | experiment.duration_s | s | obligatorio | >0; duration/dt≤1,000,000 |
+| B44-28 | experiment.sample_period_s | s | obligatorio | >0 |
+| B44-29 | experiment.seed | entero ≥0 | condicional | no booleano; obligatorio con ruido/simulación |
+| B44-30 | experiment.safety_limits.max_speed_rad_s | rad/s | obligatorio | objeto valor/unidad o decimal |
+| B44-31 | experiment.safety_limits.max_current_a | A | obligatorio | objeto valor/unidad o decimal |
+| B44-32 | experiment.safety_limits.max_temperature_c | C | obligatorio | objeto valor/unidad o decimal |
+| B44-33 | algorithm.name | enum | obligatorio | least_squares\ |
+| B44-34 | algorithm.version | texto | obligatorio | no vacío |
+| B44-35 | algorithm.objective | texto | obligatorio | no vacío |
+| B44-36 | algorithm.constraints.kp_max | decimales | opcional con defaults | finitos; restricciones de sintonía |
+| B44-37 | algorithm.constraints.ki_max | decimales | opcional con defaults | finitos; restricciones de sintonía |
+| B44-38 | algorithm.constraints.actuator_max | decimales | opcional con defaults | finitos; restricciones de sintonía |
+| B44-39 | algorithm.constraints.overshoot_max_pct | decimales | opcional con defaults | finitos; restricciones de sintonía |
+| B44-40 | algorithm.constraints.settling_max_s | decimales | opcional con defaults | finitos; restricciones de sintonía |
+| B44-41 | algorithm.constraints.tracking_time_s | decimales | opcional con defaults | finitos; restricciones de sintonía |
+| B44-42 | algorithm.constraints.feedback_delay_samples | entero | opcional | 0..50 |
+| B44-43 | algorithm.constraints.settling_hold_samples | entero | opcional | ≥1 |
+| B44-44 | algorithm.convergence.tolerance | 1 | obligatorio | >0 |
+| B44-45 | algorithm.convergence.max_iterations | entero | obligatorio | ≥1 |
+| B44-46 | results.gains.kp | objeto valor/unidad | resultado | unidad 1, 1/s, s |
+| B44-47 | results.gains.ki | objeto valor/unidad | resultado | unidad 1, 1/s, s |
+| B44-48 | results.gains.kd | objeto valor/unidad | resultado | unidad 1, 1/s, s |
+| B44-49 | results.margins.phase_margin_deg | deg/bool | resultado | margen requerido; stable=false rechazado |
+| B44-50 | results.margins.stable | deg/bool | resultado | margen requerido; stable=false rechazado |
+| B44-51 | results.convergence.converged | bool | resultado | debe ser true |
+| B44-52 | application.requires_approval | objeto | resultado/control | aprobación B17 |
+| B44-53 | application.configuration_ref | objeto | resultado/control | aprobación B17 |
+| B44-54 | application.applied | objeto | resultado/control | aprobación B17 |
+| B44-55 | application.verification | objeto | resultado/control | aprobación B17 |
+| B44-56 | identification.samples[].input | decimal | entrada identificación | ≥10 muestras, finitas |
+| B44-57 | identification.samples[].output | decimal | entrada identificación | ≥10 muestras, finitas |
+| B44-58 | identification.sample_period_s | s | entrada identificación | >0 |
 
-### 3.9 B45 — Secuencias SFC/GRAFCET
+### 3.9 B45 — Secuencias (57 campos)
+
 | ID | Campo | Tipo/unidad | Obligatoriedad | Dominio/restricción |
 |---|---|---|---|---|
-| B45-01 | sequence.sequence_id/project_id/installation_id/language/profile/standard_ref/status | texto/id | obligatorio | identificadores/enums |
-| B45-02 | interface.inputs[].name/type/unit/source_ref | texto | obligatorio | nombre único; fuente y unidad |
-| B45-03 | interface.outputs[].name/type/command_ref | texto | obligatorio | command_ref B16 |
-| B45-04 | interface.internal_vars[].name/type | texto | opcional | nombre único |
-| B45-05 | interface.io_mapping | lista | opcional | tipo lista |
-| B45-06 | interface.axis_refs | lista | opcional | texto o {axis_id,source_ref} |
-| B45-07 | steps[].step_id | id | obligatorio | único |
-| B45-08 | steps[].name | texto | opcional | — |
-| B45-09 | steps[].initial | bool | obligatorio exactamente uno | — |
-| B45-10 | steps[].position | objeto | opcional | tipo objeto |
-| B45-11 | steps[].actions[].qualifier | enum | condicional | S\|R\|... |
-| B45-12 | steps[].actions[].action_ref | texto | condicional | salida declarada |
-| B45-13 | steps[].actions[].duration_ms | entero ≥0\|null | opcional | tiempo de acción |
-| B45-14 | transitions[].transition_id | id | obligatorio | único |
-| B45-15 | transitions[].source_step_ids/target_step_ids | listas id | obligatorio | etapas existentes |
-| B45-16 | transitions[].condition.expression_ref/expression | texto/objeto | obligatorio | expresión válida |
-| B45-17 | expressions.op | enum | obligatorio | and\|or\|not\|eq\|ne\|lt\|le\|gt\|ge\|add\|sub\|mul\|div... |
-| B45-18 | expressions.var/const/arg/left/right/args | operandos | condicional | variables declaradas; const finita |
-| B45-19 | branches[].branch_id/type/branch_ids/synchronization | id/enum/lista/enum | opcional | ≥2 ramas; all\|any\|declared |
-| B45-20 | timing.scan_period_ms | entero ms | obligatorio | >0 |
-| B45-21 | timing.time_base_ms | entero ms | obligatorio | >0 |
-| B45-22 | timing.watchdog_ms | entero ms | obligatorio | ≥scan_period |
-| B45-23 | semantics.firing_policy | enum | obligatorio | deterministic_single_scan |
-| B45-24 | semantics.max_transitions_per_scan | entero | obligatorio | ≥1; L2≤64 al cargar |
-| B45-25 | compiled.artifact_version/compiler_version/source_hash/steps/transitions/variables | artefacto | resultado | SHA-256 y versión |
-| B45-26 | compile request | id | operación | compila documento aprobado |
-| B45-27 | runtime.scan.inputs[].value/valid | bool/valor | runtime | valores por variable; error→seguro |
-| B45-28 | runtime.scan.now_ms | entero | runtime | ≥0 |
-| B45-29 | runtime L2 plan limits | capacidad fija | runtime | 1024 etapas, 4096 transiciones/acciones, 256 variables/salidas, 8192 nodos, 64 trans/scan |
+| B45-01 | sequence.sequence_id | texto/id | obligatorio | identificadores/enums |
+| B45-02 | sequence.project_id | texto/id | obligatorio | identificadores/enums |
+| B45-03 | sequence.installation_id | texto/id | obligatorio | identificadores/enums |
+| B45-04 | sequence.language | texto/id | obligatorio | identificadores/enums |
+| B45-05 | sequence.profile | texto/id | obligatorio | identificadores/enums |
+| B45-06 | sequence.standard_ref | texto/id | obligatorio | identificadores/enums |
+| B45-07 | sequence.status | texto/id | obligatorio | identificadores/enums |
+| B45-08 | interface.inputs[].name | texto | obligatorio | nombre único; fuente y unidad |
+| B45-09 | interface.inputs[].type | texto | obligatorio | nombre único; fuente y unidad |
+| B45-10 | interface.inputs[].unit | texto | obligatorio | nombre único; fuente y unidad |
+| B45-11 | interface.inputs[].source_ref | texto | obligatorio | nombre único; fuente y unidad |
+| B45-12 | interface.outputs[].name | texto | obligatorio | command_ref B16 |
+| B45-13 | interface.outputs[].type | texto | obligatorio | command_ref B16 |
+| B45-14 | interface.outputs[].command_ref | texto | obligatorio | command_ref B16 |
+| B45-15 | interface.internal_vars[].name | texto | opcional | nombre único |
+| B45-16 | interface.internal_vars[].type | texto | opcional | nombre único |
+| B45-17 | interface.io_mapping | lista | opcional | tipo lista |
+| B45-18 | interface.axis_refs | lista | opcional | texto o {axis_id,source_ref} |
+| B45-19 | steps[].step_id | id | obligatorio | único |
+| B45-20 | steps[].name | texto | opcional | — |
+| B45-21 | steps[].initial | bool | obligatorio exactamente uno | — |
+| B45-22 | steps[].position | objeto | opcional | tipo objeto |
+| B45-23 | steps[].actions[].qualifier | enum | condicional | S\ |
+| B45-24 | steps[].actions[].action_ref | texto | condicional | salida declarada |
+| B45-25 | steps[].actions[].duration_ms | entero ≥0\ | null | opcional |
+| B45-26 | transitions[].transition_id | id | obligatorio | único |
+| B45-27 | transitions[].source_step_ids | listas id | obligatorio | etapas existentes |
+| B45-28 | transitions[].target_step_ids | listas id | obligatorio | etapas existentes |
+| B45-29 | transitions[].condition.expression_ref | texto/objeto | obligatorio | expresión válida |
+| B45-30 | transitions[].condition.expression | texto/objeto | obligatorio | expresión válida |
+| B45-31 | expressions.op | enum | obligatorio | and\ |
+| B45-32 | expressions.var | operandos | condicional | variables declaradas; const finita |
+| B45-33 | expressions.const | operandos | condicional | variables declaradas; const finita |
+| B45-34 | expressions.arg | operandos | condicional | variables declaradas; const finita |
+| B45-35 | expressions.left | operandos | condicional | variables declaradas; const finita |
+| B45-36 | expressions.right | operandos | condicional | variables declaradas; const finita |
+| B45-37 | expressions.args | operandos | condicional | variables declaradas; const finita |
+| B45-38 | branches[].branch_id | id/enum/lista/enum | opcional | ≥2 ramas; all\ |
+| B45-39 | branches[].type | id/enum/lista/enum | opcional | ≥2 ramas; all\ |
+| B45-40 | branches[].branch_ids | id/enum/lista/enum | opcional | ≥2 ramas; all\ |
+| B45-41 | branches[].synchronization | id/enum/lista/enum | opcional | ≥2 ramas; all\ |
+| B45-42 | timing.scan_period_ms | entero ms | obligatorio | >0 |
+| B45-43 | timing.time_base_ms | entero ms | obligatorio | >0 |
+| B45-44 | timing.watchdog_ms | entero ms | obligatorio | ≥scan_period |
+| B45-45 | semantics.firing_policy | enum | obligatorio | deterministic_single_scan |
+| B45-46 | semantics.max_transitions_per_scan | entero | obligatorio | ≥1; L2≤64 al cargar |
+| B45-47 | compiled.artifact_version | artefacto | resultado | SHA-256 y versión |
+| B45-48 | compiled.compiler_version | artefacto | resultado | SHA-256 y versión |
+| B45-49 | compiled.source_hash | artefacto | resultado | SHA-256 y versión |
+| B45-50 | compiled.steps | artefacto | resultado | SHA-256 y versión |
+| B45-51 | compiled.transitions | artefacto | resultado | SHA-256 y versión |
+| B45-52 | compiled.variables | artefacto | resultado | SHA-256 y versión |
+| B45-53 | compile request | id | operación | compila documento aprobado |
+| B45-54 | runtime.scan.inputs[].value | bool/valor | runtime | valores por variable; error→seguro |
+| B45-55 | runtime.scan.inputs[].valid | bool/valor | runtime | valores por variable; error→seguro |
+| B45-56 | runtime.scan.now_ms | entero | runtime | ≥0 |
+| B45-57 | runtime L2 plan limits | capacidad fija | runtime | 1024 etapas, 4096 transiciones/acciones, 256 variables/salidas, 8192 nodos, 64 trans/scan |
 
-### 3.10 B46 — Puesta en marcha virtual
+### 3.10 B46 — Puesta en marcha (49 campos)
+
 | ID | Campo | Tipo/unidad | Obligatoriedad | Dominio/restricción |
 |---|---|---|---|---|
 | B46-01 | protocol.protocol_id | id | obligatorio | =record_id |
-| B46-02 | protocol.project_id/installation_id/objective | texto | obligatorio | no vacío |
-| B46-03 | protocol.scope.asset_ids/axis_ids | listas texto | obligatorio | tipo lista |
-| B46-04 | protocol.mode | enum | obligatorio | virtual |
-| B46-05 | protocol.safety | enum | obligatorio | sin_energizacion |
-| B46-06 | protocol.roles | listas enum | obligatorio | tecnico\|administrador\|... |
-| B46-07 | protocol.status | enum | obligatorio | — |
-| B46-08 | preconditions[].kind/record_id/reference | texto/id | obligatorio | condición verificable |
-| B46-09 | cases[].case_id | id | obligatorio | único en protocolo |
-| B46-10 | cases[].scenario_ref | referencia | obligatorio | id/versión B12/B21 |
-| B46-11 | cases[].setup | objeto | obligatorio | estado inicial declarado |
-| B46-12 | cases[].steps | lista objetos | obligatorio | acciones observables |
-| B46-13 | cases[].expected.metric/value/unit/tolerance | texto/decimal/texto/decimal | obligatorio | unidad y tolerancia; valor decimal |
-| B46-14 | cases[].abort_conditions[].quantity/op/value | texto/enum/decimal | condicional | operador y umbral |
-| B46-15 | cases[].evidence_required | lista texto | obligatorio | evidencia mínima |
-| B46-16 | cases[].simulation.model | enum | obligatorio | first_order\|core_family |
-| B46-17 | simulation.gain/tau_s/initial_output | decimal | first_order | gain/tau>0; salida finita |
-| B46-18 | simulation.sample_period_ms/duration_ms | entero ms | obligatorio | >0; muestras≤1,000,000 |
-| B46-19 | simulation.inputs[].at_ms/value | entero/decimal | opcional | tiempo/valor finito |
-| B46-20 | simulation.faults[].at_ms/fault/active | entero/enum/bool | opcional | active booleano; falla admitida |
-| B46-21 | simulation.noise_sigma | decimal | opcional | ≥0 |
-| B46-22 | simulation.family/variant | texto | core_family | catálogo B7/B9 de 16 variantes |
-| B46-23 | simulation.commands[].at_ms/type/reference_rpm | entero/enum/decimal | core_family | enable\|start\|stop\|disable\|reset; referencia finita |
-| B46-24 | simulation.seed | entero ≥0 | opcional | reproducibilidad |
-| B46-25 | execution.seed/run_id | entero/id | operación | semilla de ejecución |
-| B46-26 | verdict/evidence/traceability | resultado | resultado | informe B40 y evidencia |
-| B46-27 | report request | id | operación | genera informe B40 |
+| B46-02 | protocol.project_id | texto | obligatorio | no vacío |
+| B46-03 | protocol.installation_id | texto | obligatorio | no vacío |
+| B46-04 | protocol.objective | texto | obligatorio | no vacío |
+| B46-05 | protocol.scope.asset_ids | listas texto | obligatorio | tipo lista |
+| B46-06 | protocol.scope.axis_ids | listas texto | obligatorio | tipo lista |
+| B46-07 | protocol.mode | enum | obligatorio | virtual |
+| B46-08 | protocol.safety | enum | obligatorio | sin_energizacion |
+| B46-09 | protocol.roles | listas enum | obligatorio | tecnico\ |
+| B46-10 | protocol.status | enum | obligatorio | — |
+| B46-11 | preconditions[].kind | texto/id | obligatorio | condición verificable |
+| B46-12 | preconditions[].record_id | texto/id | obligatorio | condición verificable |
+| B46-13 | preconditions[].reference | texto/id | obligatorio | condición verificable |
+| B46-14 | cases[].case_id | id | obligatorio | único en protocolo |
+| B46-15 | cases[].scenario_ref | referencia | obligatorio | id/versión B12/B21 |
+| B46-16 | cases[].setup | objeto | obligatorio | estado inicial declarado |
+| B46-17 | cases[].steps | lista objetos | obligatorio | acciones observables |
+| B46-18 | cases[].expected.metric | texto/decimal/texto/decimal | obligatorio | unidad y tolerancia; valor decimal |
+| B46-19 | cases[].expected.value | texto/decimal/texto/decimal | obligatorio | unidad y tolerancia; valor decimal |
+| B46-20 | cases[].expected.unit | texto/decimal/texto/decimal | obligatorio | unidad y tolerancia; valor decimal |
+| B46-21 | cases[].expected.tolerance | texto/decimal/texto/decimal | obligatorio | unidad y tolerancia; valor decimal |
+| B46-22 | cases[].abort_conditions[].quantity | texto/enum/decimal | condicional | operador y umbral |
+| B46-23 | cases[].abort_conditions[].op | texto/enum/decimal | condicional | operador y umbral |
+| B46-24 | cases[].abort_conditions[].value | texto/enum/decimal | condicional | operador y umbral |
+| B46-25 | cases[].evidence_required | lista texto | obligatorio | evidencia mínima |
+| B46-26 | cases[].simulation.model | enum | obligatorio | first_order\ |
+| B46-27 | simulation.gain | decimal | first_order | gain/tau>0; salida finita |
+| B46-28 | simulation.tau_s | decimal | first_order | gain/tau>0; salida finita |
+| B46-29 | simulation.initial_output | decimal | first_order | gain/tau>0; salida finita |
+| B46-30 | simulation.sample_period_ms | entero ms | obligatorio | >0; muestras≤1,000,000 |
+| B46-31 | simulation.duration_ms | entero ms | obligatorio | >0; muestras≤1,000,000 |
+| B46-32 | simulation.inputs[].at_ms | entero/decimal | opcional | tiempo/valor finito |
+| B46-33 | simulation.inputs[].value | entero/decimal | opcional | tiempo/valor finito |
+| B46-34 | simulation.faults[].at_ms | entero/enum/bool | opcional | active booleano; falla admitida |
+| B46-35 | simulation.faults[].fault | entero/enum/bool | opcional | active booleano; falla admitida |
+| B46-36 | simulation.faults[].active | entero/enum/bool | opcional | active booleano; falla admitida |
+| B46-37 | simulation.noise_sigma | decimal | opcional | ≥0 |
+| B46-38 | simulation.family | texto | core_family | catálogo B7/B9 de 16 variantes |
+| B46-39 | simulation.variant | texto | core_family | catálogo B7/B9 de 16 variantes |
+| B46-40 | simulation.commands[].at_ms | entero/enum/decimal | core_family | enable\ |
+| B46-41 | simulation.commands[].type | entero/enum/decimal | core_family | enable\ |
+| B46-42 | simulation.commands[].reference_rpm | entero/enum/decimal | core_family | enable\ |
+| B46-43 | simulation.seed | entero ≥0 | opcional | reproducibilidad |
+| B46-44 | execution.seed | entero/id | operación | semilla de ejecución |
+| B46-45 | execution.run_id | entero/id | operación | semilla de ejecución |
+| B46-46 | verdict | resultado | resultado | informe B40 y evidencia |
+| B46-47 | evidence | resultado | resultado | informe B40 y evidencia |
+| B46-48 | traceability | resultado | resultado | informe B40 y evidencia |
+| B46-49 | report request | id | operación | genera informe B40 |
 
-### 3.11 B39 — Espacio 2D, catálogo y vínculos
+### 3.11 B39 — Espacio y catálogo (122 campos)
+
 | ID | Campo | Tipo/unidad | Obligatoriedad | Dominio/restricción |
 |---|---|---|---|---|
-| B39-01 | contract/schema_version/spatial_id/revision/title | texto/entero | obligatorio | controlcore.spatial/1 |
-| B39-02 | units.length/angle | enum | obligatorio | mm\|deg |
-| B39-03 | coordinate_system.x/y/rotation | enum | obligatorio | right\|up\|counterclockwise |
-| B39-04 | metadata | objeto | opcional | metadatos |
-| B39-05 | integrity.algorithm/digest | SHA-256/hash | obligatorio | hash verificado |
-| B39-06 | frames[].frame_id/kind/parent_id/name/origin_mm/rotation_deg/extent_mm/elevation_mm | id/enum/ref/punto/deg/rect/mm | obligatorio salvo opcionales | transformaciones finitas; un root site sin ciclos |
-| B39-07 | placements[].placement_id/frame_id/equipment_ref/symbol_id/catalog_ref/family/variant/equipment_kind/anchor_mm/rotation_deg/footprint_mm/layer_id/z_index/alias_of/provenance/metadata | id/ref/punto/rect/enum | obligatorio salvo opcionales | IDs únicos; referencias marco/capa/símbolo; geometría finita |
-| B39-08 | layers[].layer_id/id/name/kind/order/visible/locked/opacity | id/texto/enum/entero/bool/decimal | obligatorio salvo opcionales | IDs únicos; kind válido |
-| B39-09 | routes[].route_id/domain/connection_type/layer_id/from/to/waypoints_mm/functional_connection_ref/bus_ref/provenance | id/enum/endpoint/lista puntos | obligatorio salvo opcionales | extremos port/anchor/unconnected; waypoints finitos; capas |
-| B39-10 | annotations[].annotation_id/layer_id/frame_id/anchor_mm/kind/text/rotation_deg/style_ref | id/enum/punto/texto/deg | obligatorio salvo opcionales | referencias válidas; texto |
-| B39-11 | groups[].group_id/name/placement_ids/layer_id | id/texto/lista id/id | obligatorio | colocaciones existentes |
-| B39-12 | bindings.equipment[].spatial_id/functional_id/role/catalog_ref | id/ref/enum | opcional | colocación y rol válidos |
-| B39-13 | bindings.telemetry[].binding_id/spatial_id/quantity/unit/source/aggregation/stale_after_ms | id/texto/enum/entero | opcional | unidad/magnitud admitidas; frescura>0 |
-| B39-14 | bindings.alarms[].binding_id/spatial_id/source | id/texto | opcional | colocación existente |
-| B39-15 | bindings.controls[].spatial_id/surface/commands | id/texto/lista | opcional | colocación existente |
-| B39-16 | bindings.visual[].binding_id/spatial_id/property/part_id/quantity/unit/integration/sign/scale/offset/clamp/stale_after_ms | id/enum/texto/decimal/objeto/entero | opcional | escala/offset finitos; signo±1; frescura>0; sin conflictos |
-| B39-17 | relations[].relation_id/kind/from/to/ratio/unit/sign/source/model_ref/metadata | id/enum/ref/origen→destino/decimal/texto/signo/enum/ref/objeto | opcional | ratio finito y ≠0; unidad ratio\|mm/rev; colocaciones |
-| B39-18 | catalog.contract/id/version/box/fallback_id/symbols/entries/bindings | objeto | obligatorio catálogo | controlcore.symbols/1; símbolos/medidas finitas |
-| B39-19 | symbols.*.ports[] | puerto | opcional | port_id/domain/connection_types/position_mm/direction/max_connections |
-| B39-20 | symbols.*.primitives/bbox_mm/rotation_policy/dimensions_mm/moving_parts | geometría | opcional | primitivas finitas; cotas |
-| B39-21 | spatial import/export bundle | ZIP/JSON | operación | manifiesto, checksums, límites de tamaño |
+| B39-01 | contract | texto/entero | obligatorio | controlcore.spatial/1 |
+| B39-02 | schema_version | texto/entero | obligatorio | controlcore.spatial/1 |
+| B39-03 | spatial_id | texto/entero | obligatorio | controlcore.spatial/1 |
+| B39-04 | revision | texto/entero | obligatorio | controlcore.spatial/1 |
+| B39-05 | title | texto/entero | obligatorio | controlcore.spatial/1 |
+| B39-06 | units.length | enum | obligatorio | mm\ |
+| B39-07 | units.angle | enum | obligatorio | mm\ |
+| B39-08 | coordinate_system.x | enum | obligatorio | right\ |
+| B39-09 | coordinate_system.y | enum | obligatorio | right\ |
+| B39-10 | coordinate_system.rotation | enum | obligatorio | right\ |
+| B39-11 | metadata | objeto | opcional | metadatos |
+| B39-12 | integrity.algorithm | SHA-256/hash | obligatorio | hash verificado |
+| B39-13 | integrity.digest | SHA-256/hash | obligatorio | hash verificado |
+| B39-14 | frames[].frame_id | id/enum/ref/punto/deg/rect/mm | obligatorio salvo opcionales | transformaciones finitas; un root site sin ciclos |
+| B39-15 | frames[].kind | id/enum/ref/punto/deg/rect/mm | obligatorio salvo opcionales | transformaciones finitas; un root site sin ciclos |
+| B39-16 | frames[].parent_id | id/enum/ref/punto/deg/rect/mm | obligatorio salvo opcionales | transformaciones finitas; un root site sin ciclos |
+| B39-17 | frames[].name | id/enum/ref/punto/deg/rect/mm | obligatorio salvo opcionales | transformaciones finitas; un root site sin ciclos |
+| B39-18 | frames[].origin_mm | id/enum/ref/punto/deg/rect/mm | obligatorio salvo opcionales | transformaciones finitas; un root site sin ciclos |
+| B39-19 | frames[].rotation_deg | id/enum/ref/punto/deg/rect/mm | obligatorio salvo opcionales | transformaciones finitas; un root site sin ciclos |
+| B39-20 | frames[].extent_mm | id/enum/ref/punto/deg/rect/mm | obligatorio salvo opcionales | transformaciones finitas; un root site sin ciclos |
+| B39-21 | frames[].elevation_mm | id/enum/ref/punto/deg/rect/mm | obligatorio salvo opcionales | transformaciones finitas; un root site sin ciclos |
+| B39-22 | placements[].placement_id | id/ref/punto/rect/enum | obligatorio salvo opcionales | IDs únicos; referencias marco/capa/símbolo; geometría finita |
+| B39-23 | placements[].frame_id | id/ref/punto/rect/enum | obligatorio salvo opcionales | IDs únicos; referencias marco/capa/símbolo; geometría finita |
+| B39-24 | placements[].equipment_ref | id/ref/punto/rect/enum | obligatorio salvo opcionales | IDs únicos; referencias marco/capa/símbolo; geometría finita |
+| B39-25 | placements[].symbol_id | id/ref/punto/rect/enum | obligatorio salvo opcionales | IDs únicos; referencias marco/capa/símbolo; geometría finita |
+| B39-26 | placements[].catalog_ref | id/ref/punto/rect/enum | obligatorio salvo opcionales | IDs únicos; referencias marco/capa/símbolo; geometría finita |
+| B39-27 | placements[].family | id/ref/punto/rect/enum | obligatorio salvo opcionales | IDs únicos; referencias marco/capa/símbolo; geometría finita |
+| B39-28 | placements[].variant | id/ref/punto/rect/enum | obligatorio salvo opcionales | IDs únicos; referencias marco/capa/símbolo; geometría finita |
+| B39-29 | placements[].equipment_kind | id/ref/punto/rect/enum | obligatorio salvo opcionales | IDs únicos; referencias marco/capa/símbolo; geometría finita |
+| B39-30 | placements[].anchor_mm | id/ref/punto/rect/enum | obligatorio salvo opcionales | IDs únicos; referencias marco/capa/símbolo; geometría finita |
+| B39-31 | placements[].rotation_deg | id/ref/punto/rect/enum | obligatorio salvo opcionales | IDs únicos; referencias marco/capa/símbolo; geometría finita |
+| B39-32 | placements[].footprint_mm | id/ref/punto/rect/enum | obligatorio salvo opcionales | IDs únicos; referencias marco/capa/símbolo; geometría finita |
+| B39-33 | placements[].layer_id | id/ref/punto/rect/enum | obligatorio salvo opcionales | IDs únicos; referencias marco/capa/símbolo; geometría finita |
+| B39-34 | placements[].z_index | id/ref/punto/rect/enum | obligatorio salvo opcionales | IDs únicos; referencias marco/capa/símbolo; geometría finita |
+| B39-35 | placements[].alias_of | id/ref/punto/rect/enum | obligatorio salvo opcionales | IDs únicos; referencias marco/capa/símbolo; geometría finita |
+| B39-36 | placements[].provenance | id/ref/punto/rect/enum | obligatorio salvo opcionales | IDs únicos; referencias marco/capa/símbolo; geometría finita |
+| B39-37 | placements[].metadata | id/ref/punto/rect/enum | obligatorio salvo opcionales | IDs únicos; referencias marco/capa/símbolo; geometría finita |
+| B39-38 | layers[].layer_id | id/texto/enum/entero/bool/decimal | obligatorio salvo opcionales | IDs únicos; kind válido |
+| B39-39 | layers[].id | id/texto/enum/entero/bool/decimal | obligatorio salvo opcionales | IDs únicos; kind válido |
+| B39-40 | layers[].name | id/texto/enum/entero/bool/decimal | obligatorio salvo opcionales | IDs únicos; kind válido |
+| B39-41 | layers[].kind | id/texto/enum/entero/bool/decimal | obligatorio salvo opcionales | IDs únicos; kind válido |
+| B39-42 | layers[].order | id/texto/enum/entero/bool/decimal | obligatorio salvo opcionales | IDs únicos; kind válido |
+| B39-43 | layers[].visible | id/texto/enum/entero/bool/decimal | obligatorio salvo opcionales | IDs únicos; kind válido |
+| B39-44 | layers[].locked | id/texto/enum/entero/bool/decimal | obligatorio salvo opcionales | IDs únicos; kind válido |
+| B39-45 | layers[].opacity | id/texto/enum/entero/bool/decimal | obligatorio salvo opcionales | IDs únicos; kind válido |
+| B39-46 | routes[].route_id | id/enum/endpoint/lista puntos | obligatorio salvo opcionales | extremos port/anchor/unconnected; waypoints finitos; capas |
+| B39-47 | routes[].domain | id/enum/endpoint/lista puntos | obligatorio salvo opcionales | extremos port/anchor/unconnected; waypoints finitos; capas |
+| B39-48 | routes[].connection_type | id/enum/endpoint/lista puntos | obligatorio salvo opcionales | extremos port/anchor/unconnected; waypoints finitos; capas |
+| B39-49 | routes[].layer_id | id/enum/endpoint/lista puntos | obligatorio salvo opcionales | extremos port/anchor/unconnected; waypoints finitos; capas |
+| B39-50 | routes[].from | id/enum/endpoint/lista puntos | obligatorio salvo opcionales | extremos port/anchor/unconnected; waypoints finitos; capas |
+| B39-51 | routes[].to | id/enum/endpoint/lista puntos | obligatorio salvo opcionales | extremos port/anchor/unconnected; waypoints finitos; capas |
+| B39-52 | routes[].waypoints_mm | id/enum/endpoint/lista puntos | obligatorio salvo opcionales | extremos port/anchor/unconnected; waypoints finitos; capas |
+| B39-53 | routes[].functional_connection_ref | id/enum/endpoint/lista puntos | obligatorio salvo opcionales | extremos port/anchor/unconnected; waypoints finitos; capas |
+| B39-54 | routes[].bus_ref | id/enum/endpoint/lista puntos | obligatorio salvo opcionales | extremos port/anchor/unconnected; waypoints finitos; capas |
+| B39-55 | routes[].provenance | id/enum/endpoint/lista puntos | obligatorio salvo opcionales | extremos port/anchor/unconnected; waypoints finitos; capas |
+| B39-56 | annotations[].annotation_id | id/enum/punto/texto/deg | obligatorio salvo opcionales | referencias válidas; texto |
+| B39-57 | annotations[].layer_id | id/enum/punto/texto/deg | obligatorio salvo opcionales | referencias válidas; texto |
+| B39-58 | annotations[].frame_id | id/enum/punto/texto/deg | obligatorio salvo opcionales | referencias válidas; texto |
+| B39-59 | annotations[].anchor_mm | id/enum/punto/texto/deg | obligatorio salvo opcionales | referencias válidas; texto |
+| B39-60 | annotations[].kind | id/enum/punto/texto/deg | obligatorio salvo opcionales | referencias válidas; texto |
+| B39-61 | annotations[].text | id/enum/punto/texto/deg | obligatorio salvo opcionales | referencias válidas; texto |
+| B39-62 | annotations[].rotation_deg | id/enum/punto/texto/deg | obligatorio salvo opcionales | referencias válidas; texto |
+| B39-63 | annotations[].style_ref | id/enum/punto/texto/deg | obligatorio salvo opcionales | referencias válidas; texto |
+| B39-64 | groups[].group_id | id/texto/lista id/id | obligatorio | colocaciones existentes |
+| B39-65 | groups[].name | id/texto/lista id/id | obligatorio | colocaciones existentes |
+| B39-66 | groups[].placement_ids | id/texto/lista id/id | obligatorio | colocaciones existentes |
+| B39-67 | groups[].layer_id | id/texto/lista id/id | obligatorio | colocaciones existentes |
+| B39-68 | bindings.equipment[].spatial_id | id/ref/enum | opcional | colocación y rol válidos |
+| B39-69 | bindings.equipment[].functional_id | id/ref/enum | opcional | colocación y rol válidos |
+| B39-70 | bindings.equipment[].role | id/ref/enum | opcional | colocación y rol válidos |
+| B39-71 | bindings.equipment[].catalog_ref | id/ref/enum | opcional | colocación y rol válidos |
+| B39-72 | bindings.telemetry[].binding_id | id/texto/enum/entero | opcional | unidad/magnitud admitidas; frescura>0 |
+| B39-73 | bindings.telemetry[].spatial_id | id/texto/enum/entero | opcional | unidad/magnitud admitidas; frescura>0 |
+| B39-74 | bindings.telemetry[].quantity | id/texto/enum/entero | opcional | unidad/magnitud admitidas; frescura>0 |
+| B39-75 | bindings.telemetry[].unit | id/texto/enum/entero | opcional | unidad/magnitud admitidas; frescura>0 |
+| B39-76 | bindings.telemetry[].source | id/texto/enum/entero | opcional | unidad/magnitud admitidas; frescura>0 |
+| B39-77 | bindings.telemetry[].aggregation | id/texto/enum/entero | opcional | unidad/magnitud admitidas; frescura>0 |
+| B39-78 | bindings.telemetry[].stale_after_ms | id/texto/enum/entero | opcional | unidad/magnitud admitidas; frescura>0 |
+| B39-79 | bindings.alarms[].binding_id | id/texto | opcional | colocación existente |
+| B39-80 | bindings.alarms[].spatial_id | id/texto | opcional | colocación existente |
+| B39-81 | bindings.alarms[].source | id/texto | opcional | colocación existente |
+| B39-82 | bindings.controls[].spatial_id | id/texto/lista | opcional | colocación existente |
+| B39-83 | bindings.controls[].surface | id/texto/lista | opcional | colocación existente |
+| B39-84 | bindings.controls[].commands | id/texto/lista | opcional | colocación existente |
+| B39-85 | bindings.visual[].binding_id | id/enum/texto/decimal/objeto/entero | opcional | escala/offset finitos; signo±1; frescura>0; sin conflictos |
+| B39-86 | bindings.visual[].spatial_id | id/enum/texto/decimal/objeto/entero | opcional | escala/offset finitos; signo±1; frescura>0; sin conflictos |
+| B39-87 | bindings.visual[].property | id/enum/texto/decimal/objeto/entero | opcional | escala/offset finitos; signo±1; frescura>0; sin conflictos |
+| B39-88 | bindings.visual[].part_id | id/enum/texto/decimal/objeto/entero | opcional | escala/offset finitos; signo±1; frescura>0; sin conflictos |
+| B39-89 | bindings.visual[].quantity | id/enum/texto/decimal/objeto/entero | opcional | escala/offset finitos; signo±1; frescura>0; sin conflictos |
+| B39-90 | bindings.visual[].unit | id/enum/texto/decimal/objeto/entero | opcional | escala/offset finitos; signo±1; frescura>0; sin conflictos |
+| B39-91 | bindings.visual[].integration | id/enum/texto/decimal/objeto/entero | opcional | escala/offset finitos; signo±1; frescura>0; sin conflictos |
+| B39-92 | bindings.visual[].sign | id/enum/texto/decimal/objeto/entero | opcional | escala/offset finitos; signo±1; frescura>0; sin conflictos |
+| B39-93 | bindings.visual[].scale | id/enum/texto/decimal/objeto/entero | opcional | escala/offset finitos; signo±1; frescura>0; sin conflictos |
+| B39-94 | bindings.visual[].offset | id/enum/texto/decimal/objeto/entero | opcional | escala/offset finitos; signo±1; frescura>0; sin conflictos |
+| B39-95 | bindings.visual[].clamp | id/enum/texto/decimal/objeto/entero | opcional | escala/offset finitos; signo±1; frescura>0; sin conflictos |
+| B39-96 | bindings.visual[].stale_after_ms | id/enum/texto/decimal/objeto/entero | opcional | escala/offset finitos; signo±1; frescura>0; sin conflictos |
+| B39-97 | relations[].relation_id | id/enum/ref/origen→destino/decimal/texto/signo/enum/ref/objeto | opcional | ratio finito y ≠0; unidad ratio\ |
+| B39-98 | relations[].kind | id/enum/ref/origen→destino/decimal/texto/signo/enum/ref/objeto | opcional | ratio finito y ≠0; unidad ratio\ |
+| B39-99 | relations[].from | id/enum/ref/origen→destino/decimal/texto/signo/enum/ref/objeto | opcional | ratio finito y ≠0; unidad ratio\ |
+| B39-100 | relations[].to | id/enum/ref/origen→destino/decimal/texto/signo/enum/ref/objeto | opcional | ratio finito y ≠0; unidad ratio\ |
+| B39-101 | relations[].ratio | id/enum/ref/origen→destino/decimal/texto/signo/enum/ref/objeto | opcional | ratio finito y ≠0; unidad ratio\ |
+| B39-102 | relations[].unit | id/enum/ref/origen→destino/decimal/texto/signo/enum/ref/objeto | opcional | ratio finito y ≠0; unidad ratio\ |
+| B39-103 | relations[].sign | id/enum/ref/origen→destino/decimal/texto/signo/enum/ref/objeto | opcional | ratio finito y ≠0; unidad ratio\ |
+| B39-104 | relations[].source | id/enum/ref/origen→destino/decimal/texto/signo/enum/ref/objeto | opcional | ratio finito y ≠0; unidad ratio\ |
+| B39-105 | relations[].model_ref | id/enum/ref/origen→destino/decimal/texto/signo/enum/ref/objeto | opcional | ratio finito y ≠0; unidad ratio\ |
+| B39-106 | relations[].metadata | id/enum/ref/origen→destino/decimal/texto/signo/enum/ref/objeto | opcional | ratio finito y ≠0; unidad ratio\ |
+| B39-107 | catalog.contract | objeto | obligatorio catálogo | controlcore.symbols/1; símbolos/medidas finitas |
+| B39-108 | catalog.id | objeto | obligatorio catálogo | controlcore.symbols/1; símbolos/medidas finitas |
+| B39-109 | catalog.version | objeto | obligatorio catálogo | controlcore.symbols/1; símbolos/medidas finitas |
+| B39-110 | catalog.box | objeto | obligatorio catálogo | controlcore.symbols/1; símbolos/medidas finitas |
+| B39-111 | catalog.fallback_id | objeto | obligatorio catálogo | controlcore.symbols/1; símbolos/medidas finitas |
+| B39-112 | catalog.symbols | objeto | obligatorio catálogo | controlcore.symbols/1; símbolos/medidas finitas |
+| B39-113 | catalog.entries | objeto | obligatorio catálogo | controlcore.symbols/1; símbolos/medidas finitas |
+| B39-114 | catalog.bindings | objeto | obligatorio catálogo | controlcore.symbols/1; símbolos/medidas finitas |
+| B39-115 | symbols.*.ports[] | puerto | opcional | port_id/domain/connection_types/position_mm/direction/max_connections |
+| B39-116 | symbols.*.primitives | geometría | opcional | primitivas finitas; cotas |
+| B39-117 | symbols.*.bbox_mm | geometría | opcional | primitivas finitas; cotas |
+| B39-118 | symbols.*.rotation_policy | geometría | opcional | primitivas finitas; cotas |
+| B39-119 | symbols.*.dimensions_mm | geometría | opcional | primitivas finitas; cotas |
+| B39-120 | symbols.*.moving_parts | geometría | opcional | primitivas finitas; cotas |
+| B39-121 | spatial import bundle | ZIP/JSON | operación | manifiesto, checksums, límites de tamaño |
+| B39-122 | spatial export bundle | ZIP/JSON | operación | manifiesto, checksums, límites de tamaño |
 
-### 3.12 B40 — Históricos e informes
+### 3.12 B40 — Históricos e informes (86 campos)
+
 | ID | Campo | Tipo/unidad | Obligatoriedad | Dominio/restricción |
 |---|---|---|---|---|
-| B40-01 | history.sample.sample_id/installation_id/asset_id/axis_id/magnitude/unit/time_ns/wall_time/sequence/value/sample_status/quality/data_mode/source_kind/source_ref | id/texto/hash/entero/decimal/enum | obligatorio salvo axis | value decimal canonical; estados/calidades/modos admitidos |
-| B40-02 | history.period.start/end/timezone/granularity/shift_id | RFC3339/IANA/enum/texto | obligatorio | rango ordenado; granularidad; timezone válida |
-| B40-03 | history.query.installation_id/asset_id/axis_id/magnitude/session_id/start/end/start_ns/end_ns/status/limit/cursor | query | opcional | limit 1..5000; fechas/orden; cursor |
-| B40-04 | history.archive.before_ns/reason | entero/texto | obligatorio | antes de tiempo; motivo |
-| B40-05 | report.schema_version/report_id/template_ref/families/scope/period/options/validation_level/sections/metrics/tables/series/findings/sources/hashes | contrato | obligatorio | controlcore.report/1; secciones/métricas/hash válidos |
-| B40-06 | report.scope.installation_id/installation_ids/authorization_ref/asset_ids/axis_ids/boundary_ids/circuit_ids/spatial_id/scenario_ref | scope | obligatorio | multiinstalación≥2 + autorización; listas texto |
-| B40-07 | report.options.include_simulated/correction_state/detail/reference_scenario_ref/evaluation_scenario_ref | opciones | opcional | correction_state vigente\|historica\|todas |
-| B40-08 | report.template.template_id/version | texto | opcional | plantilla conocida |
-| B40-09 | report.preview.families/scope/period/options/template | request | obligatorio | modelo ReportPreviewRequest |
-| B40-10 | report.export.format | enum | obligatorio | csv\|pdf |
-| B40-11 | report.archive.document/reason | objeto/texto | obligatorio | documento report/1 válido |
-| B40-12 | report.metrics[].metric_id/label/magnitude/aggregation/coverage/quality/data_mode/sources/value/unit/coverage... | métrica | obligatorio | agregación enum; valor decimal; calidad/modo |
-| B40-13 | postgres.history_sample.value_numeric/constraints | NUMERIC/CHECK | migración | v4; value no nulo ⇒ numeric no nulo |
-| B40-14 | postgres.spatial_audit append-only | triggers/constraints | migración | v6/v7; hash chain/append-only |
+| B40-01 | history.sample.sample_id | id/texto/hash/entero/decimal/enum | obligatorio salvo axis | value decimal canonical; estados/calidades/modos admitidos |
+| B40-02 | history.sample.installation_id | id/texto/hash/entero/decimal/enum | obligatorio salvo axis | value decimal canonical; estados/calidades/modos admitidos |
+| B40-03 | history.sample.asset_id | id/texto/hash/entero/decimal/enum | obligatorio salvo axis | value decimal canonical; estados/calidades/modos admitidos |
+| B40-04 | history.sample.axis_id | id/texto/hash/entero/decimal/enum | obligatorio salvo axis | value decimal canonical; estados/calidades/modos admitidos |
+| B40-05 | history.sample.magnitude | id/texto/hash/entero/decimal/enum | obligatorio salvo axis | value decimal canonical; estados/calidades/modos admitidos |
+| B40-06 | history.sample.unit | id/texto/hash/entero/decimal/enum | obligatorio salvo axis | value decimal canonical; estados/calidades/modos admitidos |
+| B40-07 | history.sample.time_ns | id/texto/hash/entero/decimal/enum | obligatorio salvo axis | value decimal canonical; estados/calidades/modos admitidos |
+| B40-08 | history.sample.wall_time | id/texto/hash/entero/decimal/enum | obligatorio salvo axis | value decimal canonical; estados/calidades/modos admitidos |
+| B40-09 | history.sample.sequence | id/texto/hash/entero/decimal/enum | obligatorio salvo axis | value decimal canonical; estados/calidades/modos admitidos |
+| B40-10 | history.sample.value | id/texto/hash/entero/decimal/enum | obligatorio salvo axis | value decimal canonical; estados/calidades/modos admitidos |
+| B40-11 | history.sample.sample_status | id/texto/hash/entero/decimal/enum | obligatorio salvo axis | value decimal canonical; estados/calidades/modos admitidos |
+| B40-12 | history.sample.quality | id/texto/hash/entero/decimal/enum | obligatorio salvo axis | value decimal canonical; estados/calidades/modos admitidos |
+| B40-13 | history.sample.data_mode | id/texto/hash/entero/decimal/enum | obligatorio salvo axis | value decimal canonical; estados/calidades/modos admitidos |
+| B40-14 | history.sample.source_kind | id/texto/hash/entero/decimal/enum | obligatorio salvo axis | value decimal canonical; estados/calidades/modos admitidos |
+| B40-15 | history.sample.source_ref | id/texto/hash/entero/decimal/enum | obligatorio salvo axis | value decimal canonical; estados/calidades/modos admitidos |
+| B40-16 | history.period.start | RFC3339/IANA/enum/texto | obligatorio | rango ordenado; granularidad; timezone válida |
+| B40-17 | history.period.end | RFC3339/IANA/enum/texto | obligatorio | rango ordenado; granularidad; timezone válida |
+| B40-18 | history.period.timezone | RFC3339/IANA/enum/texto | obligatorio | rango ordenado; granularidad; timezone válida |
+| B40-19 | history.period.granularity | RFC3339/IANA/enum/texto | obligatorio | rango ordenado; granularidad; timezone válida |
+| B40-20 | history.period.shift_id | RFC3339/IANA/enum/texto | obligatorio | rango ordenado; granularidad; timezone válida |
+| B40-21 | history.query.installation_id | query | opcional | limit 1..5000; fechas/orden; cursor |
+| B40-22 | history.query.asset_id | query | opcional | limit 1..5000; fechas/orden; cursor |
+| B40-23 | history.query.axis_id | query | opcional | limit 1..5000; fechas/orden; cursor |
+| B40-24 | history.query.magnitude | query | opcional | limit 1..5000; fechas/orden; cursor |
+| B40-25 | history.query.session_id | query | opcional | limit 1..5000; fechas/orden; cursor |
+| B40-26 | history.query.start | query | opcional | limit 1..5000; fechas/orden; cursor |
+| B40-27 | history.query.end | query | opcional | limit 1..5000; fechas/orden; cursor |
+| B40-28 | history.query.start_ns | query | opcional | limit 1..5000; fechas/orden; cursor |
+| B40-29 | history.query.end_ns | query | opcional | limit 1..5000; fechas/orden; cursor |
+| B40-30 | history.query.status | query | opcional | limit 1..5000; fechas/orden; cursor |
+| B40-31 | history.query.limit | query | opcional | limit 1..5000; fechas/orden; cursor |
+| B40-32 | history.query.cursor | query | opcional | limit 1..5000; fechas/orden; cursor |
+| B40-33 | history.archive.before_ns | entero/texto | obligatorio | antes de tiempo; motivo |
+| B40-34 | history.archive.reason | entero/texto | obligatorio | antes de tiempo; motivo |
+| B40-35 | report.schema_version | contrato | obligatorio | controlcore.report/1; secciones/métricas/hash válidos |
+| B40-36 | report.report_id | contrato | obligatorio | controlcore.report/1; secciones/métricas/hash válidos |
+| B40-37 | report.template_ref | contrato | obligatorio | controlcore.report/1; secciones/métricas/hash válidos |
+| B40-38 | report.families | contrato | obligatorio | controlcore.report/1; secciones/métricas/hash válidos |
+| B40-39 | report.scope | contrato | obligatorio | controlcore.report/1; secciones/métricas/hash válidos |
+| B40-40 | report.period | contrato | obligatorio | controlcore.report/1; secciones/métricas/hash válidos |
+| B40-41 | report.options | contrato | obligatorio | controlcore.report/1; secciones/métricas/hash válidos |
+| B40-42 | report.validation_level | contrato | obligatorio | controlcore.report/1; secciones/métricas/hash válidos |
+| B40-43 | report.sections | contrato | obligatorio | controlcore.report/1; secciones/métricas/hash válidos |
+| B40-44 | report.metrics | contrato | obligatorio | controlcore.report/1; secciones/métricas/hash válidos |
+| B40-45 | report.tables | contrato | obligatorio | controlcore.report/1; secciones/métricas/hash válidos |
+| B40-46 | report.series | contrato | obligatorio | controlcore.report/1; secciones/métricas/hash válidos |
+| B40-47 | report.findings | contrato | obligatorio | controlcore.report/1; secciones/métricas/hash válidos |
+| B40-48 | report.sources | contrato | obligatorio | controlcore.report/1; secciones/métricas/hash válidos |
+| B40-49 | report.hashes | contrato | obligatorio | controlcore.report/1; secciones/métricas/hash válidos |
+| B40-50 | report.scope.installation_id | scope | obligatorio | multiinstalación≥2 + autorización; listas texto |
+| B40-51 | report.scope.installation_ids | scope | obligatorio | multiinstalación≥2 + autorización; listas texto |
+| B40-52 | report.scope.authorization_ref | scope | obligatorio | multiinstalación≥2 + autorización; listas texto |
+| B40-53 | report.scope.asset_ids | scope | obligatorio | multiinstalación≥2 + autorización; listas texto |
+| B40-54 | report.scope.axis_ids | scope | obligatorio | multiinstalación≥2 + autorización; listas texto |
+| B40-55 | report.scope.boundary_ids | scope | obligatorio | multiinstalación≥2 + autorización; listas texto |
+| B40-56 | report.scope.circuit_ids | scope | obligatorio | multiinstalación≥2 + autorización; listas texto |
+| B40-57 | report.scope.spatial_id | scope | obligatorio | multiinstalación≥2 + autorización; listas texto |
+| B40-58 | report.scope.scenario_ref | scope | obligatorio | multiinstalación≥2 + autorización; listas texto |
+| B40-59 | report.options.include_simulated | opciones | opcional | correction_state vigente\ |
+| B40-60 | report.options.correction_state | opciones | opcional | correction_state vigente\ |
+| B40-61 | report.options.detail | opciones | opcional | correction_state vigente\ |
+| B40-62 | report.options.reference_scenario_ref | opciones | opcional | correction_state vigente\ |
+| B40-63 | report.options.evaluation_scenario_ref | opciones | opcional | correction_state vigente\ |
+| B40-64 | report.template.template_id | texto | opcional | plantilla conocida |
+| B40-65 | report.template.version | texto | opcional | plantilla conocida |
+| B40-66 | report.preview.families | request | obligatorio | modelo ReportPreviewRequest |
+| B40-67 | report.preview.scope | request | obligatorio | modelo ReportPreviewRequest |
+| B40-68 | report.preview.period | request | obligatorio | modelo ReportPreviewRequest |
+| B40-69 | report.preview.options | request | obligatorio | modelo ReportPreviewRequest |
+| B40-70 | report.preview.template | request | obligatorio | modelo ReportPreviewRequest |
+| B40-71 | report.export.format | enum | obligatorio | csv\ |
+| B40-72 | report.archive.document | objeto/texto | obligatorio | documento report/1 válido |
+| B40-73 | report.archive.reason | objeto/texto | obligatorio | documento report/1 válido |
+| B40-74 | report.metrics[].metric_id | métrica | obligatorio | agregación enum; valor decimal; calidad/modo |
+| B40-75 | report.metrics[].label | métrica | obligatorio | agregación enum; valor decimal; calidad/modo |
+| B40-76 | report.metrics[].magnitude | métrica | obligatorio | agregación enum; valor decimal; calidad/modo |
+| B40-77 | report.metrics[].aggregation | métrica | obligatorio | agregación enum; valor decimal; calidad/modo |
+| B40-78 | report.metrics[].coverage | métrica | obligatorio | agregación enum; valor decimal; calidad/modo |
+| B40-79 | report.metrics[].quality | métrica | obligatorio | agregación enum; valor decimal; calidad/modo |
+| B40-80 | report.metrics[].data_mode | métrica | obligatorio | agregación enum; valor decimal; calidad/modo |
+| B40-81 | report.metrics[].sources | métrica | obligatorio | agregación enum; valor decimal; calidad/modo |
+| B40-82 | report.metrics[].value | métrica | obligatorio | agregación enum; valor decimal; calidad/modo |
+| B40-83 | report.metrics[].unit | métrica | obligatorio | agregación enum; valor decimal; calidad/modo |
+| B40-84 | postgres.history_sample.value_numeric | NUMERIC/CHECK | migración | v4; value no nulo ⇒ numeric no nulo |
+| B40-85 | postgres.history_sample.constraints | NUMERIC/CHECK | migración | v4; value no nulo ⇒ numeric no nulo |
+| B40-86 | postgres.spatial_audit append-only | triggers/constraints | migración | v6/v7; hash chain/append-only |
 
-### 3.13 B47 — Portafolio
+### 3.13 B47 — Portafolio (15 campos)
+
 | ID | Campo | Tipo/unidad | Obligatoriedad | Dominio/restricción |
 |---|---|---|---|---|
 | B47-01 | portfolio.code | CC-P01..CC-P08 | obligatorio | 8 códigos permanentes |
-| B47-02 | portfolio.install.projects[].code/document/catalog | lista objetos | obligatorio | 8 documentos B39/B41/B43-B46 validados |
-| B47-03 | portfolio.simulate.seed | entero ≥0\|null | opcional | reproducible |
-| B47-04 | portfolio.clone.code/name | texto | obligatorio | código/instalación |
-| B47-05 | portfolio.restore | operación | obligatorio | restaura instalación desde definiciones |
-| B47-06 | portfolio.project.document | proyecto B41 | obligatorio | referencias y hashes |
-| B47-07 | portfolio.project.parameters | B42/B43 | obligatorio | definiciones declaradas |
-| B47-08 | portfolio.project.sequence | B45 | obligatorio | 3 etapas/3 transiciones |
-| B47-09 | portfolio.project.commissioning | B46 | obligatorio | protocolos nominal/falla |
-| B47-10 | portfolio.project.spatial | B39 | obligatorio | documento y catálogo |
-| B47-11 | portfolio.project.signals/outputs | B43/B47 | obligatorio | mapeo cinemático declarado |
+| B47-02 | portfolio.install.projects[].code | lista objetos | obligatorio | 8 documentos B39/B41/B43-B46 validados |
+| B47-03 | portfolio.install.projects[].document | lista objetos | obligatorio | 8 documentos B39/B41/B43-B46 validados |
+| B47-04 | portfolio.install.projects[].catalog | lista objetos | obligatorio | 8 documentos B39/B41/B43-B46 validados |
+| B47-05 | portfolio.simulate.seed | entero ≥0\ | null | opcional |
+| B47-06 | portfolio.clone.code | texto | obligatorio | código/instalación |
+| B47-07 | portfolio.clone.name | texto | obligatorio | código/instalación |
+| B47-08 | portfolio.restore | operación | obligatorio | restaura instalación desde definiciones |
+| B47-09 | portfolio.project.document | proyecto B41 | obligatorio | referencias y hashes |
+| B47-10 | portfolio.project.parameters | B42/B43 | obligatorio | definiciones declaradas |
+| B47-11 | portfolio.project.sequence | B45 | obligatorio | 3 etapas/3 transiciones |
+| B47-12 | portfolio.project.commissioning | B46 | obligatorio | protocolos nominal/falla |
+| B47-13 | portfolio.project.spatial | B39 | obligatorio | documento y catálogo |
+| B47-14 | portfolio.project.signals | B43/B47 | obligatorio | mapeo cinemático declarado |
+| B47-15 | portfolio.project.outputs | B43/B47 | obligatorio | mapeo cinemático declarado |
 
 ### 3.14 B17 — Configuración C++ (35 parámetros)
+
 | ID | Parámetro | Clave | Unidad | Criticidad | Mín. | Máx. | Defecto |
 |---|---|---|---|---|---|---|---|
 | CFG-01 | OcPreventiveA | oc_preventive_a | A | Safety | 0.5 | 20.0 | 5.5 |
@@ -1038,7 +1499,8 @@ No se incluyen como entradas del producto: hardware físico, bus/energización r
 | CFG-34 | FamilySrmTurnOffDeg | family_srm_turn_off_deg | deg | Process | 0.0 | 360.0 | 351.0 |
 | CFG-35 | FamilySrmHysteresisA | family_srm_hysteresis_a | A | Process | 0.001 | 5.0 | 0.03 |
 
-### 3.15 Familias y variantes B7/B9 (7 familias, 16 variantes)
+### 3.15 Familias y variantes B7/B9
+
 | ID | Familia | Variante | Etiqueta |
 |---|---|---|---|
 | FAM-01 | dc | pmdc | DC permanent magnet |
@@ -1058,7 +1520,8 @@ No se incluyen como entradas del producto: hardware físico, bus/energización r
 | FAM-15 | srm | analytic_map | SRM analytic flux map |
 | FAM-16 | srm | tabulated_map | SRM tabulated flux map |
 
-### 3.16 Interfaces nativas C++/pybind focalizadas
+### 3.16 Interfaces nativas C++/pybind
+
 | ID | Interfaz | Entrada/restricción | Evidencia |
 |---|---|---|---|
 | NAT-01 | MotorController::set_position_reference_rad / set_speed_reference | referencia finita/dominio | guardia isfinite; pruebas C++ |
@@ -1286,10 +1749,6 @@ No se incluyen como entradas del producto: hardware físico, bus/energización r
 | DB-0210 | spatial_revision | actor | columna/tabla | validador Python + SQL/constraints/migraciones |
 | DB-0211 | spatial_revision | operation | columna/tabla | validador Python + SQL/constraints/migraciones |
 
-Tablas inventariadas: **22**; columnas: **211**. Migraciones versionadas 4–10 con checksum/rollback, FKs, CHECKs, triggers append-only y auditoría en `api/migrations.py`; entrada adicional por migración/constraint en matriz B40/B41/B39/B47.
+## 4. Nota de trazabilidad y evidencia
 
-## 4. Trazabilidad de fuentes
-
-- Contratos: `docs/02-arquitectura/contratos-fase-IX.md`, `contratos-espaciales-B39.md`, `contratos-biblioteca-B47.md`, `docs/scientific/*` y normativa aprobada referenciada en documentos de validación.
-- Código: `api/main.py`, `api/*_engine.py`, `api/engineering_contract.py`, `api/history_contract.py`, `api/report_contract.py`, `api/spatial_contract.py`, `api/*_store.py`, `api/migrations.py`, `include/controlcore/**`, `bindings/controlcore_py.cpp`, `ui/src/**`.
-- Pruebas: `api/tests/**`, `tests/**`, `ui/src/__tests__/**`, `ui/e2e/**`; ejecución vigente y resultados en `CC-ROB-02-matriz-validacion.md`.
+La matriz CC-ROB-03 (`CC-ROB-02-matriz-validacion.md` actualizada) incluye un **anexo de trazabilidad individual** con una fila por cada ID de este inventario, su restricción/dominio, el mecanismo de validación, la evidencia concreta y el tipo de cobertura (D=documental, I=inspección de código, E=experimental). Cuando una evidencia es compartida, el anexo identifica el mecanismo común que protege todas las entradas asociadas (p. ej. Pydantic para todos los campos de modelo, `validate_*` para todos los campos de contrato, `verify_extension`/digest para build nativo).

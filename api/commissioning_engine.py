@@ -87,6 +87,20 @@ def _family_catalog() -> set[tuple[str, str]]:
     return _FAMILY_PAIRS
 
 
+def _sample_count(duration_ms: int, sample_period_ms: int) -> int:
+    """Samples in the inclusive 0..duration horizon (including final partial step)."""
+    return (duration_ms + sample_period_ms - 1) // sample_period_ms + 1
+
+
+def _check_sample_budget(duration_ms: int, sample_period_ms: int, path: str) -> None:
+    if _sample_count(duration_ms, sample_period_ms) > MAX_SIMULATION_SAMPLES:
+        _error(
+            "COMMISSIONING_CASE_INVALID",
+            "El horizonte de simulación excede el presupuesto de muestras admitido",
+            path,
+        )
+
+
 def validate_protocol(document: dict[str, Any], *, validate_integrity: bool = True) -> None:
     if not isinstance(document, dict) or document.get("schema_version") != SCHEMA_COMMISSIONING:
         _error("COMMISSIONING_SCHEMA_UNSUPPORTED", "Contrato de puesta en marcha no admitido", "/schema_version")
@@ -206,13 +220,7 @@ def validate_protocol(document: dict[str, Any], *, validate_integrity: bool = Tr
         sample_period_ms = _positive_int(
             simulation["sample_period_ms"], f"/cases/{index}/simulation/sample_period_ms", "Período de muestreo entero positivo requerido"
         )
-        samples = (duration_ms + sample_period_ms - 1) // sample_period_ms + 1
-        if samples > MAX_SIMULATION_SAMPLES:
-            _error(
-                "COMMISSIONING_CASE_INVALID",
-                "El horizonte de simulación excede el presupuesto de muestras admitido",
-                f"/cases/{index}/simulation/duration_ms",
-            )
+        _check_sample_budget(duration_ms, sample_period_ms, f"/cases/{index}/simulation/duration_ms")
         if model == "core_family":
             if not isinstance(simulation.get("family"), str) or not simulation.get("family"):
                 _error("COMMISSIONING_CASE_INVALID", "Familia B7/B9 requerida", f"/cases/{index}/simulation/family")

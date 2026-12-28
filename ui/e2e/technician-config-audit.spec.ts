@@ -1,9 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { uiLogin } from "./helpers";
+import { apiLogin, ensureReady, uiLogin } from "./helpers";
 
 test("technician validates, applies and audits a tuning change", async ({
   page,
+  request,
 }) => {
+  const adminToken = await apiLogin(request, "admin");
+  const operatorToken = await apiLogin(request, "operator");
+  await ensureReady(request, operatorToken, adminToken);
   await uiLogin(page, "technician");
   await page.getByRole("button", { name: "Administración", exact: true }).click();
   const input = page.getByLabel("Nuevo valor de speed_kp");

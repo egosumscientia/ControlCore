@@ -18,7 +18,7 @@ test("spatial station panels hide, collapse, recover and persist per user", asyn
   await page.waitForTimeout(300);
   const timeBefore = await page.locator(".cc-ws-toolbar .cc-ws-muted").innerText();
 
-  await page.locator(".cc-ws-panel-toolbar").getByRole("button", { name: "Biblioteca" }).click();
+  await page.locator(".cc-ws-panel-toolbar").getByRole("button", { name: "Biblioteca", exact: true }).click();
   await expect(page.locator(".cc-ws-library")).toHaveCount(0);
   expect((await canvas.boundingBox())!.width).toBeGreaterThan(initialWidth + 100);
   expect(await page.evaluate(() => (document.querySelector(".cc-spatial-svg") as any)?.__ccMark)).toBe("same");
@@ -37,10 +37,10 @@ test("spatial station panels hide, collapse, recover and persist per user", asyn
   await expect(page.locator(".cc-ws-rail")).toHaveCount(0);
   expect((await canvas.boundingBox())!.width).toBeGreaterThan(initialWidth + 200);
   await expect(page.locator(".cc-spatial-item.is-selected")).toHaveCount(1);
-  await page.locator(".cc-ws-panel-toolbar").getByRole("button", { name: "Propiedades" }).click();
+  await page.locator(".cc-ws-panel-toolbar").getByRole("button", { name: "Propiedades", exact: true }).click();
   await expect(page.locator(".cc-ws-sidebar")).toBeVisible();
 
-  await page.locator(".cc-ws-panel-toolbar").getByRole("button", { name: "Biblioteca" }).click();
+  await page.locator(".cc-ws-panel-toolbar").getByRole("button", { name: "Biblioteca", exact: true }).click();
   await expect(page.locator(".cc-ws-library")).toBeVisible();
   await page.waitForTimeout(350);
   expect(await page.locator(".cc-ws-toolbar .cc-ws-muted").innerText()).not.toBe(timeBefore);
@@ -60,7 +60,7 @@ test("spatial station panels hide, collapse, recover and persist per user", asyn
   await expect(page.locator(".cc-ws-library")).toBeVisible();
   await expect(page.locator(".cc-ws-sidebar")).toBeVisible();
 
-  await page.locator(".cc-ws-panel-toolbar").getByRole("button", { name: "Biblioteca" }).click();
+  await page.locator(".cc-ws-panel-toolbar").getByRole("button", { name: "Biblioteca", exact: true }).click();
   await page.getByRole("button", { name: "Ocultar panel de propiedades" }).click();
   await page.reload();
   await expect(page.getByRole("button", { name: "Estación gráfica" })).toBeVisible();
@@ -69,8 +69,8 @@ test("spatial station panels hide, collapse, recover and persist per user", asyn
   await expect(page.locator(".cc-ws-library")).toHaveCount(0);
   await expect(page.locator(".cc-ws-sidebar")).toHaveCount(0);
   await expect(page.locator(".cc-ws-rail")).toHaveCount(0);
-  await page.locator(".cc-ws-panel-toolbar").getByRole("button", { name: "Biblioteca" }).click();
-  await page.locator(".cc-ws-panel-toolbar").getByRole("button", { name: "Propiedades" }).click();
+  await page.locator(".cc-ws-panel-toolbar").getByRole("button", { name: "Biblioteca", exact: true }).click();
+  await page.locator(".cc-ws-panel-toolbar").getByRole("button", { name: "Propiedades", exact: true }).click();
   await expect(page.locator(".cc-ws-library")).toBeVisible();
   await expect(page.locator(".cc-ws-sidebar")).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("controlcore.panels.v1:spatial:technician"))).toContain('"left":true');
