@@ -260,7 +260,7 @@ def _simulate(kp: Decimal, ki: Decimal, kd: Decimal, gain: Decimal, tau: Decimal
         "final": float(y),
         "disturbance_peak": float(disturb_peak),
         "disturbance_recovery_s": recovery,
-        "trace_sha256": hashlib.sha256(canonical_json([_fmt(Decimal(str(item)), 6) for item in trace[::max(1, len(trace)//200)]]).encode()).hexdigest(),
+        "trace_sha256": hashlib.sha256(canonical_json([format(Decimal(str(item)), "f") for item in trace[::max(1, len(trace)//200)]]).encode()).hexdigest(),
     }
 
 

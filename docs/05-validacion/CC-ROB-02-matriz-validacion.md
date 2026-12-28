@@ -35,13 +35,13 @@ La cifra **100 %** de cobertura se refiere a estas **1585 entradas individuales*
 
 | Evidencia | Resultado | Uso |
 |---|---|---|
-| API no PostgreSQL (CC-ROB-02, `2cc3fa4`) | **236 passed, 30 skipped, 0 failed** | Evidencia base reutilizada; refactor de presupuesto re-verificado con 92 pruebas focalizadas |
-| Pruebas focalizadas de cierre (`test_engineering_tuning/commissioning/robustness*/final`) | **92 passed** (incluye 10 de `test_robustness_final.py`) | Admisión de presupuestos, dominios de signo y capas decimales |
-| PostgreSQL aislado por suite | **42 passed, 0 failed** | 30 omitidas recuperadas 30/30 + 12 pruebas PG adicionales; sin suma de solapamientos |
+| API no PostgreSQL (CC-ROB-03, `3500789`) | **236 passed, 30 skipped, 0 failed** | Evidencia base reutilizada para capas sin cambio; CC-ROB-04 revalidó **152 pruebas focalizadas únicas** en suites afectadas |
+| Pruebas focalizadas CC-ROB-04 (`test_engineering_*`, `test_robustness*`, portafolio) | **152 passed únicos** (56 en `test_robustness_inventory` + `test_robustness_final` 11) | Admisión, dominios de signo, capas decimales y preservación de valores pequeños |
+| PostgreSQL aislado por suite | **42 passed, 0 failed** | 30 omitidas recuperadas 30/30 + 12 adicionales; `test_engineering_postgres.py` re-ejecutado aislado tras CC-ROB-04: 1 passed (mismo total, sin duplicar) |
 | C++ focalizado vigente | **test_input_robustness 4/22; test_integration_link 10/126** | Evidencia B-01-C/CC-ROB-01R; sin cambios C++ |
 | Extensión pybind y binarios | `verify_extension()` conforme; digest `3a0c769f…`; binarios `test_input_robustness`/`test_integration_link` posteriores a cabeceras | Identidad verificada antes de E2E |
 | UI Vitest | **127 passed** | Reutilizada; sin cambios UI |
-| E2E completa (15 specs, Chrome real aislado) | **22/24 passed** (2 fallos de arnés corregidos; focalizadas 3/3) | Única ejecución completa autorizada; detalle en §2.1 |
+| E2E completa (15 specs, Chrome real aislado) | **22/24 passed** + focalizada **3/3** → **24/24 conciliadas** | Única ejecución completa autorizada; detalle en §2.1 |
 | E2E focalizadas previas | **10/10** | Vistas/flujos intervenidos; se reutiliza como evidencia complementaria |
 
 ### 2.1 Resultado E2E completa
@@ -52,7 +52,7 @@ Se ejecutó una única vez la suite E2E completa de 15 especificaciones (24 prue
 - `panels.spec.ts:4`: `getByRole("button", { name: "Propiedades" })` resolvió 2 botones por colisión de subcadena con `aria-label="Plegar propiedades"`. Es un defecto de localizador del arnés, no de comportamiento; se fijó `exact: true` en los botones del toolbar sin cambiar expectativas.
 - `technician-config-audit.spec.ts:4`: el backend rechazó el cambio con `state does not allow change` porque `family-flow` dejó el banco en ENABLED en la misma instancia; el comportamiento del producto es correcto. Se añadió `ensureReady(...)` al setup del test (aislamiento de estado), sin cambiar expectativas ni tolerancias ni producto.
 
-**Revalidación focalizada posterior:** `panels.spec.ts` 2/2 y `technician-config-audit.spec.ts` 1/1 → **3 passed**. No se relanzó la suite completa por respetar la autorización de ejecución única; la evidencia completa inicial y la revalidación focalizada quedan registradas.
+**Revalidación focalizada posterior:** `panels.spec.ts` 2/2 y `technician-config-audit.spec.ts` 1/1 → **3 passed**. No se relanzó la suite completa por respetar la autorización de ejecución única; la evidencia completa inicial y la revalidación focalizada quedan registradas. **Conciliación CC-ROB-04:** los 22 casos aprobados en la ejecución completa más los 2 casos fallidos por arnés (ambos specs) revalidados en focalizada 3/3 cubren la unión de **24/24 casos E2E** sin duplicar conteo.
 
 ## 3. Matriz de validación por capas (entradas individuales en §6)
 
@@ -90,14 +90,14 @@ Se ejecutó una única vez la suite E2E completa de 15 especificaciones (24 prue
 | B45 L2/L3 | L3 max_transitions=65 aceptado; L2 rechaza carga; ambos enclavan seguro | test_robustness_inventory::test_l2_l3...; test_sequence_l2 | Conforme |
 | B39↔B47↔B40 | Catálogo/proyecto/portafolio y reporte espacial comparten hashes y referencias | test_spatial_api; test_b47_*; portfolio_*; PG | Conforme |
 | Persistencia↔atomicidad | Rechazo no modifica revisión/contenido; PG rollback/auditoría | test_robustness::test_rejected...; PG 42 passed | Conforme |
-| Decimales | Interno 28 dígitos/float; persistencia input exacta; presentación 6 lugares; <5e-7→0; >~1e21 rechazo | test_robustness_final::test_decimal_layers_inputs_internal_and_presentation; inventario decimal test | Conforme con limitación de intercambio ratificable |
+| Decimales | Interno 28 dígitos/float; persistencia input exacta; presentación 6 lugares; no nulo <5e-7 se conserva exacto; >~1e21 rechazo; digest B44 a precisión completa | `test_decimal_layers...`, `test_nonzero_small_results_and_trace_hash_preserve_precision`, `test_decimal_six_places...` | Conforme (F-09 corregido) |
 
 ## 5. Resolución de condiciones pendientes
 ### A. Presupuesto B44/B46
 - Mecanismo: `_check_simulation_budget` (B44) y `_check_sample_budget` (B46), compartidos entre admisión y validación; sin ejecutar un millón de iteraciones.
 - Bordes verificados: 999 999 aceptado; 1 000 000 aceptado; 1 000 001 rechazado (`TUNING_VALUE_INVALID` / `COMMISSIONING_CASE_INVALID`).
 - Coste: B44 mantiene en memoria una traza de `steps` floats (≈8 MB de punteros + floats Python por 1e6, del orden de decenas de MB, no persistida) y su bucle es lineal; B46 construye `times` y `trace` de hasta 1e6 entradas (≈8+32 MB solo contenedores, más strings/dicts y JSON de evidencia del orden de cientos de MB) y también es lineal. No hay acumulación entre simulaciones, pero el peor caso de B46 puede consumir memoria significativa y tiempo de servidor; se formula como límite operativo, no físico.
-- Ratificación propuesta: «Para B44 y B46 se admite como máximo 1 000 000 de pasos/muestras por simulación (`duration/dt` o `samples`); un valor superior se rechaza con error de contrato. El límite es operativo, no una cota física, y no autoriza uso industrial en tiempo real.»
+- **Restricción computacional formalizada (DEC-ROB-04-001):** «B44/B46 admiten como máximo 1 000 000 de pasos/muestras por simulación (`duration/dt` o `samples`); un valor superior se rechaza explícitamente con `TUNING_VALUE_INVALID` / `COMMISSIONING_CASE_INVALID`, sin truncamiento silencioso; la UI muestra el rechazo en Banner crítico. Es un límite operativo, no físico, y no autoriza operación industrial en tiempo real.» Suficiencia: cubre con holgura los casos funcionales declarados (100 casos B46 en 0,19 s; ajuste B44 típico 26 iteraciones) con coste lineal acotado y sin acumulación entre simulaciones.
 
 ### B. Representación decimal y precisión
 | Capa | Dónde se aplica | Comportamiento verificado | Evidencia |
@@ -105,27 +105,27 @@ Se ejecutó una única vez la suite E2E completa de 15 especificaciones (24 prue
 | Cálculo interno | Decimal contexto 28 dígitos; float/Decimal en simulación y C++ double | Sin cuantizar a 6 decimales durante cálculos/decisiones; `_calculate` conserva `torque_total` Decimal no nulo aunque la salida se presente como 0 | `test_decimal_layers...`; F08 IV-C |
 | Persistencia | Documentos B41–B46 (inputs deepcopy), históricos `value`/`value_numeric NUMERIC`, informes | Entradas declaradas se conservan verbatim; no se redondean a 6 al persistir; históricos usan NUMERIC | `test_decimal_layers...`; PG 42 |
 | Intercambio | Cadenas decimales de entrada/salida y JSON; validación `ensure_representable` | Se rechazan valores no representables (>~1e21) con error de contrato; no se impone cuantización a la entrada | `test_robustness.py`; `decimal_guard.py` |
-| Presentación/evidencia | `_fmt`/`_text`/`format_decimal` en B42–B46; trazas/evidencia y `trace_sha256` | Resultados y trazas se publican con 6 lugares; magnitudes <5e-7 se presentan como `0`; digest de traza B44/B46 usa la representación de 6 lugares | `test_decimal_six_places...`; `test_decimal_layers...`; código |
-- No se demuestra alteración de cálculos, decisiones, protecciones ni parámetros persistidos por el redondeo de presentación; la resolución de salida/exchange para magnitudes <5e-7 y el digest sobre traza formateada son **limitaciones de contrato** que requieren ratificación del propietario si se necesita mayor resolución por magnitud. No se impuso una precisión uniforme nueva ni se modificó el formato aprobado.
+| Presentación/evidencia | `_fmt`/`_text`/`format_decimal` en B42–B46; trazas/evidencia y `trace_sha256` | Se conservan 6 lugares donde es científicamente adecuado; un no nulo <5e-7 ya no se colapsa a `0` y conserva su decimal exacto; el digest B44 usa precisión decimal completa | `test_decimal_six_places_and_nonzero_subresolution_preservation`; `test_decimal_layers...`; `test_nonzero_small_results_and_trace_hash_preserve_precision` |
+- **F-09 corregido (CC-ROB-04):** resultados/trazas no nulos <5e-7 se convertían en `0` y `trace_sha256` B44 podía colisionar entre trayectorias distintas por formatear a 6 lugares. Se corrigió mínimamente `format_decimal` (preserva decimal exacto si cuantizar a 6 daría cero) y el digest B44 (precisión completa). Entradas persistidas, cálculos internos, decisiones y protecciones no se veían afectados. No queda pérdida demostrada en el universo evaluado; la presentación de 6 lugares se conserva en el resto de magnitudes conforme a la convención aprobada.
 
 ### C. Dominios físicos B42/B43
 | Campo | Decisión técnica | Fundamento de dominio/unidad | Prueba |
 |---|---|---|---|
-| `static_head_m` | ≥0 (cero admitido) | Altura estática como magnitud geométrica declarada en m; el contrato no define diferencia firmada de niveles; no se relaja sin fuente/contrato que fije convención | `test_sign_domains_b42_b43_fields` |
+| `static_head_m` | finito con signo (negativo, cero y positivo) | Altura estática como diferencia de niveles en Bernoulli (TH-DOE-HDBK-1012-92, vol. 3, pp. 21–30); aspiración inundada puede producir altura estática neta negativa; el contrato no restringe signo. F-10 corregido | `test_sign_domains_b42_b43_fields` |
 | `brake_torque_nm` | ≥0 (cero admitido) | Par de freno como magnitud de frenado en N·m; signo no definido por el contrato | `test_sign_domains...` |
 | `stroke_m` | ≥0 (cero admitido) | Carrera como longitud de desplazamiento en m; magnitud no negativa | `test_sign_domains...` |
 | `dwell_s` | ≥0 (cero admitido) | Permanencia temporal en s; duración no negativa | `test_sign_domains...` |
 | `precision_m` | >0 | Precisión como tolerancia métrica positiva; cero/negativo no representa precisión | `test_sign_domains...` |
 | `friction_nm` | ≥0 (cero admitido) | Fricción como par resistente no negativo en la fórmula de posicionamiento `T=J·α+T_f` | `test_sign_domains...`; F01 IV-A |
 | `taper` | finito con signo (negativo, cero y positivo admitidos) | Conicidad adimensional; el contrato no fija orientación/signo; cero es cilíndrico | `test_sign_domains...` |
-No se modificó ninguna restricción de signo sin fundamento; la validación experimental documenta la decisión vigente. Cualquier ampliación (p. ej. altura estática firmada) queda sujeta a autorización contractual/científica expresa.
+Dominios formalizados en DEC-ROB-04-001. Se admitió la altura estática firmada por fundamento físico autorizado; el resto conserva restricciones no negativas/positivas por definición de magnitud/tiempo/tolerancia (`taper` firmado por convención no fijada). No se inventaron restricciones ni se relajaron sin fundamento.
 
 ### D. Severidad D-01/D-14 y procedimiento
 | ID | Riesgo potencial | Consecuencia demostrada | Actuación de protecciones | Recomendación al propietario |
 |---|---|---|---|---|
-| D-01 | Alta si una referencia no finita alcanzara el lazo de posición | Se demostró cambio de modo/actualización con excepción ante NaN/Inf y paso +Inf; no se demostró movimiento inseguro | Perfil/controlador fallan cerrado tras guardia isfinite; pruebas C++ | Ratificar reevaluación **media-alta**, correctivo fail-closed aceptable; la corrección sin detención obligatoria en CC-ROB-01 fue desviación procedimental a ratificar |
-| D-14 | Media operacional si una orden se emitiera con referencia 0 por UI | Se demostró coerción de entrada vacía/inválida a 0 y posibilidad de comando de arranque con 0; no movimiento inseguro demostrado | Bloqueo de botón/orden, mensaje role=alert y validación API; Vitest/Chrome | Ratificar **media con implicancia operacional**; se recomienda mantener bloqueo fail-closed y documentar el procedimiento de detención aplicable a futuras UI |
-Ninguno constituye defecto grave abierto tras los correctivos; la aceptación de la desviación procedimental no se declara unilateralmente.
+| D-01 | Alto si una referencia no finita alcanzara el lazo de posición | Excepción/cambio de modo ante NaN/Inf y paso +Inf; no se demostró movimiento inseguro | Guardias `isfinite` fail-closed en perfil/controlador; `test_input_robustness` 4/22 | **Cerrado técnicamente** (DEC-ROB-04-001): severidad **media-alta**, causas/consecuencias controladas; desviación procedimental histórica preservada en `CC-ROB-01R-dictamen-robustez.md` |
+| D-14 | Medio operacional si la UI emitiera orden con referencia 0 | Coerción de vacío/inválido a 0 y posibilidad de `start(0)`; no movimiento inseguro demostrado | Bloqueo de botón/orden con `role=alert`, validación API; Vitest 127 y Chrome `robustness` 2/2 | **Cerrado técnicamente** (DEC-ROB-04-001): severidad **media con implicancia operacional**; causas/consecuencias controladas; desviación procedimental histórica preservada |
+Ninguno constituye defecto grave abierto; el registro histórico de la desviación procedimental se conserva sin reescribirlo.
 
 ### E. Conciliación de las 30 pruebas omitidas
 Las 30 pruebas omitidas de la campaña no PostgreSQL son exactamente las marcadas `skipif` por falta de `CONTROLCORE_PG_URI`; todas se ejecutaron en PostgreSQL aislado y pasaron (30/30). No se suman dos veces: el total PostgreSQL de 42 incluye estas 30 más 12 pruebas PG de suites no omitidas en la campaña no PG (`test_engineering_postgres` 1, `test_reporting_postgres` 8, `test_audit_corrections` no PG 1, `test_b47_persistence` no PG 2).
@@ -1017,7 +1017,7 @@ Cada fila vincula el ID inventariado con su restricción/dominio, mecanismo de v
 | B43-32 | parameters.head_m [pump] [m; obligatorio]: dominio de pump; ver validación | validate_application/compute_load_model | test_engineering_applications + multiaxis + robustness + final sign test | D+I+E |
 | B43-33 | parameters.density_kg_m3 [pump] [kg/m3; obligatorio]: dominio de pump; ver validación | validate_application/compute_load_model | test_engineering_applications + multiaxis + robustness + final sign test | D+I+E |
 | B43-34 | parameters.efficiency [pump] [1; obligatorio]: dominio de pump; ver validación | validate_application/compute_load_model | test_engineering_applications + multiaxis + robustness + final sign test | D+I+E |
-| B43-35 | parameters.static_head_m [pump] [m; obligatorio]: dominio de pump; ver validación | validate_application/compute_load_model | test_engineering_applications + multiaxis + robustness + final sign test | D+I+E |
+| B43-35 | parameters.static_head_m [pump] [m; obligatorio]: finito con signo (altura estática firmada; DEC-ROB-04-001) | validate_application/compute_load_model | test_engineering_applications + multiaxis + robustness + final sign test | D+I+E |
 | B43-36 | parameters.rated_speed_rad_s [pump] [rad/s; obligatorio]: dominio de pump; ver validación | validate_application/compute_load_model | test_engineering_applications + multiaxis + robustness + final sign test | D+I+E |
 | B43-37 | parameters.flow_m3_s [fan] [m3/s; obligatorio]: dominio de fan; ver validación | validate_application/compute_load_model | test_engineering_applications + multiaxis + robustness + final sign test | D+I+E |
 | B43-38 | parameters.pressure_pa [fan] [Pa; obligatorio]: dominio de fan; ver validación | validate_application/compute_load_model | test_engineering_applications + multiaxis + robustness + final sign test | D+I+E |

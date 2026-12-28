@@ -97,7 +97,7 @@ def _accepts(kind: str, field: str, value: str) -> bool:
 @pytest.mark.parametrize(
     "kind,field,expected",
     [
-        ("pump", "static_head_m", {"-1": False, "0": True, "1": True}),
+        ("pump", "static_head_m", {"-1": True, "0": True, "1": True}),
         ("hoist", "brake_torque_nm", {"-1": False, "0": True, "1": True}),
         ("positioning", "stroke_m", {"-1": False, "0": True, "1": True}),
         ("positioning", "dwell_s", {"-1": False, "0": True, "1": True}),
@@ -127,5 +127,31 @@ def test_decimal_layers_inputs_internal_and_presentation():
     inputs["load"]["motor_inertia_kg_m2"]["value"] = "0"
     computed = se._calculate(inputs)
     assert computed["internals"]["torque_total"] > Decimal(0)
-    assert computed["results"]["required_torque_nm"]["value"] == "0"
+    result_value = computed["results"]["required_torque_nm"]["value"]
+    assert Decimal(result_value) == computed["internals"]["torque_total"]
+    assert Decimal(result_value) > Decimal(0)
     assert se.calculate(inputs)["inputs"]["load"]["static_torque_nm"]["value"] == "0.0000004"
+
+
+def test_nonzero_small_results_and_trace_hash_preserve_precision():
+    # B46: a nonzero simulated output below 5e-7 is not collapsed to "0".
+    case = comm_fixtures.case()
+    case["simulation"].update({
+        "gain": "0.0000004", "tau_s": "0.5", "initial_output": "0",
+        "duration_ms": 100, "sample_period_ms": 10, "noise_sigma": "0",
+        "inputs": [{"at_ms": 0, "value": "1"}], "faults": [],
+    })
+    case["expected"] = {"metric": "final_output", "value": "0", "unit": "1", "tolerance": "1"}
+    result = ce._run_case(case, 0)
+    assert Decimal(result["observed"]["value"]) > Decimal(0)
+
+    # B44: trace digest must distinguish trajectories differing below 6 decimals.
+    def simulate(gain: Decimal) -> dict:
+        return te._simulate(
+            Decimal("1"), Decimal("1"), Decimal("0"), gain, Decimal("0.5"),
+            dt=Decimal("0.1"), duration=Decimal("1"), setpoint=Decimal("0.001"),
+            actuator_max=Decimal("1"), tracking_time_s=Decimal("0.01"),
+        )
+    first = simulate(Decimal("1"))
+    second = simulate(Decimal("1.00000001"))
+    assert first["trace_sha256"] != second["trace_sha256"]

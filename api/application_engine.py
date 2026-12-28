@@ -179,7 +179,6 @@ def validate_application(document: dict[str, Any], *, project: dict[str, Any] | 
     elif kind == "pump":
         require_nonnegative("flow_m3_s", "El caudal")
         require_nonnegative("head_m", "La altura")
-        require_nonnegative("static_head_m", "La altura estática")
         require_positive("density_kg_m3", "La densidad")
         require_positive("rated_speed_rad_s", "La velocidad nominal")
     elif kind == "fan":

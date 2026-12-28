@@ -1,5 +1,7 @@
 # CC-ROB-03 — Dictamen final y cierre técnico de robustez
 
+> **Vigencia CC-ROB-04 (2026-12-28):** este dictamen histórico CONDICIONADO queda superado por el cierre técnico documentado en `CC-ROB-04-cierre-definitivo.md`, tras formalizar los límites/dominios, corregir F-09/F-10 y cerrar D-01/D-14. Se conserva como registro histórico.
+
 **Proyecto:** ControlCore
 **Empresa:** makeAutomatic
 **Programa:** CC-ROB-03 — Validación final y cierre técnico de robustez

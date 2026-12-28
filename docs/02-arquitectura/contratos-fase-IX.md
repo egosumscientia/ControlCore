@@ -637,6 +637,7 @@ Reglas:
 - Un experimento sin límites de seguridad se rechaza.
 - La duración y el período de muestreo se declaran; no se infieren.
 - La semilla es obligatoria cuando hay ruido o simulación.
+- **Restricción computacional (DEC-ROB-04-001 / CC-ROB-04):** `duration_s / sample_period_s` no puede exceder 1 000 000 de pasos; el exceso se rechaza con `TUNING_VALUE_INVALID`, sin truncamiento silencioso. Es un límite operativo, no físico, y no autoriza uso industrial en tiempo real.
 
 ### 5.5. Algoritmo y resultados
 
@@ -891,6 +892,8 @@ El artefacto compilado es inmutable y se verifica antes de ejecutar. Si el hash 
 | `cases[].evidence_required` | Evidencia mínima para emitir veredicto |
 
 Una expectativa sin tolerancia no permite un veredicto cuantitativo. Una tolerancia no puede ser tan amplia que haga pasar cualquier resultado; se justifica.
+
+**Restricción computacional (DEC-ROB-04-001 / CC-ROB-04):** las muestras del horizonte `ceil(duration_ms/sample_period_ms)+1` no pueden exceder 1 000 000; el exceso se rechaza con `COMMISSIONING_CASE_INVALID`, sin truncamiento silencioso. Es un límite operativo, no físico, y no autoriza uso industrial en tiempo real.
 
 **Actualización IV-C (2026-12-07):** en `core_family` la unidad esperada debe coincidir con `speed_rpm→rpm`, `current_a→A`, `position_rad→rad`, `bus_voltage_v→V` o `motor_temperature_c→degC`; una métrica sintética no puede declararse sobre el núcleo. El horizonte se muestrea en `0..duration_ms`, incluido un paso final parcial, sin avanzar después de la última muestra. Un aborto se evalúa tras la muestra y detiene la ejecución antes del siguiente avance; la traza truncada publica causa, instante y estado final. La regla de decisión es `|observado−esperado|≤tolerancia`, sin guarda ni incertidumbre metrológica, y así se declara. Evidencia en `docs/05-validacion/matriz-cientifica-fundamento-iv.md#intervencion-iv-c`.
 

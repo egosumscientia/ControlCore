@@ -962,7 +962,7 @@ El inventario CC-ROB-02 contenía filas compuestas en contratos (campos agrupado
 | B43-32 | parameters.head_m [pump] | m | obligatorio | dominio de pump; ver validación |
 | B43-33 | parameters.density_kg_m3 [pump] | kg/m3 | obligatorio | dominio de pump; ver validación |
 | B43-34 | parameters.efficiency [pump] | 1 | obligatorio | dominio de pump; ver validación |
-| B43-35 | parameters.static_head_m [pump] | m | obligatorio | dominio de pump; ver validación |
+| B43-35 | parameters.static_head_m [pump] | m | obligatorio | finito con signo (altura estática firmada; DEC-ROB-04-001) |
 | B43-36 | parameters.rated_speed_rad_s [pump] | rad/s | obligatorio | dominio de pump; ver validación |
 | B43-37 | parameters.flow_m3_s [fan] | m3/s | obligatorio | dominio de fan; ver validación |
 | B43-38 | parameters.pressure_pa [fan] | Pa | obligatorio | dominio de fan; ver validación |

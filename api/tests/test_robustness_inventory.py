@@ -272,15 +272,16 @@ def test_l2_l3_declared_capacity_difference_is_observable(client):
     assert l3.status_code == 200, l3.text
 
 
-def test_decimal_six_places_and_underflow_presentation_convention():
-    """La convención de presentación de 6 lugares redondea <5e-7 a cero."""
+def test_decimal_six_places_and_nonzero_subresolution_preservation():
+    """Seis lugares de presentación; un valor no nulo <5e-7 no se colapsa a cero."""
     from decimal import Decimal
 
     from decimal_guard import ensure_representable, format_decimal
     from engineering_contract import EngineeringError
 
     assert format_decimal(Decimal("0.123456789"), code="TEST") == "0.123457"
-    assert format_decimal(Decimal("0.0000004"), code="TEST") == "0"
+    assert format_decimal(Decimal("0.0000004"), code="TEST") == "0.0000004"
+    assert format_decimal(Decimal("-0.0000004"), code="TEST") == "-0.0000004"
     ensure_representable(Decimal("0.0000004"), code="TEST")
     ensure_representable(Decimal("10000000000000000000"), code="TEST")
     with pytest.raises(EngineeringError):

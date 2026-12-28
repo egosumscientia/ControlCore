@@ -42,7 +42,13 @@ def format_decimal(
     places: int = PLACES,
     path: str = "",
 ) -> str:
-    """Formatea a ``places`` decimales fijos y retira ceros finales."""
+    """Formatea a ``places`` decimales fijos sin colapsar un valor no nulo a cero.
+
+    La convención de presentación conserva ``places`` decimales cuando el valor
+    es representable a esa resolución. Si ``number`` es distinto de cero pero
+    su cuantización a ``places`` daría cero, se conserva el valor decimal
+    exacto para no degradar resultados científicos pequeños a cero.
+    """
     try:
         rounded = number.quantize(Decimal(1).scaleb(-places))
     except (DecimalException, ValueError, ArithmeticError) as error:
@@ -51,7 +57,10 @@ def format_decimal(
             "Magnitud fuera de la precisión decimal representable",
             path=path,
         ) from error
-    text = format(rounded, "f")
+    if rounded == 0 and number != 0:
+        text = format(number.normalize(), "f")
+    else:
+        text = format(rounded, "f")
     if "." in text:
         text = text.rstrip("0").rstrip(".")
     return text or "0"
