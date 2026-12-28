@@ -164,7 +164,7 @@ export function ScenariosEditor({ document, update, onError }: DraftProps) {
               <td><select value={scenario.data_mode ?? "simulado"} onChange={(event) => update((draft) => { draft.scenarios[index].data_mode = event.target.value; })}>
                 {DATA_MODES.map((mode) => <option key={mode} value={mode}>{mode}</option>)}
               </select></td>
-              <td><input type="number" min={0} value={scenario.seed ?? 1} onChange={(event) => update((draft) => { draft.scenarios[index].seed = Number(event.target.value); })} /></td>
+              <td><input type="number" min={0} value={scenario.seed ?? 1} onChange={(event) => update((draft) => { draft.scenarios[index].seed = event.target.value === "" ? null : Number(event.target.value); })} /></td>
               <td><select value={scenario.clock_domain ?? "simulated"} onChange={(event) => update((draft) => { draft.scenarios[index].clock_domain = event.target.value; })}>
                 {CLOCK_DOMAINS.map((domain) => <option key={domain} value={domain}>{domain}</option>)}
               </select></td>

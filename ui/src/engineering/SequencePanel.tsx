@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { parseFiniteInput } from "../format";
 import { api } from "../api";
 import { Badge, Banner } from "../components";
 import { ActionRow, FieldGrid, SelectField, TextField, ValueField } from "./fields";
@@ -100,6 +101,18 @@ export function SequencePanel({ project, role = "technician" }: { project: Proje
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.project_id]);
 
+  const validateConfiguration = (): string => {
+    const scan = parseFiniteInput(timing.scan_period_ms, { min: 1 });
+    const base = parseFiniteInput(timing.time_base_ms, { min: 1 });
+    const watchdog = parseFiniteInput(timing.watchdog_ms, { min: 1 });
+    const maximum = parseFiniteInput(maxTransitions, { min: 1 });
+    if (scan === null || !Number.isInteger(scan)) return "El período de scan debe ser un entero positivo.";
+    if (base === null || !Number.isInteger(base)) return "La base de tiempo debe ser un entero positivo.";
+    if (watchdog === null || !Number.isInteger(watchdog)) return "El watchdog debe ser un entero positivo.";
+    if (maximum === null || !Number.isInteger(maximum)) return "El máximo de transiciones debe ser un entero positivo.";
+    return "";
+  };
+
   const payload = () => ({
     sequence: {
       sequence_id: sequenceId, project_id: project.project_id,
@@ -125,13 +138,19 @@ export function SequencePanel({ project, role = "technician" }: { project: Proje
     finally { setBusy(false); }
   };
 
-  const create = () => void mutate(async () => {
-    const created = await api.engineeringSequenceCreate(payload()) as Record<string, any>;
-    setSelected(created);
-  }, `Secuencia ${sequenceId} creada.`);
+  const create = () => {
+    const issue = validateConfiguration();
+    if (issue) { setError(issue); return; }
+    void mutate(async () => {
+      const created = await api.engineeringSequenceCreate(payload()) as Record<string, any>;
+      setSelected(created);
+    }, `Secuencia ${sequenceId} creada.`);
+  };
 
   const save = () => {
     if (!selected?.document) { setError("Cree o abra una secuencia primero."); return; }
+    const issue = validateConfiguration();
+    if (issue) { setError(issue); return; }
     const next = payload();
     const document = {
       ...structuredClone(selected.document),
@@ -300,8 +319,12 @@ export function SequencePanel({ project, role = "technician" }: { project: Proje
   };
 
   const addTransition = () => {
+    if (conditionKind === "timer" && parseFiniteInput(timerMs, { min: 0 }) === null) {
+      setError("El tiempo del temporizador debe ser un número finito no negativo.");
+      return;
+    }
     const expression = conditionKind === "timer"
-      ? { op: "timer", step_id: timerStep, ms: Number(timerMs) || 0 }
+      ? { op: "timer", step_id: timerStep, ms: parseFiniteInput(timerMs, { min: 0 }) }
       : { op: conditionOp, left: { var: conditionVar }, right: { const: parseValue(conditionValue, conditionType) } };
     const transition: Transition = {
       transition_id: `t${transitions.length}`,

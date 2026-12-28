@@ -126,7 +126,10 @@ def normalize_scope(scope: dict[str, Any] | None) -> dict[str, Any]:
         raise ReportValidationError("REPORT_SCOPE_INVALID", "Alcance requerido", path="/scope")
     result: dict[str, Any] = {}
     if scope.get("installation_ids"):
-        ids = sorted({str(item) for item in scope["installation_ids"]})
+        raw_ids = scope["installation_ids"]
+        if not isinstance(raw_ids, list) or any(not isinstance(item, str) or not item for item in raw_ids):
+            raise ReportValidationError("REPORT_SCOPE_INVALID", "installation_ids debe ser lista de textos", path="/scope/installation_ids")
+        ids = sorted(set(raw_ids))
         if len(ids) < 2:
             raise ReportValidationError("REPORT_SCOPE_INVALID", "Se requieren al menos dos instalaciones", path="/scope/installation_ids")
         if not scope.get("authorization_ref"):
@@ -140,7 +143,10 @@ def normalize_scope(scope: dict[str, Any] | None) -> dict[str, Any]:
         result["installation_id"] = installation_id
     for key in ("asset_ids", "axis_ids", "boundary_ids", "circuit_ids"):
         if scope.get(key):
-            result[key] = sorted({str(item) for item in scope[key]})
+            raw = scope[key]
+            if not isinstance(raw, list) or any(not isinstance(item, str) for item in raw):
+                raise ReportValidationError("REPORT_SCOPE_INVALID", f"{key} debe ser lista de textos", path=f"/scope/{key}")
+            result[key] = sorted(set(raw))
     for key in ("spatial_id", "scenario_ref"):
         if scope.get(key):
             result[key] = str(scope[key])
@@ -164,6 +170,8 @@ def normalize_period(period: dict[str, Any]) -> dict[str, Any]:
 
 
 def normalize_options(options: dict[str, Any] | None) -> dict[str, Any]:
+    if options is not None and not isinstance(options, dict):
+        raise ReportValidationError("REPORT_OPTION_INVALID", "options debe ser objeto", path="/options")
     data = options or {}
     correction = str(data.get("correction_state", "vigente"))
     if correction not in ("vigente", "historica", "todas"):
@@ -250,7 +258,10 @@ def _metric(metric: dict[str, Any], path: str) -> None:
     if value is not None:
         if not isinstance(value, str):
             raise ReportValidationError("REPORT_DECIMAL_INVALID", "El valor debe ser cadena decimal", path=f"{path}/value")
-        decimal_text(value)
+        try:
+            decimal_text(value)
+        except HistoryValidationError as error:
+            raise ReportValidationError("REPORT_DECIMAL_INVALID", str(error), path=f"{path}/value") from error
         if not metric.get("unit"):
             raise ReportValidationError("REPORT_UNIT_MISSING", "Valor sin unidad", path=f"{path}/unit")
         if not metric.get("sources"):
@@ -266,6 +277,8 @@ def _metric(metric: dict[str, Any], path: str) -> None:
 
 
 def validate_report(document: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(document, dict):
+        raise ReportValidationError("REPORT_SCHEMA_INVALID", "Informe debe ser objeto", path="/")
     for key in (
         "schema_version", "report_id", "revision", "content_hash", "generated_at",
         "generator", "template", "families", "scope", "period", "options",
@@ -275,32 +288,54 @@ def validate_report(document: dict[str, Any]) -> dict[str, Any]:
             raise ReportValidationError("REPORT_SCHEMA_INVALID", f"Campo requerido: {key}", path=f"/{key}")
     if document["schema_version"] != SCHEMA_VERSION:
         raise ReportValidationError("REPORT_SCHEMA_UNSUPPORTED", "Versión de contrato no admitida", path="/schema_version")
-    if not document["families"]:
+    if not isinstance(document["families"], list) or not document["families"]:
         raise ReportValidationError("REPORT_FAMILIES_EMPTY", "Se requiere al menos una familia", path="/families")
     for family in document["families"]:
-        if family not in FAMILIES:
+        if not isinstance(family, str) or family not in FAMILIES:
             raise ReportValidationError("REPORT_FAMILY_UNKNOWN", "Familia desconocida", path="/families")
-    validate_period(document["period"])
+    if not isinstance(document["period"], dict):
+        raise ReportValidationError("REPORT_PERIOD_INVALID", "Período requerido", path="/period")
+    try:
+        validate_period(document["period"])
+    except HistoryValidationError as error:
+        raise ReportValidationError(error.code, str(error), path=error.path or "/period") from error
+    if not isinstance(document["scope"], dict) or not isinstance(document["options"], dict):
+        raise ReportValidationError("REPORT_SCHEMA_INVALID", "scope y options deben ser objetos", path="/")
+    template = document["template"]
+    if not isinstance(template, dict) or not isinstance(template.get("template_id"), str) or not isinstance(template.get("version"), str):
+        raise ReportValidationError("REPORT_SCHEMA_INVALID", "template inválido", path="/template")
     if not isinstance(document["sections"], list) or not document["sections"]:
         raise ReportValidationError("REPORT_SECTIONS_EMPTY", "Se requiere al menos una sección", path="/sections")
     for index, section in enumerate(document["sections"]):
+        if not isinstance(section, dict):
+            raise ReportValidationError("REPORT_SCHEMA_INVALID", "Sección inválida", path=f"/sections/{index}")
         for key in ("section_id", "family", "title", "status", "metrics", "quality", "provenance"):
             if key not in section:
                 raise ReportValidationError("REPORT_SCHEMA_INVALID", f"Campo requerido: {key}", path=f"/sections/{index}/{key}")
         if section["status"] not in STATUSES:
             raise ReportValidationError("REPORT_STATUS_INVALID", "Estado inválido", path=f"/sections/{index}/status")
+        if not isinstance(section.get("metrics"), list):
+            raise ReportValidationError("REPORT_SCHEMA_INVALID", "metrics debe ser lista", path=f"/sections/{index}/metrics")
         for metric_index, metric in enumerate(section.get("metrics", [])):
+            if not isinstance(metric, dict):
+                raise ReportValidationError("REPORT_SCHEMA_INVALID", "Métrica inválida", path=f"/sections/{index}/metrics/{metric_index}")
             _metric(metric, f"/sections/{index}/metrics/{metric_index}")
-    expected = content_hash(document)
+    try:
+        expected = content_hash(document)
+    except (TypeError, ValueError, KeyError, AttributeError) as error:
+        raise ReportValidationError("REPORT_SCHEMA_INVALID", "Contenido no canonicalizable", path="/") from error
     if document["content_hash"] != expected:
         raise ReportValidationError("REPORT_HASH_MISMATCH", "content_hash no recalculable", path="/content_hash")
-    expected_id = report_identity(
-        families=document["families"],
-        scope=document["scope"],
-        period={key: document["period"][key] for key in ("start", "end", "timezone", "semi_open", "granularity", "dst_fold") if key in document["period"]},
-        options=document["options"],
-        template_ref=f"{document['template']['template_id']}@{document['template']['version']}",
-    )
+    try:
+        expected_id = report_identity(
+            families=document["families"],
+            scope=document["scope"],
+            period={key: document["period"][key] for key in ("start", "end", "timezone", "semi_open", "granularity", "dst_fold") if key in document["period"]},
+            options=document["options"],
+            template_ref=f"{template['template_id']}@{template['version']}",
+        )
+    except (TypeError, ValueError, KeyError, AttributeError) as error:
+        raise ReportValidationError("REPORT_SCHEMA_INVALID", "Identidad no recalculable", path="/") from error
     if document["report_id"] != expected_id:
         raise ReportValidationError("REPORT_ID_MISMATCH", "report_id no recalculable", path="/report_id")
     return document

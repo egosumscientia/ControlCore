@@ -14,7 +14,10 @@ import math
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from decimal_guard import ensure_representable, format_decimal
 from engineering_contract import EngineeringError, SCHEMA_TUNING, canonical_json, now_iso, seal_document, verify_document
+
+MAX_SIMULATION_STEPS = 1_000_000
 
 METHOD_VERSION = "controlcore.tuning.method/1"
 MODES = {"offline", "virtual_bench", "commissioning", "production"}
@@ -33,13 +36,13 @@ def _dec(value: Any, path: str = "") -> Decimal:
         raise EngineeringError("TUNING_VALUE_INVALID", "Decimal inválido", path=path) from error
     if not number.is_finite():
         _error("TUNING_VALUE_INVALID", "Decimal no finito", path)
+    ensure_representable(number, code="TUNING_VALUE_INVALID", path=path)
     return number
 
 
 def _fmt(value: Decimal | float, places: int = 6) -> str:
     number = value if isinstance(value, Decimal) else Decimal(str(value))
-    text = format(number.quantize(Decimal(1).scaleb(-places)), "f")
-    return text.rstrip("0").rstrip(".") if "." in text else (text or "0")
+    return format_decimal(number, code="TUNING_VALUE_INVALID", places=places)
 
 
 def _val(value: Decimal | float, unit: str, data_class: str = "calculado") -> dict[str, Any]:
@@ -398,6 +401,12 @@ def tune(plant_model: dict[str, Any], experiment: dict[str, Any], algorithm: dic
     duration = _dec(experiment.get("duration_s"), "/experiment/duration_s")
     if dt <= 0 or duration <= 0:
         _error("TUNING_UNSAFE_MODE", "Experimento sin duración o muestreo positivo", "/experiment")
+    if duration / dt > MAX_SIMULATION_STEPS:
+        _error(
+            "TUNING_VALUE_INVALID",
+            "El horizonte de simulación excede el presupuesto de pasos admitido",
+            "/experiment/duration_s",
+        )
     limits = experiment.get("safety_limits")
     if not isinstance(limits, dict) or not limits:
         _error("TUNING_UNSAFE_MODE", "Experimento sin límites de seguridad", "/experiment/safety_limits")
@@ -416,7 +425,9 @@ def tune(plant_model: dict[str, Any], experiment: dict[str, Any], algorithm: dic
     hold_samples = constraints.get("settling_hold_samples", 5)
     if not isinstance(hold_samples, int) or hold_samples < 1:
         _error("TUNING_VALUE_INVALID", "Muestras de permanencia positivas requeridas", "/algorithm/constraints/settling_hold_samples")
-    setpoint = Decimal(experiment.get("amplitude", {}).get("value", "1"))
+    setpoint = _dec(experiment.get("amplitude", {}).get("value", "1"), "/experiment/amplitude")
+    if setpoint <= 0:
+        _error("TUNING_VALUE_INVALID", "Amplitud de excitación positiva requerida", "/experiment/amplitude")
 
     name = algorithm.get("name")
     if name not in ALGORITHMS:
@@ -634,6 +645,22 @@ def validate_tuning(document: dict[str, Any], *, project: dict[str, Any] | None 
         item = plant.get("parameters", {}).get(name)
         if not isinstance(item, dict) or "value" not in item or not item.get("unit"):
             _error("TUNING_SCHEMA_INVALID", f"Parámetro de planta inválido: {name}", f"/plant_model/parameters/{name}")
+        value = _dec(item.get("value"), f"/plant_model/parameters/{name}")
+        if value <= 0:
+            _error("TUNING_UNSTABLE", f"Parámetro de planta debe ser positivo: {name}", f"/plant_model/parameters/{name}")
+    dt_check = _dec(experiment.get("sample_period_s", "0"), "/experiment/sample_period_s")
+    duration_check = _dec(experiment.get("duration_s", "0"), "/experiment/duration_s")
+    if dt_check <= 0 or duration_check <= 0:
+        _error("TUNING_UNSAFE_MODE", "Experimento sin duración o muestreo positivo", "/experiment")
+    if duration_check / dt_check > MAX_SIMULATION_STEPS:
+        _error(
+            "TUNING_VALUE_INVALID",
+            "El horizonte de simulación excede el presupuesto de pasos admitido",
+            "/experiment/duration_s",
+        )
+    amplitude = experiment.get("amplitude")
+    if isinstance(amplitude, dict) and _dec(amplitude.get("value", "1"), "/experiment/amplitude") <= 0:
+        _error("TUNING_VALUE_INVALID", "Amplitud de excitación positiva requerida", "/experiment/amplitude")
     algorithm = document.get("algorithm")
     if not isinstance(algorithm, dict) or algorithm.get("name") not in ALGORITHMS:
         _error("TUNING_SCHEMA_INVALID", "Algoritmo no admitido", "/algorithm")

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { parseFiniteInput } from "../format";
 import { ControlCoreSpatial2D } from "./ControlCoreSpatial2D";
 import {
   DocumentHistory,
@@ -998,20 +999,20 @@ export function SpatialWorkspace({
       return;
     }
     if (field === "rotation") {
-      const target = Number(value);
-      if (!Number.isFinite(target)) return;
+      const target = parseFiniteInput(value);
+      if (target === null) return;
       run(() => rotatePlacements(current, [placement.placement_id], target - placement.rotation_deg, { ...options, snap: false }));
       return;
     }
-    const target = Number(value);
-    if (!Number.isFinite(target)) return;
+    const target = parseFiniteInput(value);
+    if (target === null) return;
     const delta = target - placement.anchor_mm[field];
     run(() => movePlacements(current, [placement.placement_id], field === "x" ? delta : 0, field === "y" ? delta : 0, { ...options, snap: false }));
   };
 
   const updateRoutePoint = (route: SpatialRoute, index: number, axis: "x" | "y", value: string) => {
-    const numeric = Number(value);
-    if (!Number.isFinite(numeric)) return;
+    const numeric = parseFiniteInput(value);
+    if (numeric === null) return;
     const point = { ...route.waypoints_mm[index], [axis]: numeric };
     run(() => updateRouteWaypoint(current, route.route_id, index, point, options));
   };
@@ -1675,8 +1676,8 @@ export function SpatialWorkspace({
               <label>X mm<input type="number" value={selectedPlacements[0].anchor_mm.x} onChange={(event) => updatePlacementField(selectedPlacements[0], "x", event.target.value)} /></label>
               <label>Y mm<input type="number" value={selectedPlacements[0].anchor_mm.y} onChange={(event) => updatePlacementField(selectedPlacements[0], "y", event.target.value)} /></label>
               <label>Rotación °<input type="number" value={selectedPlacements[0].rotation_deg} onChange={(event) => updatePlacementField(selectedPlacements[0], "rotation", event.target.value)} /></label>
-              <label>Ancho mm<input type="number" value={selectedPlacements[0].footprint_mm.width} onChange={(event) => run(() => resizePlacementTo(current, selectedPlacements[0].placement_id, Number(event.target.value), selectedPlacements[0].footprint_mm.height))} /></label>
-              <label>Alto mm<input type="number" value={selectedPlacements[0].footprint_mm.height} onChange={(event) => run(() => resizePlacementTo(current, selectedPlacements[0].placement_id, selectedPlacements[0].footprint_mm.width, Number(event.target.value)))} /></label>
+              <label>Ancho mm<input type="number" value={selectedPlacements[0].footprint_mm.width} onChange={(event) => { const width = parseFiniteInput(event.target.value, { min: 1 }); if (width !== null) run(() => resizePlacementTo(current, selectedPlacements[0].placement_id, width, selectedPlacements[0].footprint_mm.height)); }} /></label>
+              <label>Alto mm<input type="number" value={selectedPlacements[0].footprint_mm.height} onChange={(event) => { const height = parseFiniteInput(event.target.value, { min: 1 }); if (height !== null) run(() => resizePlacementTo(current, selectedPlacements[0].placement_id, selectedPlacements[0].footprint_mm.width, height)); }} /></label>
               <div className="cc-ws-muted">Símbolo: {selectedPlacements[0].symbol_id}</div>
               <div className="cc-ws-muted">Capa: {selectedPlacements[0].layer_id} · partes móviles: {selectedParts.length}</div>
 

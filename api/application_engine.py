@@ -13,7 +13,10 @@ import math
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from decimal_guard import ensure_representable, format_decimal
 from engineering_contract import EngineeringError, SCHEMA_APPLICATION, canonical_json, now_iso, seal_document, verify_document
+
+MAX_SIMULATION_STEPS = 1_000_000
 
 MODEL_VERSION = "controlcore.application.model/1"
 KINDS = ("conveyor", "pump", "fan", "compressor", "hoist", "positioning", "winding", "multi_axis")
@@ -86,7 +89,15 @@ def _decimal(value: Any, path: str) -> Decimal:
         raise EngineeringError("APPLICATION_PARAMETER_INVALID", "Decimal inválido", path=path) from error
     if not result.is_finite():
         _error("APPLICATION_PARAMETER_INVALID", "Decimal no finito", path)
+    ensure_representable(result, code="APPLICATION_PARAMETER_INVALID", path=path)
     return result
+
+
+def _request_decimal(value: Any, path: str) -> Decimal:
+    """Parses a request-level decimal string (or finite number) with limits."""
+    if isinstance(value, bool) or not isinstance(value, (str, int, float, Decimal)):
+        _error("APPLICATION_PARAMETER_INVALID", "Decimal requerido", path)
+    return _decimal(str(value), path)
 
 
 def _number(obj: Any, path: str, expected_unit: str | None = None) -> Decimal:
@@ -104,8 +115,7 @@ def _number(obj: Any, path: str, expected_unit: str | None = None) -> Decimal:
 
 
 def _fmt(value: Decimal, places: int = 6) -> str:
-    text = format(value.quantize(Decimal(1).scaleb(-places)), "f")
-    return text.rstrip("0").rstrip(".") if "." in text else (text or "0")
+    return format_decimal(value, code="APPLICATION_PARAMETER_INVALID", places=places)
 
 
 def _result(value: Decimal, unit: str, *, validity: str = "nominal") -> dict[str, Any]:
@@ -138,10 +148,66 @@ def validate_application(document: dict[str, Any], *, project: dict[str, Any] | 
     parameters = document.get("parameters")
     if not isinstance(parameters, dict):
         _error("APPLICATION_SCHEMA_INVALID", "parameters requerido", "/parameters")
+    values: dict[str, Decimal] = {}
     for name, unit in SCHEMAS[kind].items():
         if name not in parameters:
             _error("APPLICATION_PARAMETER_INVALID", f"Parámetro requerido: {name}", f"/parameters/{name}")
-        _number(parameters[name], f"/parameters/{name}", unit)
+        values[name] = _number(parameters[name], f"/parameters/{name}", unit)
+
+    def require_positive(name: str, label: str) -> None:
+        if values[name] <= 0:
+            _error("APPLICATION_PARAMETER_INVALID", f"{label} positivo requerido", f"/parameters/{name}")
+
+    def require_nonnegative(name: str, label: str) -> None:
+        if values[name] < 0:
+            _error("APPLICATION_PARAMETER_INVALID", f"{label} no puede ser negativo", f"/parameters/{name}")
+
+    if kind == "conveyor":
+        require_nonnegative("mass_kg", "La masa")
+        require_nonnegative("belt_speed_m_s", "La velocidad de banda")
+        require_nonnegative("friction_coefficient", "El coeficiente de fricción")
+        require_positive("pulley_radius_m", "El radio de polea")
+    elif kind == "pump":
+        require_nonnegative("flow_m3_s", "El caudal")
+        require_nonnegative("head_m", "La altura")
+        require_nonnegative("static_head_m", "La altura estática")
+        require_positive("density_kg_m3", "La densidad")
+        require_positive("rated_speed_rad_s", "La velocidad nominal")
+    elif kind == "fan":
+        require_nonnegative("flow_m3_s", "El caudal")
+        require_nonnegative("pressure_pa", "La presión")
+        require_positive("density_kg_m3", "La densidad")
+        require_positive("rated_speed_rad_s", "La velocidad nominal")
+    elif kind == "compressor":
+        require_nonnegative("flow_m3_s", "El caudal")
+        require_positive("rated_speed_rad_s", "La velocidad nominal")
+    elif kind == "hoist":
+        require_nonnegative("mass_kg", "La masa")
+        require_nonnegative("counterweight_kg", "El contrapeso")
+        require_positive("gravity_m_s2", "La gravedad")
+        require_positive("radius_m", "El radio")
+        require_nonnegative("brake_torque_nm", "El par de freno")
+        require_nonnegative("speed_m_s", "La velocidad")
+    elif kind == "positioning":
+        require_nonnegative("mass_kg", "La masa")
+        require_nonnegative("inertia_kg_m2", "La inercia")
+        require_nonnegative("stroke_m", "La carrera")
+        require_nonnegative("acceleration_m_s2", "La aceleración")
+        require_nonnegative("deceleration_m_s2", "La desaceleración")
+        require_nonnegative("dwell_s", "La permanencia")
+        require_positive("precision_m", "La precisión")
+        require_nonnegative("friction_nm", "La fricción")
+    elif kind == "winding":
+        require_nonnegative("tension_n", "La tensión")
+        require_positive("radius_min_m", "El radio mínimo")
+        require_positive("radius_max_m", "El radio máximo")
+        require_positive("width_m", "El ancho")
+        require_nonnegative("line_speed_m_s", "La velocidad de línea")
+        require_nonnegative("inertia_kg_m2", "La inercia")
+    elif kind == "multi_axis":
+        require_positive("sync_tolerance_rad", "La tolerancia de sincronización")
+        require_nonnegative("coupling_stiffness_nm_rad", "La rigidez de acoplamiento")
+        require_positive("max_speed_rad_s", "La velocidad máxima")
     ratio = Decimal(1)
     if "gear_ratio" in parameters:
         ratio = _number(parameters["gear_ratio"], "/parameters/gear_ratio", "1")
@@ -197,9 +263,15 @@ def validate_application(document: dict[str, Any], *, project: dict[str, Any] | 
             if axis_id in axis_ids:
                 _error("APPLICATION_PARAMETER_INVALID", "Eje duplicado", f"/application/axes/{index}/axis_id")
             axis_ids.add(axis_id)
-            _number(axis.get("inertia_kg_m2"), f"/application/axes/{index}/inertia_kg_m2", "kg*m2")
-            _number(axis.get("max_speed_rad_s"), f"/application/axes/{index}/max_speed_rad_s", "rad/s")
-            _number(axis.get("max_torque_nm"), f"/application/axes/{index}/max_torque_nm", "N*m")
+            axis_inertia = _number(axis.get("inertia_kg_m2"), f"/application/axes/{index}/inertia_kg_m2", "kg*m2")
+            axis_speed = _number(axis.get("max_speed_rad_s"), f"/application/axes/{index}/max_speed_rad_s", "rad/s")
+            axis_torque = _number(axis.get("max_torque_nm"), f"/application/axes/{index}/max_torque_nm", "N*m")
+            if axis_inertia <= 0:
+                _error("APPLICATION_PARAMETER_INVALID", "Inercia del eje positiva requerida", f"/application/axes/{index}/inertia_kg_m2")
+            if axis_speed <= 0:
+                _error("APPLICATION_PARAMETER_INVALID", "Velocidad máxima del eje positiva requerida", f"/application/axes/{index}/max_speed_rad_s")
+            if axis_torque <= 0:
+                _error("APPLICATION_PARAMETER_INVALID", "Par máximo del eje positivo requerido", f"/application/axes/{index}/max_torque_nm")
             for name, unit in (("ratio", "1"), ("offset_rad", "rad"), ("following_error_limit_rad", "rad")):
                 if name in axis:
                     value = _number(axis[name], f"/application/axes/{index}/{name}", unit)
@@ -226,6 +298,8 @@ def validate_application(document: dict[str, Any], *, project: dict[str, Any] | 
             for name, unit in (("ratio", "1"), ("offset_rad", "rad"), ("stiffness_nm_rad", "N*m/rad"), ("damping_nms_rad", "N*m*s/rad")):
                 if name in relation:
                     value = _number(relation[name], f"/application/kinematic_relations/{index}/{name}", unit)
+                    if name == "ratio" and value <= 0:
+                        _error("APPLICATION_PARAMETER_INVALID", "Relación positiva requerida", f"/application/kinematic_relations/{index}/{name}")
                     if value < 0 and name != "offset_rad":
                         _error("APPLICATION_PARAMETER_INVALID", "Valor negativo no admitido", f"/application/kinematic_relations/{index}/{name}")
     envelope = document.get("operating_envelope")
@@ -234,7 +308,20 @@ def validate_application(document: dict[str, Any], *, project: dict[str, Any] | 
     for key, unit in ENVELOPE_KEYS.items():
         if key not in envelope:
             _error("APPLICATION_PARAMETER_INVALID", f"Envolvente requiere {key}", f"/operating_envelope/{key}")
-        _number(envelope[key], f"/operating_envelope/{key}", unit)
+        value = _number(envelope[key], f"/operating_envelope/{key}", unit)
+        if value < 0:
+            _error("APPLICATION_PARAMETER_INVALID", "Límite de envolvente no negativo requerido", f"/operating_envelope/{key}")
+    temperature_range = envelope.get("temperature_range_c")
+    if temperature_range is not None:
+        if not isinstance(temperature_range, dict):
+            _error("APPLICATION_SCHEMA_INVALID", "temperature_range_c debe ser objeto", "/operating_envelope/temperature_range_c")
+        low = _number(temperature_range.get("min"), "/operating_envelope/temperature_range_c/min", "C")
+        high = _number(temperature_range.get("max"), "/operating_envelope/temperature_range_c/max", "C")
+        if low > high:
+            _error("APPLICATION_PARAMETER_INVALID", "Rango de temperatura invertido", "/operating_envelope/temperature_range_c")
+    interlocks = envelope.get("interlocks")
+    if interlocks is not None and not isinstance(interlocks, list):
+        _error("APPLICATION_SCHEMA_INVALID", "interlocks debe ser lista", "/operating_envelope/interlocks")
     binding = document.get("simulation_binding")
     if not isinstance(binding, dict):
         _error("APPLICATION_SCHEMA_INVALID", "simulation_binding requerido", "/simulation_binding")
@@ -244,7 +331,9 @@ def validate_application(document: dict[str, Any], *, project: dict[str, Any] | 
         _error("APPLICATION_SCENARIO_MISSING", "Vínculo de escenario ausente", "/simulation_binding/scenario_ref")
     if binding.get("data_mode") not in {"simulado", "fisico", "declarado"}:
         _error("APPLICATION_PARAMETER_INVALID", "Modo de dato inválido", "/simulation_binding/data_mode")
-    if binding.get("data_mode") == "simulado" and not isinstance(binding.get("seed"), int):
+    if binding.get("data_mode") == "simulado" and (
+        not isinstance(binding.get("seed"), int) or isinstance(binding.get("seed"), bool)
+    ):
         _error("APPLICATION_PARAMETER_INVALID", "Escenario simulado sin semilla", "/simulation_binding/seed")
     if binding.get("clock_domain") not in {"simulated", "real", "accelerated", "paused"}:
         _error("APPLICATION_PARAMETER_INVALID", "Dominio de reloj inválido", "/simulation_binding/clock_domain")
@@ -469,7 +558,10 @@ def load_torque(document: dict[str, Any], speed_rad_s: Decimal) -> tuple[Decimal
 
 
 def evaluate(document: dict[str, Any], speed_rad_s: Decimal | str | float) -> dict[str, Any]:
-    speed = speed_rad_s if isinstance(speed_rad_s, Decimal) else Decimal(str(speed_rad_s))
+    speed = speed_rad_s if isinstance(speed_rad_s, Decimal) else _request_decimal(speed_rad_s, "/speed_rad_s")
+    if not speed.is_finite():
+        _error("APPLICATION_PARAMETER_INVALID", "Velocidad no finita", "/speed_rad_s")
+    ensure_representable(speed, code="APPLICATION_PARAMETER_INVALID", path="/speed_rad_s")
     if speed < 0:
         _error("APPLICATION_PARAMETER_INVALID", "Velocidad negativa fuera del modelo", "/speed_rad_s")
     kind = document["application"]["kind"]
@@ -563,19 +655,19 @@ def _simulation_inertia(document: dict[str, Any], ratio: Decimal) -> Decimal:
 
 def simulate(document: dict[str, Any], *, speed_rad_s: str = "0", steps: int = 10000, dt_s: str = "0.0001", motor_torque_nm: str | None = None) -> dict[str, Any]:
     """Deterministic first-order mechanical integration of the load model."""
-    if steps < 0 or steps > 1_000_000:
+    if isinstance(steps, bool) or not isinstance(steps, int) or steps < 0 or steps > MAX_SIMULATION_STEPS:
         _error("APPLICATION_PARAMETER_INVALID", "Número de pasos fuera de rango", "/steps")
-    dt = Decimal(dt_s)
+    dt = _request_decimal(dt_s, "/dt_s")
     if dt <= 0:
         _error("APPLICATION_PARAMETER_INVALID", "Paso temporal positivo requerido", "/dt_s")
-    speed = Decimal(speed_rad_s)
+    speed = _request_decimal(speed_rad_s, "/speed_rad_s")
     if speed < 0:
         _error("APPLICATION_PARAMETER_INVALID", "Velocidad negativa fuera del modelo", "/speed_rad_s")
     ratio = _param(document, "gear_ratio") if "gear_ratio" in document["parameters"] else Decimal(1)
     if ratio <= 0:
         _error("APPLICATION_PARAMETER_INVALID", "Relación positiva requerida", "/parameters/gear_ratio")
     inertia = _simulation_inertia(document, ratio)
-    motor_torque = Decimal(motor_torque_nm) if motor_torque_nm is not None else Decimal(0)
+    motor_torque = _request_decimal(motor_torque_nm, "/motor_torque_nm") if motor_torque_nm is not None else Decimal(0)
     envelope = document["operating_envelope"]
     max_speed = _number(envelope["max_speed_rad_s"], "/operating_envelope/max_speed_rad_s")
     max_torque = _number(envelope["max_torque_nm"], "/operating_envelope/max_torque_nm")
@@ -692,9 +784,9 @@ def simulate_core(document: dict[str, Any], *, steps: int = 10000, dt_s: str = "
     variant = binding.get("variant")
     if not family or not variant:
         raise EngineeringError("APPLICATION_MODEL_MISSING", "Vínculo B7/B9 sin familia o variante", path="/simulation_binding")
-    if steps <= 0 or steps > 1_000_000:
+    if isinstance(steps, bool) or not isinstance(steps, int) or steps <= 0 or steps > MAX_SIMULATION_STEPS:
         raise EngineeringError("APPLICATION_PARAMETER_INVALID", "Pasos fuera de rango", path="/steps")
-    dt = Decimal(dt_s)
+    dt = _request_decimal(dt_s, "/dt_s")
     # The core advances in whole milliseconds. A step below 1 ms cannot be
     # honoured, so it is rejected instead of being silently clamped with a
     # fictitious trace timestamp (F10).
@@ -813,6 +905,27 @@ def simulate_multiaxis_core(
     offsets = [float(_axis_value(axis, "offset_rad", Decimal(0))) for axis in axes]
     max_torque = [float(_number(axis["max_torque_nm"], "/axes/max_torque_nm", "N*m")) for axis in axes]
     tolerance = float(_param(document, "sync_tolerance_rad"))
+    master_rpm_value = _request_decimal(master_rpm, "/master_rpm")
+    master_position_value = (
+        _request_decimal(master_position_rad, "/master_position_rad")
+        if master_position_rad is not None else None
+    )
+    disturbance_value = (
+        _request_decimal(disturbance_torque_nm, "/disturbance_torque_nm")
+        if disturbance_torque_nm is not None else None
+    )
+    allowed_faults = {"bus_undervoltage", "bus_overvoltage", "motor_overtemperature", "phase_loss", "encoder_loss"}
+    if fault_axis is not None:
+        if isinstance(fault_axis, bool) or not isinstance(fault_axis, int) or fault_axis < 0 or fault_axis >= len(axes):
+            _error("APPLICATION_PARAMETER_INVALID", "Eje de falla fuera de rango", "/fault_axis")
+        if fault not in allowed_faults:
+            _error("APPLICATION_PARAMETER_INVALID", "Falla no admitida", "/fault")
+    elif fault:
+        _error("APPLICATION_PARAMETER_INVALID", "Falla sin eje", "/fault_axis")
+    if disturbance_axis is not None and (isinstance(disturbance_axis, bool) or not isinstance(disturbance_axis, int)):
+        _error("APPLICATION_PARAMETER_INVALID", "Eje de perturbación inválido", "/disturbance_axis")
+    if disturbance_value is not None and disturbance_axis is None:
+        _error("APPLICATION_PARAMETER_INVALID", "Perturbación sin eje", "/disturbance_axis")
     following_limits = [
         float(_axis_value(axis, "following_error_limit_rad", Decimal(str(tolerance))))
         for axis in axes
@@ -821,12 +934,15 @@ def simulate_multiaxis_core(
     # following-error watchdog is not used here. Synchronization and tracking
     # limits are monitored explicitly against the declared values below; axis
     # faults and group interlocks remain enforced by the C++ group.
-    group = controlcore_core.MultiAxisRuntime(
-        family, variant, len(axes), ratios, 1.0e9, offsets
-    )
-    group.enable_and_start(float(master_rpm))
-    if master_position_rad is not None:
-        group.set_master_position(float(Decimal(master_position_rad)))
+    try:
+        group = controlcore_core.MultiAxisRuntime(
+            family, variant, len(axes), ratios, 1.0e9, offsets
+        )
+        group.enable_and_start(float(master_rpm_value))
+        if master_position_value is not None:
+            group.set_master_position(float(master_position_value))
+    except (ValueError, IndexError, RuntimeError) as error:
+        raise EngineeringError("APPLICATION_PARAMETER_INVALID", str(error), path="/master_rpm") from error
 
     stiffness = float(_param(document, "coupling_stiffness_nm_rad"))
     damping_value = document["parameters"].get("coupling_damping_nms_rad")
@@ -854,7 +970,7 @@ def simulate_multiaxis_core(
                 "stiffness": stiffness, "damping": damping,
             })
     coupling_enabled = bool(coupling and relations)
-    disturbance = float(Decimal(disturbance_torque_nm)) if disturbance_torque_nm is not None else 0.0
+    disturbance = float(disturbance_value) if disturbance_value is not None else 0.0
     if disturbance_axis is not None and (disturbance_axis < 0 or disturbance_axis >= len(axes)):
         _error("APPLICATION_PARAMETER_INVALID", "Eje de perturbación fuera de rango", "/disturbance_axis")
 
@@ -871,7 +987,10 @@ def simulate_multiaxis_core(
     sample = max(1, duration_ms // 200)
     for index in range(duration_ms):
         if fault_axis is not None and index == duration_ms // 2:
-            group.inject_fault(fault_axis, fault, True)
+            try:
+                group.inject_fault(fault_axis, fault, True)
+            except (ValueError, IndexError, RuntimeError) as error:
+                raise EngineeringError("APPLICATION_PARAMETER_INVALID", str(error), path="/fault") from error
         applied_coupling = [0.0] * len(axes)
         if coupling_enabled and not faulted:
             for relation in relations:
@@ -948,7 +1067,7 @@ def simulate_multiaxis_core(
         {
             "axis_id": axis["axis_id"], "ratio": _fmt(Decimal(str(ratios[index]))),
             "offset_rad": _fmt(Decimal(str(offsets[index]))),
-            "expected_speed_rpm": _fmt(Decimal(master_rpm) * Decimal(str(ratios[index]))),
+            "expected_speed_rpm": _fmt(master_rpm_value * Decimal(str(ratios[index]))),
             "observed_speed_rpm": state[1 + index]["speed_rpm"],
         }
         for index, axis in enumerate(axes)

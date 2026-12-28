@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { commandStage, formatDecimal, formatMeasurement, formatTick, niceDomain, statusLabel, statusTone } from "../format";
+import { commandStage, domainFraction, formatDecimal, formatMeasurement, formatTick, niceDomain, parseFiniteInput, statusLabel, statusTone, timeLabel } from "../format";
 
 describe("measurement formatting", () => {
   it("formats values and reports status labels", () => {
@@ -51,5 +51,35 @@ describe("precision and scientific scales", () => {
     expect(domain.ticks.length).toBeGreaterThan(2);
     expect(formatTick(27.6, 2.5)).toBe("28");
     expect(formatTick(0.6, 0.2)).toBe("0,6");
+  });
+});
+
+describe("robustez numérica y temporal", () => {
+  it("mantiene finitos dominio, paso y marcas con magnitudes extremas", () => {
+    for (const values of [[-1e308, 1e308], [5e-324, 1e-323], [1e308], [-1e308, -1e308]]) {
+      const domain = niceDomain(values, 4);
+      expect(Number.isFinite(domain.min)).toBe(true);
+      expect(Number.isFinite(domain.max)).toBe(true);
+      expect(Number.isFinite(domain.step)).toBe(true);
+      expect(domain.step).toBeGreaterThan(0);
+      expect(domain.max).toBeGreaterThan(domain.min);
+      expect(domain.ticks.length).toBeGreaterThan(1);
+      expect(domain.ticks.every((tick) => Number.isFinite(tick))).toBe(true);
+    }
+    expect(domainFraction(1e308, -1e308, 1e308)).toBeCloseTo(1, 6);
+    expect(domainFraction(0, -1e308, 1e308)).toBeCloseTo(0.5, 6);
+    expect(Number.isFinite(domainFraction(0, 0, 0))).toBe(true);
+  });
+
+  it("no convierte tiempo o campo numérico inválido en cero", () => {
+    expect(timeLabel(Number.NaN)).toBe("—");
+    expect(timeLabel(Number.POSITIVE_INFINITY)).toBe("—");
+    expect(timeLabel(1e308)).toBe("—");
+    expect(parseFiniteInput("")).toBeNull();
+    expect(parseFiniteInput("abc")).toBeNull();
+    expect(parseFiniteInput("1e999")).toBeNull();
+    expect(parseFiniteInput("3001", { min: -3000, max: 3000 })).toBeNull();
+    expect(parseFiniteInput("-3000", { min: -3000, max: 3000 })).toBe(-3000);
+    expect(parseFiniteInput("0", { min: -3000, max: 3000 })).toBe(0);
   });
 });

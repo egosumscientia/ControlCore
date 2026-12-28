@@ -14,7 +14,13 @@ import random
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from decimal_guard import ensure_representable, format_decimal
 from engineering_contract import EngineeringError, SCHEMA_COMMISSIONING, canonical_json, now_iso, seal_document, verify_document
+
+MAX_SIMULATION_SAMPLES = 1_000_000
+CORE_FAULTS = {"bus_undervoltage", "bus_overvoltage", "motor_overtemperature", "phase_loss", "encoder_loss"}
+FIRST_ORDER_FAULTS = {"sensor_loss", "actuator_loss", "output_bias"}
+COMMANDS = {"enable", "start", "stop", "disable", "reset"}
 
 MODES = {"virtual"}
 METRICS = {"final_output", "peak_output", "mean_output", "rms_output"}
@@ -41,13 +47,25 @@ def _dec(value: Any, path: str = "") -> Decimal:
         raise EngineeringError("COMMISSIONING_CASE_INVALID", "Decimal inválido", path=path) from error
     if not number.is_finite():
         _error("COMMISSIONING_CASE_INVALID", "Decimal no finito", path)
+    ensure_representable(number, code="COMMISSIONING_CASE_INVALID", path=path)
     return number
 
 
 def _fmt(value: Decimal | float, places: int = 6) -> str:
     number = value if isinstance(value, Decimal) else Decimal(str(value))
-    text = format(number.quantize(Decimal(1).scaleb(-places)), "f")
-    return text.rstrip("0").rstrip(".") if "." in text else (text or "0")
+    return format_decimal(number, code="COMMISSIONING_CASE_INVALID", places=places)
+
+
+def _positive_int(value: Any, path: str, message: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        _error("COMMISSIONING_CASE_INVALID", message, path)
+    return value
+
+
+def _nonnegative_int(value: Any, path: str, message: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        _error("COMMISSIONING_CASE_INVALID", message, path)
+    return value
 
 
 def validate_protocol(document: dict[str, Any], *, validate_integrity: bool = True) -> None:
@@ -75,19 +93,28 @@ def validate_protocol(document: dict[str, Any], *, validate_integrity: bool = Tr
         _error("COMMISSIONING_CASE_INVALID", "Alcance requerido", "/protocol/scope")
     if not isinstance(protocol.get("roles"), list) or not protocol.get("roles"):
         _error("COMMISSIONING_CASE_INVALID", "Roles requeridos", "/protocol/roles")
+    if any(not isinstance(role, str) or not role for role in protocol["roles"]):
+        _error("COMMISSIONING_CASE_INVALID", "Rol inválido", "/protocol/roles")
     preconditions = document.get("preconditions")
     if not isinstance(preconditions, list):
         _error("COMMISSIONING_CASE_INVALID", "preconditions debe ser lista", "/preconditions")
     for index, item in enumerate(preconditions):
+        if not isinstance(item, dict):
+            _error("COMMISSIONING_CASE_INVALID", "Precondición inválida", f"/preconditions/{index}")
         if item.get("kind") not in {"record_approved", "project"}:
             _error("COMMISSIONING_CASE_INVALID", "Precondición no admitida", f"/preconditions/{index}/kind")
-        if item.get("kind") == "record_approved" and (not item.get("record_type") or not item.get("record_id")):
+        if item.get("kind") == "record_approved" and (
+            not isinstance(item.get("record_type"), str) or not item.get("record_type")
+            or not isinstance(item.get("record_id"), str) or not item.get("record_id")
+        ):
             _error("COMMISSIONING_CASE_INVALID", "Precondición sin referencia", f"/preconditions/{index}")
     cases = document.get("cases")
     if not isinstance(cases, list) or not cases:
         _error("COMMISSIONING_CASE_INVALID", "Se requiere al menos un caso", "/cases")
     case_ids = set()
     for index, case in enumerate(cases):
+        if not isinstance(case, dict):
+            _error("COMMISSIONING_CASE_INVALID", "Caso inválido", f"/cases/{index}")
         case_id = case.get("case_id")
         if not isinstance(case_id, str) or not case_id or case_id in case_ids:
             _error("COMMISSIONING_CASE_INVALID", "case_id duplicado o inválido", f"/cases/{index}/case_id")
@@ -98,24 +125,28 @@ def validate_protocol(document: dict[str, Any], *, validate_integrity: bool = Tr
         if not isinstance(expected, dict) or "value" not in expected or not expected.get("unit") or "tolerance" not in expected:
             _error("COMMISSIONING_CASE_INVALID", "Expectativa o tolerancia ausente", f"/cases/{index}/expected")
         try:
+            _dec(expected["value"], f"/cases/{index}/expected/value")
             tolerance = _dec(expected["tolerance"], f"/cases/{index}/expected/tolerance")
             if tolerance < 0:
                 raise ValueError
         except (InvalidOperation, ValueError, EngineeringError):
-            _error("COMMISSIONING_CASE_INVALID", "Tolerancia inválida", f"/cases/{index}/expected/tolerance")
+            _error("COMMISSIONING_CASE_INVALID", "Tolerancia o valor esperado inválido", f"/cases/{index}/expected")
         if expected.get("metric") not in METRICS | CORE_METRICS:
             _error("COMMISSIONING_CASE_INVALID", "Métrica no admitida", f"/cases/{index}/expected/metric")
-        if not isinstance(case.get("abort_conditions"), list) or not case.get("abort_conditions"):
+        abort_conditions = case.get("abort_conditions")
+        if not isinstance(abort_conditions, list) or not abort_conditions:
             _error("COMMISSIONING_CASE_INVALID", "Condiciones de aborto requeridas", f"/cases/{index}/abort_conditions")
-        if not isinstance(case.get("evidence_required"), list) or not case.get("evidence_required"):
+        evidence = case.get("evidence_required")
+        if not isinstance(evidence, list) or not evidence or any(not isinstance(item, str) or not item for item in evidence):
             _error("COMMISSIONING_CASE_INVALID", "Evidencia mínima requerida", f"/cases/{index}/evidence_required")
         simulation = case.get("simulation")
         if not isinstance(simulation, dict):
             _error("COMMISSIONING_CASE_INVALID", "Simulación declarada requerida", f"/cases/{index}/simulation")
-        if simulation.get("model", "first_order") not in {"first_order", "core_family"}:
+        model = simulation.get("model", "first_order")
+        if model not in {"first_order", "core_family"}:
             _error("COMMISSIONING_CASE_INVALID", "Modelo de simulación no admitido", f"/cases/{index}/simulation/model")
         metric = str(expected["metric"])
-        if simulation.get("model", "first_order") == "core_family":
+        if model == "core_family":
             if metric not in CORE_METRICS:
                 _error("COMMISSIONING_METRIC_INVALID", "El núcleo exige una métrica de cantidad B7/B9", f"/cases/{index}/expected/metric")
             quantity = metric.split("_", 1)[1]
@@ -130,30 +161,95 @@ def validate_protocol(document: dict[str, Any], *, validate_integrity: bool = Tr
                 _error("COMMISSIONING_METRIC_INVALID", "La ruta sintética exige una métrica de salida", f"/cases/{index}/expected/metric")
             if not isinstance(expected["unit"], str) or not expected["unit"].strip():
                 _error("COMMISSIONING_UNIT_INVALID", "Unidad declarada requerida", f"/cases/{index}/expected/unit")
-        for abort_index, condition in enumerate(case["abort_conditions"]):
+        for abort_index, condition in enumerate(abort_conditions):
             if not isinstance(condition, dict) or condition.get("op") != "gt":
                 _error("COMMISSIONING_CASE_INVALID", "Condición de aborto no admitida", f"/cases/{index}/abort_conditions/{abort_index}")
             _dec(condition.get("value", "0"), f"/cases/{index}/abort_conditions/{abort_index}/value")
-            if simulation.get("model", "first_order") == "core_family" and condition.get("quantity") not in CORE_QUANTITIES:
+            if model == "core_family" and condition.get("quantity") not in CORE_QUANTITIES:
                 _error("COMMISSIONING_CASE_INVALID", "Cantidad de aborto desconocida", f"/cases/{index}/abort_conditions/{abort_index}/quantity")
         for key in ("duration_ms", "sample_period_ms"):
             if key not in simulation:
                 _error("COMMISSIONING_CASE_INVALID", f"Simulación sin {key}", f"/cases/{index}/simulation/{key}")
-        if simulation.get("model", "first_order") == "core_family":
-            if not simulation.get("family") or not simulation.get("variant"):
-                _error("COMMISSIONING_CASE_INVALID", "Familia y variante B7/B9 requeridas", f"/cases/{index}/simulation")
+        duration_ms = _positive_int(
+            simulation["duration_ms"], f"/cases/{index}/simulation/duration_ms", "Duración entera positiva requerida"
+        )
+        sample_period_ms = _positive_int(
+            simulation["sample_period_ms"], f"/cases/{index}/simulation/sample_period_ms", "Período de muestreo entero positivo requerido"
+        )
+        samples = (duration_ms + sample_period_ms - 1) // sample_period_ms + 1
+        if samples > MAX_SIMULATION_SAMPLES:
+            _error(
+                "COMMISSIONING_CASE_INVALID",
+                "El horizonte de simulación excede el presupuesto de muestras admitido",
+                f"/cases/{index}/simulation/duration_ms",
+            )
+        if model == "core_family":
+            if not isinstance(simulation.get("family"), str) or not simulation.get("family"):
+                _error("COMMISSIONING_CASE_INVALID", "Familia B7/B9 requerida", f"/cases/{index}/simulation/family")
+            if not isinstance(simulation.get("variant"), str) or not simulation.get("variant"):
+                _error("COMMISSIONING_CASE_INVALID", "Variante B7/B9 requerida", f"/cases/{index}/simulation/variant")
+            for key, allowed in (
+                ("commands", COMMANDS),
+                ("faults", CORE_FAULTS),
+            ):
+                entries = simulation.get(key, [])
+                if not isinstance(entries, list):
+                    _error("COMMISSIONING_CASE_INVALID", f"simulation.{key} debe ser lista", f"/cases/{index}/simulation/{key}")
+                for entry_index, entry in enumerate(entries):
+                    path = f"/cases/{index}/simulation/{key}/{entry_index}"
+                    if not isinstance(entry, dict):
+                        _error("COMMISSIONING_CASE_INVALID", "Entrada de simulación inválida", path)
+                    _nonnegative_int(entry.get("at_ms", 0), f"{path}/at_ms", "Instante entero no negativo requerido")
+                    if key == "commands":
+                        if entry.get("type") not in COMMANDS:
+                            _error("COMMISSIONING_CASE_INVALID", "Comando no admitido", f"{path}/type")
+                        if "reference_rpm" in entry:
+                            _dec(entry["reference_rpm"], f"{path}/reference_rpm")
+                    else:
+                        if entry.get("fault") not in CORE_FAULTS:
+                            _error("COMMISSIONING_CASE_INVALID", "Falla no admitida", f"{path}/fault")
+            for key in ("speed_rpm", "torque_nm"):
+                entries = simulation.get(key, [])
+                if not isinstance(entries, list):
+                    _error("COMMISSIONING_CASE_INVALID", f"simulation.{key} debe ser lista", f"/cases/{index}/simulation/{key}")
+                for entry_index, entry in enumerate(entries):
+                    path = f"/cases/{index}/simulation/{key}/{entry_index}"
+                    if not isinstance(entry, dict):
+                        _error("COMMISSIONING_CASE_INVALID", "Entrada de simulación inválida", path)
+                    _nonnegative_int(entry.get("at_ms", 0), f"{path}/at_ms", "Instante entero no negativo requerido")
+                    _dec(entry.get("value", "0"), f"{path}/value")
             continue
-        for key in ("gain", "tau_s"):
-            if key not in simulation:
-                _error("COMMISSIONING_CASE_INVALID", f"Simulación sin {key}", f"/cases/{index}/simulation/{key}")
+        if "gain" not in simulation or "tau_s" not in simulation:
+            _error("COMMISSIONING_CASE_INVALID", "Simulación sin gain o tau_s", f"/cases/{index}/simulation")
+        _dec(simulation["gain"], f"/cases/{index}/simulation/gain")
         if _dec(simulation["tau_s"], f"/cases/{index}/simulation/tau_s") <= 0:
             _error("COMMISSIONING_CASE_INVALID", "tau_s debe ser positivo", f"/cases/{index}/simulation/tau_s")
-        if int(simulation["duration_ms"]) <= 0 or int(simulation["sample_period_ms"]) <= 0:
-            _error("COMMISSIONING_CASE_INVALID", "Tiempos positivos requeridos", f"/cases/{index}/simulation")
-        for fault_index, fault in enumerate(simulation.get("faults", [])):
-            if fault.get("fault") not in {"sensor_loss", "actuator_loss", "output_bias"}:
-                _error("COMMISSIONING_CASE_INVALID", "Falla no admitida", f"/cases/{index}/simulation/faults/{fault_index}/fault")
-
+        if "initial_output" in simulation:
+            _dec(simulation["initial_output"], f"/cases/{index}/simulation/initial_output")
+        noise = _dec(simulation.get("noise_sigma", "0") or "0", f"/cases/{index}/simulation/noise_sigma")
+        if noise < 0:
+            _error("COMMISSIONING_CASE_INVALID", "noise_sigma no negativo requerido", f"/cases/{index}/simulation/noise_sigma")
+        inputs = simulation.get("inputs", [])
+        if not isinstance(inputs, list):
+            _error("COMMISSIONING_CASE_INVALID", "simulation.inputs debe ser lista", f"/cases/{index}/simulation/inputs")
+        for input_index, item in enumerate(inputs):
+            path = f"/cases/{index}/simulation/inputs/{input_index}"
+            if not isinstance(item, dict):
+                _error("COMMISSIONING_CASE_INVALID", "Entrada de simulación inválida", path)
+            _nonnegative_int(item.get("at_ms", 0), f"{path}/at_ms", "Instante entero no negativo requerido")
+            _dec(item.get("value", "0"), f"{path}/value")
+        faults = simulation.get("faults", [])
+        if not isinstance(faults, list):
+            _error("COMMISSIONING_CASE_INVALID", "simulation.faults debe ser lista", f"/cases/{index}/simulation/faults")
+        for fault_index, fault in enumerate(faults):
+            path = f"/cases/{index}/simulation/faults/{fault_index}"
+            if not isinstance(fault, dict):
+                _error("COMMISSIONING_CASE_INVALID", "Falla inválida", path)
+            if fault.get("fault") not in FIRST_ORDER_FAULTS:
+                _error("COMMISSIONING_CASE_INVALID", "Falla no admitida", f"{path}/fault")
+            _nonnegative_int(fault.get("at_ms", 0), f"{path}/at_ms", "Instante entero no negativo requerido")
+            if "bias" in fault:
+                _dec(fault["bias"], f"{path}/bias")
 
 def _sample_times(duration_ms: int, dt_ms: int) -> list[int]:
     """Sample instants ``0..duration_ms`` including a final partial step.

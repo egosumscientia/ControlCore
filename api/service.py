@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import math
 import os
 import threading
 import time
@@ -806,16 +807,22 @@ class RuntimeService:
             return _parse_family(self.runtime.family_snapshot())
 
     def family_set_speed(self, rpm: float) -> dict[str, Any]:
+        if not math.isfinite(rpm):
+            raise ValueError("invalid speed reference")
         with self.lock:
             self.runtime.family_set_speed(rpm)
             return _parse_family(self.runtime.family_snapshot())
 
     def family_set_position(self, position_rad: float) -> dict[str, Any]:
+        if not math.isfinite(position_rad):
+            raise ValueError("invalid position reference")
         with self.lock:
             self.runtime.family_set_position(position_rad)
             return _parse_family(self.runtime.family_snapshot())
 
     def family_set_torque(self, torque_nm: float) -> dict[str, Any]:
+        if not math.isfinite(torque_nm):
+            raise ValueError("invalid torque reference")
         with self.lock:
             self.runtime.family_set_torque(torque_nm)
             return _parse_family(self.runtime.family_snapshot())

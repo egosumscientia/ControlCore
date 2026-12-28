@@ -316,6 +316,9 @@ public:
     }
 
     void set_position_reference_rad(double position_rad) {
+        if (!std::isfinite(position_rad)) {
+            throw std::invalid_argument("invalid position reference");
+        }
         // A new position order can authorize motion only after the controller
         // has observed valid position feedback. It never reuses a target
         // stored before a feedback loss.

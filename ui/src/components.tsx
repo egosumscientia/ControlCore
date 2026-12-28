@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { formatMeasurement, formatTick, niceDomain, statusLabel, statusTone, timeLabel } from "./format";
+import { domainFraction, formatMeasurement, formatTick, niceDomain, statusLabel, statusTone, timeLabel } from "./format";
 import type { Measurement } from "./types";
 
 export type Tone = "good" | "warning" | "critical" | "neutral" | "info";
@@ -257,7 +257,7 @@ export function Sparkline({
   const x = (time: number) =>
     padLeft + (tRange > 0 ? ((time - tMin) / tRange) * plotWidth : plotWidth / 2);
   const y = (value: number) =>
-    padTop + plotHeight - ((value - domain.min) / (domain.max - domain.min || 1)) * plotHeight;
+    padTop + plotHeight - domainFraction(value, domain.min, domain.max) * plotHeight;
 
   const segments: string[] = [];
   let current = "";
@@ -492,7 +492,7 @@ export function MiniSparkline({
   const x = (time: number) =>
     padX + (tRange > 0 ? ((time - tMin) / tRange) * (width - padX * 2) : (width - padX * 2) / 2);
   const y = (value: number) =>
-    padY + (height - padY * 2) - ((value - domain.min) / (domain.max - domain.min || 1)) * (height - padY * 2);
+    padY + (height - padY * 2) - domainFraction(value, domain.min, domain.max) * (height - padY * 2);
   const segments: string[] = [];
   let current = "";
   for (const point of points) {

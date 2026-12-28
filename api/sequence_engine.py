@@ -9,6 +9,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import math
 from typing import Any
 
 from engineering_contract import (
@@ -25,6 +26,10 @@ QUALIFIERS = {"N", "S", "R", "L", "D", "P", "SD", "DS", "SL"}
 EXPR_OPS = {"and", "or", "not", "eq", "ne", "lt", "le", "gt", "ge", "add", "sub", "mul", "div", "timer"}
 FORBIDDEN_KEYS = {"hardware", "register", "coil", "direct_write", "bypass", "disable_protection", "eval", "exec", "sql"}
 ARTIFACT_VERSION = "controlcore.sfc.compiled/1"
+# Límites de expresión alineados con el intérprete nativo L2 aprobado
+# (include/controlcore/sequence/sfc_runtime.hpp: kMaxExpressionDepth/Nodes).
+MAX_EXPRESSION_DEPTH = 32
+MAX_EXPRESSION_NODES = 8192
 
 
 def _error(code: str, message: str, path: str = "") -> None:
@@ -53,6 +58,8 @@ def _variables(interface: dict[str, Any]) -> dict[str, str]:
         if not isinstance(entries, list):
             _error("SEQUENCE_INVALID", f"interface.{group} debe ser lista", f"/interface/{group}")
         for index, item in enumerate(entries):
+            if not isinstance(item, dict):
+                _error("SEQUENCE_INVALID", "Variable inválida", f"/interface/{group}/{index}")
             name = item.get("name")
             if not isinstance(name, str) or not name:
                 _error("SEQUENCE_INVALID", "Variable sin nombre", f"/interface/{group}/{index}")
@@ -68,22 +75,47 @@ def _variables(interface: dict[str, Any]) -> dict[str, str]:
     return variables
 
 
-def _operand(value: Any, variables: dict[str, str], path: str) -> None:
+def _operand(
+    value: Any,
+    variables: dict[str, str],
+    path: str,
+    *,
+    step_ids: set[str] | None = None,
+    depth: int = 0,
+    counter: list[int] | None = None,
+) -> None:
     if not isinstance(value, dict):
         _error("SEQUENCE_EXPRESSION_UNSUPPORTED", "Operando inválido", path)
     if "var" in value:
-        if value["var"] not in variables:
+        if not isinstance(value["var"], str) or value["var"] not in variables:
             _error("SEQUENCE_INVALID", f"Variable inexistente: {value['var']}", f"{path}/var")
     elif "const" in value:
-        if not isinstance(value["const"], (str, int, float, bool)):
+        constant = value["const"]
+        if not isinstance(constant, (str, int, float, bool)):
             _error("SEQUENCE_EXPRESSION_UNSUPPORTED", "Constante inválida", f"{path}/const")
+        if isinstance(constant, float) and not math.isfinite(constant):
+            _error("SEQUENCE_EXPRESSION_UNSUPPORTED", "Constante no finita", f"{path}/const")
     elif "op" in value:
-        _expression(value, variables, path)
+        _expression(value, variables, path, step_ids=step_ids, depth=depth + 1, counter=counter)
     else:
         _error("SEQUENCE_EXPRESSION_UNSUPPORTED", "Operando sin var/const/op", path)
 
 
-def _expression(expression: Any, variables: dict[str, str], path: str) -> None:
+def _expression(
+    expression: Any,
+    variables: dict[str, str],
+    path: str,
+    *,
+    step_ids: set[str] | None = None,
+    depth: int = 0,
+    counter: list[int] | None = None,
+) -> None:
+    if depth > MAX_EXPRESSION_DEPTH:
+        _error("SEQUENCE_EXPRESSION_UNSUPPORTED", "Expresión demasiado profunda", path)
+    if counter is not None:
+        counter[0] += 1
+        if counter[0] > MAX_EXPRESSION_NODES:
+            _error("SEQUENCE_EXPRESSION_UNSUPPORTED", "Expresión con demasiados nodos", path)
     if not isinstance(expression, dict):
         _error("SEQUENCE_EXPRESSION_UNSUPPORTED", "Expresión inválida", path)
     op = expression.get("op")
@@ -94,22 +126,29 @@ def _expression(expression: Any, variables: dict[str, str], path: str) -> None:
         if not isinstance(args, list) or not args:
             _error("SEQUENCE_EXPRESSION_UNSUPPORTED", "and/or requieren argumentos", f"{path}/args")
         for index, item in enumerate(args):
-            _expression(item, variables, f"{path}/args/{index}")
+            _expression(item, variables, f"{path}/args/{index}", step_ids=step_ids, depth=depth + 1, counter=counter)
         return
     if op == "not":
-        _expression(expression.get("arg"), variables, f"{path}/arg")
+        _expression(expression.get("arg"), variables, f"{path}/arg", step_ids=step_ids, depth=depth + 1, counter=counter)
         return
     if op == "timer":
         if "step_id" not in expression or "ms" not in expression:
             _error("SEQUENCE_EXPRESSION_UNSUPPORTED", "Temporizador incompleto", path)
+        step_id = expression.get("step_id")
+        if not isinstance(step_id, str) or step_id not in (step_ids or set()):
+            _error("SEQUENCE_INVALID", "Temporizador con etapa inexistente", f"{path}/step_id")
+        milliseconds = expression.get("ms")
+        if isinstance(milliseconds, bool) or not isinstance(milliseconds, (int, float)):
+            _error("SEQUENCE_EXPRESSION_UNSUPPORTED", "Temporizador inválido", f"{path}/ms")
         try:
-            if float(expression["ms"]) < 0:
-                raise ValueError
-        except (TypeError, ValueError):
+            value = float(milliseconds)
+        except (OverflowError, ValueError):
+            _error("SEQUENCE_EXPRESSION_UNSUPPORTED", "Temporizador inválido", f"{path}/ms")
+        if not math.isfinite(value) or value < 0:
             _error("SEQUENCE_EXPRESSION_UNSUPPORTED", "Temporizador inválido", f"{path}/ms")
         return
-    _operand(expression.get("left"), variables, f"{path}/left")
-    _operand(expression.get("right"), variables, f"{path}/right")
+    _operand(expression.get("left"), variables, f"{path}/left", step_ids=step_ids, depth=depth + 1, counter=counter)
+    _operand(expression.get("right"), variables, f"{path}/right", step_ids=step_ids, depth=depth + 1, counter=counter)
 
 
 def _walk_keys(value: Any, path: str = "") -> None:
@@ -156,6 +195,8 @@ def validate_sequence(document: dict[str, Any], *, validate_integrity: bool = Tr
     step_ids = []
     initial = []
     for index, step in enumerate(steps):
+        if not isinstance(step, dict):
+            _error("SEQUENCE_INVALID", "Etapa inválida", f"/steps/{index}")
         step_id = step.get("step_id")
         if not isinstance(step_id, str) or not step_id:
             _error("SEQUENCE_INVALID", "Etapa sin identificador", f"/steps/{index}")
@@ -167,6 +208,8 @@ def validate_sequence(document: dict[str, Any], *, validate_integrity: bool = Tr
             _error("SEQUENCE_INVALID", "Acciones inválidas", f"/steps/{index}/actions")
         set_actions, reset_actions = set(), set()
         for action_index, action in enumerate(actions):
+            if not isinstance(action, dict):
+                _error("SEQUENCE_INVALID", "Acción inválida", f"/steps/{index}/actions/{action_index}")
             qualifier = action.get("qualifier")
             if qualifier not in QUALIFIERS:
                 _error("SEQUENCE_INVALID", f"Cualificador no admitido: {qualifier}", f"/steps/{index}/actions/{action_index}/qualifier")
@@ -191,6 +234,8 @@ def validate_sequence(document: dict[str, Any], *, validate_integrity: bool = Tr
     transition_ids = set()
     edges: list[tuple[set[str], set[str]]] = []
     for index, transition in enumerate(transitions):
+        if not isinstance(transition, dict):
+            _error("SEQUENCE_INVALID", "Transición inválida", f"/transitions/{index}")
         transition_id = transition.get("transition_id")
         if not isinstance(transition_id, str) or transition_id in transition_ids:
             _error("SEQUENCE_INVALID", "Transición duplicada o sin identificador", f"/transitions/{index}")
@@ -199,10 +244,21 @@ def validate_sequence(document: dict[str, Any], *, validate_integrity: bool = Tr
         targets = transition.get("target_step_ids")
         if not isinstance(sources, list) or not sources or not isinstance(targets, list) or not targets:
             _error("SEQUENCE_INVALID", "Transición sin origen o destino", f"/transitions/{index}")
+        if any(not isinstance(item, str) for item in sources + targets):
+            _error("SEQUENCE_INVALID", "Transición con identificador inválido", f"/transitions/{index}")
         if any(item not in step_set for item in sources + targets):
             _error("SEQUENCE_INVALID", "Transición referencia etapa inexistente", f"/transitions/{index}")
-        condition = transition.get("condition", {}).get("expression")
-        _expression(condition, variables, f"/transitions/{index}/condition/expression")
+        condition_block = transition.get("condition")
+        if not isinstance(condition_block, dict):
+            _error("SEQUENCE_INVALID", "Transición sin condición", f"/transitions/{index}/condition")
+        condition = condition_block.get("expression")
+        _expression(
+            condition,
+            variables,
+            f"/transitions/{index}/condition/expression",
+            step_ids=step_set,
+            counter=[0],
+        )
         edges.append((set(sources), set(targets)))
     source_sets = [frozenset(set(sources)) for sources, _targets in edges]
     if len(source_sets) != len(set(source_sets)):
@@ -224,12 +280,18 @@ def validate_sequence(document: dict[str, Any], *, validate_integrity: bool = Tr
     branches = document.get("branches", [])
     if not isinstance(branches, list):
         _error("SEQUENCE_INVALID", "branches debe ser lista", "/branches")
-    branch_ids = {item.get("branch_id") for item in branches}
+    for index, branch in enumerate(branches):
+        if not isinstance(branch, dict):
+            _error("SEQUENCE_INVALID", "Rama inválida", f"/branches/{index}")
+    branch_ids = {item.get("branch_id") for item in branches if isinstance(item.get("branch_id"), str)}
     for index, branch in enumerate(branches):
         if branch.get("type") not in {"parallel", "alternative", "simultaneous"}:
             _error("SEQUENCE_INVALID", "Tipo de rama inválido", f"/branches/{index}/type")
         refs = branch.get("branch_ids", [])
-        if not isinstance(refs, list) or len(refs) < 2 or any(item not in branch_ids for item in refs):
+        if (
+            not isinstance(refs, list) or len(refs) < 2
+            or any(not isinstance(item, str) or item not in branch_ids for item in refs)
+        ):
             _error("SEQUENCE_INVALID", "Rama inválida", f"/branches/{index}/branch_ids")
         if branch.get("type") in {"parallel", "simultaneous"} and branch.get("synchronization") not in {"all", "any", "declared"}:
             _error("SEQUENCE_INVALID", "Rama paralela sin sincronización", f"/branches/{index}/synchronization")
@@ -386,6 +448,7 @@ class SequenceRuntime:
         self.latched: dict[str, bool] = {}
         self.pulsed: dict[str, bool] = {}
         self.last_scan_ms: int | None = None
+        self.safe_reason = ""
         self.status = "listo"
         self.history: list[dict[str, Any]] = []
         self.commands: dict[str, bool] = {}
@@ -399,11 +462,14 @@ class SequenceRuntime:
         self.latched = {}
         self.pulsed = {}
         self.status = "seguro"
+        self.safe_reason = reason
         self.commands = {name: False for name in self.output_names}
         self.last_scan_ms = now_ms
         return {"run_id": self.run_id, "status": "seguro", "reason": reason, "active_steps": [], "outputs": self.commands, "transitions": [], "alarms": [reason], "time_ms": now_ms}
 
     def scan(self, inputs: dict[str, Any], now_ms: int, *, protection_trip: bool = False, command_channel_enabled: bool = True) -> dict[str, Any]:
+        if self.status == "seguro":
+            return self._safe(now_ms, self.safe_reason or "safe_state")
         if protection_trip or not command_channel_enabled:
             return self._safe(now_ms, "protection_or_command_channel")
         if self.last_scan_ms is not None and now_ms - self.last_scan_ms > self.timing["watchdog_ms"]:
@@ -421,7 +487,11 @@ class SequenceRuntime:
                 sources = transition["source_step_ids"]
                 if not set(sources).issubset(self.active):
                     continue
-                if not bool(_eval(transition["condition"], variables, timers)):
+                try:
+                    matched = bool(_eval(transition["condition"], variables, timers))
+                except (TypeError, ValueError, ZeroDivisionError, OverflowError, ArithmeticError, EngineeringError):
+                    return self._safe(now_ms, "expression_error")
+                if not matched:
                     continue
                 for step_id in sources:
                     self.active.discard(step_id)

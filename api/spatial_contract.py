@@ -78,17 +78,25 @@ def _round_half_up(value: float) -> int:
     return int(math.floor(value + 0.5)) if value >= 0 else -int(math.floor(-value + 0.5))
 
 
-def _length(value: Any) -> int:
-    number = float(value)
+def _finite_float(value: Any, label: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{label} inválida")
+    try:
+        number = float(value)
+    except (OverflowError, TypeError, ValueError) as error:
+        raise ValueError(f"{label} inválida") from error
     if not math.isfinite(number):
-        raise ValueError("longitud no finita")
+        raise ValueError(f"{label} no finita")
+    return number
+
+
+def _length(value: Any) -> int:
+    number = _finite_float(value, "longitud")
     return _round_half_up(number)
 
 
 def _angle(value: Any) -> float:
-    number = float(value or 0)
-    if not math.isfinite(number):
-        raise ValueError("ángulo no finito")
+    number = _finite_float(value, "ángulo")
     normalized = number % 360.0
     rounded = round(normalized, 3) % 360.0
     return 0.0 if rounded == 0 else rounded
@@ -215,27 +223,40 @@ def verify_integrity(document: dict[str, Any]) -> bool:
 
 
 def _catalog_ports(catalog: dict[str, Any] | None, symbol_id: str | None) -> list[dict[str, Any]]:
-    if not symbol_id or not catalog:
+    if not symbol_id or not isinstance(catalog, dict):
         return []
     symbols = catalog.get("symbols") or {}
+    if not isinstance(symbols, dict):
+        return []
     definition = symbols.get(symbol_id)
     if isinstance(definition, dict):
-        return list(definition.get("ports") or [])
+        ports = definition.get("ports") or []
+        return [port for port in ports if isinstance(port, dict)] if isinstance(ports, list) else []
     entries = catalog.get("entries") or []
+    if not isinstance(entries, list):
+        return []
     for entry in entries:
-        if entry.get("symbol_id") == symbol_id:
-            return list(entry.get("ports") or [])
+        if isinstance(entry, dict) and entry.get("symbol_id") == symbol_id:
+            ports = entry.get("ports") or []
+            return [port for port in ports if isinstance(port, dict)] if isinstance(ports, list) else []
     return []
 
 
 def normalize_catalog(catalog: dict[str, Any] | None) -> dict[str, Any] | None:
     if catalog is None:
         return None
+    if not isinstance(catalog, dict):
+        raise ValueError("catálogo inválido")
     symbols = catalog.get("symbols") or {}
+    if not isinstance(symbols, dict):
+        raise ValueError("símbolos inválidos")
     normalized = dict(catalog)
     normalized["symbols"] = {key: symbols[key] for key in sorted(symbols)}
     if "entries" in catalog:
-        normalized["entries"] = sorted(catalog.get("entries") or [], key=lambda entry: entry.get("catalog_id", ""))
+        entries = catalog.get("entries") or []
+        if not isinstance(entries, list) or any(not isinstance(entry, dict) for entry in entries):
+            raise ValueError("entradas de catálogo inválidas")
+        normalized["entries"] = sorted(entries, key=lambda entry: entry.get("catalog_id", ""))
     return normalized
 
 
@@ -243,6 +264,8 @@ def validate_symbols(catalog: dict[str, Any] | None) -> list[dict[str, Any]]:
     issues: list[dict[str, Any]] = []
     if not catalog:
         return [_issue("SPATIAL_SYMBOL_MISSING", "error", "Catálogo de símbolos obligatorio.", "/symbols")]
+    if not isinstance(catalog, dict):
+        return [_issue("SYMBOL_SCHEMA", "error", "Catálogo inválido.", "/symbols")]
     if catalog.get("contract") != SYMBOLS_CONTRACT:
         issues.append(_issue("SYMBOL_SCHEMA_VERSION", "error", "Contrato de catálogo no soportado.", "/contract"))
     symbols = catalog.get("symbols")
@@ -253,28 +276,123 @@ def validate_symbols(catalog: dict[str, Any] | None) -> list[dict[str, Any]]:
     if fallback not in symbols:
         issues.append(_issue("SPATIAL_SYMBOL_MISSING", "error", "Falta el símbolo de reserva.", "/fallback_id"))
     for symbol_id, definition in symbols.items():
+        if not isinstance(definition, dict):
+            issues.append(_issue("SYMBOL_SCHEMA", "error", f"Símbolo '{symbol_id}' inválido.", f"/symbols/{symbol_id}"))
+            continue
         if definition.get("id") != symbol_id:
             issues.append(_issue("SYMBOL_ID_MISMATCH", "error", f"Símbolo '{symbol_id}' con id distinto.", f"/symbols/{symbol_id}"))
         ports = definition.get("ports") or []
+        if not isinstance(ports, list):
+            issues.append(_issue("SYMBOL_SCHEMA", "error", f"Puertos inválidos en '{symbol_id}'.", f"/symbols/{symbol_id}/ports"))
+            ports = []
         port_ids = set()
         for index, port in enumerate(ports):
+            if not isinstance(port, dict):
+                issues.append(_issue("SYMBOL_SCHEMA", "error", f"Puerto inválido en '{symbol_id}'.", f"/symbols/{symbol_id}/ports/{index}"))
+                continue
             if port.get("port_id") in port_ids:
                 issues.append(_issue("SYMBOL_PORT_DUPLICATE", "error", f"Puerto repetido en '{symbol_id}'.", f"/symbols/{symbol_id}/ports/{index}"))
             port_ids.add(port.get("port_id"))
             domain = port.get("domain")
-            if domain not in DOMAINS or not set(port.get("connection_types") or []).issubset(DOMAINS[domain]):
+            connections = port.get("connection_types") or []
+            if not isinstance(connections, list):
+                connections = []
+            if domain not in DOMAINS or not set(connections).issubset(DOMAINS[domain]):
                 issues.append(_issue("SYMBOL_PORT_DOMAIN", "error", f"Puerto incoherente en '{symbol_id}'.", f"/symbols/{symbol_id}/ports/{index}"))
-            if not isinstance(port.get("max_connections"), int) or port.get("max_connections", 0) < 1:
+            if not isinstance(port.get("max_connections"), int) or isinstance(port.get("max_connections"), bool) or port.get("max_connections", 0) < 1:
                 issues.append(_issue("SYMBOL_PORT_CARDINALITY", "error", f"Cardinalidad inválida en '{symbol_id}'.", f"/symbols/{symbol_id}/ports/{index}"))
+        parts = definition.get("moving_parts") or []
+        if not isinstance(parts, list):
+            issues.append(_issue("SYMBOL_SCHEMA", "error", f"Partes móviles inválidas en '{symbol_id}'.", f"/symbols/{symbol_id}/moving_parts"))
+            parts = []
         part_ids = set()
-        for index, part in enumerate(definition.get("moving_parts") or []):
+        for index, part in enumerate(parts):
+            if not isinstance(part, dict):
+                issues.append(_issue("SYMBOL_SCHEMA", "error", f"Parte móvil inválida en '{symbol_id}'.", f"/symbols/{symbol_id}/moving_parts/{index}"))
+                continue
             part_id = part.get("part_id")
             if not part_id or part_id in part_ids:
                 issues.append(_issue("SYMBOL_PART_DUPLICATE", "error", f"Parte móvil repetida en '{symbol_id}'.", f"/symbols/{symbol_id}/moving_parts/{index}"))
             part_ids.add(part_id)
             pivot = part.get("pivot_mm") or {}
-            if not isinstance(pivot.get("x"), (int, float)) or not isinstance(pivot.get("y"), (int, float)):
+            if not isinstance(pivot, dict) or not isinstance(pivot.get("x"), (int, float)) or not isinstance(pivot.get("y"), (int, float)):
                 issues.append(_issue("SYMBOL_PART_GEOMETRY", "error", f"Pivote inválido en '{symbol_id}'.", f"/symbols/{symbol_id}/moving_parts/{index}"))
+    return issues
+
+
+def _structure_issues(document: dict[str, Any], catalog: dict[str, Any] | None) -> list[dict[str, Any]]:
+    issues: list[dict[str, Any]] = []
+    for key in ("frames", "placements", "routes", "layers", "annotations", "groups", "relations"):
+        value = document.get(key)
+        if value is None:
+            continue
+        if not isinstance(value, list):
+            issues.append(_issue("SPATIAL_STRUCTURE", "error", f"{key} debe ser lista.", f"/{key}"))
+            continue
+        for index, item in enumerate(value):
+            if not isinstance(item, dict):
+                issues.append(_issue("SPATIAL_STRUCTURE", "error", f"Elemento inválido en {key}.", f"/{key}/{index}"))
+                break
+    for key in ("frames", "placements", "routes", "layers", "annotations", "groups"):
+        value = document.get(key)
+        if not isinstance(value, list):
+            continue
+        for index, item in enumerate(value):
+            if not isinstance(item, dict):
+                continue
+            optional_dicts: tuple[str, ...] = ()
+            if key == "frames":
+                optional_dicts = ("origin_mm", "extent_mm")
+            elif key == "placements":
+                optional_dicts = ("anchor_mm", "footprint_mm")
+            elif key == "routes":
+                optional_dicts = ("from", "to")
+            elif key == "annotations":
+                optional_dicts = ("anchor_mm",)
+            for field in optional_dicts:
+                if field in item and item[field] is not None and not isinstance(item[field], dict):
+                    issues.append(_issue("SPATIAL_STRUCTURE", "error", f"{field} debe ser objeto.", f"/{key}/{index}/{field}"))
+            if key == "routes":
+                waypoints = item.get("waypoints_mm")
+                if waypoints is not None:
+                    if not isinstance(waypoints, list):
+                        issues.append(_issue("SPATIAL_STRUCTURE", "error", "waypoints_mm debe ser lista.", f"/routes/{index}/waypoints_mm"))
+                    elif any(not isinstance(point, dict) for point in waypoints):
+                        issues.append(_issue("SPATIAL_STRUCTURE", "error", "Punto de ruta inválido.", f"/routes/{index}/waypoints_mm"))
+            if key == "groups":
+                refs = item.get("placement_ids")
+                if refs is not None and not isinstance(refs, list):
+                    issues.append(_issue("SPATIAL_STRUCTURE", "error", "placement_ids debe ser lista.", f"/groups/{index}/placement_ids"))
+            if key == "layers" and "opacity" in item and item["opacity"] is not None:
+                opacity = item["opacity"]
+                if isinstance(opacity, bool) or not isinstance(opacity, (int, float)) or not math.isfinite(float(opacity)):
+                    issues.append(_issue("SPATIAL_STRUCTURE", "error", "opacidad inválida.", f"/layers/{index}/opacity"))
+    bindings = document.get("bindings")
+    if bindings is not None:
+        if not isinstance(bindings, dict):
+            issues.append(_issue("SPATIAL_STRUCTURE", "error", "bindings debe ser objeto.", "/bindings"))
+        else:
+            for key in ("equipment", "telemetry", "alarms", "controls", "visual"):
+                entries = bindings.get(key)
+                if entries is None:
+                    continue
+                if not isinstance(entries, list):
+                    issues.append(_issue("SPATIAL_STRUCTURE", "error", f"bindings.{key} debe ser lista.", f"/bindings/{key}"))
+                    continue
+                for index, item in enumerate(entries):
+                    if not isinstance(item, dict):
+                        issues.append(_issue("SPATIAL_STRUCTURE", "error", "Vínculo inválido.", f"/bindings/{key}/{index}"))
+                        break
+    if catalog is not None:
+        if not isinstance(catalog, dict):
+            issues.append(_issue("SPATIAL_SYMBOL_SCHEMA", "error", "Catálogo inválido.", "/symbols"))
+        elif not isinstance(catalog.get("symbols"), dict):
+            issues.append(_issue("SPATIAL_SYMBOL_SCHEMA", "error", "Catálogo sin símbolos válidos.", "/symbols"))
+        else:
+            for symbol_id, definition in catalog["symbols"].items():
+                if not isinstance(definition, dict):
+                    issues.append(_issue("SPATIAL_SYMBOL_SCHEMA", "error", f"Símbolo '{symbol_id}' inválido.", f"/symbols/{symbol_id}"))
+                    break
     return issues
 
 
@@ -282,6 +400,9 @@ def validate_document(document: dict[str, Any], catalog: dict[str, Any] | None =
     issues: list[dict[str, Any]] = []
     if not isinstance(document, dict) or document.get("contract") != SPATIAL_CONTRACT or document.get("schema_version") != 1:
         return [_issue("SPATIAL_SCHEMA_VERSION", "error", "Contrato o versión no soportados.", "/contract")]
+    structure = _structure_issues(document, catalog)
+    if structure:
+        return structure
     if document.get("units") != {"length": "mm", "angle": "deg"}:
         issues.append(_issue("SPATIAL_UNITS", "error", "Unidades distintas de mm/deg.", "/units"))
     if document.get("coordinate_system") != {"x": "right", "y": "up", "rotation": "counterclockwise"}:
@@ -523,11 +644,17 @@ def _has_cycle(edges: list[tuple[str, str, str]]) -> bool:
 
 
 def require_valid(document: dict[str, Any], catalog: dict[str, Any] | None = None) -> dict[str, Any]:
-    issues = validate_document(document, catalog)
+    try:
+        issues = validate_document(document, catalog)
+    except (TypeError, ValueError, KeyError, AttributeError, OverflowError) as error:
+        raise SpatialValidationError([_issue("SPATIAL_STRUCTURE", "error", f"Estructura espacial inválida: {error}", "/")]) from error
     errors = [entry for entry in issues if entry.get("severity") == "error"]
     if errors:
         raise SpatialValidationError(issues)
-    return seal_document(document)
+    try:
+        return seal_document(document)
+    except (TypeError, ValueError, KeyError, AttributeError, OverflowError) as error:
+        raise SpatialValidationError([_issue("SPATIAL_STRUCTURE", "error", f"Valor espacial no representable: {error}", "/")]) from error
 
 
 def export_bundle(document: dict[str, Any], catalog: dict[str, Any] | None, bundle_id: str, created_by: str) -> bytes:
@@ -569,7 +696,10 @@ def import_bundle(data: bytes) -> tuple[dict[str, Any], dict[str, Any], dict[str
         archive = zipfile.ZipFile(io.BytesIO(data))
     except zipfile.BadZipFile as error:
         raise SpatialValidationError([_issue("SPATIAL_BUNDLE", "error", "ZIP inválido.", "/")]) from error
-    infos = archive.infolist()
+    try:
+        infos = archive.infolist()
+    except (zipfile.BadZipFile, RuntimeError, OSError) as error:
+        raise SpatialValidationError([_issue("SPATIAL_BUNDLE", "error", "ZIP inválido.", "/")]) from error
     if len(infos) > MAX_ENTRIES:
         raise SpatialValidationError([_issue("SPATIAL_LIMIT_EXCEEDED", "error", "Demasiadas entradas.", "/")])
     total = 0
@@ -584,31 +714,61 @@ def import_bundle(data: bytes) -> tuple[dict[str, Any], dict[str, Any], dict[str
         total += info.file_size
         if total > MAX_UNCOMPRESSED:
             raise SpatialValidationError([_issue("SPATIAL_LIMIT_EXCEEDED", "error", "Contenido descomprimido excedido.", "/")])
+
+    def read_json(name: str, path: str) -> Any:
+        try:
+            raw = archive.read(name)
+        except (KeyError, zipfile.BadZipFile, RuntimeError, OSError, ValueError) as error:
+            raise SpatialValidationError([_issue("SPATIAL_BUNDLE", "error", f"Entrada ilegible '{name}'.", path)]) from error
+        try:
+            return json.loads(raw)
+        except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as error:
+            raise SpatialValidationError([_issue("SPATIAL_BUNDLE", "error", f"JSON inválido en '{name}'.", path)]) from error
+
     if "manifest.json" not in archive.namelist():
         raise SpatialValidationError([_issue("SPATIAL_BUNDLE", "error", "Falta manifest.json.", "/")])
-    manifest = json.loads(archive.read("manifest.json"))
+    manifest = read_json("manifest.json", "/manifest")
+    if not isinstance(manifest, dict):
+        raise SpatialValidationError([_issue("SPATIAL_BUNDLE", "error", "Manifiesto inválido.", "/manifest")])
     if manifest.get("contract") != BUNDLE_CONTRACT or manifest.get("schema_version") != 1:
         raise SpatialValidationError([_issue("SPATIAL_SCHEMA_VERSION", "error", "Contrato de bundle no soportado.", "/manifest")])
     entries = manifest.get("entries") or []
+    if not isinstance(entries, list) or any(not isinstance(entry, dict) for entry in entries):
+        raise SpatialValidationError([_issue("SPATIAL_BUNDLE", "error", "Entradas de manifiesto inválidas.", "/manifest")])
     by_path = {entry.get("path"): entry for entry in entries}
     for entry in entries:
         path = entry.get("path", "")
-        if path not in archive.namelist():
+        if not isinstance(path, str) or path not in archive.namelist():
             raise SpatialValidationError([_issue("SPATIAL_BUNDLE", "error", f"Entrada ausente '{path}'.", "/manifest")])
-        payload = archive.read(path)
+        try:
+            payload = archive.read(path)
+        except (KeyError, zipfile.BadZipFile, RuntimeError, OSError, ValueError) as error:
+            raise SpatialValidationError([_issue("SPATIAL_BUNDLE", "error", f"Entrada ilegible '{path}'.", "/manifest")]) from error
         if len(payload) != entry.get("bytes") or hashlib.sha256(payload).hexdigest() != entry.get("sha256"):
             raise SpatialValidationError([_issue("SPATIAL_INTEGRITY_MISMATCH", "error", f"Checksum no coincide '{path}'.", "/manifest")])
-    spatial_entry = by_path.get((manifest.get("spatial") or {}).get("path"))
-    symbols_entry = by_path.get((manifest.get("symbols") or {}).get("path"))
+    spatial_meta = manifest.get("spatial")
+    symbols_meta = manifest.get("symbols")
+    if not isinstance(spatial_meta, dict) or not isinstance(symbols_meta, dict):
+        raise SpatialValidationError([_issue("SPATIAL_BUNDLE", "error", "Referencias de manifiesto inválidas.", "/manifest")])
+    spatial_entry = by_path.get(spatial_meta.get("path"))
+    symbols_entry = by_path.get(symbols_meta.get("path"))
     if not spatial_entry or not symbols_entry:
         raise SpatialValidationError([_issue("SPATIAL_BUNDLE", "error", "Faltan documento o catálogo.", "/manifest")])
-    document = json.loads(archive.read(spatial_entry["path"]))
-    catalog = json.loads(archive.read(symbols_entry["path"]))
-    if document.get("spatial_id", "").startswith(".."):
+    document = read_json(spatial_entry["path"], "/spatial")
+    catalog = read_json(symbols_entry["path"], "/symbols")
+    if not isinstance(document, dict) or not isinstance(catalog, dict):
+        raise SpatialValidationError([_issue("SPATIAL_BUNDLE", "error", "Documento o catálogo inválidos.", "/manifest")])
+    spatial_id = document.get("spatial_id", "")
+    if not isinstance(spatial_id, str) or spatial_id.startswith(".."):
         raise SpatialValidationError([_issue("SPATIAL_BUNDLE", "error", "Documento inválido.", "/")])
-    if (manifest.get("spatial") or {}).get("digest") != (document.get("integrity") or {}).get("digest"):
+    integrity = document.get("integrity")
+    if not isinstance(integrity, dict) or spatial_meta.get("digest") != integrity.get("digest"):
         raise SpatialValidationError([_issue("SPATIAL_INTEGRITY_MISMATCH", "error", "Digest del documento no coincide.", "/manifest")])
-    if not verify_integrity(document):
+    try:
+        valid_integrity = verify_integrity(document)
+    except (TypeError, ValueError, KeyError, AttributeError, OverflowError):
+        valid_integrity = False
+    if not valid_integrity:
         raise SpatialValidationError([_issue("SPATIAL_INTEGRITY_MISMATCH", "error", "Integridad del documento inválida.", "/")])
     sealed = require_valid(document, catalog)
     return sealed, catalog, manifest

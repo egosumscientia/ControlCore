@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { parseFiniteInput } from "../format";
 import { api } from "../api";
 import { Badge, Banner } from "../components";
 import { ActionRow, declared, FieldGrid, SelectField, TextField, ValueField } from "./fields";
@@ -32,6 +33,12 @@ export function TuningPanel({ project, role = "technician" }: { project: Project
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const canWrite = role === "technician" || role === "admin";
+  const seedNumber = parseFiniteInput(seed, { min: 0 });
+  const seedInteger = seedNumber !== null && Number.isInteger(seedNumber) ? seedNumber : null;
+  const checkSeed = () => {
+    if (seedInteger === null) { setError("La semilla debe ser un entero no negativo."); return false; }
+    return true;
+  };
 
   const context = () => {
     const doc = project.document ?? {};
@@ -56,7 +63,7 @@ export function TuningPanel({ project, role = "technician" }: { project: Project
       source: "declarado", validity: { domain: "nominal", input_min: "0", input_max: "10" },
     },
     experiment: {
-      excitation: "step", amplitude: declared("1", "1"), duration_s: duration, sample_period_s: samplePeriod, seed: Number(seed) || 0,
+      excitation: "step", amplitude: declared("1", "1"), duration_s: duration, sample_period_s: samplePeriod, seed: seedInteger ?? 0,
       safety_limits: {
         max_speed_rad_s: declared("100", "rad/s"), max_current_a: declared("10", "A"), max_temperature_c: declared("80", "C"),
       },
@@ -87,12 +94,13 @@ export function TuningPanel({ project, role = "technician" }: { project: Project
   }, [project.project_id]);
 
   const identify = async () => {
+    if (seedInteger === null) { setError("La semilla debe ser un entero no negativo."); return; }
     setBusy(true); setError(""); setMessage("");
     try {
       if (samples.length < 10) throw new Error("Introduzca al menos 10 muestras de entrada y salida.");
       const model = await api.engineeringTuningIdentify(
         samples.map((sample) => ({ input: sample.input, output: sample.output })),
-        samplePeriod, Number(seed) || 0,
+        samplePeriod, seedInteger,
       ) as Record<string, any>;
       setResult({ plant_model: model });
       setMessage("Modelo identificado. Cree el estudio para ajustar el controlador.");
@@ -101,6 +109,7 @@ export function TuningPanel({ project, role = "technician" }: { project: Project
   };
 
   const create = async () => {
+    if (!checkSeed()) return;
     setBusy(true); setError(""); setMessage("");
     try {
       const identified = result?.plant_model?.structure ? result.plant_model : undefined;
@@ -114,6 +123,7 @@ export function TuningPanel({ project, role = "technician" }: { project: Project
 
   const save = async () => {
     if (!selected?.document) { setError("Cree o abra un estudio primero."); return; }
+    if (!checkSeed()) return;
     setBusy(true); setError(""); setMessage("");
     try {
       const next = payload();

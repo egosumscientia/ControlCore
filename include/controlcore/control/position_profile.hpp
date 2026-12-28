@@ -91,8 +91,8 @@ public:
     }
 
     PositionProfileState update(double dt_s) {
-        if (!(dt_s > 0.0)) {
-            throw std::invalid_argument("position profile requires dt > 0");
+        if (!std::isfinite(dt_s) || !(dt_s > 0.0)) {
+            throw std::invalid_argument("position profile requires finite dt > 0");
         }
         if (config_.jerk_rad_s3 > 0.0) {
             update_scurve(dt_s);

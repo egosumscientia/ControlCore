@@ -201,6 +201,22 @@ describe("industrial UI", () => {
     expect(await screen.findByText(/enable · secuencia 1/)).toBeInTheDocument();
   });
 
+  it("blocks start orders with an invalid reference instead of sending zero", async () => {
+    mocks.state.mockResolvedValue(snapshot({ state: "ENABLED", state_code: 2 }));
+    render(<App />);
+    const input = await screen.findByLabelText("Referencia de velocidad");
+    fireEvent.change(input, { target: { value: "" } });
+    expect(await screen.findByRole("alert")).toHaveTextContent(/referencia/i);
+    const start = screen.getByRole("button", { name: "Arrancar" });
+    expect(start).toBeDisabled();
+    fireEvent.click(start);
+    expect(mocks.command).not.toHaveBeenCalledWith("start", expect.anything());
+    fireEvent.change(input, { target: { value: "200" } });
+    await waitFor(() => expect(start).toBeEnabled());
+    fireEvent.click(start);
+    await waitFor(() => expect(mocks.command).toHaveBeenCalledWith("start", 200));
+  });
+
   it("keeps events restricted for operators inside the consolidated incidents view", async () => {
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: "Alarmas y eventos" }));
@@ -284,6 +300,20 @@ describe("industrial UI", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Habilitar" }));
     await waitFor(() =>
       expect(mocks.familyCommand).toHaveBeenCalledWith("enable", 0),
+    );
+
+    const reference = screen.getByDisplayValue("500");
+    fireEvent.change(reference, { target: { value: "abc" } });
+    expect(await screen.findByRole("alert")).toHaveTextContent(/referencia/i);
+    const start = screen.getByRole("button", { name: "Arrancar" });
+    expect(start).toBeDisabled();
+    fireEvent.click(start);
+    expect(mocks.familyCommand).not.toHaveBeenCalledWith("start", expect.anything());
+    fireEvent.change(reference, { target: { value: "200" } });
+    await waitFor(() => expect(start).toBeEnabled());
+    fireEvent.click(start);
+    await waitFor(() =>
+      expect(mocks.familyCommand).toHaveBeenCalledWith("start", 200),
     );
   });
 });

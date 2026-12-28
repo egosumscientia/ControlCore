@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ApiError, api } from "./api";
 import { Badge, Banner, EmptyState, Icon } from "./components";
-import { formatTick, niceDomain } from "./format";
+import { domainFraction, formatTick, niceDomain } from "./format";
 import type {
   ReportCatalogEntry,
   ReportDocument,
@@ -613,7 +613,7 @@ export function ReportChart({ series }: { series: ReportSeries }) {
   const x = (timestamp: number) =>
     padLeft + (tRange > 0 ? ((timestamp - tMin) / tRange) * plotWidth : plotWidth / 2);
   const y = (value: number) =>
-    padTop + plotHeight - ((value - domain.min) / (domain.max - domain.min || 1)) * plotHeight;
+    padTop + plotHeight - domainFraction(value, domain.min, domain.max) * plotHeight;
   const segments: string[] = [];
   let current = "";
   points.forEach((point) => {

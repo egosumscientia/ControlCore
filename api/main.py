@@ -821,7 +821,13 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         request: Request,
         session: dict[str, Any] = Depends(require_role("technician")),
     ) -> dict[str, Any]:
-        return current_service(request).validate_configuration(payload.updates)
+        try:
+            return current_service(request).validate_configuration(payload.updates)
+        except ValueError as error:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"code": "CONFIG_PARAMETER_UNKNOWN", "message": str(error)},
+            ) from error
 
     @app.put("/api/v1/config")
     def change_configuration(
@@ -829,14 +835,20 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         request: Request,
         session: dict[str, Any] = Depends(require_role("technician")),
     ) -> dict[str, Any]:
-        result = current_service(request).change_configuration(
-            payload.updates,
-            session["username"],
-            ROLE_LEVEL[session["role"]],
-            payload.reason,
-            payload.authorization_id,
-            payload.operational,
-        )
+        try:
+            result = current_service(request).change_configuration(
+                payload.updates,
+                session["username"],
+                ROLE_LEVEL[session["role"]],
+                payload.reason,
+                payload.authorization_id,
+                payload.operational,
+            )
+        except ValueError as error:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"code": "CONFIG_PARAMETER_UNKNOWN", "message": str(error)},
+            ) from error
         if not result["accepted"]:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
@@ -1050,7 +1062,13 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         request: Request,
         session: dict[str, Any] = Depends(require_role("operator")),
     ) -> dict[str, Any]:
-        return current_service(request).family_set_speed(payload.rpm)
+        try:
+            return current_service(request).family_set_speed(payload.rpm)
+        except ValueError as error:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"code": "FAMILY_REFERENCE_INVALID", "message": str(error)},
+            ) from error
 
     @app.post("/api/v1/lab/family/position")
     def family_position(
@@ -1058,7 +1076,13 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         request: Request,
         session: dict[str, Any] = Depends(require_role("operator")),
     ) -> dict[str, Any]:
-        return current_service(request).family_set_position(payload.position_rad)
+        try:
+            return current_service(request).family_set_position(payload.position_rad)
+        except ValueError as error:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"code": "FAMILY_REFERENCE_INVALID", "message": str(error)},
+            ) from error
 
     @app.post("/api/v1/lab/family/torque")
     def family_torque(
@@ -1066,7 +1090,13 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         request: Request,
         session: dict[str, Any] = Depends(require_role("operator")),
     ) -> dict[str, Any]:
-        return current_service(request).family_set_torque(payload.torque_nm)
+        try:
+            return current_service(request).family_set_torque(payload.torque_nm)
+        except ValueError as error:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"code": "FAMILY_REFERENCE_INVALID", "message": str(error)},
+            ) from error
 
     @app.post("/api/v1/lab/family/fault")
     def family_fault(
@@ -2196,6 +2226,11 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
                 detail={"code": "HISTORY_RANGE_INVALID", "message": "nanoseconds must be non-negative"},
             )
         if start_ns is not None or end_ns is not None:
+            if start_ns is not None and end_ns is not None and end_ns < start_ns:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail={"code": "HISTORY_RANGE_INVALID", "message": "end_ns must not precede start_ns"},
+                )
             return None, None, start_ns, end_ns
         if start is None and end is None:
             return None, None, None, None
@@ -2218,7 +2253,15 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
                 )
             return parsed.isoformat()
 
-        return parse(start), parse(end), None, None
+        start_wall = parse(start)
+        end_wall = parse(end)
+        if start_wall is not None and end_wall is not None:
+            if datetime.fromisoformat(end_wall) <= datetime.fromisoformat(start_wall):
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail={"code": "HISTORY_RANGE_INVALID", "message": "end must be after start"},
+                )
+        return start_wall, end_wall, None, None
 
     @app.get("/api/v1/history/status")
     def history_status(
@@ -2435,18 +2478,28 @@ def create_app(service: RuntimeService | None = None) -> FastAPI:
         start: str | None = None,
         end: str | None = None,
         timezone: str = "UTC",
-        limit: int = 100000,
+        limit: int = Query(100000, ge=1, le=100000),
         session: dict[str, Any] = Depends(require_role("operator")),
     ) -> Response:
+        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+        start_wall, end_wall, _, _ = _bounds(start, end, None, None)
+        try:
+            ZoneInfo(timezone)
+        except (ZoneInfoNotFoundError, ValueError) as error:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"code": "HISTORY_TIMEZONE_INVALID", "message": "invalid timezone"},
+            ) from error
         try:
             data = current_service(request).history_samples_csv(
                 installation_id=installation_id,
                 asset_ids=asset_id,
                 magnitudes=magnitude,
-                start=start,
-                end=end,
+                start=start_wall,
+                end=end_wall,
                 timezone_name=timezone,
-                limit=max(1, min(limit, 100000)),
+                limit=limit,
             )
         except ValueError as error:
             raise HTTPException(

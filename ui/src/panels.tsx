@@ -13,7 +13,7 @@ import {
   type TrendPoint,
 } from "./components";
 import { api } from "./api";
-import { formatDecimal, formatMeasurement, formatTimeMs, stateTone, timeLabel } from "./format";
+import { formatDecimal, formatMeasurement, formatTimeMs, parseFiniteInput, stateTone, timeLabel } from "./format";
 import type {
   AccessEntry,
   Alarm,
@@ -209,7 +209,13 @@ function OperationOrdersPanel({
   busy: boolean;
   onCommand: (type: string, reference: number) => void;
 }) {
-  const [reference, setReference] = useState(300);
+  const [reference, setReference] = useState("300");
+  const parsedReference = parseFiniteInput(reference, { min: -3000, max: 3000 });
+  const referenceIssue = reference.trim() === ""
+    ? "Indique una referencia de velocidad."
+    : parsedReference === null
+      ? "La referencia debe ser un número finito entre -3000 y 3000 rpm."
+      : "";
   const canCommand = ["operator", "technician", "admin"].includes(role);
   const allowed: Record<string, boolean> = {
     enable: state.state === "READY",
@@ -247,14 +253,25 @@ function OperationOrdersPanel({
             max={3000}
             step={10}
             value={reference}
-            onChange={(event) => setReference(Number(event.target.value))}
+            aria-invalid={referenceIssue ? true : undefined}
+            onChange={(event) => setReference(event.target.value)}
           />
           <span className="unit-tag">rpm</span>
-          <button type="button" className="ghost" onClick={() => setReference(-reference)}>
+          <button
+            type="button"
+            className="ghost"
+            disabled={parsedReference === null}
+            onClick={() => {
+              if (parsedReference !== null) setReference(String(-parsedReference));
+            }}
+          >
             <Icon name="refresh" size={15} />
             Invertir sentido
           </button>
         </div>
+        {referenceIssue ? (
+          <p className="muted reference-issue" role="alert">{referenceIssue}</p>
+        ) : null}
       </div>
 
       <div className="command-groups">
@@ -266,8 +283,15 @@ function OperationOrdersPanel({
                 key={type}
                 type="button"
                 className={type === "start" ? "command-button is-start" : "command-button is-enable"}
-                disabled={!canCommand || busy || !allowed[type]}
-                onClick={() => onCommand(type, type === "start" ? reference : 0)}
+                disabled={!canCommand || busy || !allowed[type] || (type === "start" && parsedReference === null)}
+                onClick={() => {
+                  if (type === "start") {
+                    if (parsedReference === null) return;
+                    onCommand("start", parsedReference);
+                  } else {
+                    onCommand(type, 0);
+                  }
+                }}
               >
                 {labels[type]}
               </button>
@@ -672,6 +696,12 @@ export function ConfigPanel({
     }
     return result;
   }, [configuration, edits]);
+  const invalidKeys = useMemo(
+    () => Object.entries(edits)
+      .filter(([, raw]) => raw.trim() !== "" && !Number.isFinite(Number(raw)))
+      .map(([key]) => key),
+    [edits],
+  );
 
   const groups = useMemo(() => {
     const parameters = configuration?.parameters ?? [];
@@ -690,6 +720,10 @@ export function ConfigPanel({
 
   const submit = async () => {
     setMessage("");
+    if (invalidKeys.length) {
+      setMessage("Corrija los valores numéricos no válidos antes de aplicar.");
+      return;
+    }
     if (Object.keys(updates).length === 0) {
       setMessage("Sin cambios para aplicar.");
       return;
@@ -1174,14 +1208,29 @@ export function FamilyPanel() {
     }
   };
 
+  const parsedReference = parseFiniteInput(reference, { min: -3000, max: 3000 });
+  const referenceIssue = reference.trim() === ""
+    ? "Indique una referencia en rpm."
+    : parsedReference === null
+      ? "La referencia debe ser un número finito entre -3000 y 3000 rpm."
+      : "";
+
   const send = async (type: string) => {
+    if (type === "start" && parsedReference === null) {
+      setError(referenceIssue);
+      return;
+    }
     try {
-      await api.familyCommand(
+      const result = await api.familyCommand(
         type,
-        type === "start" ? Number(reference) || 0 : 0,
+        type === "start" && parsedReference !== null ? parsedReference : 0,
       );
       await refresh();
-      setError("");
+      if (result && result.accepted === false) {
+        setError(`Orden rechazada: ${result.reason || "sin detalle"}`);
+      } else {
+        setError("");
+      }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Error de comando");
     }
@@ -1229,9 +1278,11 @@ export function FamilyPanel() {
                 value={reference}
                 onChange={(event) => setReference(event.target.value)}
                 inputMode="decimal"
+                aria-invalid={referenceIssue ? true : undefined}
               />
               <span className="unit">rpm</span>
             </span>
+            {referenceIssue ? <small className="muted" role="alert">{referenceIssue}</small> : null}
           </label>
           <label>
             Motivo
@@ -1252,7 +1303,12 @@ export function FamilyPanel() {
                 <span className="command-group-title"><Icon name="power" size={14} /> Control</span>
                 <div className="command-buttons">
                   <button type="button" className="command-button is-enable" onClick={() => send("enable")}>Habilitar</button>
-                  <button type="button" className="command-button is-start" onClick={() => send("start")}>Arrancar</button>
+                  <button
+                    type="button"
+                    className="command-button is-start"
+                    disabled={parsedReference === null}
+                    onClick={() => send("start")}
+                  >Arrancar</button>
                   <button type="button" className="danger command-button" onClick={() => send("stop")}>Parar</button>
                   <button type="button" className="ghost command-button" onClick={() => send("reset")}>Restablecer</button>
                 </div>

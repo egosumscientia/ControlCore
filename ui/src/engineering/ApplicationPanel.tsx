@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { domainFraction, parseFiniteInput } from "../format";
 import { api } from "../api";
 import { Badge, Banner } from "../components";
 import { ActionRow, declared, FieldGrid, SelectField, TextField, ValueField } from "./fields";
@@ -89,13 +90,13 @@ function AxisChart({ trace }: { trace: Array<Record<string, any>> }) {
   const series = trace.filter((row) => Array.isArray(row.axis_speeds));
   if (!series.length) return <p className="muted">Sin traza para graficar.</p>;
   const width = 680; const height = 200; const pad = 34;
-  const values = series.flatMap((row) => row.axis_speeds.map(Number));
+  const values = series.flatMap((row) => row.axis_speeds.map(Number)).filter((value) => Number.isFinite(value));
+  if (!values.length) return <p className="muted">Sin valores numéricos para graficar.</p>;
   const minimum = Math.min(...values); const maximum = Math.max(...values);
-  const range = maximum - minimum || 1;
   const axisCount = series[0].axis_speeds.length;
   const colours = ["#5ee09a", "#78a6c8", "#e0b35e", "#c98cd6", "#e07a7a", "#8fd6d0"];
   const x = (index: number) => pad + (series.length <= 1 ? 0 : (index / (series.length - 1)) * (width - pad * 2));
-  const y = (value: number) => height - pad - ((value - minimum) / range) * (height - pad * 2);
+  const y = (value: number) => height - pad - domainFraction(value, minimum, maximum) * (height - pad * 2);
   return (
     <figure className="chart-wrap">
       <figcaption className="muted">Velocidad por eje (rpm) · acoplamiento dinámico</figcaption>
@@ -159,6 +160,8 @@ export function ApplicationPanel({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const canWrite = role === "technician" || role === "admin";
+  const seedNumber = parseFiniteInput(seed, { min: 0 });
+  const seedInteger = seedNumber !== null && Number.isInteger(seedNumber) ? seedNumber : null;
 
   const document = project.document ?? {};
   const assets = document.assets ?? [];
@@ -255,7 +258,7 @@ export function ApplicationPanel({
       model_ref: { kind: "b7_model", id: modelId, revision: "1" },
       family, variant,
       scenario_ref: { kind: "scenario", id: scenarioId || "scn-declarado", revision: "1" },
-      seed: Number(seed) || 0, clock_domain: clockDomain, time_scale: "1", data_mode: dataMode,
+      seed: seedInteger ?? 0, clock_domain: clockDomain, time_scale: "1", data_mode: dataMode,
     },
     constraints: { interlocks: interlocks.split(",").map((item) => item.trim()).filter(Boolean) },
     interface: {
@@ -265,6 +268,7 @@ export function ApplicationPanel({
   });
 
   const create = async () => {
+    if (seedInteger === null) { setError("La semilla debe ser un entero no negativo."); return; }
     setBusy(true); setError(""); setMessage("");
     try {
       const created = await api.engineeringApplicationCreate(payload()) as Record<string, any>;
@@ -277,6 +281,7 @@ export function ApplicationPanel({
 
   const save = async (includeResults: boolean) => {
     if (!selected?.document) { setError("Cree o abra una aplicación primero."); return; }
+    if (seedInteger === null) { setError("La semilla debe ser un entero no negativo."); return; }
     setBusy(true); setError(""); setMessage("");
     try {
       const next = payload();
@@ -382,18 +387,31 @@ export function ApplicationPanel({
 
   const simulateMultiaxis = async () => {
     if (!selected) { setError("Cree o seleccione una aplicación multieje primero."); return; }
+    const rpmValue = parseFiniteInput(masterRpm);
+    if (rpmValue === null) { setError("La velocidad maestra debe ser un número finito."); return; }
+    const durationValue = parseFiniteInput(durationMs, { min: 1, max: 60000 });
+    if (durationValue === null || !Number.isInteger(durationValue)) {
+      setError("La duración debe ser un entero entre 1 y 60000 ms."); return;
+    }
+    if (seedInteger === null) { setError("La semilla debe ser un entero no negativo."); return; }
+    if (masterPosition.trim() !== "" && parseFiniteInput(masterPosition) === null) {
+      setError("La posición maestra debe ser un número finito."); return;
+    }
+    if (disturbanceAxis !== "" && parseFiniteInput(disturbanceTorque) === null) {
+      setError("El par de perturbación debe ser un número finito."); return;
+    }
     setBusy(true); setError(""); setMessage("");
     try {
       const response = await api.engineeringApplicationSimulateMultiaxis(selected.record_id, {
-        master_rpm: masterRpm,
-        duration_ms: Number(durationMs) || 500,
-        master_position_rad: masterPosition || null,
+        master_rpm: masterRpm.trim(),
+        duration_ms: durationValue,
+        master_position_rad: masterPosition.trim() || null,
         disturbance_axis: disturbanceAxis === "" ? null : Number(disturbanceAxis),
-        disturbance_torque_nm: disturbanceAxis === "" ? null : disturbanceTorque,
+        disturbance_torque_nm: disturbanceAxis === "" ? null : disturbanceTorque.trim(),
         fault_axis: faultAxis === "" ? null : Number(faultAxis),
         fault: faultAxis === "" ? "" : faultType,
         coupling: true,
-        seed: Number(seed) || 0,
+        seed: seedInteger,
       }) as Record<string, any>;
       setMultiaxisResult(response);
       setResult(response);

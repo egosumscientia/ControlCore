@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { parseFiniteInput } from "../format";
 import { api } from "../api";
 import { Badge, Banner, CheckboxGroup } from "../components";
 import { ActionRow, FieldGrid, SelectField, TextField, ValueField } from "./fields";
@@ -59,6 +60,8 @@ export function CommissioningPanel({ project, role = "technician" }: { project: 
   const [busy, setBusy] = useState(false);
   const canWrite = role === "technician" || role === "admin";
   const canApprove = role === "admin";
+  const seedNumber = parseFiniteInput(seed, { min: 0 });
+  const seedInteger = seedNumber !== null && Number.isInteger(seedNumber) ? seedNumber : null;
   const document = project.document ?? {};
   const assets = document.assets ?? [];
   const scenarios = document.scenarios ?? [];
@@ -156,8 +159,9 @@ export function CommissioningPanel({ project, role = "technician" }: { project: 
 
   const execute = () => {
     if (!selected) { setError("Seleccione un protocolo aprobado."); return; }
+    if (seedInteger === null) { setError("La semilla debe ser un entero no negativo."); return; }
     void mutate(async () => {
-      const result = await api.engineeringCommissioningRun(selected.record_id, Number(seed)) as Record<string, any>;
+      const result = await api.engineeringCommissioningRun(selected.record_id, seedInteger) as Record<string, any>;
       setRun(result); setReport(null);
     }, "Ejecución virtual completada.");
   };
@@ -261,8 +265,8 @@ export function CommissioningPanel({ project, role = "technician" }: { project: 
                 <SelectField label="Escenario" value={current.scenario_ref.id} onChange={(value) => updateCase((draft) => { draft.scenario_ref = { ...draft.scenario_ref, id: value }; })} options={[{ value: "", label: "Sin escenario" }, ...scenarios.map((item: any) => ({ value: item.id, label: `${item.id} · r${item.revision}` }))]} />
                 <TextField label="Revisión del escenario" value={current.scenario_ref.revision} onChange={(value) => updateCase((draft) => { draft.scenario_ref = { ...draft.scenario_ref, revision: value }; })} />
                 <SelectField label="Modelo de simulación" value={simulation.model ?? "core_family"} onChange={(value) => updateSimulation({ model: value })} options={[{ value: "core_family", label: "Familia de controladores" }, { value: "first_order", label: "Primer orden" }]} />
-                <ValueField label="Duración" value={String(simulation.duration_ms ?? "2000")} unit="ms" step="1" min="1" onChange={(value) => updateSimulation({ duration_ms: Number(value) })} />
-                <ValueField label="Período de muestreo" value={String(simulation.sample_period_ms ?? "10")} unit="ms" step="1" min="1" onChange={(value) => updateSimulation({ sample_period_ms: Number(value) })} />
+                <ValueField label="Duración" value={String(simulation.duration_ms ?? "2000")} unit="ms" step="1" min="1" onChange={(value) => updateSimulation({ duration_ms: value.trim() === "" ? "" : Number(value) })} />
+                <ValueField label="Período de muestreo" value={String(simulation.sample_period_ms ?? "10")} unit="ms" step="1" min="1" onChange={(value) => updateSimulation({ sample_period_ms: value.trim() === "" ? "" : Number(value) })} />
                 {isCore ? (
                   <>
                     <TextField label="Familia" value={String(simulation.family ?? "dc")} onChange={(value) => updateSimulation({ family: value })} />
@@ -317,14 +321,14 @@ export function CommissioningPanel({ project, role = "technician" }: { project: 
                 <tbody>
                   {isCore ? (simulation.commands ?? []).map((command: any, index: number) => (
                     <tr key={index}>
-                      <td><input type="number" value={command.at_ms ?? 0} onChange={(event) => updateSimulation({ commands: simulation.commands.map((entry: any, position: number) => position === index ? { ...entry, at_ms: Number(event.target.value) } : entry) })} /></td>
+                      <td><input type="number" value={command.at_ms ?? ""} onChange={(event) => updateSimulation({ commands: simulation.commands.map((entry: any, position: number) => position === index ? { ...entry, at_ms: event.target.value === "" ? "" : Number(event.target.value) } : entry) })} /></td>
                       <td><select value={command.type ?? "enable"} onChange={(event) => updateSimulation({ commands: simulation.commands.map((entry: any, position: number) => position === index ? { ...entry, type: event.target.value } : entry) })}>{["enable", "start", "stop", "disable", "reset"].map((item) => <option key={item} value={item}>{item}</option>)}</select></td>
-                      <td><input type="number" value={command.reference_rpm ?? 0} onChange={(event) => updateSimulation({ commands: simulation.commands.map((entry: any, position: number) => position === index ? { ...entry, reference_rpm: Number(event.target.value) } : entry) })} /></td>
+                      <td><input type="number" value={command.reference_rpm ?? ""} onChange={(event) => updateSimulation({ commands: simulation.commands.map((entry: any, position: number) => position === index ? { ...entry, reference_rpm: event.target.value === "" ? "" : Number(event.target.value) } : entry) })} /></td>
                       <td><button type="button" className="ghost" onClick={() => updateSimulation({ commands: simulation.commands.filter((_: any, position: number) => position !== index) })}>Quitar</button></td>
                     </tr>
                   )) : (simulation.inputs ?? []).map((input: any, index: number) => (
                     <tr key={index}>
-                      <td><input type="number" value={input.at_ms ?? 0} onChange={(event) => updateSimulation({ inputs: simulation.inputs.map((entry: any, position: number) => position === index ? { ...entry, at_ms: Number(event.target.value) } : entry) })} /></td>
+                      <td><input type="number" value={input.at_ms ?? ""} onChange={(event) => updateSimulation({ inputs: simulation.inputs.map((entry: any, position: number) => position === index ? { ...entry, at_ms: event.target.value === "" ? "" : Number(event.target.value) } : entry) })} /></td>
                       <td><input type="number" value={input.value ?? 0} onChange={(event) => updateSimulation({ inputs: simulation.inputs.map((entry: any, position: number) => position === index ? { ...entry, value: event.target.value } : entry) })} /></td>
                       <td><button type="button" className="ghost" onClick={() => updateSimulation({ inputs: simulation.inputs.filter((_: any, position: number) => position !== index) })}>Quitar</button></td>
                     </tr>
@@ -341,7 +345,7 @@ export function CommissioningPanel({ project, role = "technician" }: { project: 
                 <thead><tr><th>t (ms)</th><th>Falla</th><th>Activa</th>{isCore ? null : <th>Sesgo</th>}<th /></tr></thead>
                 <tbody>{(simulation.faults ?? []).map((fault: any, index: number) => (
                   <tr key={index}>
-                    <td><input type="number" value={fault.at_ms ?? 0} onChange={(event) => updateSimulation({ faults: simulation.faults.map((entry: any, position: number) => position === index ? { ...entry, at_ms: Number(event.target.value) } : entry) })} /></td>
+                    <td><input type="number" value={fault.at_ms ?? ""} onChange={(event) => updateSimulation({ faults: simulation.faults.map((entry: any, position: number) => position === index ? { ...entry, at_ms: event.target.value === "" ? "" : Number(event.target.value) } : entry) })} /></td>
                     <td><select value={fault.fault} onChange={(event) => updateSimulation({ faults: simulation.faults.map((entry: any, position: number) => position === index ? { ...entry, fault: event.target.value } : entry) })}>
                       {(isCore ? ["bus_undervoltage", "bus_overvoltage", "motor_overtemperature", "phase_loss", "encoder_loss"] : ["sensor_loss", "actuator_loss", "output_bias"]).map((item) => <option key={item} value={item}>{item}</option>)}
                     </select></td>

@@ -12,6 +12,7 @@ import math
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from decimal_guard import ensure_representable, format_decimal
 from engineering_contract import (
     B22_ALTERNATIVES,
     B22_CATALOG,
@@ -88,6 +89,7 @@ def _decimal(value: Any, path: str) -> Decimal:
         raise EngineeringError("SIZING_VALUE_INVALID", "Decimal inválido", path=path) from error
     if not number.is_finite():
         _error("SIZING_VALUE_INVALID", "Decimal no finito", path)
+    ensure_representable(number, code="SIZING_VALUE_INVALID", path=path)
     return number
 
 
@@ -111,12 +113,7 @@ def _nested(inputs: dict[str, Any], key: str) -> dict[str, Any]:
 
 
 def _text(number: Decimal, places: int = 6) -> str:
-    quantum = Decimal(1).scaleb(-places)
-    rounded = number.quantize(quantum)
-    text = format(rounded, "f")
-    if "." in text:
-        text = text.rstrip("0").rstrip(".")
-    return text or "0"
+    return format_decimal(number, code="SIZING_VALUE_INVALID", places=places)
 
 
 def result(value: Decimal, unit: str, *, validity: str = "nominal") -> dict[str, Any]:
@@ -171,6 +168,10 @@ def validate_sizing(document: dict[str, Any], *, project: dict[str, Any] | None 
         _value_object(obj, f"/inputs/{key.replace('.', '/')}")
         if obj.get("unit") != unit:
             _error("SIZING_UNIT_INVALID", f"Unidad esperada {unit}", f"/inputs/{key.replace('.', '/')}/unit")
+    for key in ("load.inertia_kg_m2", "load.motor_inertia_kg_m2"):
+        value = _value_object(_nested(inputs, key), f"/inputs/{key.replace('.', '/')}")
+        if value < 0:
+            _error("SIZING_VALUE_INVALID", "La inercia no puede ser negativa", f"/inputs/{key.replace('.', '/')}")
     ratio = _value_object(_nested(inputs, "transmission.ratio"), "/inputs/transmission/ratio")
     if ratio <= 0:
         _error("SIZING_VALUE_INVALID", "La relación de transmisión debe ser positiva", "/inputs/transmission/ratio")
@@ -186,6 +187,8 @@ def validate_sizing(document: dict[str, Any], *, project: dict[str, Any] | None 
         _error("SIZING_SCHEMA_INVALID", "Ciclo de trabajo requerido", "/inputs/cycle/segments")
     durations: list[Decimal] = []
     for index, segment in enumerate(cycle["segments"]):
+        if not isinstance(segment, dict):
+            _error("SIZING_SCHEMA_INVALID", "Segmento de ciclo inválido", f"/inputs/cycle/segments/{index}")
         duration = _value_object(segment.get("duration_s"), f"/inputs/cycle/segments/{index}/duration_s")
         if duration <= 0:
             _error("SIZING_VALUE_INVALID", "Duración positiva requerida", f"/inputs/cycle/segments/{index}/duration_s")
@@ -195,15 +198,62 @@ def validate_sizing(document: dict[str, Any], *, project: dict[str, Any] | None 
     if sum(durations) <= 0:
         _error("SIZING_VALUE_INVALID", "Ciclo vacío", "/inputs/cycle/segments")
 
+    for key in ("thermal", "braking", "environment", "supply", "limits"):
+        if key in inputs and inputs[key] is not None and not isinstance(inputs[key], dict):
+            _error("SIZING_SCHEMA_INVALID", f"Bloque {key} debe ser objeto", f"/inputs/{key}")
+
+    thermal = inputs.get("thermal")
+    if isinstance(thermal, dict) and thermal:
+        _thermal_value(thermal, "resistance_k_per_w", "K/W")
+        _thermal_value(thermal, "time_constant_s", "s")
+        motor_efficiency = _thermal_value(thermal, "motor_efficiency", "1")
+        if not Decimal(0) < motor_efficiency <= Decimal(1):
+            _error("SIZING_VALUE_INVALID", "Eficiencia fuera de (0,1]", "/inputs/thermal/motor_efficiency")
+        if thermal.get("standstill_excitation", "auto") not in {"auto", "energizado", "desenergizado"}:
+            _error("SIZING_VALUE_INVALID", "Modo de excitación en reposo inválido", "/inputs/thermal/standstill_excitation")
+        if "motor_family" in thermal and thermal["motor_family"] not in MOTOR_FAMILIES:
+            _error("SIZING_VALUE_INVALID", "Familia de motor no admitida", "/inputs/thermal/motor_family")
+        _standstill_copper_model(thermal)
+
     braking = inputs.get("braking")
-    if isinstance(braking, dict) and "torque_nm" in braking:
-        torque = _value_object(braking["torque_nm"], "/inputs/braking/torque_nm")
-        if torque <= 0:
-            _error("SIZING_VALUE_INVALID", "Par de frenado positivo requerido", "/inputs/braking/torque_nm")
+    if isinstance(braking, dict):
+        if "torque_nm" in braking:
+            torque = _value_object(braking["torque_nm"], "/inputs/braking/torque_nm")
+            if torque <= 0:
+                _error("SIZING_VALUE_INVALID", "Par de frenado positivo requerido", "/inputs/braking/torque_nm")
+        for key in ("initial_speed_rad_s", "final_speed_rad_s"):
+            if key in braking:
+                _value_object(braking[key], f"/inputs/braking/{key}")
+
+    limits = inputs.get("limits")
+    if isinstance(limits, dict):
+        for key in ("max_speed_rad_s", "max_torque_nm", "max_power_w", "max_ambient_temperature_c"):
+            if key in limits:
+                value = _value_object(limits[key], f"/inputs/limits/{key}")
+                if key != "max_ambient_temperature_c" and value < 0:
+                    _error("SIZING_VALUE_INVALID", "Límite no negativo requerido", f"/inputs/limits/{key}")
+
+    environment = inputs.get("environment")
+    if isinstance(environment, dict):
+        for key in ("ambient_temperature_c", "altitude_m"):
+            if key in environment:
+                _value_object(environment[key], f"/inputs/environment/{key}")
+
+    supply = inputs.get("supply")
+    if isinstance(supply, dict) and "voltage_v" in supply:
+        voltage = _value_object(supply["voltage_v"], "/inputs/supply/voltage_v")
+        if voltage <= 0:
+            _error("SIZING_VALUE_INVALID", "Tensión de alimentación positiva requerida", "/inputs/supply/voltage_v")
 
     selection = document.get("selection")
+    if selection is not None and not isinstance(selection, dict):
+        _error("SIZING_SCHEMA_INVALID", "selection debe ser objeto", "/selection")
     if isinstance(selection, dict) and selection.get("components"):
+        if not isinstance(selection["components"], list):
+            _error("SIZING_SCHEMA_INVALID", "selection.components debe ser lista", "/selection/components")
         for index, component in enumerate(selection["components"]):
+            if not isinstance(component, dict) or not isinstance(component.get("catalog_ref"), dict):
+                _error("SIZING_SCHEMA_INVALID", "Componente de selección inválido", f"/selection/components/{index}")
             ref = component.get("catalog_ref", {})
             if not ref.get("id") or ref.get("id") not in B22_CATALOG["components"]:
                 _error("SIZING_CATALOG_MISSING", "Componente B22 inexistente", f"/selection/components/{index}/catalog_ref")
@@ -399,15 +449,28 @@ def _rc_cycle_rise(segment_losses: list[tuple[Decimal, Decimal]], resistance: De
 
 
 def _calculate(inputs: dict[str, Any]) -> dict[str, Any]:
-    static = _value_object(inputs["load"]["static_torque_nm"], "/inputs/load/static_torque_nm")
-    friction = _value_object(inputs["load"]["friction_torque_nm"], "/inputs/load/friction_torque_nm")
-    load_inertia = _value_object(inputs["load"]["inertia_kg_m2"], "/inputs/load/inertia_kg_m2")
-    motor_inertia = _value_object(inputs["load"]["motor_inertia_kg_m2"], "/inputs/load/motor_inertia_kg_m2")
-    ratio = _value_object(inputs["transmission"]["ratio"], "/inputs/transmission/ratio")
-    efficiency = _value_object(inputs["transmission"]["efficiency"], "/inputs/transmission/efficiency")
-    initial = _value_object(inputs["motion"]["initial_speed_rad_s"], "/inputs/motion/initial_speed_rad_s")
-    final = _value_object(inputs["motion"]["final_speed_rad_s"], "/inputs/motion/final_speed_rad_s")
-    acceleration_time = _value_object(inputs["motion"]["acceleration_time_s"], "/inputs/motion/acceleration_time_s")
+    if not isinstance(inputs, dict):
+        _error("SIZING_SCHEMA_INVALID", "Bloque inputs requerido", "/inputs")
+    for key in ("thermal", "braking", "environment", "supply", "limits"):
+        if key in inputs and inputs[key] is not None and not isinstance(inputs[key], dict):
+            _error("SIZING_SCHEMA_INVALID", f"Bloque {key} debe ser objeto", f"/inputs/{key}")
+    static = _value_object(_nested(inputs, "load.static_torque_nm"), "/inputs/load/static_torque_nm")
+    friction = _value_object(_nested(inputs, "load.friction_torque_nm"), "/inputs/load/friction_torque_nm")
+    load_inertia = _value_object(_nested(inputs, "load.inertia_kg_m2"), "/inputs/load/inertia_kg_m2")
+    motor_inertia = _value_object(_nested(inputs, "load.motor_inertia_kg_m2"), "/inputs/load/motor_inertia_kg_m2")
+    if load_inertia < 0 or motor_inertia < 0:
+        _error("SIZING_VALUE_INVALID", "La inercia no puede ser negativa", "/inputs/load")
+    ratio = _value_object(_nested(inputs, "transmission.ratio"), "/inputs/transmission/ratio")
+    if ratio <= 0:
+        _error("SIZING_VALUE_INVALID", "La relación de transmisión debe ser positiva", "/inputs/transmission/ratio")
+    efficiency = _value_object(_nested(inputs, "transmission.efficiency"), "/inputs/transmission/efficiency")
+    if not Decimal(0) < efficiency <= Decimal(1):
+        _error("SIZING_VALUE_INVALID", "Eficiencia fuera de (0,1]", "/inputs/transmission/efficiency")
+    initial = _value_object(_nested(inputs, "motion.initial_speed_rad_s"), "/inputs/motion/initial_speed_rad_s")
+    final = _value_object(_nested(inputs, "motion.final_speed_rad_s"), "/inputs/motion/final_speed_rad_s")
+    acceleration_time = _value_object(_nested(inputs, "motion.acceleration_time_s"), "/inputs/motion/acceleration_time_s")
+    if acceleration_time <= 0:
+        _error("SIZING_VALUE_INVALID", "Tiempo de aceleración positivo requerido", "/inputs/motion/acceleration_time_s")
 
     inertia_reflected = motor_inertia + load_inertia / (ratio * ratio)
     acceleration_motor = (final - initial) * ratio / acceleration_time
@@ -434,15 +497,22 @@ def _calculate(inputs: dict[str, Any]) -> dict[str, Any]:
         _calc("transmission_loss", transmission_loss, "W", {"mechanical_power": _text(mechanical_power), "efficiency": _text(efficiency)}, version=2),
     ]
 
-    segments = inputs["cycle"]["segments"]
+    cycle = inputs.get("cycle")
+    if not isinstance(cycle, dict) or not isinstance(cycle.get("segments"), list) or not cycle["segments"]:
+        _error("SIZING_SCHEMA_INVALID", "Ciclo de trabajo requerido", "/inputs/cycle/segments")
+    segments = cycle["segments"]
     weighted = Decimal(0)
     total_time = Decimal(0)
     weighted_speed = Decimal(0)
     motor_segments: list[tuple[Decimal, Decimal, Decimal]] = []
-    for segment in segments:
-        duration = _value_object(segment["duration_s"], "/inputs/cycle/segments/duration_s")
-        speed = _value_object(segment["speed_rad_s"], "/inputs/cycle/segments/speed_rad_s")
-        torque = _value_object(segment["torque_nm"], "/inputs/cycle/segments/torque_nm")
+    for index, segment in enumerate(segments):
+        if not isinstance(segment, dict):
+            _error("SIZING_SCHEMA_INVALID", "Segmento de ciclo inválido", f"/inputs/cycle/segments/{index}")
+        duration = _value_object(segment.get("duration_s"), f"/inputs/cycle/segments/{index}/duration_s")
+        if duration <= 0:
+            _error("SIZING_VALUE_INVALID", "Duración positiva requerida", f"/inputs/cycle/segments/{index}/duration_s")
+        speed = _value_object(segment.get("speed_rad_s"), f"/inputs/cycle/segments/{index}/speed_rad_s")
+        torque = _value_object(segment.get("torque_nm"), f"/inputs/cycle/segments/{index}/torque_nm")
         motor_segment_torque = _motor_torque(torque, ratio, efficiency, speed)
         motor_segment_speed = speed * ratio
         weighted += motor_segment_torque * motor_segment_torque * duration
@@ -490,6 +560,8 @@ def _calculate(inputs: dict[str, Any]) -> dict[str, Any]:
     thermal_uncovered = False
     if isinstance(thermal, dict):
         resistance = _value_object(thermal.get("resistance_k_per_w"), "/inputs/thermal/resistance_k_per_w")
+        if resistance <= 0:
+            _error("SIZING_VALUE_INVALID", "Resistencia térmica positiva requerida", "/inputs/thermal/resistance_k_per_w")
         time_constant = _value_object(thermal.get("time_constant_s"), "/inputs/thermal/time_constant_s")
         motor_efficiency = _value_object(thermal.get("motor_efficiency"), "/inputs/thermal/motor_efficiency")
         if not Decimal(0) < motor_efficiency <= Decimal(1):
@@ -575,7 +647,16 @@ def _calculate(inputs: dict[str, Any]) -> dict[str, Any]:
     if braking_crossing:
         warnings.append("cruce por cero en frenado: el freno pasivo detiene en cero y no invierte el sentido")
     limits = inputs.get("limits", {})
-    if isinstance(limits, dict) and limits:
+    if limits is None:
+        limits = {}
+    if not isinstance(limits, dict):
+        _error("SIZING_SCHEMA_INVALID", "Bloque limits debe ser objeto", "/inputs/limits")
+    for key in ("max_speed_rad_s", "max_torque_nm", "max_power_w"):
+        if key in limits:
+            limit = _value_object(limits[key], f"/inputs/limits/{key}")
+            if limit < 0:
+                _error("SIZING_VALUE_INVALID", "Límite no negativo requerido", f"/inputs/limits/{key}")
+    if limits:
         checks = [
             ("max_speed_rad_s", abs(motor_speed), "rad/s"),
             ("max_torque_nm", abs(torque_total), "N*m"),
@@ -587,7 +668,8 @@ def _calculate(inputs: dict[str, Any]) -> dict[str, Any]:
                 if observed > limit:
                     validity = "fuera_de_dominio"
                     warnings.append(f"{key}: {_text(observed)} > {_text(limit)} {unit}")
-        ambient = inputs.get("environment", {}).get("ambient_temperature_c")
+        environment = inputs.get("environment", {})
+        ambient = environment.get("ambient_temperature_c") if isinstance(environment, dict) else None
         if isinstance(ambient, dict) and "max_ambient_temperature_c" in limits:
             observed = _value_object(ambient, "/inputs/environment/ambient_temperature_c")
             limit = _value_object(limits["max_ambient_temperature_c"], "/inputs/limits/max_ambient_temperature_c")
@@ -717,9 +799,13 @@ def calculate(inputs: dict[str, Any], *, include_selection: bool = True) -> dict
         inputs = dict(inputs)
         inputs.setdefault("catalog_candidates", list(B22_ALTERNATIVES))
         supply = inputs.get("supply", {})
+        if supply is not None and not isinstance(supply, dict):
+            _error("SIZING_SCHEMA_INVALID", "Bloque supply debe ser objeto", "/inputs/supply")
         voltage = None
-        if isinstance(supply.get("voltage_v"), dict):
+        if isinstance(supply, dict) and isinstance(supply.get("voltage_v"), dict):
             voltage = _value_object(supply["voltage_v"], "/inputs/supply/voltage_v")
+            if voltage <= 0:
+                _error("SIZING_VALUE_INVALID", "Tensión de alimentación positiva requerida", "/inputs/supply/voltage_v")
         selection = _selection(inputs, computed, voltage=voltage)
     return {
         "inputs": copy.deepcopy(inputs),
@@ -832,9 +918,13 @@ def sensitivity(inputs: dict[str, Any], *, relative_step: str = "0.01") -> dict[
     Only explicitly quantified uncertainties enter the combined sum; an
     unknown declaration is reported as partial or indeterminate, never as zero.
     """
-    step = Decimal(relative_step)
+    try:
+        step = Decimal(str(relative_step))
+    except (InvalidOperation, ValueError) as error:
+        raise EngineeringError("SIZING_UNCERTAINTY_INVALID", "Paso relativo decimal inválido", path="/relative_step") from error
     if not step.is_finite() or step <= 0:
         _error("SIZING_UNCERTAINTY_INVALID", "Paso relativo positivo requerido", "/relative_step")
+    ensure_representable(step, code="SIZING_UNCERTAINTY_INVALID", path="/relative_step")
     base = _calculate(inputs)
     base_results = base["internals"]
     correlations = _declared_correlations(inputs)
