@@ -481,6 +481,9 @@ public:
 
     void set_mode(control::ControlMode mode) { controller_.set_mode(mode); }
     void set_speed_reference(double rpm) {
+        if (!std::isfinite(rpm)) {
+            throw std::invalid_argument("invalid speed reference");
+        }
         controller_.set_mode(control::ControlMode::Speed);
         controller_.set_speed_reference_rpm(rpm);
     }

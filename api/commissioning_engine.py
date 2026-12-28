@@ -208,6 +208,8 @@ def validate_protocol(document: dict[str, Any], *, validate_integrity: bool = Tr
                     else:
                         if entry.get("fault") not in CORE_FAULTS:
                             _error("COMMISSIONING_CASE_INVALID", "Falla no admitida", f"{path}/fault")
+                        if "active" in entry and not isinstance(entry.get("active"), bool):
+                            _error("COMMISSIONING_CASE_INVALID", "active debe ser booleano", f"{path}/active")
             for key in ("speed_rpm", "torque_nm"):
                 entries = simulation.get(key, [])
                 if not isinstance(entries, list):
@@ -247,6 +249,8 @@ def validate_protocol(document: dict[str, Any], *, validate_integrity: bool = Tr
                 _error("COMMISSIONING_CASE_INVALID", "Falla inválida", path)
             if fault.get("fault") not in FIRST_ORDER_FAULTS:
                 _error("COMMISSIONING_CASE_INVALID", "Falla no admitida", f"{path}/fault")
+            if "active" in fault and not isinstance(fault.get("active"), bool):
+                _error("COMMISSIONING_CASE_INVALID", "active debe ser booleano", f"{path}/active")
             _nonnegative_int(fault.get("at_ms", 0), f"{path}/at_ms", "Instante entero no negativo requerido")
             if "bias" in fault:
                 _dec(fault["bias"], f"{path}/bias")

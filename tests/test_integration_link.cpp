@@ -350,3 +350,48 @@ TEST(multiaxis_rejects_geared_speed_above_axis_limit) {
     }
     CHECK(rejected);
 }
+
+TEST(dc_bench_load_ramp_latches_reversal_and_rejects_reset) {
+    auto bench = api::FamilyRuntime::make_bench("dc", "pmdc");
+    bench->enable();
+    bench->advance_ms(10);
+    bench->start_speed(100.0);
+    bench->advance_ms(5);
+    int condition_start = -1;
+    int fault_ms = -1;
+    for (int ms = 0; ms < 400; ++ms) {
+        bench->set_load_torque(0.3);
+        bench->advance_ms(1);
+        const auto snap = bench->snapshot();
+        const bool reversed = snap.reference_rpm > 50.0 &&
+                              std::abs(snap.speed_rpm) > 1.0 &&
+                              snap.reference_rpm * snap.speed_rpm < 0.0;
+        if (reversed && condition_start < 0) condition_start = ms;
+        if (snap.protection_latched &&
+            bench->protection().latched_id ==
+                protection::ProtectionId::Reversal) {
+            fault_ms = ms;
+            break;
+        }
+    }
+    CHECK(condition_start >= 0);
+    CHECK(fault_ms >= condition_start + 100);
+    CHECK(fault_ms <= condition_start + 102);
+    const auto faulted = bench->snapshot();
+    CHECK(faulted.state == state::State::Fault);
+    CHECK(faulted.protection_latched);
+    CHECK(bench->protection().latched_id ==
+          protection::ProtectionId::Reversal);
+    CHECK(bench->drive_output().duty == 0.0);
+    // No automatic recovery: commands without an explicit reset must not
+    // clear the protection, re-enable power or resume motion.
+    bench->enable();
+    bench->start_speed(100.0);
+    bench->advance_ms(100);
+    const auto after = bench->snapshot();
+    CHECK(after.state == state::State::Fault);
+    CHECK(after.protection_latched);
+    CHECK(!after.enabled);
+    CHECK(std::abs(after.speed_rpm) < std::abs(faulted.speed_rpm) || after.speed_rpm < -1.0);
+    CHECK(bench->drive_output().duty == 0.0);
+}

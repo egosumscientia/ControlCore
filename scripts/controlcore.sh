@@ -251,6 +251,8 @@ check_dependencies() {
     PYTHONPATH="$ROOT/api" "$PYTHON_BIN" -c 'import fastapi, uvicorn, psycopg, reportlab, controlcore_core' \
         || die "faltan dependencias. Ejecute: .venv/bin/pip install -r api/requirements.txt && make b20-extension"
     ls "$ROOT"/api/controlcore_core*.so >/dev/null 2>&1 || die "extensión pybind11 ausente. Ejecute: make b20-extension"
+    PYTHONPATH="$ROOT/api" "$PYTHON_BIN" -c 'from extension_build import verify_extension; verify_extension()' \
+        || die "extensión pybind11 desactualizada respecto a las fuentes. Ejecute: make b20-extension"
     [ -f "$ROOT/ui/dist/index.html" ] || die "frontend compilado ausente. Ejecute: (cd ui && npm run build)"
     for tool in curl lsof ps; do
         command -v "$tool" >/dev/null 2>&1 || die "herramienta requerida no encontrada: $tool"

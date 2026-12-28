@@ -75,3 +75,14 @@
 
 
 **Actualización IV-B.1 (2026-12-07):** modelo de compresión isentrópico/politrópico de gas ideal, conservando QΔp delimitado; salida con relación de presiones, flujo másico, trabajo específico y temperatura de descarga. Simulación: convención de velocidad carga/motor coherente, estabilidad muestreada, detección de divergencia y balance energético. Evidencia en `docs/05-validacion/matriz-cientifica-fundamento-iv.md#intervencion-iv-b1`.
+
+**Actualización CC-ROB-01R-B01-C (2026-12-28):** la evidencia multieje previa se
+ejecutó con una extensión pybind del 2026-12-06 anterior al mapeo físico de duty
+de `c8be57d`; queda reconciliada con extensión reconstruida y verificada por
+digest. B43.5 conserva dos escenarios: A) perturbación 0,1 N·m sin disparo
+(relación 0,419 rad; acoplado 188,41 < desacoplado 203,64 rpm, diferencia >1;
+F02/A10 `ME-LYNCH-PARK` §5.2/§8.9.1); B) perturbación original 0,3 N·m que
+activa B15 `Reversal` (|ref|>50 rpm, |ω|>1 rpm, 100 ms; RF-018/HZ-006), enclava
+`axis_fault:0`, invierte el eje 0 e interrumpe la propagación sin recuperación
+automática. `test_engineering_multiaxis.py` 7/7; `test_integration_link` 10/126.
+Evidencia en `docs/05-validacion/CC-ROB-01R-B01-correctivo.md`.

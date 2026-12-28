@@ -82,17 +82,62 @@ def test_ratio_synchronization_is_analytical_and_deterministic(client):
 
 
 def test_flexible_coupling_propagates_a_disturbance_between_axes(client):
+    """Escenario A: perturbación 0,1 N·m dentro del margen transitorio del arranque.
+
+    Base independiente: F02/A10 (ME-LYNCH-PARK §5.2/§8.9.1 vía matriz IV) define
+    e = θ_f - r·θ_m - o y T = k·e + c·ė, aplicando +T al seguidor y -r·T al
+    maestro. Una carga positiva en el maestro reduce su avance relativo; la
+    reacción acoplada frena al seguidor respecto del caso desacoplado (mismo
+    signo y umbral original >1 rpm conservado, sin derivarlo de lo observado).
+    La perturbación de 0,1 N·m se mantiene por debajo del disparo de Reversal
+    B15 (docs/04-modulos/proteccion-B15.md: |ref|>50 rpm, |ω|>1 rpm, 100 ms).
+    """
     technician = seed(client)
     h = headers(technician)
-    coupled = simulate(client, h, disturbance_axis=0, disturbance_torque_nm="0.3")
-    decoupled = simulate(client, h, disturbance_axis=0, disturbance_torque_nm="0.3", coupling=False)
+    coupled = simulate(client, h, disturbance_axis=0, disturbance_torque_nm="0.1")
+    decoupled = simulate(client, h, disturbance_axis=0, disturbance_torque_nm="0.1", coupling=False)
+    assert coupled["faulted"] is False
+    assert decoupled["faulted"] is False
+    assert coupled["validity"] == "nominal"
+    assert decoupled["validity"] == "nominal"
     assert coupled["coupling"]["enabled"] is True
     assert decoupled["coupling"]["enabled"] is False
     assert float(coupled["maximum_relation_error_rad"]) > 0.1
     assert float(decoupled["maximum_relation_error_rad"]) == 0.0
     coupled_y = next(row for row in coupled["analytical"] if row["axis_id"] == "axis-y")
     decoupled_y = next(row for row in decoupled["analytical"] if row["axis_id"] == "axis-y")
+    assert float(coupled_y["observed_speed_rpm"]) < float(decoupled_y["observed_speed_rpm"])
     assert abs(float(coupled_y["observed_speed_rpm"]) - float(decoupled_y["observed_speed_rpm"])) > 1.0
+
+
+def test_reversal_protection_blocks_disturbance_propagation_at_0_3_nm(client):
+    """Escenario B: 0,3 N·m en arranque activa B15 Reversal y enclava el grupo.
+
+    Criterio aprobado (RF-018; HZ-006; docs/04-modulos/proteccion-B15.md):
+    inversión = signo de velocidad opuesto a la referencia, |ref| > 50 rpm y
+    |ω| > 1 rpm durante 100 ms; respuesta: parada controlada con enclavamiento
+    sin reanudación automática. La carga transitoria supera la capacidad de
+    seguimiento durante la rampa y la protección debe interrumpir la
+    propagación, sin recuperación no autorizada dentro del horizonte.
+    """
+    technician = seed(client)
+    h = headers(technician)
+    coupled = simulate(client, h, disturbance_axis=0, disturbance_torque_nm="0.3", duration_ms=800)
+    decoupled = simulate(client, h, disturbance_axis=0, disturbance_torque_nm="0.3", coupling=False, duration_ms=800)
+    for result in (coupled, decoupled):
+        assert result["faulted"] is True
+        assert result["fault_axis"] == "axis_fault:0"
+        assert result["validity"] == "fuera_de_dominio"
+        axis0 = next(row for row in result["axes"] if row["axis"] == "0")
+        axis1 = next(row for row in result["axes"] if row["axis"] == "1")
+        assert axis0["faulted"] == "true"
+        assert axis0["running"] == "false"
+        assert float(axis0["speed_rpm"]) < -1.0
+        assert axis1["running"] == "false"
+        assert abs(float(axis1["speed_rpm"])) <= 1.0
+    coupled_y = next(row for row in coupled["analytical"] if row["axis_id"] == "axis-y")
+    decoupled_y = next(row for row in decoupled["analytical"] if row["axis_id"] == "axis-y")
+    assert abs(float(coupled_y["observed_speed_rpm"]) - float(decoupled_y["observed_speed_rpm"])) <= 1.0
 
 
 def test_offset_relation_and_synchronization_limit(client):

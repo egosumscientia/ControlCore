@@ -1,10 +1,16 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
+#include <string>
+
 #include "controlcore/api/family_runtime.hpp"
 #include "controlcore/api/multi_axis_runtime.hpp"
 #include "controlcore/api/postgres_schema.hpp"
 #include "controlcore/api/runtime.hpp"
+
+#ifndef CONTROLCORE_SOURCE_DIGEST
+#define CONTROLCORE_SOURCE_DIGEST "unversioned"
+#endif
 
 namespace py = pybind11;
 namespace sequence = controlcore::sequence;
@@ -155,6 +161,9 @@ PYBIND11_MODULE(controlcore_core, module) {
 
     module.def("schema_sql", &controlcore::api::postgres_schema_sql,
                "Approved PostgreSQL 18.7 schema from B17/B18.");
+    module.def("source_digest", []() {
+        return std::string(CONTROLCORE_SOURCE_DIGEST);
+    }, "SHA-256 of bindings and C++ headers compiled into this extension.");
 
     py::class_<Runtime>(module, "Runtime")
         .def(py::init<>())

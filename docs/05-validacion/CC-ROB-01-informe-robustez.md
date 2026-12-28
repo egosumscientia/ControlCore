@@ -6,7 +6,7 @@
 **Referencia de partida:** `1775279`  
 **Fecha:** 2026-12-28  
 **Entorno:** macOS ARM64, Python 3.15.3, Node.js, PostgreSQL 18.7 temporal, clang++ C++20, Chrome del host  
-**Estado:** ejecutado en local/virtual; **aceptación definitiva pendiente del propietario**
+**Estado:** ejecutado en local/virtual; **dictamen CC-ROB-01R CONDICIONADO; B-01 cerrado técnicamente (B-01-C); aceptación definitiva pendiente del propietario**
 
 > Este informe no declara aptitud industrial, conformidad normativa, PL/SIL ni
 > seguridad certificada. No sustituye las validaciones físicas, eléctricas,
@@ -16,11 +16,11 @@
 
 | Indicador | Resultado |
 |---|---|
-| Unidades de validación identificadas y evaluadas | **45/45** (16 núcleo C++20/firmware/SFC, 16 API/servicios/contratos/persistencia, 13 interfaz y navegador) |
-| Suites existentes sin regresión | C++ baseline 21/21 binarios; API no PostgreSQL **189 passed, 2 skipped**; PostgreSQL aislado **14 passed**; UI Vitest **127 passed**; `tsc -b` y `npm run build` superados |
-| Pruebas nuevas CC-ROB-01 | API/servicios **11 pruebas**; C++ **3 casos / 13 comprobaciones**; UI Vitest **4 pruebas**; E2E navegador real **2/2** |
-| Defectos demostrados | **14** (D-01…D-14): 1 alta, 12 medias, 1 media/baja |
-| Defectos corregidos | **14/14**, cada uno con prueba focalizada de regresión |
+| Unidades de validación identificadas y evaluadas | **45/45 unidades componente-a-componente** (16 núcleo C++20/firmware/SFC, 16 API/servicios/contratos/persistencia, 13 interfaz y navegador); revisión CC-ROB-01R añadió 6 defectos residuales R-01–R-06 y la cobertura se reclasifica como no exhaustiva campo a campo |
+| Suites existentes sin regresión | C++ baseline 21/21 binarios (64 648 checks); API no PostgreSQL **194 passed, 2 skipped** con extensión reconstruida/verificada; PostgreSQL aislado **18 passed**; UI Vitest **127 passed**; `tsc -b` y `npm run build` superados; E2E Chrome focalizadas **10/10** |
+| Pruebas nuevas CC-ROB-01 + revisión | API/servicios **12 pruebas** + `test_build_identity` 3 + Escenario B multieje; C++ **4 casos / 22 comprobaciones** + Reversal 12 checks en `test_integration_link`; UI Vitest **4 pruebas**; E2E navegador real **10/10** focalizadas |
+| Defectos demostrados | **14** originales (D-01…D-14; D-01 reevaluada de alta a media-alta) + **6 residuales** (R-01…R-06) hallados en CC-ROB-01R |
+| Defectos corregidos | **20/20** (14 originales + 6 residuales) + bloqueo B-01 cerrado (referencia de prueba y binario obsoleto) |
 | Entradas inválidas aceptadas en casos evaluados | **0** |
 | Rechazos injustificados de entradas válidas en casos evaluados | **0** (se verificó que signos negativos legítimos, casos válidos de los 8 tipos de aplicación, multieje, L2/L3, espacial, informes, exportación e históricos continúan admitidos) |
 | Modificaciones parciales/corrupción por rechazo | **0** en los casos evaluados; los rechazos se producen antes de calcular/seleccionar/persistir/transicionar |
@@ -40,7 +40,8 @@ virtuales existentes:
   firmware runtime, enlace multieje, comportamiento determinista y runtime SFC
   L2 nativo. Se re-ejecutaron los binarios existentes (64 648 comprobaciones
   baseline) y, tras los cambios de cabeceras, los binarios afectados más el
-  nuevo de robustez (64 633 comprobaciones en la tanda focalizada + 13 nuevas).
+  nuevo de robustez (61 940 comprobaciones en la tanda focalizada, con solape
+  de los existentes; 22 comprobaciones nuevas efectivas).
 - **API, servicios, contratos y persistencia lógica:** autenticación/permisos,
   comandos, configuración, banco multifamilia, B42–B46, contrato espacial B39,
   portafolio B47 con sus ocho proyectos, informes B40, históricos/exportación CSV,
@@ -139,11 +140,11 @@ Detalle completo en `CC-ROB-01-matriz-robustez.md` §3. Resumen:
 |---|---|
 | C++ baseline (21 binarios) | 21/21 conformes; `test_control` 87 casos/61 486 checks, `test_motors` 202, `test_power` 203, `test_protection` 23/359, `test_state` 12/133, `test_config` 17/178, `test_firmware` 13/484, `test_scenarios` 272, etc. |
 | C++ post-cambio (cabeceras intervenidas) | `test_input_robustness` 3 casos/13 checks; `test_control` 87/61 486; `test_motion` 97; `test_family_runtime` 6/134; `test_integration_link` 9/114; `test_platform` 6/38; `test_robustness` 6/49; `test_sfc_runtime` OK |
-| API/servicios no PostgreSQL | **189 passed, 2 skipped** (incluye `test_robustness.py`: 11 passed) |
-| PostgreSQL aislado | API 2 passed; informes 8 passed; B47 4 passed (total 14) |
+| API/servicios no PostgreSQL | **194 passed, 2 skipped** con extensión reconstruida y verificada (incluye `test_robustness.py` 12, `test_build_identity.py` 3 y `test_engineering_multiaxis.py` 7) |
+| PostgreSQL aislado | API 2; informes 8; B47 4; auditoría/atomicidad 2; ingeniería 1; espacial 1 = **18 passed** (las 2 pruebas omitidas ejecutadas) con extensión vigente |
 | UI TypeScript/build | `npx tsc -b` sin errores; `npm run build` 82 módulos |
 | UI Vitest | **127 passed** (25 archivos) en ejecución secuencial; pruebas nuevas de formato y controles |
-| Navegador real | Chrome headless + PostgreSQL temporal aislado: **2/2 E2E** (`ui/e2e/robustness.spec.ts`) |
+| Navegador real | Chrome headless + PostgreSQL temporal aislado: **10/10 E2E** (`robustness` 2, `consolidation` 4, `family-flow` 1, `spatial-station` 1, `technician-config-audit` 1, `engineering-flow` 1 tras corregir la referencia obsoleta «Nuevo proyecto») |
 
 Los rechazos nuevos devuelven códigos de contrato existentes (`SIZING_*`,
 `APPLICATION_*`, `TUNING_*`, `SEQUENCE_*`, `COMMISSIONING_*`,
@@ -195,9 +196,11 @@ Los rechazos nuevos devuelven códigos de contrato existentes (`SIZING_*`,
   (`test_control`, `test_input_robustness`, `test_motion`, `test_family_runtime`,
   `test_integration_link`, `test_platform`, `test_robustness`,
   `test_sfc_runtime`). El resto de binarios no depende lógicamente del cambio.
-- **Cobertura:** el 100 % corresponde al universo de 45 unidades y casos
-  definidos en la matriz; no es una garantía absoluta de ausencia de defectos
-  ni una certificación de seguridad industrial.
+- **Cobertura:** el 100 % corresponde al universo de 45 unidades
+  componente-a-componente y casos definidos en la matriz; la revisión
+  CC-ROB-01R demostró que ese universo no era exhaustivo campo a campo
+  (R-01–R-06) y reclasifica la cobertura como componente-a-componente, no como
+  garantía de ausencia de defectos ni certificación de seguridad industrial.
 - **Obligaciones previas vigentes:** F-08 de auditoría VI (Secure Boot,
   cifrado de flash/NVS y validación física del firmware), validación dinámica,
   normativa con edición/texto accesible, pruebas de penetración autorizadas,
@@ -209,3 +212,57 @@ Los rechazos nuevos devuelven códigos de contrato existentes (`SIZING_*`,
 Los cambios se registran en el repositorio local y se publican en
 `origin/main` conforme al procedimiento autorizado de CC-ROB-01. La aceptación
 definitiva del programa corresponde exclusivamente a makeAutomatic.
+
+
+## 9. Adenda CC-ROB-01R — revisión crítica
+
+- **Dictamen:** ver `docs/05-validacion/CC-ROB-01R-dictamen-robustez.md`
+  (**condicionado**). Seis defectos residuales (R-01–R-06) fueron demostrados,
+  corregidos y probados; la cobertura original no se sostiene como inventario
+  exhaustivo campo a campo y se documentan condiciones para la aceptación.
+- **Correcciones residuales:** B42 `catalog_candidates` escalar y
+  correlaciones/incertidumbres malformadas; B43 amortiguamiento de acoplamiento
+  y `time_scale`; B46 `active` booleano; C++ `FamilyBench::set_speed_reference`
+  sin cambio de modo ante valor no finito. Las pruebas nuevas pasan: API
+  `test_robustness.py` 12/12 (incluye atomicidad de actualizaciones
+  rechazadas), C++ `test_input_robustness` 4 casos/22 checks.
+- **Extensión compilada:** la extensión pybind local `.so` estaba desactualizada
+  respecto a las cabeceras intervenidas; se reconstruyó con `--force` y se
+  verificó el rechazo de `NaN` en `family_set_position`/`family_set_speed` sin
+  cambio de modo. Los artefactos binarios no se versionan; el despliegue debe
+  recompilar la extensión.
+- **Recuentos conciliados:** baseline C++ 64 648 checks (21 binarios); tanda
+  posterior focalizada 61 940 checks (incluye binarios re-ejecutados y 22
+  checks nuevos); no se suman como cobertura distinta. PostgreSQL aislado total
+  18 passed; E2E Chrome 9/9 focalizadas; `engineering-flow.spec.ts` presenta
+  fallo preexistente por expectativa obsoleta de UI (`Nuevo proyecto`).
+- **Restricciones a ratificar:** cuota de 1 000 000 de muestras/pasos B44/B46,
+  límites de representación decimal de 6 lugares/28 dígitos y restricciones de
+  signo de campos B43 no usados por la ley (p. ej. `static_head_m`,
+  `brake_torque_nm`, `friction_nm`) se consideran técnicamente motivadas pero
+  deben ser confirmadas por el propietario como dominio contractual.
+
+
+### Adenda CC-ROB-01R-B01-C — cierre de B-01
+
+Tras reconstruir la extensión pybind local, el fallo de
+`test_flexible_coupling_propagates_a_disturbance_between_axes` se aisló al
+cambio `c8be57d` (mapeo DC físico `duty=(i_ref·R+Ke·ω)/Vbus`, máx. 0,55 N·m):
+la prueba con 0,3 N·m durante el arranque era una referencia obsoleta frente a
+B15 `Reversal` (|ref|>50 rpm, |ω|>1 rpm, 100 ms; RF-018/HZ-006;
+`proteccion-B15.md`). Se corrigió el entorno (`setup.py` `depends` de
+cabeceras + digest incrustado; `extension_build.py`; verificación en
+`conftest.py`, `RuntimeService` y `scripts/controlcore.sh`; 3 pruebas de
+identidad) y se separaron los escenarios: A 0,1 N·m propaga sin disparo
+(relación 0,419 rad > 0,1; acoplado 188,41 < desacoplado 203,64 rpm, diferencia
+15,24 > 1; dirección y modelo fundamentados en F02/A10, `ME-LYNCH-PARK`
+§5.2/§8.9.1); B 0,3 N·m activa `faulted=true`/`axis_fault:0`, eje 0 invertido y
+enclavado, eje 1 detenido, propagación interrumpida y sin recuperación
+automática (C++ `latched_id=Reversal`, ventana 100 ms, `duty=0`, rearme sin
+reset rechazado). `engineering-flow` era referencia obsoleta («Nuevo
+proyecto») y pasa 1/1 en Chrome aislado. Evidencia vigente con extensión
+reconstruida/verificada: API no PostgreSQL **194 passed, 2 skipped**; PostgreSQL
+aislado **18 passed**; E2E focalizadas **10/10**; C++ `test_integration_link`
+10/126 y `test_input_robustness` 4/22. R-01–R-06 preservados y validados.
+Cobertura sigue siendo componente-a-componente (no exhaustiva campo a campo).
+Dictamen **CONDICIONADO**; B-01 cerrado técnicamente.

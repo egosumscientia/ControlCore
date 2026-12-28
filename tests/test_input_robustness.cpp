@@ -1,6 +1,7 @@
 // CC-ROB-01: entradas numéricas no finitas en el núcleo de control.
 #include "controlcore/control/controller.hpp"
 #include "controlcore/control/position_profile.hpp"
+#include "controlcore/api/family_runtime.hpp"
 
 #include <cmath>
 #include <functional>
@@ -90,6 +91,23 @@ TEST(speed_and_torque_references_reject_non_finite_values) {
     CHECK_THROWS_AS(controller.set_speed_reference_rpm(inf), std::invalid_argument);
     CHECK_THROWS_AS(controller.set_torque_reference_nm(nan), std::invalid_argument);
     CHECK_THROWS_AS(controller.set_torque_reference_nm(inf), std::invalid_argument);
+}
+
+TEST(family_runtime_rejects_non_finite_without_mode_change) {
+    controlcore::api::FamilyRuntime runtime;
+    runtime.set_speed_reference(100.0);
+    CHECK(runtime.snapshot().at("mode") == "speed");
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const double inf = std::numeric_limits<double>::infinity();
+    CHECK_THROWS_AS(runtime.set_speed_reference(nan), std::invalid_argument);
+    CHECK_THROWS_AS(runtime.set_speed_reference(inf), std::invalid_argument);
+    CHECK(runtime.snapshot().at("mode") == "speed");
+    runtime.set_position_reference(1.0);
+    CHECK(runtime.snapshot().at("mode") == "position");
+    CHECK_THROWS_AS(runtime.set_position_reference(nan), std::invalid_argument);
+    CHECK_THROWS_AS(runtime.set_position_reference(inf), std::invalid_argument);
+    CHECK(runtime.snapshot().at("mode") == "position");
+    CHECK_THROWS_AS(runtime.set_torque_reference(nan), std::invalid_argument);
 }
 
 TEST(position_profile_rejects_non_finite_target_and_step) {

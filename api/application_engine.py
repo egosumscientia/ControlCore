@@ -208,6 +208,14 @@ def validate_application(document: dict[str, Any], *, project: dict[str, Any] | 
         require_positive("sync_tolerance_rad", "La tolerancia de sincronización")
         require_nonnegative("coupling_stiffness_nm_rad", "La rigidez de acoplamiento")
         require_positive("max_speed_rad_s", "La velocidad máxima")
+    if "coupling_damping_nms_rad" in parameters:
+        damping_parameter = _number(
+            parameters["coupling_damping_nms_rad"],
+            "/parameters/coupling_damping_nms_rad",
+            "N*m*s/rad",
+        )
+        if damping_parameter < 0:
+            _error("APPLICATION_PARAMETER_INVALID", "El amortiguamiento no puede ser negativo", "/parameters/coupling_damping_nms_rad")
     ratio = Decimal(1)
     if "gear_ratio" in parameters:
         ratio = _number(parameters["gear_ratio"], "/parameters/gear_ratio", "1")
@@ -337,9 +345,21 @@ def validate_application(document: dict[str, Any], *, project: dict[str, Any] | 
         _error("APPLICATION_PARAMETER_INVALID", "Escenario simulado sin semilla", "/simulation_binding/seed")
     if binding.get("clock_domain") not in {"simulated", "real", "accelerated", "paused"}:
         _error("APPLICATION_PARAMETER_INVALID", "Dominio de reloj inválido", "/simulation_binding/clock_domain")
+    if "time_scale" in binding:
+        if not isinstance(binding["time_scale"], str):
+            _error("APPLICATION_PARAMETER_INVALID", "time_scale debe ser cadena decimal", "/simulation_binding/time_scale")
+        scale = _request_decimal(binding["time_scale"], "/simulation_binding/time_scale")
+        if scale <= 0:
+            _error("APPLICATION_PARAMETER_INVALID", "time_scale positivo requerido", "/simulation_binding/time_scale")
     constraints = document.get("constraints", {})
     if not isinstance(constraints, dict):
         _error("APPLICATION_SCHEMA_INVALID", "constraints debe ser objeto", "/constraints")
+    if constraints.get("interlocks") is not None and not isinstance(constraints.get("interlocks"), list):
+        _error("APPLICATION_SCHEMA_INVALID", "constraints.interlocks debe ser lista", "/constraints/interlocks")
+    if "coupling_damping_nms_rad" in constraints:
+        damping = _request_decimal(constraints["coupling_damping_nms_rad"], "/constraints/coupling_damping_nms_rad")
+        if damping < 0:
+            _error("APPLICATION_PARAMETER_INVALID", "El amortiguamiento no puede ser negativo", "/constraints/coupling_damping_nms_rad")
     if project is not None:
         if application["project_id"] != project.get("record_id"):
             _error("APPLICATION_PROJECT_MISMATCH", "La aplicación no pertenece al proyecto", "/application/project_id")
@@ -946,9 +966,21 @@ def simulate_multiaxis_core(
 
     stiffness = float(_param(document, "coupling_stiffness_nm_rad"))
     damping_value = document["parameters"].get("coupling_damping_nms_rad")
-    damping = float(_number(damping_value, "/parameters/coupling_damping_nms_rad", "N*m*s/rad")) if isinstance(damping_value, dict) else float(
-        Decimal(document.get("constraints", {}).get("coupling_damping_nms_rad", "0.05"))
-    )
+    if isinstance(damping_value, dict):
+        damping_decimal = _number(damping_value, "/parameters/coupling_damping_nms_rad", "N*m*s/rad")
+    else:
+        constraints_block = document.get("constraints", {})
+        if constraints_block is None:
+            constraints_block = {}
+        if not isinstance(constraints_block, dict):
+            _error("APPLICATION_SCHEMA_INVALID", "constraints debe ser objeto", "/constraints")
+        damping_decimal = _request_decimal(
+            constraints_block.get("coupling_damping_nms_rad", "0.05"),
+            "/constraints/coupling_damping_nms_rad",
+        )
+    if damping_decimal < 0:
+        _error("APPLICATION_PARAMETER_INVALID", "El amortiguamiento no puede ser negativo", "/constraints/coupling_damping_nms_rad")
+    damping = float(damping_decimal)
     relations = []
     for relation in document["application"].get("kinematic_relations", []):
         master = index_of[relation["master_axis"]]

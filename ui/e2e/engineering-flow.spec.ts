@@ -6,6 +6,9 @@ test("engineering project runs from creation to commissioning report", async ({ 
   await page.getByRole("button", { name: "Ingeniería" }).click();
   const workspace = page.getByRole("region", { name: "Ingeniería de proyectos" });
   await expect(workspace.getByRole("heading", { name: "Ingeniería de proyectos" })).toBeVisible();
+  // Referencia actualizada: desde CC-UX-C01 el formulario de creación se abre
+  // explícitamente con «Nuevo proyecto» (los campos no están visibles antes).
+  await workspace.getByRole("button", { name: "Nuevo proyecto", exact: true }).click();
 
   const projectId = `prj-e2e-${Date.now()}`;
   await workspace.getByLabel("Identificador", { exact: true }).first().fill(projectId);

@@ -14,6 +14,7 @@ import controlcore_core
 
 from auth_store import PostgresAuthStore
 from engineering_service import EngineeringService
+from extension_build import verify_extension
 from history_acquisition import HistoryAcquisition
 from history_store import InMemoryHistoryStore, PostgresHistoryStore
 from migrations import apply_migrations
@@ -185,6 +186,7 @@ def _parse_family(raw: dict[str, str]) -> dict[str, Any]:
 
 class RuntimeService:
     def __init__(self, autostep: bool | None = None) -> None:
+        verify_extension(controlcore_core)
         self.runtime = controlcore_core.Runtime()
         self.lock = threading.RLock()
         self.store = PostgresStore()

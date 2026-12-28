@@ -245,6 +245,15 @@ def validate_sizing(document: dict[str, Any], *, project: dict[str, Any] | None 
         if voltage <= 0:
             _error("SIZING_VALUE_INVALID", "Tensión de alimentación positiva requerida", "/inputs/supply/voltage_v")
 
+    candidates = inputs.get("catalog_candidates")
+    if candidates is not None:
+        if not isinstance(candidates, list) or any(not isinstance(item, str) for item in candidates):
+            _error("SIZING_SCHEMA_INVALID", "catalog_candidates debe ser lista de textos", "/inputs/catalog_candidates")
+    _declared_correlations(inputs)
+    for path in SENSITIVITY_RELEVANT:
+        group, field = path.split(".")
+        _input_uncertainty(inputs[group][field], path)
+
     selection = document.get("selection")
     if selection is not None and not isinstance(selection, dict):
         _error("SIZING_SCHEMA_INVALID", "selection debe ser objeto", "/selection")
@@ -797,6 +806,11 @@ def calculate(inputs: dict[str, Any], *, include_selection: bool = True) -> dict
     selection: dict[str, Any] = {}
     if include_selection:
         inputs = dict(inputs)
+        candidates = inputs.get("catalog_candidates")
+        if candidates is not None and (
+            not isinstance(candidates, list) or any(not isinstance(item, str) for item in candidates)
+        ):
+            _error("SIZING_SCHEMA_INVALID", "catalog_candidates debe ser lista de textos", "/inputs/catalog_candidates")
         inputs.setdefault("catalog_candidates", list(B22_ALTERNATIVES))
         supply = inputs.get("supply", {})
         if supply is not None and not isinstance(supply, dict):

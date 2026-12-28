@@ -18,3 +18,6 @@ os.environ.setdefault(
 API_DIR = Path(__file__).resolve().parent.parent
 if str(API_DIR) not in sys.path:
     sys.path.insert(0, str(API_DIR))
+from extension_build import verify_extension as _verify_extension  # noqa: E402
+
+_verify_extension()

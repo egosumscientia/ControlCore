@@ -129,6 +129,32 @@ def test_sizing_rejects_unrepresentable_and_nonphysical_inputs(client):
         assert response.status_code == 422, (label, response.text)
         assert response.json()["error"]["code"] == code, (label, response.text)
 
+    bad_candidates = sizing_fixtures.inputs()
+    bad_candidates["catalog_candidates"] = 5
+    response = client.post(
+        "/api/v1/engineering/sizing/preview",
+        json={"study": sizing_fixtures.study(), "inputs": bad_candidates},
+        headers=auth,
+    )
+    assert response.status_code == 422, response.text
+    bad_correlations = sizing_fixtures.inputs()
+    bad_correlations["correlations"] = [{"first": "load.static_torque_nm", "second": "load.friction_torque_nm", "coefficient": "2"}]
+    response = client.post(
+        "/api/v1/engineering/sizing",
+        json={"study": sizing_fixtures.study(), "inputs": bad_correlations},
+        headers=auth,
+    )
+    assert response.status_code == 422, response.text
+    assert response.json()["error"]["code"] == "SIZING_UNCERTAINTY_INVALID"
+    bad_uncertainty = sizing_fixtures.inputs()
+    bad_uncertainty["load"]["static_torque_nm"]["uncertainty"] = {"status": "cuantificada", "value": "x", "unit": "N*m"}
+    response = client.post(
+        "/api/v1/engineering/sizing/preview",
+        json={"study": sizing_fixtures.study(), "inputs": bad_uncertainty},
+        headers=auth,
+    )
+    assert response.status_code == 422, response.text
+
     # Valores negativos legítimos (inversión de giro) siguen siendo admitidos.
     reversed_motion = sizing_fixtures.inputs()
     reversed_motion["motion"]["final_speed_rad_s"]["value"] = "-100"
@@ -232,6 +258,26 @@ def test_application_rejects_invalid_domain_and_unrepresentable_values(client):
     response = client.post("/api/v1/engineering/applications/preview", json=negative_axes, headers=auth)
     assert response.status_code == 422, response.text
 
+    bad_time_scale = app_fixtures.payload()
+    bad_time_scale["simulation_binding"]["time_scale"] = 123
+    response = client.post("/api/v1/engineering/applications/preview", json=bad_time_scale, headers=auth)
+    assert response.status_code == 422, response.text
+    bad_damping = app_fixtures.payload("multi_axis")
+    bad_damping["application"]["application_id"] = "app-multi-damping"
+    bad_damping["constraints"] = {"interlocks": [], "coupling_damping_nms_rad": "abc"}
+    response = client.post("/api/v1/engineering/applications", json=bad_damping, headers=auth)
+    assert response.status_code == 422, response.text
+    non_negative_damping = app_fixtures.payload("multi_axis")
+    non_negative_damping["application"]["application_id"] = "app-multi-damping-neg"
+    non_negative_damping["constraints"] = {"interlocks": [], "coupling_damping_nms_rad": "-1"}
+    response = client.post("/api/v1/engineering/applications", json=non_negative_damping, headers=auth)
+    assert response.status_code == 422, response.text
+    bad_parameter_damping = app_fixtures.payload("multi_axis")
+    bad_parameter_damping["application"]["application_id"] = "app-multi-damping-param"
+    bad_parameter_damping["parameters"]["coupling_damping_nms_rad"] = "abc"
+    response = client.post("/api/v1/engineering/applications", json=bad_parameter_damping, headers=auth)
+    assert response.status_code == 422, response.text
+
 
 def test_tuning_rejects_nonfinite_huge_and_unbounded_experiments(client):
     auth = seed_project(client)
@@ -293,6 +339,19 @@ def test_commissioning_rejects_malformed_and_unbounded_cases(client):
     assert preview_case(lambda c: c["simulation"].update(faults=[1]))["code"] == "COMMISSIONING_CASE_INVALID"
     assert preview_case(lambda c: c["expected"].update(value="abc"))["code"] == "COMMISSIONING_CASE_INVALID"
     assert preview_case(lambda c: c["simulation"].update(duration_ms=1_000_000, sample_period_ms=1))["code"] == "COMMISSIONING_CASE_INVALID"
+    response = client.post(
+        "/api/v1/engineering/commissioning/preview",
+        json={
+            "protocol": comm_fixtures.protocol(),
+            "preconditions": [],
+            "cases": [dict(comm_fixtures.case(), simulation={
+                **comm_fixtures.case()["simulation"],
+                "faults": [{"at_ms": 0, "fault": "sensor_loss", "active": "false"}],
+            })],
+        },
+        headers=auth,
+    )
+    assert response.status_code == 422, response.text
 
     core = comm_fixtures.core_case()
     core["simulation"]["duration_ms"] = 0
@@ -305,6 +364,14 @@ def test_commissioning_rejects_malformed_and_unbounded_cases(client):
 
     core = comm_fixtures.core_case()
     core["simulation"]["commands"] = [1]
+    response = client.post(
+        "/api/v1/engineering/commissioning/preview",
+        json={"protocol": comm_fixtures.protocol(), "preconditions": [], "cases": [core]},
+        headers=auth,
+    )
+    assert response.status_code == 422, response.text
+    core = comm_fixtures.core_case()
+    core["simulation"]["faults"] = [{"at_ms": 0, "fault": "bus_undervoltage", "active": "false"}]
     response = client.post(
         "/api/v1/engineering/commissioning/preview",
         json={"protocol": comm_fixtures.protocol(), "preconditions": [], "cases": [core]},
@@ -589,3 +656,39 @@ def test_report_archive_accepts_canonical_invalid_document_as_validation_error(c
     }
     response = client.post("/api/v1/reports/archive", json={"document": document}, headers=admin)
     assert response.status_code == 422, response.text
+
+
+def test_rejected_updates_do_not_modify_persisted_state(client):
+    auth = seed_project(client)
+    created = client.post("/api/v1/engineering/applications", json=app_fixtures.payload(), headers=auth)
+    assert created.status_code == 201, created.text
+    record = created.json()
+    before = client.get("/api/v1/engineering/applications/app-conveyor", headers=auth).json()
+    invalid = copy.deepcopy(record["document"])
+    invalid["parameters"]["mass_kg"]["value"] = "-5"
+    rejected = client.put(
+        "/api/v1/engineering/applications/app-conveyor",
+        json={"document": invalid, "expected_revision": record["revision"]},
+        headers=auth,
+    )
+    assert rejected.status_code == 422, rejected.text
+    after = client.get("/api/v1/engineering/applications/app-conveyor", headers=auth).json()
+    assert after["revision"] == before["revision"]
+    assert after["document"]["parameters"]["mass_kg"]["value"] == "100"
+
+    document, catalog = spatial_fixture()
+    document["spatial_id"] = "sp-atomic"
+    spatial = client.post("/api/v1/spatial", json={"document": document, "catalog": catalog}, headers=auth)
+    assert spatial.status_code == 201, spatial.text
+    saved_before = client.get("/api/v1/spatial/sp-atomic", headers=auth).json()
+    tampered = copy.deepcopy(spatial.json()["document"])
+    tampered["frames"][0]["rotation_deg"] = "abc"
+    rejected_spatial = client.put(
+        "/api/v1/spatial/sp-atomic",
+        json={"document": tampered, "catalog": catalog, "expected_revision": 1},
+        headers=auth,
+    )
+    assert rejected_spatial.status_code == 422, rejected_spatial.text
+    saved_after = client.get("/api/v1/spatial/sp-atomic", headers=auth).json()
+    assert saved_after["revision"] == saved_before["revision"] == 1
+    assert saved_after["document"]["frames"][0]["rotation_deg"] == saved_before["document"]["frames"][0]["rotation_deg"]
